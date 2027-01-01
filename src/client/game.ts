@@ -87,7 +87,7 @@ export class Game {
   readonly actions: UiActions = {
     host: (n) => { this.name = n; this.open(hello.create(n)); },
     join: (n, c) => { this.name = n; this.open(hello.join(c, n)); },
-    practice: (n, role) => { this.name = n; this.drop(); this.reset(); this.mode = 'room'; this.conn?.close(); this.conn = new LocalConn(n, role, this.events); this.conn.send({ t: 'start' }); if (role === 'farmer') this.input.lock(); },
+    practice: (n, role) => { this.name = n; this.drop(); this.reset(); this.me = null; this.mode = 'room'; this.conn?.close(); this.conn = new LocalConn(n, role, this.events); this.conn.send({ t: 'start' }); if (role === 'farmer') this.input.lock(); },
     start: () => this.conn?.send({ t: 'start' }),
     // Hiders need the mouse for the costume rack first; the Farmer can take hold of the camera right away.
     rematch: () => { this.conn?.send({ t: 'rematch' }); if (this.conn?.local && this.ph?.role === 'farmer') this.input.lock(); },
@@ -129,7 +129,7 @@ export class Game {
     try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { sessionStorage.removeItem(SESSION); }
   }
   toTitle(code = '', error?: TitleError): void {
-    this.drop(); this.conn?.close(); this.reset(); this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
+    this.drop(); this.conn?.close(); this.reset(); this.me = null; this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
     this.conn = new LocalConn(this.p.ui.lang === 'vi' ? 'Bạn' : 'You', null, this.events);
     this.yaw = Math.PI; this.pitch = -0.1; this.input.unlock();
     this.setTitle(); this.p.ui.title({ code, error }); this.p.audio.scene('menu');
@@ -191,10 +191,11 @@ export class Game {
   /** Put away whatever a held key had opened, without using it. */
   private stow(): void { if (this.wheel) { this.wheel = false; this.p.ui.wheelClose(true); } this.echo = false; }
 
+  /** A new world. `me` stays: the server repeats it only when it changes, so it ends with the connection, not with the phase. */
   private reset(): void {
     this.tl.reset(); this.me$.reset(this.map); this.fx.clear(); this.animals.clear(); this.evq = []; this.piles = []; this.clouds = []; this.pops = [];
     this.stow(); this.fov = FOV_HIP;
-    this.result = null; this.resultShown = false; this.me = null; this.morph = -1; this.lastSecond = -1; this.shownPhase = '';
+    this.result = null; this.resultShown = false; this.morph = -1; this.lastSecond = -1; this.shownPhase = '';
     for (const e of this.tagEls.values()) e.remove(); this.tagEls.clear(); this.tagList = [];
     const u = this.p.ui; u.hud(null); u.results(null); u.picker(null); u.brief(null); u.darkroom(null); u.waiting(null); u.paused(false); this.paused = false;
   }
@@ -203,7 +204,7 @@ export class Game {
     const { ui, audio } = this.p;
     switch (m.t) {
       case 'welcome':
-        this.reset(); this.me$.restart(); this.myId = m.id; this.code = m.code;
+        this.reset(); this.me = null; this.me$.restart(); this.myId = m.id; this.code = m.code;
         if (!this.conn?.local) {
           this.mode = 'room'; sessionStorage.setItem(SESSION, JSON.stringify({ code: m.code, token: m.token, name: this.name }));
           const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u);

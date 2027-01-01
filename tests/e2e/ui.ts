@@ -1,0 +1,45 @@
+// The awkward moments: double clicks, arriving mid-round, being photographed with the wheel open, slow clicks,
+// a mouse that is needed for the costume rack, a dropped line and a server that never comes back.
+import assert from 'node:assert/strict';
+import { dbg, launch, seat, serve, shot, sleep, until, type Seat } from './lib.ts';
+
+const t0 = Date.now(), log = (s: string): void => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}`);
+const srv = await serve(8918), b1 = await launch(), b2 = await launch(), seats: Seat[] = [];
+const open = async (b: typeof b1, n: string, q = ''): Promise<Seat> => { const s = await seat(b, srv.url, n, { width: 1280, height: 720 }, q); seats.push(s); return s; };
+const seen = (s: Seat, css: string): Promise<boolean> => s.page.locator(css).first().isVisible();
+
+async function friends(): Promise<void> {
+  const a = await open(b1, 'An'), b = await open(b1, 'Bình'), c = await open(b1, 'Chi');
+  await a.page.fill('#ld-name', 'An'); await a.page.getByRole('button', { name: /Mở sân/ }).dblclick(); await until(a, "d.mode==='room' && d.me?.animal"); const code = new URL(a.page.url()).searchParams.get('room')!;
+  await b.page.fill('#ld-name', 'Bình'); await b.page.fill('#ld-code', code); await b.page.getByRole('button', { name: /^Vào$/ }).dblclick(); await until(b, "d.mode==='room' && d.me?.animal");
+  await sleep(1200); assert.equal(await dbg(a, (d) => d.players.length), 2, 'double clicks must not seat ghosts'); log('double click on Host and Join: one seat each');
+  assert.ok(await seen(a, '.hud .tools.hider'), 'the lobby should show what the keys do'); assert.ok(await seen(a, '.hint .walk')); await shot(a, 'u1-lobby');
+  // Line drops for a moment.
+  await b.page.evaluate('window.game.conn.ws.close()'); await b.page.waitForSelector('.offline:not([hidden])', { timeout: 3000 }); await shot(b, 'u2-offline'); await b.page.waitForSelector('.offline', { state: 'hidden', timeout: 8000 }); await sleep(2500);
+  assert.equal(await dbg(a, (d) => d.players.length), 2); assert.ok(await dbg(b, (d) => d.mode === 'room' && !!d.me?.animal)); log('a dropped line comes back to the same seat, banner gone');
+  await a.page.getByRole('button', { name: /Bắt đầu/ }).click(); await until(a, "d.phase?.phase==='prep'");
+  await c.page.fill('#ld-name', 'Chi'); await c.page.fill('#ld-code', code); await c.page.getByRole('button', { name: /^Vào$/ }).click(); await until(c, "d.mode==='room' && d.phase?.role==='waiting'"); await sleep(500);
+  assert.ok(!(await c.page.getByRole('button', { name: /Mở sân/ }).isVisible()), 'no title buttons while waiting'); assert.ok(await c.page.getByRole('button', { name: /Rời sân/ }).isVisible()); assert.ok(await c.page.getByRole('button', { name: /Cài đặt/ }).isVisible()); assert.ok(await seen(c, '.waiting')); await shot(c, 'u3-waiting'); log('a late friend sees the roster, a clock and the way out');
+  const h = (await dbg(a, (d) => d.phase.role)) === 'hider' ? a : b; await until(h, "d.phase.phase==='hunt'", 20_000); await sleep(700); assert.ok(await seen(h, '.cardnote'), 'the card explains itself at the start of the hunt'); await shot(h, 'u4-card');
+  srv.stop(); await until(b, "d.mode==='title'", 25_000); await sleep(300); assert.ok(!(await seen(b, '.offline')), 'the banner must not outlive the room'); await shot(b, 'u5-gone'); log('server gone: back to the sign-post, no banner left behind');
+  await b.page.getByRole('button', { name: /Mở sân/ }).click(); await b.page.locator('.err', { hasText: /máy chủ/ }).waitFor({ timeout: 12_000 }); log('and hosting says why it fails');
+}
+
+async function alone(): Promise<void> {
+  const ctx = await b2.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors: string[] = [], s: Seat = { page, ctx, errors, name: 'solo' }; seats.push(s); page.on('pageerror', (e) => errors.push(e.message));
+  const locked = (): Promise<boolean> => page.evaluate(() => !!document.pointerLockElement), js = (f: string): Promise<unknown> => page.evaluate(`(() => { const g = window.game, w = g.conn.room.world, a = [...w.actors.values()].find(x => !x.bot); ${f} })()`);
+  await page.goto(`${srv.url}/?debug`); await until(s, 'd.me?.animal', 60_000); await page.getByRole('button', { name: /Kẻ Trốn/ }).click(); await page.waitForSelector('.picker:not([hidden])', { timeout: 8000 });
+  await sleep(300); assert.ok(!(await locked()), 'the costume rack needs the mouse'); await shot(s, 'u6-picker'); await page.locator('.disguise').nth(3).click(); await until(s, 'd.me.picked'); await sleep(400); assert.ok(await locked(), 'after choosing, the mouse turns the head'); log('rack by mouse, then the mouse is yours');
+  await until(s, "d.phase.phase==='hunt'", 25_000); await sleep(300);
+  // Pictures may be taken while the wheel is open.
+  await page.keyboard.down('KeyQ'); await page.waitForSelector('.wheel:not([hidden])'); await js('w.capture(a, w.tick); w.onCaught(a);'); await until(s, "d.phase.role==='spectator'"); await sleep(300); assert.ok(!(await seen(s, '.wheel')), 'the wheel must not stay over the audience'); await page.keyboard.up('KeyQ'); assert.ok(!(await locked()), 'the audience gets the mouse back');
+  await sleep(2500); await shot(s, 'u7-audience'); await page.locator('.aside button').nth(1).click(); assert.ok(await seen(s, 'dialog[open]')); await shot(s, 'u8-help'); await page.keyboard.press('Escape'); await page.locator('.tool.react').nth(2).click(); log('audience: no wheel, reactions, help and the door are clickable');
+  await js('for (const q of w.actors.values()) if (q.role === "hider" && q.caughtAt < 0) { w.capture(q, w.tick); w.onCaught(q); }'); await until(s, "d.phase.phase==='results'"); await page.waitForSelector('.acts .plank.red', { timeout: 15_000 }); await sleep(600); await shot(s, 'u9-results');
+  // People press buttons slowly, across several refreshes of the ready list.
+  const box = (await page.locator('.acts .plank.red').boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await sleep(1100); await page.mouse.up(); await until(s, "d.phase.phase!=='results'", 3000); log('a slow click on Play again counts');
+}
+const done = await Promise.allSettled([friends(), alone()]); let bad = 0;
+for (const [i, d] of done.entries()) if (d.status === 'rejected') { bad++; console.error(`${['friends', 'alone'][i]} FAILED:`, d.reason); }
+for (const s of seats) { const e = s.errors.filter((x) => !/ERR_CONNECTION|WebSocket/.test(x)); if (e.length) { bad++; console.error(e.slice(0, 3).join('\n')); } if (bad) await shot(s, `fail-${s.name}`).catch(() => {}); }
+await Promise.all([b1.close(), b2.close()]); srv.stop(); log(bad ? `${bad} problem(s)` : 'every awkward moment handled'); process.exit(bad ? 1 : 0);
+
