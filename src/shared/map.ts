@@ -157,7 +157,8 @@ function buildObjects(small: boolean): MapObject[] {
   // Haystack row: the shortcut runs behind it.
   put('haystack', -8.2, -9.2); put('haystack', -4.3, -10.1); put('haystack', 0.7, -9.5); put('haystack', 4.9, -10.3); put('haystack', 8.9, -9.3);
   put('bale', -6.2, -12.4, 0.15); put('bale', 2.8, -12.9, -0.3); put('bale', 7.2, -12.6, 0.7);
-  for (let x = -10; x <= 10; x += 4) put('hedge', x, -18.2);
+  // Open at both ends in the full yard, so the lane behind it is never a trap. The small yard ends here.
+  for (let x = small ? -10 : -8; x <= 10; x += 4) put('hedge', x, -18.2);
   put('bush', -11.2, -16.2); put('bush', 11.3, -16.3); put('woodpile', -0.6, -16.9, 0.02);
 
   // Barn.
@@ -167,13 +168,13 @@ function buildObjects(small: boolean): MapObject[] {
 
   // Coop corner.
   put('coop', -25, -19.6, 0.25); put('coopTray', -19.4, -18.4, 0.2); put('coopTray', -23.2, -12.6, -0.4);
-  fence(-13, -23.5, -13, -17.5, [1]); fence(-13, -13.5, -13, -9.5, [0]);
+  fence(-13, -23.5, -13, -17.5, [1]); fence(-13, -13.5, -13, -9.5, small ? [] : [0]);
   put('tree', -16.4, -21); put('crates', -16.3, -10.6, 0.5); put('barrel', -27.8, -11.5); put('bush', -28, -15.6);
 
   // Mud pen.
   fence(12.5, -23.5, 12.5, -17.5, [1]); fence(12.5, -13, 12.5, -9, [1]);
   fence(12.5, -8.6, 18.5, -8.6, [1]); fence(23.5, -8.6, 29.5, -8.6, [1]);
-  put('trough', 25.4, -17.2, 0.4); put('tree', 27.4, -21.6); put('woodpile', 16.5, -20.8, 0.3); put('bale', 15.4, -11, 0.5); put('bale', 23.4, -11.2, -0.4);
+  put('trough', 25.4, -17.2, 0.4); put('tree', 27.4, -21.6); put('woodpile', 16.5, -20.8, 0.3); put('bale', 15.4, -11, 0.5); put('bale', small ? 22.2 : 23.4, -11.2, -0.4);
 
   // Pond shore.
   put('bush', 9.2, -3.6); put('bush', 22.6, 6.6); put('barrel', 23.1, -4.6); put('bale', 8.9, 7.0, -0.7);
@@ -189,9 +190,9 @@ function buildObjects(small: boolean): MapObject[] {
   fence(-12, 9.6, -12, 13.6, [1]);
 
   if (small) {
-    // Temporary hurdles close the outer loops.
-    fence(-13, -9.5, -13, 12, [2, 7]); fence(-13, 12, 23.5, 12, [4, 12]); fence(23.5, 12, 23.5, -8.6, [5]);
-    fence(-13, -17.4, -12, -17.4); fence(12.5, -17.4, 23.5, -17.4, [3]); fence(23.5, -8.6, 23.5, -17.4, [2]); fence(-13, -17.4, -13, -13.5);
+    // Temporary hurdles close the outer loops. No chicken holes here: a hole has to lead somewhere.
+    fence(-13, -9.5, -13, 12); fence(-13, 12, 23.5, 12); fence(23.5, 12, 23.5, -8.6);
+    fence(-13, -17.4, -12, -17.4); fence(12.5, -17.4, 23.5, -17.4); fence(23.5, -8.6, 23.5, -17.4); fence(-13, -17.4, -13, -13.5);
   }
   return out;
 }
@@ -211,12 +212,14 @@ const FOOD: FoodSpot[] = [
   { id: 15, kind: 'grass', x: -16.6, z: -15.2, r: 1.7, mask: C | G },
   { id: 16, kind: 'grass', x: 8.2, z: 5, r: 1.6, mask: C | G },
   { id: 17, kind: 'grass', x: -27.6, z: -1.5, r: 1.5, mask: C | G | P },
+  { id: 18, kind: 'grass', x: 3.6, z: -21, r: 1.7, mask: C | G },
   { id: 20, kind: 'dirt', x: 9.6, z: -14.4, r: 1.6, mask: C | P },
   { id: 21, kind: 'dirt', x: -5.2, z: 11, r: 1.5, mask: C | P },
   { id: 22, kind: 'dirt', x: -19.6, z: 16.8, r: 1.6, mask: C | P },
   { id: 23, kind: 'dirt', x: 22.2, z: -20.6, r: 1.6, mask: C | P },
   { id: 24, kind: 'dirt', x: 26.6, z: 6, r: 1.5, mask: C | P },
   { id: 25, kind: 'dirt', x: -25.6, z: -9.2, r: 1.5, mask: C | P },
+  { id: 26, kind: 'dirt', x: -5.4, z: -21, r: 1.5, mask: C | P },
   { id: 30, kind: 'water', x: 9.7, z: 0.4, r: 1.8, mask: D },
   { id: 31, kind: 'water', x: 12.3, z: 6.6, r: 1.8, mask: D },
   { id: 32, kind: 'water', x: 19.4, z: 6.2, r: 1.8, mask: D },
@@ -236,7 +239,7 @@ const ZONES: Zone[] = [
 const RESTS = [
   { x: -6, z: 1.8 }, { x: 4.4, z: 6.6 }, { x: -2, z: -7.6 }, { x: 8.6, z: -6 }, { x: -2.2, z: -14 }, { x: 9.6, z: 9 }, { x: 17, z: -6.4 }, { x: 21.5, z: 9.6 },
   { x: -17, z: -3.6 }, { x: -20.6, z: -5 }, { x: -22, z: -16 }, { x: -16, z: -18 }, { x: 24.4, z: -13 }, { x: 15.5, z: -17 },
-  { x: 24, z: 18.4 }, { x: 12, z: 16.8 }, { x: -14.6, z: 17.8 }, { x: -25, z: 20 }, { x: -9, z: 20 }, { x: 8, z: 18.6 },
+  { x: 24, z: 18.4 }, { x: 12, z: 16.8 }, { x: -14.6, z: 17.8 }, { x: -25, z: 20 }, { x: -9, z: 20 }, { x: 8, z: 18.6 }, { x: -0.5, z: -20.8 },
 ];
 
 const inside = (r: Rect, x: number, z: number, m = 0.6): boolean => x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m;

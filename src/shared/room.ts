@@ -106,7 +106,7 @@ export class Room {
     this.world.resetInput(p.id);
     link.send({ t: 'welcome', id: p.id, code: this.code, token: p.token, practice: !!this.practice });
     this.sync(p); this.roster();
-    if (!old) this.toast('back', p.name, p);
+    if (!old) this.lineToast('back', p);
     return p;
   }
 
@@ -115,7 +115,7 @@ export class Room {
     if (p.link !== link) return;
     p.link = null; p.dropAt = this.clock + RECONNECT_TICKS;
     this.world.halt(p.id);
-    this.toast('dropped', p.name, p); this.roster();
+    this.lineToast('dropped', p); this.roster();
   }
 
   leave(p: Player): void { p.link = null; this.expire(p); }
@@ -143,10 +143,11 @@ export class Room {
   // ------------------------------------------------------------ messages
   handle(p: Player, m: ClientMsg): void {
     switch (m.t) {
-      case 'i': if (validInput(m) && !p.waiting && (this.phase !== 'results')) this.world.input(p.id, m); break;
+      // Behind the results nobody moves, but inputs are still acknowledged.
+      case 'i': if (validInput(m) && !p.waiting) this.world.input(p.id, this.phase === 'results' ? { ...m, b: 0, k: -1 } : m); break;
       case 'loaded': p.loaded = true; break;
       case 'start': if (this.phase === 'lobby' && p === this.host) this.start(); break;
-      case 'rematch': if (this.phase === 'results' && this.canRematch) { if (p === this.host) this.start(); else { p.ready = true; this.roster(); } } break;
+      case 'rematch': if (this.phase === 'results' && (this.canRematch || this.practice)) { if (p === this.host) this.start(); else { p.ready = true; this.roster(); } } break;
       case 'swap': if (this.practice && this.phase === 'results') { this.practiceRole = this.practiceRole === 'hider' ? 'farmer' : 'hider'; this.start(); } break;
       case 'lobby': if (this.phase === 'results' && p === this.host) this.toLobby(); break;
       case 'leave': this.leave(p); break;
@@ -203,6 +204,10 @@ export class Room {
     this.round++; this.result = null; this.idleReady = 0;
     for (const p of this.players) { p.waiting = !here.includes(p); p.ready = false; p.loaded = p.bot; p.lastMe = ''; }
 
+    if (here.length === 2 && !this.practice) {
+      const pair = here.map((p) => p.id).sort().join('|');
+      if (!this.duel || this.duelPair !== pair || this.duel.done >= 2) { this.duel = { done: 0, runs: [], winner: null, draw: false }; this.duelPair = pair; }
+    } else this.duel = null;
     const farmer = this.chooseFarmer(here);
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
     const rule = sizeRule(here.length);
@@ -215,11 +220,6 @@ export class Room {
     w.onCaught = () => { this.phaseAll(); if (w.left() === 0) this.finish('farmer'); };
     this.botFarmer = farmer.bot ? new BotFarmer(this.rng.int(1e9), 'observe', rule.huntTicks) : null;
 
-    if (here.length === 2 && !this.practice) {
-      const pair = here.map((p) => p.id).sort().join('|');
-      if (!this.duel || this.duelPair !== pair || this.duel.done >= 2) { this.duel = { done: 0, runs: [], winner: null, draw: false }; this.duelPair = pair; }
-    } else this.duel = null;
-
     this.phase = 'loading'; this.ends = w.tick + READY_TIMEOUT;
     this.phaseAll(); this.roster();
     return true;
@@ -228,6 +228,9 @@ export class Room {
   /** Everybody farms once before anybody farms twice. */
   private chooseFarmer(here: Player[]): Player {
     if (this.practice) return here.find((p) => p.bot === (this.practiceRole === 'hider')) ?? here[0];
+    // The second half of a duel always belongs to the other one.
+    const first = this.duel?.runs[0]?.farmer, other = first && here.find((p) => p.id !== first);
+    if (other) return other;
     const min = Math.min(...here.map((p) => p.farmed));
     const due = here.filter((p) => p.farmed === min);
     const fresh = due.filter((p) => p.id !== this.lastFarmer);
@@ -269,7 +272,7 @@ export class Room {
       case 'hunt': if (w.tick >= this.ends) this.finish('hiders'); break;
       case 'results':
         if (this.canRematch && !this.practice) {
-          const guests = this.players.filter((p) => p.link && p !== this.host);
+          const guests = this.players.filter((p) => p.link && !p.waiting && p !== this.host);
           if (guests.length && guests.every((p) => p.ready)) { if (++this.idleReady >= REMATCH_AUTO_TICKS) this.start(); } else this.idleReady = 0;
         }
         break;
@@ -281,7 +284,7 @@ export class Room {
   private finish(winner: 'farmer' | 'hiders'): void {
     if (this.phase !== 'hunt') return;
     const w = this.world, hiders = [...w.actors.values()].filter((a) => a.role === 'hider');
-    const ms = (t: number): number => Math.round(((t - this.huntFrom) / TICK_RATE) * 1000);
+    const ms = (t: number): number => Math.max(0, Math.round(((t - this.huntFrom) / TICK_RATE) * 1000));
     const f = this.players.find((p) => p.id === this.farmerId);
     const fa = w.farmer!;
     for (const p of this.players) { const a = w.actors.get(p.id); if (a && (a.role === 'farmer') === (winner === 'farmer')) p.wins++; }
@@ -355,8 +358,10 @@ export class Room {
   private sync(p: Player): void {
     const w = this.world, l = p.link;
     if (!l) return;
-    l.send(this.phaseFor(p));
     const role = this.role(p);
+    // The card first: the briefing note is written when the phase arrives.
+    const me = w.meFor(p.id, role); p.lastMe = JSON.stringify(me); l.send(me);
+    l.send(this.phaseFor(p));
     if (role !== 'waiting' && !(role === 'farmer' && this.phase !== 'hunt')) {
       const list: Extract<ServerMsg, { t: 'ev' }>['list'] = [];
       for (const q of w.piles) list.push(q.kind === 'spill' ? { e: 'spill', id: q.id, x: q.x, z: q.z, until: q.until } : { e: 'grain', id: q.id, x: q.x, z: q.z, fx: q.x, fz: q.z, until: q.until });
@@ -372,8 +377,11 @@ export class Room {
   private roster(): void {
     const h = this.host;
     const list: PlayerInfo[] = this.players.map((p) => ({ id: p.id, name: p.name, host: p === h, connected: p.bot || !!p.link, bot: p.bot, ready: p.ready, wins: p.wins, waiting: p.waiting }));
-    for (const p of this.players) p.link?.send({ t: 'players', list });
+    for (const p of this.players) p.link?.send({ t: 'players', list: this.hushed(p) ? list.map((q) => ({ ...q, connected: true })) : list });
   }
+  /** An animal that freezes the moment a name drops off the list would be a gift to the farmer. */
+  private hushed(p: Player): boolean { return p.id === this.farmerId && (this.phase === 'prep' || this.phase === 'hunt'); }
+  private lineToast(key: 'dropped' | 'back', who: Player): void { for (const p of this.players) if (p !== who && !this.hushed(p)) p.link?.send({ t: 'toast', key, name: who.name }); }
   private toast(key: ToastKey, name?: string, except?: Player): void { for (const p of this.players) if (p !== except) p.link?.send({ t: 'toast', key, name }); }
 }
 

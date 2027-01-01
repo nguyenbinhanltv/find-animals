@@ -11,11 +11,11 @@ export type Stimulus = 'bell' | 'spill' | 'grain' | 'scatter' | 'quit';
 
 type Task =
   | { k: 'wait'; n: number }
-  | { k: 'go'; x: number; z: number; run: boolean; stop: number; path?: P2[] | null; i: number; stuck: number; t: number; /** stroll: ends early at random */ }
+  | { k: 'go'; x: number; z: number; run: boolean; stop: number; path?: P2[] | null; i: number; stuck: number; t: number; /** tick at which to give up */ until?: number }
   | { k: 'face'; x: number; z: number; n: number }
   | { k: 'act'; w: 1 | 2; started: boolean; n: number }
   | { k: 'call' }
-  | { k: 'follow'; id: number; n: number; gap: number; side: number }
+  | { k: 'follow'; id: number; /** ticks, detours included */ n: number; gap: number; side: number; eager?: boolean; end?: number; sp?: number }
   | { k: 'dash'; yaw: number; n: number }
   | { k: 'steer'; yaw: number; n: number; turn: number };
 
@@ -83,7 +83,9 @@ export class Mind {
       }
       case 'scatter': {
         const away = yawTo(x, z, a.b.x, a.b.z) + r.range(-0.6, 0.6);
-        later(() => [{ k: 'dash', yaw: away, n: T(r.range(0.9, 2)) }, { k: 'wait', n: T(r.range(0.6, 2.2)) }], 0.05, 0.35, 5);
+        // Some just look up, and nobody is quicker than a person could be.
+        if (r.chance(a.b.act === Act.Rest ? 0.35 : 0.14)) later(() => [this.face(x, z, 16), { k: 'wait', n: T(r.range(0.8, 2.5)) }], 0.3, 1.3, 5);
+        else later(() => [{ k: 'dash', yaw: away, n: T(r.range(0.9, 2)) }, { k: 'wait', n: T(r.range(0.6, 2.2)) }], 0.1, 0.95, 5);
         return;
       }
       case 'quit':
@@ -99,7 +101,7 @@ export class Mind {
   /** Entourage card: tag along with somebody for a while. */
   tail(id: number, ticks: number, slot: number): void {
     this.pending = null;
-    this.q = [{ k: 'follow', id, n: ticks, gap: 0.55 + slot * 0.12, side: (slot - 1) * 0.55 }, { k: 'wait', n: T(1) }];
+    this.q = [{ k: 'follow', id, n: ticks, gap: 0.55 + slot * 0.12, side: (slot - 1) * 0.55, eager: true }, { k: 'wait', n: T(1) }];
   }
   interrupt(): void { this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 1.5)) }]; this.pending = null; }
 
@@ -284,17 +286,21 @@ export class Mind {
       case 'dash': this.steer(w, a, t.yaw, true, true); return --t.n <= 0;
       case 'follow': {
         const o = w.byId(t.id);
-        if (--t.n <= 0 || !o || o.caughtAt >= 0 || o === a) return true;
+        t.end ??= w.tick + t.n; t.sp ??= o?.b.sp;
+        if (w.tick >= t.end || !o || o.caughtAt >= 0 || o === a) return true;
+        // That is not who it was following. It takes a moment to sink in.
+        if (o.b.sp !== t.sp) { t.sp = o.b.sp; t.end = Math.min(t.end, w.tick + T(this.rng.range(0.4, 1.5))); }
         const fx = Math.sin(o.b.yaw), fz = Math.cos(o.b.yaw);
         const gx = o.b.x - fx * t.gap - fz * t.side, gz = o.b.z - fz * t.gap + fx * t.side;
         const d = dist(b.x, b.z, gx, gz);
-        if (d > 4) { this.q.unshift(this.go(gx, gz, d > 7, 1.5)); return false; }
+        if (d > 4) { this.q.unshift({ ...this.go(gx, gz, t.eager || d > 7, 1.5), until: t.end } as Task); return false; }
         if (d > (o.b.speed > 0.3 ? 0.12 : 0.34)) this.steer(w, a, yawTo(b.x, b.z, gx, gz), d > 1.5 || o.b.speed > SPEC[b.sp].walk * 1.3, false);
+        this.chatter();
         return false;
       }
       case 'go': {
         if (t.path === undefined) { t.path = getNav(w.map, navClass(b.sp)).path(b.x, b.z, t.x, t.z); t.i = 0; }
-        if (!t.path || !t.path.length || ++t.t > T(25)) return true;
+        if (!t.path || !t.path.length || ++t.t > T(25) || (t.until !== undefined && w.tick >= t.until)) return true;
         let p = t.path[t.i];
         const last = t.i === t.path.length - 1;
         const d = dist(b.x, b.z, p.x, p.z);
@@ -303,10 +309,14 @@ export class Mind {
         if (d < (last ? Math.max(t.stop, brake) : 0.4)) { if (last) return true; p = t.path[++t.i]; }
         if (b.speed < 0.15 && b.act === Act.None && b.lock === 0) { if (++t.stuck > 24) return true; } else if (t.stuck > 0 && b.speed > 0.6) t.stuck = 0;
         this.steer(w, a, yawTo(b.x, b.z, p.x, p.z), t.run, true);
+        this.chatter();
         return false;
       }
     }
   }
+
+  /** Animals talk while they walk, too. */
+  private chatter(): void { if (this.rng.chance(0.0018)) this.inp.call = true; }
 
   protected steer(w: World, a: Animal, yaw: number, run: boolean, avoid: boolean): void {
     if (avoid) {

@@ -8,7 +8,7 @@ import {
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { makeBody, morphBlock, NO_INPUT, stepAnimal, stepFarmer, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type Neighbor, type StepEnv } from './body.ts';
-import { cartCollider, cartPose, clearLine, type Cloud } from './collide.ts';
+import { cartCollider, cartPose, clearLine, newCart, type Cloud } from './collide.ts';
 import { ALL_MASK, cartPoint, type Collider, type FarmMap, type FoodSpot } from './map.ts';
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo } from './math.ts';
 import { getNav, navClass } from './nav.ts';
@@ -70,6 +70,8 @@ export class World {
   onCaught: (a: Actor) => void = () => {};
   hungerOn = false;
   hunting = false;
+  /** The farmer has left the darkroom; stays true behind the results. */
+  farmerOut = false;
   freeMorph = false;
 
   readonly rng: Rng;
@@ -78,7 +80,9 @@ export class World {
   private near: Neighbor[] = [];
   private env: StepEnv;
   private pileSeq = 0;
-  private cart: Collider | null = null;
+  private readonly cart = newCart();
+  /** Where the cart was when the farmer pressed the shutter. */
+  private readonly pastCart = newCart();
 
   constructor(readonly map: FarmMap, seed: number) {
     this.rng = new Rng(seed);
@@ -168,8 +172,9 @@ export class World {
   }
 
   startHunt(): void {
-    this.hunting = true; this.hungerOn = true; this.epoch = this.tick;
-    for (const a of this.animals) if (a.owner) { a.ate = this.tick; a.spot = 0; a.growl = 0; }
+    this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick;
+    // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
+    for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
   }
 
   // ------------------------------------------------------------ inputs
@@ -177,7 +182,11 @@ export class World {
     const a = this.actors.get(pid);
     if (!a || m.s <= a.seen) return;
     a.seen = m.s; a.queue.push(m);
-    while (a.queue.length > INPUT_BUFFER_MAX) a.queue.shift();
+    while (a.queue.length > INPUT_BUFFER_MAX) {
+      // Catching up after a hiccup drops steps, never a key press.
+      const old = a.queue.shift()!, n = a.queue[0];
+      a.queue[0] = { ...n, b: n.b | (old.b & (B.act1 | B.act2 | B.call | B.shoot)), k: n.k >= 0 ? n.k : old.k };
+    }
   }
   /** One input per tick, always. Missing packets repeat the last one, so lag never looks like lag. */
   private next(a: Actor): InputMsg {
@@ -211,7 +220,7 @@ export class World {
 
     const near = this.near; near.length = 0;
     for (const a of this.animals) if (a.caughtAt < 0) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius });
-    if (this.farmer && this.hunting) near.push({ id: 0, x: this.farmer.b.x, z: this.farmer.b.z, y: 0, r: 0.3 });
+    if (this.farmer && this.farmerOut) near.push({ id: 0, x: this.farmer.b.x, z: this.farmer.b.z, y: 0, r: 0.3 });
     this.env.cart = this.cart; this.env.freeMorph = this.freeMorph;
 
     for (const a of [...this.animals]) this.stepOne(a, t);
@@ -223,7 +232,7 @@ export class World {
   private stepCart(t: number): void {
     const c = t - this.epoch;
     const pose = cartPose(Number.isFinite(c) ? c : -1);
-    this.cart = cartCollider(pose);
+    cartCollider(pose, this.cart);
     if (!(c >= CART_FIRST)) return;
     const k = (c - CART_FIRST) % CART_EVERY;
     if (k === 0) { this.emit({ e: 'bell' }); const mid = cartPoint(0.5); this.stir('bell', mid.x, mid.z, 26); }
@@ -308,7 +317,7 @@ export class World {
     const f = this.farmer;
     if (!f) return;
     const m = this.next(f.actor);
-    if (!this.hunting) { f.b.yaw = this.map.farmerStart.yaw; return; }
+    if (!this.hunting) { f.b.vx = f.b.vz = 0; if (!this.farmerOut) f.b.yaw = this.map.farmerStart.yaw; return; }
     const o = this.fIn, mv = (m.b & B.move) !== 0;
     o.mx = mv ? Math.sin(m.m) : 0; o.mz = mv ? Math.cos(m.m) : 0;
     o.run = (m.b & B.run) !== 0; o.aim = (m.b & B.aim) !== 0; o.yaw = m.y; o.pitch = m.p;
@@ -318,13 +327,12 @@ export class World {
     const jammed = t < f.jamUntil;
     if (!f.b.aim || jammed || t < f.shotAt) { f.focusId = 0; f.focusT = 0; return; }
     const seen = this.seenAt(m.v);
-    const cart = cartCollider(cartPose(clamp(m.v, t - MAX_REWIND, t) - this.epoch));
+    const cart = cartCollider(cartPose(clamp(m.v, t - MAX_REWIND, t) - this.epoch), this.pastCart);
     const scene = { map: this.map, cart, clouds: this.clouds };
     const id = pickTarget(scene, seen, f.b.x, EYE, f.b.z, aimDir(f.b.yaw, f.b.pitch), f.focusId);
     if (id && id === f.focusId) f.focusT = Math.min(FOCUS_TICKS, f.focusT + 1);
     else { f.focusId = id; f.focusT = id ? 1 : 0; }
     if ((m.b & B.shoot) && id && f.focusT >= FOCUS_TICKS) this.shoot(f, id, seen, scene, t);
-    cartCollider(cartPose(t - this.epoch));
   }
 
   private shoot(f: FarmerState, id: number, seen: Target[], scene: { map: FarmMap; cart: Collider | null; clouds: readonly Cloud[] }, t: number): void {
@@ -470,7 +478,7 @@ export class World {
     const p = this.actors.get(pid), f = this.farmer;
     const s: Snapshot = { tick: this.tick, ack: p?.ack ?? 0, queue: p?.queue.length ?? 0, farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
     if (blind) return s;
-    if (f && this.hunting) s.farmer = { x: f.b.x, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, speed: Math.hypot(f.b.vx, f.b.vz), aim: f.b.aim, jam: this.tick < f.jamUntil, throwT: clamp(this.tick - f.throwAt, 0, 255) };
+    if (f && this.farmerOut) s.farmer = { x: f.b.x, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, speed: Math.hypot(f.b.vx, f.b.vz), aim: f.b.aim, jam: this.tick < f.jamUntil, throwT: clamp(this.tick - f.throwAt, 0, 255) };
     for (const a of this.animals) s.animals.push({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: a.b.actT, call: a.b.call, mud: a.b.mud > 0, swim: a.b.swim });
     if (p?.role === 'hider' && p.animal && p.caughtAt < 0) s.selfAnimal = p.animal.b;
     if (p?.role === 'farmer' && f) { s.selfFarmer = f.b; s.focusId = f.focusId; s.focusT = f.focusT; }

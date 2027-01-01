@@ -158,7 +158,7 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   u8(s.animals.length);
   for (const a of s.animals) {
     u8(a.id); u8(a.sp | (a.coat << 2) | (a.mud ? 16 : 0) | (a.swim ? 32 : 0)); u8((a.size - 0.8) * 500);
-    i16(a.x * 1000); i16(a.z * 1000); u8(a.y * 80); u16(angle(a.yaw)); u8(a.speed * 40);
+    i16(a.x * 1000); i16(a.z * 1000); u8((a.y + 0.5) * 80); u16(angle(a.yaw)); u8(a.speed * 40);
     u8(a.act); u8(a.actT); u8(a.call);
   }
   if (s.selfAnimal) {
@@ -193,7 +193,7 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
     const id = u8(), k = u8(), size = 0.8 + u8() / 500;
     s.animals.push({
       id, sp: (k & 3) as Species, coat: (k >> 2) & 3, mud: !!(k & 16), swim: !!(k & 32), size,
-      x: i16() / 1000, z: i16() / 1000, y: u8() / 80, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
+      x: i16() / 1000, z: i16() / 1000, y: u8() / 80 - 0.5, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
     });
   }
   if (flags & 2) {

@@ -17,7 +17,7 @@ export interface AnimalBody {
   /** Ticks left in the current call (0 = silent). */
   call: number;
   idle: number; lock: number;
-  /** Performance (1 or 2) asked for while lying down; starts once it is back on its feet. */
+  /** Performance (1 or 2) asked for while lying down or moving; starts once it stands on its feet, still. */
   then: number;
   /** Ticks until the next morph is allowed. */
   morphCd: number;
@@ -65,6 +65,8 @@ export function morphBlock(b: AnimalBody, to: Species, env: StepEnv): MorphBlock
   if (b.morphCd > 0 && !env.freeMorph) return 'cooldown';
   if (b.act === Act.Morph || b.act === Act.Caught || b.act === Act.Hop || b.act === Act.Stare) return 'busy';
   if (to !== DUCK && inPond(b.x, b.z, SPEC[to].radius * 0.5)) return 'water';
+  // Only goats know how to be on top of things.
+  if (b.y > 0.1 && to !== GOAT) return 'fit';
   if (!fits(env.map, b.x, b.z, SPEC[to].radius, b.y, to === DUCK, false, env.cart)) return 'fit';
   return '';
 }
@@ -91,6 +93,8 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
   const morphs = inp.morph >= 0 && morphBlock(b, inp.morph as Species, env) === '';
   if (morphs) {
     b.morphTo = inp.morph as Species; b.morphCd = MORPH_COOLDOWN; b.then = b.lock = 0;
+    // Feet planted: the spot that was checked is the spot where the new body appears.
+    b.speed = b.vx = b.vz = 0;
     begin(b, Act.Morph); held = true; out.morphStart = true;
   } else if (b.act !== Act.None) {
   // --- Current performance ---
@@ -98,7 +102,7 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
     switch (b.act) {
       case Act.Morph:
         held = true;
-        if (b.actT >= MORPH_TICKS) { b.sp = b.morphTo; b.swim = b.sp === DUCK && inPond(b.x, b.z); begin(b, Act.Emerge); out.morphDone = true; }
+        if (b.actT >= MORPH_TICKS) { b.sp = b.morphTo; b.mud = 0; b.swim = b.sp === DUCK && inPond(b.x, b.z); begin(b, Act.Emerge); out.morphDone = true; }
         break;
       case Act.Emerge: if (b.actT >= EMERGE_TICKS) begin(b, Act.None); break;
       case Act.Startle: held = true; if (b.actT >= STARTLE_TICKS) { begin(b, Act.None); held = false; } break;
@@ -133,8 +137,12 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
 
   // --- New intentions ---
   if (b.act === Act.None && !held) {
-    const act = inp.act1 ? 1 : inp.act2 ? 2 : want ? 0 : b.then;
-    b.then = 0;
+    if (want && inp.run) b.then = 0;
+    else if (inp.act1) b.then = 1;
+    else if (inp.act2) b.then = 2;
+    // Nobody pecks at walking pace: brake first, perform once still.
+    const act = b.speed < 0.25 ? b.then : 0;
+    if (act) b.then = 0; else if (b.then) held = true;
     if (want && inp.run && b.speed < 0.3 && b.idle > 12) {
       // Nobody goes from statue to sprint without flinching first.
       begin(b, Act.Startle); held = true;
@@ -185,7 +193,7 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
     b.swim = b.sp === DUCK && inPond(b.x, b.z, -0.15);
     // A floating duck sits in the water, not on it; sight and photos use the same height.
     const g = b.swim ? FLOAT_Y : groundAt(env.map, b.x, b.z, Math.max(0, b.y));
-    if (b.y > g) { b.vy -= 15 * DT; b.y = Math.max(g, b.y + b.vy * DT); if (b.y === g) b.vy = 0; } else { b.y = g; b.vy = 0; }
+    if (b.y > g) { b.vy -= 15 * DT; b.y = Math.max(g, b.y + b.vy * DT); if (b.y === g) b.vy = 0; } else { b.y = b.y < 0 ? Math.min(g, b.y + 0.06) : g; b.vy = 0; } // wading out takes a few steps
 
     if (moving || b.speed > 0.05) b.idle = 0; else b.idle++;
     if (b.act === Act.None && b.idle >= REST_TICKS) begin(b, Act.Rest);

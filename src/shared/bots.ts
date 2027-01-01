@@ -77,6 +77,8 @@ export class BotFarmer {
   private seq = 0;
   private yaw = Math.PI; private pitch = -0.1;
   private target = 0; private targetAt = 0;
+  /** Where and as what the target was last seen. Behind a haystack this is all there is. */
+  private last = { x: 0, z: 0, sp: 0 as Species, seen: 0 };
   private path: P2[] = []; private pi = 0; private goalAt = 0;
   private calm = 0;
   private look = 0; private lookAt = 0;
@@ -102,21 +104,31 @@ export class BotFarmer {
     const jam = t < me.jamUntil;
     const late = clamp((t - this.start) / this.total, 0, 1);
     if (!this.target && !jam && t % 5 === 0) this.decide(t, self.x, self.z, late);
-    const prey = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
-    if (this.target && (!prey || t - this.targetAt > T(7) || jam)) { const m = this.mem.get(this.target); if (m) m.sus *= 0.55; this.target = 0; }
+    const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
+    const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
+      && clearLine(map, cart, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
+    // Came out from behind the hay as something else: as far as anyone can tell, that is another animal.
+    const other = seen && live.sp !== this.last.sp && t - this.last.seen > T(0.5);
+    if (seen && !other) this.last = { x: live.x, z: live.z, sp: live.sp, seen: t };
+    const lost = !seen && (t - this.last.seen > T(4) || dist(self.x, self.z, this.last.x, this.last.z) < 1.4);
+    if (this.target && (!live || other || lost || t - this.targetAt > T(7) || jam)) { const m = this.mem.get(this.target); if (m) m.sus *= 0.55; this.target = 0; }
+    const prey = this.target ? (seen ? live! : null) : null, trail = this.target && !prey ? this.last : null;
 
     let wantYaw = this.yaw, wantPitch = -0.12, turn = 2.4;
     let goal: P2 | null = null;
     if (prey && this.target) {
       const d = dist(self.x, self.z, prey.x, prey.z), h = SPEC[prey.sp].hit[1];
-      const clear = clearLine(map, cart, this.clouds, 2.1, self.x, EYE, self.z, prey.x, prey.y + h[1], prey.z);
       wantYaw = yawTo(self.x, self.z, prey.x, prey.z); wantPitch = Math.atan2(prey.y + h[1] * prey.size - EYE, d); turn = 3.2;
       const off = Math.abs(wrap(wantYaw - this.yaw));
-      if (clear && d < FOCUS_RANGE - 1.2) {
+      if (d < FOCUS_RANGE - 1.2) {
         if (off < 0.3) msg.b |= B.aim;
         if (d > 7) goal = prey;
         if (s.focusId === prey.id && s.focusT >= FOCUS_TICKS) msg.b |= B.shoot;
-      } else { goal = prey; if (!clear && d > 6) msg.b |= B.run; }
+      } else goal = prey;
+    } else if (trail) {
+      const d = dist(self.x, self.z, trail.x, trail.z);
+      wantYaw = yawTo(self.x, self.z, trail.x, trail.z); turn = 3.2; goal = trail;
+      if (d > 4) msg.b |= B.run;
     } else {
       // Patrol: amble between places, sweep the eyes.
       if (this.pi >= this.path.length || t - this.goalAt > T(14)) this.patrol(map, self.x, self.z, t);
@@ -145,14 +157,15 @@ export class BotFarmer {
 
     if (goal) {
       let p: P2 = goal;
-      if (prey) {
-        if (!this.path.length || this.pi >= this.path.length || t % 20 === 0) { this.path = getNav(map, 'farmer').path(self.x, self.z, prey.x, prey.z) ?? []; this.pi = 0; }
+      const hunt = prey ?? trail;
+      if (hunt) {
+        if (!this.path.length || this.pi >= this.path.length || t % 20 === 0) { this.path = getNav(map, 'farmer').path(self.x, self.z, hunt.x, hunt.z) ?? []; this.pi = 0; }
         p = this.path[this.pi] ?? goal;
       }
-      if (dist(self.x, self.z, p.x, p.z) < 0.6) { this.pi++; if (!prey && this.pi >= this.path.length) this.calm = t + T(this.visible.length > 2 ? this.rng.range(2.5, 7) : this.rng.range(0.6, 2)); }
+      if (dist(self.x, self.z, p.x, p.z) < 0.6) { this.pi++; if (!hunt && this.pi >= this.path.length) this.calm = t + T(this.visible.length > 2 ? this.rng.range(2.5, 7) : this.rng.range(0.6, 2)); }
       const y = yawTo(self.x, self.z, p.x, p.z), m = moveDir(1, 0, y);
       msg.b |= B.move; msg.m = Math.atan2(m.mx, m.mz);
-      if (!prey && dist(self.x, self.z, this.path.at(-1)?.x ?? 0, this.path.at(-1)?.z ?? 0) > 12) msg.b |= B.run;
+      if (!hunt && dist(self.x, self.z, this.path.at(-1)?.x ?? 0, this.path.at(-1)?.z ?? 0) > 12) msg.b |= B.run;
     }
     return out;
   }
@@ -232,12 +245,13 @@ export class BotFarmer {
   }
 
   private decide(t: number, x: number, z: number, late: number): void {
-    if (this.style === 'spray') { const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > -50); if (a) { this.target = a.id; this.targetAt = t; this.path = []; } return; }
+    if (this.style === 'spray') { const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > -50); if (a) this.aimAt(a, t); return; }
     const bar = (15 - 8 * late) * this.nerve;
-    let best = 0, bs = bar;
-    for (const a of this.visible) { const m = this.mem.get(a.id)!, v = m.sus - dist(x, z, a.x, a.z) * 0.35; if (v > bs) { bs = v; best = a.id; } }
-    if (best) { this.target = best; this.targetAt = t; this.path = []; }
+    let best: SnapAnimal | null = null, bs = bar;
+    for (const a of this.visible) { const m = this.mem.get(a.id)!, v = m.sus - dist(x, z, a.x, a.z) * 0.35; if (v > bs) { bs = v; best = a; } }
+    if (best) this.aimAt(best, t);
   }
+  private aimAt(a: SnapAnimal, t: number): void { this.target = a.id; this.targetAt = t; this.path = []; this.last = { x: a.x, z: a.z, sp: a.sp, seen: t }; }
 
   /** Exposed for tests: would this ray hit that animal? */
   static looksAt(a: SnapAnimal, x: number, z: number, yaw: number, pitch: number): boolean { return rayAnimal(a, 0.05, x, EYE, z, aimDir(yaw, pitch)) < Infinity; }

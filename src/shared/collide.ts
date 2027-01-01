@@ -18,10 +18,12 @@ export function cartPose(t: number): CartPose {
   return { x: p.x, z: p.z, yaw: back ? p.yaw + Math.PI : p.yaw, moving: k < 1, run, k };
 }
 
-const cartCol = makeCollider(0, 0, 0, CART.hw * 2, CART.hd * 2, CART.h, { sight: true });
-export function cartCollider(p: CartPose): Collider {
-  cartCol.x = p.x; cartCol.z = p.z; cartCol.cos = Math.cos(p.yaw); cartCol.sin = Math.sin(p.yaw);
-  return cartCol;
+export const newCart = (): Collider => makeCollider(0, 0, 0, CART.hw * 2, CART.hd * 2, CART.h, { sight: true });
+const shared = newCart();
+/** Writes into `into`, so that nobody allocates per tick. Anyone who keeps the result brings their own. */
+export function cartCollider(p: CartPose, into: Collider = shared): Collider {
+  into.x = p.x; into.z = p.z; into.cos = Math.cos(p.yaw); into.sin = Math.sin(p.yaw);
+  return into;
 }
 
 export interface Pt { x: number; z: number }
@@ -137,6 +139,8 @@ export function perchAhead(map: FarmMap, x: number, z: number, yaw: number, y: n
     if (d < 0.5 || d > bd) continue;
     if (y > 0.1 && localInside(c, x, z)) continue;
     if ((dx * fx + dz * fz) / d < 0.55) continue;
+    // A hop goes over nothing but air: no walls or fences in between.
+    if (nearby(map, x, z).some((o) => o !== c && rayCollider(o, x, y + 0.5, z, dx / d, 0, dz / d) < d)) continue;
     bd = d; best = { x: c.x, z: c.z, h: c.h };
   }
   return best;
