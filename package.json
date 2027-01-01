@@ -1,0 +1,39 @@
+{
+  "name": "lo-duoi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lộ Đuôi! (Barnyard Alibis) — a 3D hide-and-seek party game for 2-8 friends in the browser.",
+  "scripts": {
+    "start": "npm run build && node dist/server.mjs",
+    "serve": "node dist/server.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=esm --target=node20 --external:ws --outfile=dist/server.mjs --log-level=warning",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node --import tsx tests/e2e/run.ts",
+    "balance": "node --import tsx scripts/balance.ts",
+    "loadtest": "node --import tsx scripts/loadtest.ts",
+    "assets": "node scripts/build-assets.mjs"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.2",
+    "@fontsource/grandstander": "^6.0.2",
+    "@fontsource/patrick-hand": "^6.0.2",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

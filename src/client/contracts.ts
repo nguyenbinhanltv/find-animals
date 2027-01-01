@@ -1,0 +1,151 @@
+// Seams between the client modules. The game loop (game.ts) talks to the UI, the audio
+// engine and the scene only through these types.
+import type { CardId, DuelState, Lang, Phase, PlayerInfo, Role, ToastKey, ErrKey } from '../shared/protocol.ts';
+import type { MorphBlock } from '../shared/body.ts';
+import type { Species } from '../shared/species.ts';
+
+// ---------------------------------------------------------------- settings
+export type Quality = 'low' | 'medium' | 'high';
+export interface Settings {
+  lang: Lang;
+  master: number; sfx: number; ambience: number; music: number;   // 0..1
+  sensitivity: number;                                            // 0.2..3, 1 = default
+  invertY: boolean;
+  reducedShake: boolean; reducedFlash: boolean;
+  /** Show approximate on-screen directions for sounds. */
+  cues: boolean;
+  quality: Quality | 'auto';
+}
+
+// ---------------------------------------------------------------- UI
+export interface UiActions {
+  host(name: string): void;
+  join(name: string, code: string): void;
+  practice(name: string, role: 'hider' | 'farmer'): void;
+  start(): void;
+  /** Results screen: play again (guests: "ready"). */
+  rematch(): void;
+  /** Practice results: same bots, other role. */
+  swapRole(): void;
+  toLobby(): void;
+  leave(): void;
+  pick(sp: Species): void;
+  react(index: number): void;
+  settings(s: Settings): void;
+  /** The player clicked the "click to play" curtain; the game re-locks the pointer. */
+  resume(): void;
+  /** Any UI click, for a soft wooden tick. */
+  click(): void;
+}
+
+export interface HudState {
+  role: Role; phase: Phase;
+  /** Whole seconds left, or null for an open-ended phase. */
+  seconds: number | null;
+  left: number; hiders: number;
+  practice: boolean;
+  // hider
+  species: Species;
+  /** Verb being performed: 0 none, 1, 2, 3 = call. */
+  acting: 0 | 1 | 2 | 3;
+  hunger: 0 | 1 | 2; food: 0 | 1 | 2;
+  /** Morph cooldown, 1 = just used, 0 = ready. */
+  morphCd: number;
+  // shared
+  card: CardId | null; cardUsed: boolean;
+  // farmer
+  aim: boolean;
+  /** 0..1 focus progress. Identical for every animal. */
+  focus: number;
+  /** 0..1 remaining jam (0 = clear). */
+  jam: number;
+  /** Camera can shoot. */
+  ready: boolean;
+  /** 0..1 remaining grain cooldown. */
+  grain: number;
+  /** spectator: whose lens we look through */
+  farmerName: string;
+}
+
+export interface Print {
+  /** Rendered in-game photo, 4:3. */
+  image: HTMLCanvasElement;
+  ok: boolean; name: string; sp: Species; caption: number;
+}
+export interface ResultView {
+  winner: 'farmer' | 'hiders'; role: Role; practice: boolean;
+  farmerName: string;
+  caught: { name: string; ms: number; sp: Species; gone: boolean }[];
+  free: { name: string; sp: Species }[];
+  shots: number; misses: number;
+  photo: {
+    image: HTMLCanvasElement; kind: 'wrong' | 'caught' | 'survivor'; sp: Species; caption: number;
+    /** Centre and radius in 0..1 image space (radius relative to width). */
+    labels: { name: string; x: number; y: number; r: number }[];
+  } | null;
+  duel: DuelState | null;
+  meId: string;
+}
+export type CueKind = 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
+
+export interface UiApi {
+  readonly settings: Settings;
+  readonly lang: Lang;
+  title(opts: { code: string; error?: ErrKey }): void;
+  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean }): void;
+  /** 0..1, or null to hide. */
+  loading(p: number | null): void;
+  /** Player arrived mid-round. null hides it. */
+  waiting(seconds: number | null): void;
+  /** Species picker during prep. null hides it. */
+  picker(seconds: number | null): void;
+  /** Farmer's darkroom. Opaque, hides the canvas completely. null opens the door. */
+  darkroom(opts: { seconds: number; card: CardId | null; hiders: number } | null): void;
+  /** One-sentence briefing for hiders at the start of prep. */
+  brief(opts: { card: CardId | null; farmerName: string } | null): void;
+  hud(state: HudState | null): void;
+  wheelOpen(current: Species, blocks: readonly MorphBlock[]): void;
+  /** Mouse travel in px while the wheel is open. */
+  wheelMove(dx: number, dy: number): void;
+  /** Returns the chosen species, or null for the centre / a blocked slice. */
+  wheelClose(): Species | null;
+  /** Small instant photo slides out of the corner. */
+  print(p: Print): void;
+  /** Big "you have been photographed" moment for the victim. */
+  exposed(p: Print): void;
+  flash(): void;
+  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'connLost' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain', name?: string): void;
+  /** angle: 0 = ahead, +PI/2 = right, radians. near: 0..1. */
+  cue(kind: CueKind, angle: number, near: number): void;
+  reaction(from: string, index: number): void;
+  results(r: ResultView | null): void;
+  /** Ready marks and who may restart, updated while results are up. */
+  resultsReady(opts: { canRematch: boolean; isHost: boolean; players: PlayerInfo[]; meId: string }): void;
+  /** Pointer lock lost: show the "click to play" curtain. */
+  paused(on: boolean): void;
+  /** True while a text field or modal wants the keyboard. */
+  readonly busy: boolean;
+}
+
+// ---------------------------------------------------------------- audio
+export type Sfx =
+  | 'chicken' | 'duck' | 'pig' | 'goat'             // species calls
+  | 'hybrid'                                        // morph call; opts.a / opts.b are the two species
+  | 'growl' | 'bell' | 'shutter' | 'printOk' | 'printBad' | 'jam' | 'fixed' | 'focusTick' | 'focusLock' | 'dry'
+  | 'hoof' | 'pad' | 'boots' | 'flap' | 'splash' | 'swim' | 'squelch' | 'skid'
+  | 'peck' | 'root' | 'chew' | 'dip' | 'scratch' | 'preen' | 'roll' | 'thump' | 'startle'
+  | 'grain' | 'spill' | 'burst' | 'sneeze' | 'hay' | 'whistle' | 'caught'
+  | 'uiTick' | 'uiOpen' | 'uiGood' | 'uiBad' | 'countdown' | 'win' | 'lose' | 'stamp';
+export interface SfxOpts { x?: number; y?: number; z?: number; gain?: number; rate?: number; a?: Species; b?: Species; /** 0..1 per-animal voice variation */ voice?: number }
+export type AudioScene = 'menu' | 'yard' | 'darkroom' | 'results' | 'off';
+export interface AudioApi {
+  /** Call from the first user gesture. Safe to call repeatedly. */
+  unlock(): void;
+  volumes(s: Pick<Settings, 'master' | 'sfx' | 'ambience' | 'music'>): void;
+  listener(x: number, y: number, z: number, yaw: number): void;
+  /** Positional when x/z are given, otherwise flat. */
+  play(name: Sfx, opts?: SfxOpts): void;
+  /** Continuous positional source, created on first call. gain 0 silences it. */
+  loop(key: string, name: 'cart' | 'jamWhirr' | 'water', x: number, y: number, z: number, gain: number): void;
+  scene(s: AudioScene): void;
+}

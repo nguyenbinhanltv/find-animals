@@ -1,0 +1,211 @@
+// Wire format. Control messages are JSON; world snapshots are compact binary.
+import type { AnimalBody, FarmerBody } from './body.ts';
+import { clamp, TAU } from './math.ts';
+import type { Species } from './species.ts';
+
+export const PROTOCOL = 1;
+export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
+export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
+export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting';
+export const HIDER_CARDS: readonly CardId[] = ['echo', 'entourage', 'hayfever'];
+export const FARMER_CARDS: readonly CardId[] = ['quickfix', 'quitting'];
+export type Lang = 'vi' | 'en';
+
+export interface PlayerInfo { id: string; name: string; host: boolean; connected: boolean; bot: boolean; ready: boolean; wins: number; /** In the yard this round, or waiting for the next. */ waiting: boolean }
+
+// --- Client → server ---------------------------------------------------------
+/** Input bits. */
+export const B = { run: 1, act1: 2, act2: 4, call: 8, aim: 16, shoot: 32, move: 64 } as const;
+export interface InputMsg {
+  t: 'i';
+  /** sequence */ s: number;
+  /** bits */ b: number;
+  /** world move angle (atan2(mx, mz)) */ m: number;
+  /** camera yaw / pitch */ y: number; p: number;
+  /** the (fractional) tick the client was looking at */ v: number;
+  /** species to morph into, -1 = none */ k: number;
+}
+export type ClientMsg =
+  | { t: 'create'; name: string; v: number }
+  | { t: 'join'; code: string; name: string; v: number }
+  | { t: 'resume'; code: string; token: string; v: number }
+  | InputMsg
+  | { t: 'start' } | { t: 'loaded' } | { t: 'rematch' } | { t: 'lobby' } | { t: 'leave' }
+  | { t: 'pick'; sp: Species }
+  | { t: 'card'; x?: number; z?: number }
+  | { t: 'grain'; x: number; z: number }
+  | { t: 'react'; r: number }
+  | { t: 'name'; name: string }
+  | { t: 'ping'; c: number };
+
+// --- Server → client ---------------------------------------------------------
+export interface PhaseMsg {
+  t: 'phase'; phase: Phase; round: number;
+  /** Server tick now / at which the phase ends (0 = open-ended). */
+  tick: number; ends: number;
+  small: boolean;
+  /** Tick from which the cart clock counts. */
+  epoch: number;
+  hiders: number; left: number;
+  role: Role;
+  farmer: string; farmerName: string;
+  practice: boolean;
+}
+/** Only ever sent to its owner. */
+export interface MeMsg {
+  t: 'me';
+  role: Role;
+  /** Your own animal. Nobody else learns this. */
+  animal: number;
+  picked: boolean;
+  card: CardId | null; cardUsed: boolean;
+  hunger: 0 | 1 | 2;
+  /** Food here: 0 none, 1 edible, 2 same spot as last time. */
+  food: 0 | 1 | 2;
+  jamUntil: number; shotAt: number; grainAt: number;
+  entourage: number;
+}
+export interface CamPose { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
+export type WorldEvent =
+  | { e: 'morph'; x: number; z: number; a: Species; b: Species }
+  | { e: 'growl'; x: number; z: number }
+  | { e: 'dust'; x: number; z: number; until: number }
+  | { e: 'sneeze'; x: number; z: number }
+  | { e: 'grain'; id: number; x: number; z: number; fx: number; fz: number; until: number }
+  | { e: 'spill'; id: number; x: number; z: number; until: number }
+  | { e: 'eaten'; id: number }
+  | { e: 'bell' }
+  | { e: 'quit'; x: number; z: number }
+  | { e: 'fixed' }
+  | { e: 'shot'; ok: boolean; id: number; sp: Species; cam: CamPose; /** caption index */ c: number; name: string; left: number };
+
+export interface PhotoAnimal { id: number; sp: Species; coat: number; size: number; x: number; y: number; z: number; yaw: number; act: number; actT: number; speed: number; mud: boolean; swim: boolean }
+export interface PhotoRecord {
+  kind: 'wrong' | 'caught' | 'survivor';
+  cam: CamPose; tick: number; epoch: number;
+  subject: number; animals: PhotoAnimal[];
+  /** Released only after the round. */
+  labels: { id: number; name: string }[];
+  sp: Species; c: number;
+}
+export interface DuelState { done: number; runs: { farmer: string; name: string; /** ms from hunt start, or null for an escape */ ms: number | null }[]; winner: string | null; draw: boolean }
+export interface ResultMsg {
+  t: 'result'; winner: 'farmer' | 'hiders';
+  farmer: string; farmerName: string;
+  caught: { name: string; ms: number; sp: Species; gone: boolean }[];
+  free: { name: string; sp: Species }[];
+  shots: number; misses: number;
+  photo: PhotoRecord | null;
+  duel: DuelState | null;
+}
+export type ServerMsg =
+  | { t: 'welcome'; id: string; code: string; token: string; practice: boolean }
+  | { t: 'players'; list: PlayerInfo[] }
+  | PhaseMsg | MeMsg | ResultMsg
+  | { t: 'ev'; k: number; list: WorldEvent[] }
+  | { t: 'picked'; n: number }
+  | { t: 'react'; from: string; r: number }
+  | { t: 'toast'; key: ToastKey; name?: string }
+  | { t: 'tags'; list: { id: number; name: string }[] }
+  | { t: 'pong'; c: number }
+  | { t: 'err'; key: ErrKey };
+export type ToastKey = 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'newHost' | 'needPlayers' | 'autoPick';
+export type ErrKey = 'noRoom' | 'full' | 'badName' | 'version' | 'expired' | 'busy' | 'kicked';
+
+// --- Snapshots ----------------------------------------------------------------
+export interface SnapAnimal {
+  id: number; sp: Species; coat: number; size: number;
+  x: number; y: number; z: number; yaw: number; speed: number;
+  act: number; actT: number; call: number;
+  mud: boolean; swim: boolean;
+}
+export interface SnapFarmer { x: number; z: number; yaw: number; pitch: number; speed: number; aim: boolean; jam: boolean; throwT: number }
+export interface Snapshot {
+  tick: number;
+  /** Last input consumed for the recipient, and how many wait in its queue. */
+  ack: number; queue: number;
+  farmer: SnapFarmer | null;
+  animals: SnapAnimal[];
+  selfAnimal: AnimalBody | null;
+  selfFarmer: FarmerBody | null;
+  /** Farmer only: focus target and progress. */
+  focusId: number; focusT: number;
+}
+
+const MAX = 4096;
+const buf = new ArrayBuffer(MAX);
+const dv = new DataView(buf);
+const ANIMAL_F: readonly (keyof AnimalBody)[] = ['x', 'y', 'z', 'yaw', 'speed', 'vx', 'vz', 'vy', 'hx', 'hy', 'hz', 'tx', 'ty', 'tz'];
+const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'morphCd', 'morphTo', 'mud'];
+
+const angle = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU * 65535) & 65535;
+const unangle = (u: number): number => { const a = (u / 65535) * TAU; return a > Math.PI ? a - TAU : a; };
+
+export function encodeSnapshot(s: Snapshot): Uint8Array {
+  let o = 0;
+  const u8 = (v: number): void => { dv.setUint8(o, clamp(Math.round(v), 0, 255)); o += 1; };
+  const u16 = (v: number): void => { dv.setUint16(o, clamp(Math.round(v), 0, 65535)); o += 2; };
+  const i16 = (v: number): void => { dv.setInt16(o, clamp(Math.round(v), -32768, 32767)); o += 2; };
+  const u32 = (v: number): void => { dv.setUint32(o, v); o += 4; };
+  const f64 = (v: number): void => { dv.setFloat64(o, v); o += 8; };
+  u8(1); u32(s.tick); u32(s.ack); u8(s.queue);
+  u8((s.farmer ? 1 : 0) | (s.selfAnimal ? 2 : 0) | (s.selfFarmer ? 4 : 0));
+  if (s.farmer) {
+    const f = s.farmer;
+    i16(f.x * 1000); i16(f.z * 1000); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 40);
+    u8((f.aim ? 1 : 0) | (f.jam ? 2 : 0)); u8(f.throwT);
+  }
+  u8(s.animals.length);
+  for (const a of s.animals) {
+    u8(a.id); u8(a.sp | (a.coat << 2) | (a.mud ? 16 : 0) | (a.swim ? 32 : 0)); u8((a.size - 0.8) * 500);
+    i16(a.x * 1000); i16(a.z * 1000); u8(a.y * 80); u16(angle(a.yaw)); u8(a.speed * 40);
+    u8(a.act); u8(a.actT); u8(a.call);
+  }
+  if (s.selfAnimal) {
+    for (const k of ANIMAL_F) f64(s.selfAnimal[k] as number);
+    for (const k of ANIMAL_I) u16(s.selfAnimal[k] as number);
+    u8(s.selfAnimal.swim ? 1 : 0);
+  }
+  if (s.selfFarmer) {
+    const f = s.selfFarmer;
+    f64(f.x); f64(f.z); f64(f.vx); f64(f.vz); f64(f.yaw); f64(f.pitch); u8(f.aim ? 1 : 0);
+    u8(s.focusId); u8(s.focusT);
+  }
+  return new Uint8Array(buf.slice(0, o));
+}
+
+export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
+  const v = data instanceof Uint8Array ? new DataView(data.buffer, data.byteOffset, data.byteLength) : new DataView(data);
+  let o = 0;
+  const u8 = (): number => v.getUint8(o++);
+  const u16 = (): number => { o += 2; return v.getUint16(o - 2); };
+  const i16 = (): number => { o += 2; return v.getInt16(o - 2); };
+  const u32 = (): number => { o += 4; return v.getUint32(o - 4); };
+  const f64 = (): number => { o += 8; return v.getFloat64(o - 8); };
+  u8();
+  const s: Snapshot = { tick: u32(), ack: u32(), queue: u8(), farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
+  const flags = u8();
+  if (flags & 1) {
+    const x = i16() / 1000, z = i16() / 1000, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 40, b = u8();
+    s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), throwT: u8() };
+  }
+  for (let n = u8(); n > 0; n--) {
+    const id = u8(), k = u8(), size = 0.8 + u8() / 500;
+    s.animals.push({
+      id, sp: (k & 3) as Species, coat: (k >> 2) & 3, mud: !!(k & 16), swim: !!(k & 32), size,
+      x: i16() / 1000, z: i16() / 1000, y: u8() / 80, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
+    });
+  }
+  if (flags & 2) {
+    const b: Record<string, number | boolean> = {};
+    for (const k of ANIMAL_F) b[k] = f64();
+    for (const k of ANIMAL_I) b[k] = u16();
+    b.swim = u8() === 1;
+    s.selfAnimal = b as unknown as AnimalBody;
+  }
+  if (flags & 4) {
+    s.selfFarmer = { x: f64(), z: f64(), vx: f64(), vz: f64(), yaw: f64(), pitch: f64(), aim: u8() === 1 };
+    s.focusId = u8(); s.focusT = u8();
+  }
+  return s;
+}

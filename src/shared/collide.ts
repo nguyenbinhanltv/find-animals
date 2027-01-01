@@ -1,0 +1,187 @@
+// Movement resolution and ray tests over the shared obstacle list.
+import { CART, cartPoint, makeCollider, POND, type Collider, type FarmMap } from './map.ts';
+import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
+import { smooth } from './math.ts';
+
+export interface CartPose { x: number; z: number; yaw: number; moving: boolean; run: number; k: number }
+
+/** The cart is a pure function of time since the bell clock started, so nobody has to send it. */
+export function cartPose(t: number): CartPose {
+  const first = CART_FIRST;
+  if (t < first) return { ...cartPoint(0), moving: false, run: -1, k: 0 };
+  const run = Math.floor((t - first) / CART_EVERY);
+  const k = Math.min(1, (t - first - run * CART_EVERY) / CART_TRAVEL);
+  const back = run % 2 === 1;
+  // Ease only the ends so the cart keeps a steady trundle.
+  const e = k < 0.1 ? smooth(k / 0.1) * 0.05 + k * 0.5 : k > 0.9 ? 1 - (smooth((1 - k) / 0.1) * 0.05 + (1 - k) * 0.5) : 0.1 + (k - 0.1) * (0.8 / 0.8);
+  const p = cartPoint(back ? 1 - e : e);
+  return { x: p.x, z: p.z, yaw: back ? p.yaw + Math.PI : p.yaw, moving: k < 1, run, k };
+}
+
+const cartCol = makeCollider(0, 0, 0, CART.hw * 2, CART.hd * 2, CART.h, { sight: true });
+export function cartCollider(p: CartPose): Collider {
+  cartCol.x = p.x; cartCol.z = p.z; cartCol.cos = Math.cos(p.yaw); cartCol.sin = Math.sin(p.yaw);
+  return cartCol;
+}
+
+export interface Pt { x: number; z: number }
+
+/** Push a circle out of one collider. Returns true on contact. */
+function pushOut(p: Pt, r: number, c: Collider): boolean {
+  const dx = p.x - c.x, dz = p.z - c.z;
+  const reach = c.br + r;
+  if (dx * dx + dz * dz > reach * reach) return false;
+  if (!c.box) {
+    const d = Math.hypot(dx, dz) || 1e-6;
+    if (d >= c.r + r) return false;
+    const k = (c.r + r) / d;
+    p.x = c.x + dx * k; p.z = c.z + dz * k;
+    return true;
+  }
+  // World → local is the inverse of rotX/rotZ.
+  const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
+  const qx = Math.min(c.hw, Math.max(-c.hw, lx)), qz = Math.min(c.hd, Math.max(-c.hd, lz));
+  let ox = lx - qx, oz = lz - qz;
+  const d2 = ox * ox + oz * oz;
+  if (d2 >= r * r) return false;
+  let nx: number, nz: number;
+  if (d2 > 1e-9) {
+    const d = Math.sqrt(d2);
+    ox /= d; oz /= d;
+    nx = qx + ox * r; nz = qz + oz * r;
+  } else {
+    // Centre is inside: leave through the nearest face.
+    const px = c.hw - Math.abs(lx), pz = c.hd - Math.abs(lz);
+    if (px < pz) { nx = Math.sign(lx || 1) * (c.hw + r); nz = lz; } else { nx = lx; nz = Math.sign(lz || 1) * (c.hd + r); }
+  }
+  p.x = c.x + nx * c.cos + nz * c.sin;
+  p.z = c.z - nx * c.sin + nz * c.cos;
+  return true;
+}
+
+const skip = (c: Collider, r: number, y: number): boolean => r <= c.passR || y >= c.h - 0.06;
+
+/** Resolve a body against walls, water and bounds. Returns true on any contact. */
+export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: boolean, wades: boolean, extra: Collider | null): boolean {
+  let hit = false;
+  for (let it = 0; it < 3; it++) {
+    let any = false;
+    for (const c of map.colliders) if (!skip(c, r, y) && pushOut(p, r, c)) any = true;
+    if (extra && pushOut(p, r, extra)) any = true;
+    if (!swims && !wades) {
+      const gx = POND.rx + r * 0.6, gz = POND.rz + r * 0.6;
+      const ux = (p.x - POND.x) / gx, uz = (p.z - POND.z) / gz;
+      const d = Math.hypot(ux, uz);
+      if (d < 1) { const k = 1 / (d || 1e-6); p.x = POND.x + ux * k * gx; p.z = POND.z + uz * k * gz; any = true; }
+    }
+    const b = map.bounds;
+    if (p.x < b.x0 + r) { p.x = b.x0 + r; any = true; } else if (p.x > b.x1 - r) { p.x = b.x1 - r; any = true; }
+    if (p.z < b.z0 + r) { p.z = b.z0 + r; any = true; } else if (p.z > b.z1 - r) { p.z = b.z1 - r; any = true; }
+    if (!any) break;
+    hit = true;
+  }
+  return hit;
+}
+
+/** Would a body of this radius stand here without being shoved? */
+export function fits(map: FarmMap, x: number, z: number, r: number, y: number, swims: boolean, wades: boolean, extra: Collider | null): boolean {
+  const p = { x, z };
+  resolveMove(map, p, r, y, swims, wades, extra);
+  return Math.hypot(p.x - x, p.z - z) < 0.06;
+}
+
+function localInside(c: Collider, x: number, z: number): boolean {
+  const dx = x - c.x, dz = z - c.z;
+  if (!c.box) return dx * dx + dz * dz < c.r * c.r;
+  return Math.abs(dx * c.cos - dz * c.sin) < c.hw && Math.abs(dx * c.sin + dz * c.cos) < c.hd;
+}
+
+/** Top of whatever perch is under a body that is already at height y. */
+export function groundAt(map: FarmMap, x: number, z: number, y: number): number {
+  let g = 0;
+  for (const c of map.colliders) if (c.perch && c.h > g && y >= c.h - 0.06 && localInside(c, x, z)) g = c.h;
+  return g;
+}
+
+/** Closest perch a goat can hop to. */
+export function perchAhead(map: FarmMap, x: number, z: number, yaw: number, y: number, reach: number): { x: number; z: number; h: number } | null {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  let best: { x: number; z: number; h: number } | null = null, bd = reach;
+  for (const c of map.colliders) {
+    if (!c.perch) continue;
+    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
+    if (d < 0.5 || d > bd) continue;
+    if (y > 0.1 && localInside(c, x, z)) continue;
+    if ((dx * fx + dz * fz) / d < 0.55) continue;
+    bd = d; best = { x: c.x, z: c.z, h: c.h };
+  }
+  return best;
+}
+
+/** Distance along a unit ray to one collider, or Infinity. */
+export function rayCollider(c: Collider, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  const rx = ox - c.x, rz = oz - c.z;
+  if (c.box) {
+    const lx = rx * c.cos - rz * c.sin, lz = rx * c.sin + rz * c.cos;
+    const vx = dx * c.cos - dz * c.sin, vz = dx * c.sin + dz * c.cos;
+    let t0 = 0, t1 = Infinity;
+    for (let a = 0; a < 3; a++) {
+      const o = a === 0 ? lx : a === 1 ? oy : lz, v = a === 0 ? vx : a === 1 ? dy : vz;
+      const lo = a === 0 ? -c.hw : a === 1 ? 0 : -c.hd, hi = a === 0 ? c.hw : a === 1 ? c.h : c.hd;
+      if (Math.abs(v) < 1e-9) { if (o < lo || o > hi) return Infinity; continue; }
+      let a0 = (lo - o) / v, a1 = (hi - o) / v;
+      if (a0 > a1) { const s = a0; a0 = a1; a1 = s; }
+      if (a0 > t0) t0 = a0;
+      if (a1 < t1) t1 = a1;
+      if (t0 > t1) return Infinity;
+    }
+    return t0;
+  }
+  const a = dx * dx + dz * dz, b = rx * dx + rz * dz, k = rx * rx + rz * rz - c.r * c.r;
+  let best = Infinity;
+  if (a > 1e-9) {
+    const disc = b * b - a * k;
+    if (disc < 0) return Infinity;
+    const s = Math.sqrt(disc), tIn = (-b - s) / a, tOut = (-b + s) / a;
+    if (tOut < 0) return Infinity;
+    const t = Math.max(0, tIn), y = oy + dy * t;
+    if (y >= 0 && y <= c.h) best = t;
+    else if (y > c.h && dy < 0) { const tt = (c.h - oy) / dy; if (tt >= t && tt <= tOut) best = tt; }
+  } else if (k < 0 && dy < 0 && oy > c.h) best = (c.h - oy) / dy;
+  return best;
+}
+
+export function raySphere(cx: number, cy: number, cz: number, r: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  const mx = ox - cx, my = oy - cy, mz = oz - cz;
+  const b = mx * dx + my * dy + mz * dz, c = mx * mx + my * my + mz * mz - r * r;
+  if (c > 0 && b > 0) return Infinity;
+  const disc = b * b - c;
+  return disc < 0 ? Infinity : Math.max(0, -b - Math.sqrt(disc));
+}
+
+export interface Cloud { x: number; z: number; until: number }
+
+/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences (for the camera boom). */
+export function raycast(map: FarmMap, cart: Collider | null, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
+  let best = max;
+  for (const c of map.colliders) {
+    if (!c.sight && !solid) continue;
+    const rx = c.x - ox, rz = c.z - oz, reach = best + c.br;
+    if (rx * rx + rz * rz > reach * reach) continue;
+    const t = rayCollider(c, ox, oy, oz, dx, dy, dz);
+    if (t < best) best = t;
+  }
+  if (cart) { const t = rayCollider(cart, ox, oy, oz, dx, dy, dz); if (t < best) best = t; }
+  return best;
+}
+
+/** Straight line of sight between two points, including dust. */
+export function clearLine(map: FarmMap, cart: Collider | null, clouds: readonly Cloud[], dustR: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  let dx = bx - ax, dy = by - ay, dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-6) return true;
+  dx /= len; dy /= len; dz /= len;
+  if (raycast(map, cart, ax, ay, az, dx, dy, dz, len) < len - 1e-4) return false;
+  for (const c of clouds) if (raySphere(c.x, 0.7, c.z, dustR, ax, ay, az, dx, dy, dz) < len) return false;
+  return true;
+}
