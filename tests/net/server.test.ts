@@ -2,6 +2,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { CH, packUp, unpack, type Spoken } from '../../src/shared/voice.ts';
 import { decodeSnapshot, PROTOCOL, type ServerMsg, type Snapshot } from '../../src/shared/protocol.ts';
 
 const PORT = 8931; let proc: ChildProcess;
@@ -24,6 +25,44 @@ beforeAll(async () => {
   await new Promise<void>((ok) => proc.stdout!.on('data', (d) => String(d).includes('http') && ok()));
 }, 90_000);
 afterAll(() => { proc.kill(); });
+
+/** A second socket for the voice of somebody who already sits at a table. */
+class Mouth {
+  ws: WebSocket; got: Spoken[] = []; ok = false; code = 0; private seq = 0;
+  constructor(code: string, token: string, opts?: object) { this.ws = new WebSocket(`ws://127.0.0.1:${PORT}/voice`, opts); this.ws.binaryType = 'arraybuffer'; this.ws.on('open', () => this.ws.send(JSON.stringify({ code, token }))); this.ws.on('error', () => {}); this.ws.on('close', (c) => { this.code = c; }); this.ws.on('message', (d, bin) => { if (bin) this.got.push(unpack((d as ArrayBuffer).slice(0))!); else this.ok = true; }); }
+  say(n = 1, size = 60): void { for (let i = 0; i < n; i++) this.ws.send(packUp(this.seq = (this.seq + 1) & 0xffff, i === 0, new Uint8Array(size).fill(7))); }
+  async ready(): Promise<this> { for (let i = 0; i < 300 && !this.ok; i++) await sleep(10); expect(this.ok).toBe(true); return this; }
+}
+
+describe('voices', () => {
+  it.concurrent('reach the friends and never the Farmer', async () => {
+    const ps = [new Peer({ t: 'create', name: 'Anna' })], w = await ps[0].until('welcome'); for (const n of ['Bert', 'Cleo', 'Dora']) { ps.push(new Peer({ t: 'join', code: w.code, name: n })); await ps.at(-1)!.until('welcome'); }
+    const seats = await Promise.all(ps.map((p) => p.until('welcome'))), ms = await Promise.all(seats.map((s) => new Mouth(w.code, s.token).ready())); await ps[0].until('players', (m) => m.list.length === 4);
+    ms[0].say(3); await sleep(250); for (const m of ms.slice(1)) { expect(m.got).toHaveLength(3); expect(m.got[0]).toMatchObject({ seat: 0, ch: CH.open, start: true }); } expect(ms[0].got).toHaveLength(0);
+    ps[0].send({ t: 'start' }); await Promise.all(ps.map((p) => p.until('phase', (m) => m.phase === 'loading'))); for (const p of ps) p.send({ t: 'loaded' }); await Promise.all(ps.map((p) => p.until('phase', (m) => m.phase === 'prep')));
+    const f = ps.findIndex((p) => (p.msgs.findLast((m) => m.t === 'phase') as { role: string }).role === 'farmer'), hs = [0, 1, 2, 3].filter((i) => i !== f);
+    const quiet = async (): Promise<void> => { for (const m of ms) m.got.length = 0; const n = ps[f].msgs.length; for (const h of hs) ms[h].say(20); await sleep(400); expect(ms[f].got).toHaveLength(0); for (const h of hs) { expect(ms[h].got).toHaveLength(40); expect(ms[h].got.every((x) => x.ch === CH.team)).toBe(true); } expect(ps[f].msgs.slice(n).filter((m) => m.t !== 'me' && m.t !== 'ev' && m.t !== 'phase')).toHaveLength(0); };
+    await quiet(); await ps[f].until('phase', (m) => m.phase === 'hunt', 20_000); await quiet();
+    for (const m of ms) m.got.length = 0; ms[f].say(5); await sleep(250); for (const h of hs) { expect(ms[h].got).toHaveLength(5); expect(ms[h].got[0].ch).toBe(CH.horn); }
+    for (const m of ms) m.ws.close(); for (const p of ps) p.ws.close();
+  }, 40_000);
+  it.concurrent('need a seat, take turns with a newer window, and end with the seat', async () => {
+    const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome');
+    const stranger = new Mouth(w.code, 'nope'), loud = new Mouth('ZZZZ', w.token); await sleep(300); expect([stranger.code, loud.code]).toEqual([4003, 4003]);
+    const one = await new Mouth(w.code, w.token).ready(), two = await new Mouth(w.code, w.token).ready(), other = await new Mouth(w.code, wb.token).ready(); await sleep(100); expect(one.code).toBe(4001);
+    other.say(2); await sleep(150); expect(two.got).toHaveLength(2); expect(one.got).toHaveLength(0);
+    b.send({ t: 'leave' }); await a.until('players', (m) => m.list.length === 1); two.got.length = 0; other.say(1); await sleep(200); expect(two.got).toHaveLength(0); expect(other.code).toBe(4003);
+    a.ws.close(); b.ws.close(); two.ws.close();
+  });
+  it.concurrent('cannot be used to flood anybody, and the host can close them', async () => {
+    const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome'), ma = await new Mouth(w.code, w.token).ready(), mb = await new Mouth(w.code, wb.token).ready();
+    mb.say(1000); await sleep(500); expect(ma.got.length).toBeGreaterThan(100); expect(ma.got.length).toBeLessThan(220);
+    const big = await new Mouth(w.code, wb.token).ready(); big.say(1, 2000); await sleep(200); expect(big.code).not.toBe(0); expect(b.closed).toBe(false);
+    a.send({ t: 'voice', on: false }); await b.until('players', (m) => !m.voice); ma.got.length = 0; const again = await new Mouth(w.code, wb.token).ready(); again.say(5); await sleep(200); expect(ma.got).toHaveLength(0);
+    for (const m of [ma, mb, big, again]) m.ws.close(); a.ws.close(); b.ws.close();
+  });
+  it.concurrent('are refused to pages from elsewhere', async () => { const p = new WebSocket(`ws://127.0.0.1:${PORT}/voice`, { headers: { Origin: 'https://evil.example' } }); expect(await new Promise((ok) => { p.on('error', () => ok('no')); p.on('open', () => ok('yes')); })).toBe('no'); });
+});
 
 describe('server', () => {
   it.concurrent('makes rooms, joins by code in any case, and keeps the tick at 20 Hz', async () => {

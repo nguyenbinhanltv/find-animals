@@ -23,6 +23,7 @@ import { installPaper } from './paper.ts';
 import { createPrints } from './photo.ts';
 import { createBrief, createDarkroom, createLoading, createPicker, createWaiting } from './prep.ts';
 import { createResults } from './results.ts';
+import { createTalk } from './talk.ts';
 import { loadSettings, saveSettings } from './settings.ts';
 import { createWheel } from './wheel.ts';
 
@@ -51,12 +52,12 @@ export function createUi(root: HTMLElement, actions: UiActions): UiApi {
     openHelp: () => modals.help(),
   };
 
-  const notes = createNotes(ctx), menu = createMenu(ctx), hud = createHud(ctx), wheel = createWheel(ctx), prints = createPrints(ctx), results = createResults(ctx), modals = createModals(ctx), net = createNet(ctx);
+  const notes = createNotes(ctx), menu = createMenu(ctx), hud = createHud(ctx), wheel = createWheel(ctx), prints = createPrints(ctx), results = createResults(ctx), modals = createModals(ctx), net = createNet(ctx), talk = createTalk(ctx);
   const loading = createLoading(ctx), waiting = createWaiting(ctx), picker = createPicker(ctx), brief = createBrief(ctx), dark = createDarkroom(ctx);
-  const views: View[] = [menu, hud, wheel, results, modals, loading, waiting, picker, brief, dark, net, { el: ui, relang: notes.relang }];
+  const views: View[] = [menu, hud, wheel, results, modals, loading, waiting, picker, brief, dark, net, talk, { el: ui, relang: notes.relang }];
   const blink = h('div', { class: 'blink', attrs: { 'aria-hidden': 'true' } });
 
-  ui.append(hud.el, ...notes.els, modals.curtain, menu.el, waiting.el, brief.el, picker.el, wheel.el, ...prints.els, results.el, dark.el, net.el, blink, loading.el, modals.el);
+  ui.append(hud.el, ...notes.els, modals.curtain, menu.el, waiting.el, brief.el, picker.el, wheel.el, ...prints.els, results.el, dark.el, talk.el, talk.line, net.el, blink, loading.el, modals.el);
   comfort();
   root.append(ui);
   ui.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button:not(:disabled), input[type=checkbox], input[type=radio]')) actions.click(); });
@@ -78,6 +79,7 @@ export function createUi(root: HTMLElement, actions: UiActions): UiApi {
     title(o) { mode('menu'); hud.update(null); prints.clear(); menu.title(o); },
     lobby(o) { mode('menu'); menu.lobby(o); },
     pings: (ms) => menu.pings(ms),
+    voice: (v) => talk.set(v), voicePeople: (l, id) => talk.people(l, id),
     net: (n) => net.set(n), netOpen: (on) => net.open(on), hold: (o) => notes.hold(o),
     loading: (p) => loading.set(p),
     waiting: (s) => waiting.set(s),

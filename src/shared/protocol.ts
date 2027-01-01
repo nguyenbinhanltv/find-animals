@@ -3,7 +3,7 @@ import type { AnimalBody, FarmerBody } from './body.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting';
@@ -11,7 +11,7 @@ export const HIDER_CARDS: readonly CardId[] = ['echo', 'entourage', 'hayfever'];
 export const FARMER_CARDS: readonly CardId[] = ['quickfix', 'quitting'];
 export type Lang = 'vi' | 'en';
 
-export interface PlayerInfo { id: string; name: string; host: boolean; connected: boolean; bot: boolean; ready: boolean; wins: number; /** In the yard this round, or waiting for the next. */ waiting: boolean }
+export interface PlayerInfo { id: string; name: string; host: boolean; connected: boolean; bot: boolean; ready: boolean; wins: number; /** In the yard this round, or waiting for the next. */ waiting: boolean; /** Seat number, by which voices are told apart. */ n: number }
 
 // --- Client → server ---------------------------------------------------------
 /** Input bits. */
@@ -37,6 +37,8 @@ export type ClientMsg =
   | { t: 'grain'; x: number; z: number }
   | { t: 'react'; r: number }
   | { t: 'name'; name: string }
+  /** The host: may people talk in this room? */
+  | { t: 'voice'; on: boolean }
   | { t: 'ping'; c: number; /** the previous round trip, as the client measured it */ ms?: number };
 
 // --- Server → client ---------------------------------------------------------
@@ -110,7 +112,7 @@ export interface ResultMsg {
 }
 export type ServerMsg =
   | { t: 'welcome'; id: string; code: string; token: string; practice: boolean }
-  | { t: 'players'; list: PlayerInfo[] }
+  | { t: 'players'; list: PlayerInfo[]; voice: boolean }
   /** Round-trip times in ms, in the lobby only: a slow line next to an animal that hesitates would be a confession. */
   | { t: 'pings'; list: [id: string, ms: number][] }
   /** This server is being replaced. Reload, and meet again under the same code. */
@@ -131,6 +133,8 @@ export interface SnapAnimal {
   id: number; sp: Species; coat: number; size: number;
   x: number; y: number; z: number; yaw: number; speed: number;
   act: number; actT: number; call: number;
+  /** Ticks left of a murmur: the mouth moves, and it is heard close by. Every animal does it, talking people more. */
+  hush: number;
   mud: boolean; swim: boolean;
 }
 export interface SnapFarmer { x: number; z: number; yaw: number; pitch: number; speed: number; aim: boolean; jam: boolean; throwT: number }
@@ -177,7 +181,7 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   for (const a of s.animals) {
     u8(a.id); u8(a.sp | (a.coat << 4) | (a.mud ? 64 : 0) | (a.swim ? 128 : 0)); u8((a.size - 0.8) * 500);
     i16(a.x * XZ); i16(a.z * XZ); u8((a.y + 1) * 60); u16(angle(a.yaw)); u8(a.speed * 40);
-    u8(a.act); u8(a.actT); u8(a.call);
+    u8(a.act); u8(a.actT); u8(a.call || (a.hush && (128 | a.hush)));
   }
   if (s.selfAnimal) {
     for (const k of ANIMAL_F) f64(s.selfAnimal[k] as number);
@@ -208,11 +212,12 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
     s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), throwT: u8() };
   }
   for (let n = u8(); n > 0; n--) {
-    const id = u8(), k = u8(), size = 0.8 + u8() / 500;
-    s.animals.push({
+    const id = u8(), k = u8(), size = 0.8 + u8() / 500, a: SnapAnimal = {
       id, sp: (k & 15) as Species, coat: (k >> 4) & 3, mud: !!(k & 64), swim: !!(k & 128), size,
-      x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
-    });
+      x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(), hush: 0,
+    };
+    if (a.call & 128) { a.hush = a.call & 127; a.call = 0; }
+    s.animals.push(a);
   }
   if (flags & 2) {
     const b: Record<string, number | boolean> = {};

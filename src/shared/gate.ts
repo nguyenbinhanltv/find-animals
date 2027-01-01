@@ -9,7 +9,7 @@ import { Act } from './species.ts';
 export function asExpected(old: SnapAnimal, now: SnapAnimal, ticks: number): boolean {
   return now.speed === 0 && old.speed === 0 && now.x === old.x && now.z === old.z && now.y === old.y && now.yaw === old.yaw
     && now.act === old.act && now.sp === old.sp && now.mud === old.mud && now.swim === old.swim
-    && now.actT === later(old, ticks) && now.call === Math.max(0, old.call - ticks);
+    && now.actT === later(old, ticks) && now.call === Math.max(0, old.call - ticks) && now.hush === Math.max(0, old.hush - ticks);
 }
 /** How far its performance is after so many ticks. Doing nothing takes no time. */
 export const later = (a: SnapAnimal, ticks: number): number => (a.act === Act.None ? a.actT : Math.min(255, a.actT + ticks));

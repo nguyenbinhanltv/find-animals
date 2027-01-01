@@ -1,11 +1,11 @@
 // Every animal on screen, human or not, goes through this one code path.
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { DT, EMERGE_TICKS, MORPH_TICKS, STARTLE_TICKS } from '../shared/constants.ts';
+import { DT, EMERGE_TICKS, MORPH_TICKS, MURMUR_HEAR, STARTLE_TICKS } from '../shared/constants.ts';
 import { inMud } from '../shared/map.ts';
 import { clamp } from '../shared/math.ts';
 import type { PhotoAnimal } from '../shared/protocol.ts';
-import { Act, CHICKEN, DUCK, GOAT, HOP_TICKS, PIG, SPEC, SPECIES_KEYS, type Species } from '../shared/species.ts';
+import { Act, CHICKEN, DUCK, GOAT, HOP_TICKS, hushTicks, PIG, SPEC, SPECIES_KEYS, type Species } from '../shared/species.ts';
 import type { AudioApi, CueKind, Sfx } from './contracts.ts';
 import type { Assets, Gait } from './assets.ts';
 import { skinnedMeshes } from './assets.ts';
@@ -74,7 +74,7 @@ export class AnimalView {
   private readonly squash = new THREE.Group();
   private model!: THREE.Object3D; private rig: Rig | null = null; private gait!: Gait; private meshes: THREE.Mesh[] = [];
   sp: Species; readonly coat: number;
-  private act = -1; private call = 0; private lastActF = 0; private lastSpeed = 0; private skid = 0; private foot = 0;
+  private act = -1; private call = 0; private hush = 0; private lastActF = 0; private lastSpeed = 0; private skid = 0; private foot = 0;
   private muddy = false; private wet = false; private hopAir = false;
   private frame: THREE.Mesh | null = null;
   private track = 0; private puff = 0;
@@ -149,6 +149,9 @@ export class AnimalView {
     if (s.act !== this.act) this.enter(s, stage);
     if (s.call > this.call && stage) { stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice }); stage.cue('call', s.x, s.z, 20, this.id); }
     this.call = s.call;
+    // Under its breath: the same voice, but only for those who stand close.
+    if (s.hush > this.hush && stage) { const d = Math.hypot(stage.ear.x - s.x, stage.ear.z - s.z); if (d < MURMUR_HEAR) stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice, gain: 0.3 * (1 - (d / MURMUR_HEAR) ** 2), rate: 1.06 + this.voice * 0.14 }); }
+    this.hush = s.hush;
 
     const drop = (this.lastSpeed - s.speed) / Math.max(dt, 1e-3);
     if (s.sp === PIG) { if (drop > 1.5 && s.speed > 1.6) { if (this.skid <= 0 && stage && this.near(stage, 16)) stage.audio.play('skid', { x: s.x, y: 0, z: s.z }); this.skid = 0.22; } else this.skid -= dt; if (s.speed < 0.5) this.skid = 0; }
@@ -158,8 +161,7 @@ export class AnimalView {
     if (this.rig && every && (turn + this.id) % every === 0) {
       const dt = this.owed; this.owed = 0;
       this.pose(s, this.skid > 0 && s.act === Act.None);
-      const cd = spec.callTicks;
-      this.rig.call(s.call > 0 && s.act !== Act.Caught ? 1 - s.call / cd : -1);
+      this.rig.call(s.act === Act.Caught ? -1 : s.call > 0 ? 1 - s.call / spec.callTicks : s.hush > 0 ? 1 - s.hush / hushTicks(s.sp) : -1, s.call > 0 ? 1 : 0.55);
       // The instant of the photograph: nothing moves at all.
       if (!(s.act === Act.Caught && s.actF <= FREEZE)) this.rig.update(dt, s.act === Act.None || s.act === Act.Rest ? 0.16 : 0.08);
     }

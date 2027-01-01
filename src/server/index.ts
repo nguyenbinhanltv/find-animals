@@ -1,6 +1,7 @@
 // HTTP for the built client, WebSockets for the rooms. One process, no database.
 import { isIP } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { randomBytes, randomInt } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, sep } from 'node:path';
@@ -11,6 +12,8 @@ import { PROTOCOL, type ClientMsg, type ErrKey, type ServerMsg } from '../shared
 import { getMap } from '../shared/map.ts';
 import { getNav } from '../shared/nav.ts';
 import { Room, type Link, type Player } from '../shared/room.ts';
+import { HEAD_UP, SOUND_MAX } from '../shared/voice.ts';
+import { VoiceRelay } from './voice.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -23,7 +26,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 /** With several proxies in a row, the header in which the outermost one names the visitor, e.g. CF-Connecting-IP. Needs TRUST_PROXY. */
 const ADDRESS_HEADER = TRUST_PROXY ? (process.env.ADDRESS_HEADER ?? '').trim().toLowerCase() : '';
 /** Wrong codes one address may try per minute. Codes are short because people read them aloud. */
-const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 32;
+const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 64;
 /** Rooms one address may have open at once, so that nobody can take them all. */
 const ROOMS_PER_IP = Math.max(3, Math.ceil(MAX_ROOMS / 10));
 /** Nothing at all from a client for this long: its animal is on its own, and after the second figure so is its seat. */
@@ -64,7 +67,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   let path = '/';
   try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100, frozenMs: Math.round(frozen), draining: !!draining })); return; }
+  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100, frozenMs: Math.round(frozen), draining: !!draining, voices: voices.size })); return; }
   const f = files.get(path === '/' ? '/index.html' : path);
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end(root ? 'Not found' : 'Client is not built yet. Run: npm run build'); return; }
   res.setHeader('Content-Type', f.type);
@@ -103,7 +106,17 @@ function address(req: IncomingMessage): string {
 }
 
 const http = createServer(serve);
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048, perMessageDeflate: false, verifyClient: ({ req }: { req: IncomingMessage }) => originOk(req) && (sockets.get(address(req)) ?? 0) < SOCKETS_PER_IP });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
+const voiceWss = new WebSocketServer({ noServer: true, maxPayload: HEAD_UP + SOUND_MAX, perMessageDeflate: false });
+const voices = new VoiceRelay((code, token) => { const room = rooms.get(code), p = room?.humans.find((q) => q.token === token); return room && p ? { room, p } : null; });
+voiceWss.on('connection', (ws: WebSocket, req) => { const ip = address(req); bump(sockets, ip); ws.on('close', () => bump(sockets, ip, -1)); voices.accept(ws); });
+http.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+  socket.on('error', () => socket.destroy());
+  const path = (req.url ?? '').split('?')[0], to = path === '/ws' ? wss : path === '/voice' ? voiceWss : null;
+  const no = !to ? '404 Not Found' : !originOk(req) ? '401 Unauthorized' : (sockets.get(address(req)) ?? 0) >= SOCKETS_PER_IP ? '429 Too Many Requests' : '';
+  if (!to || no) { socket.end(`HTTP/1.1 ${no}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); return; }
+  to.handleUpgrade(req, socket, head, (ws) => to.emit('connection', ws, req));
+});
 
 function originOk(req: IncomingMessage): boolean {
   const o = req.headers.origin;
@@ -215,7 +228,7 @@ http.listen(PORT, HOST, () => console.log(`Lộ Đuôi! → http://localhost:${P
 // ------------------------------------------------------------ goodbye
 /** When this process was told to go; 0 = it stays. */
 let draining = 0;
-function exit(): void { for (const c of wss.clients) c.close(1001); http.close(); setTimeout(() => process.exit(0), 200); }
+function exit(): void { for (const c of [...wss.clients, ...voiceWss.clients]) c.close(1001); http.close(); setTimeout(() => process.exit(0), 200); }
 /** Tables between rounds move at once, the others when their round is over and the photo has been admired. */
 function drain(): void {
   if (draining) return;

@@ -3,7 +3,7 @@
 import type { Quality, Settings } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setText, type Child } from './dom.ts';
-import { CALL, CARD, CROSS, GATE, GRAIN, HAT, MORPH, mouse, TAIL, VERBS, WHEEL } from './icons.ts';
+import { CALL, CARD, CROSS, GATE, GRAIN, HAT, HORN, MIC, MORPH, mouse, TAIL, VERBS, WHEEL } from './icons.ts';
 import type { Key } from './i18n.ts';
 
 export interface Modals extends View { settings(): void; help(): void; paused(on: boolean): void; readonly open: boolean; readonly curtain: HTMLElement }
@@ -18,7 +18,7 @@ export function createModals(ctx: Ctx): Modals {
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
   box.addEventListener('keydown', (e) => e.stopPropagation());
 
-  function slider(k: 'master' | 'sfx' | 'ambience' | 'music' | 'sensitivity', min: number, max: number, step: number): HTMLElement {
+  function slider(k: 'master' | 'sfx' | 'ambience' | 'music' | 'voice' | 'sensitivity', min: number, max: number, step: number): HTMLElement {
     const show = (v: number): string => (k === 'sensitivity' ? `${v.toFixed(1)}×` : `${Math.round(v * 100)}`);
     const out = h('output', { text: show(ctx.settings[k]) }), id = `ld-${k}`;
     const input = h('input', { attrs: { id, type: 'range', min, max, step }, on: { input: () => { const v = Number(input.value); setText(out, show(v)); fill(); ctx.change({ [k]: v }); } } });
@@ -44,7 +44,7 @@ export function createModals(ctx: Ctx): Modals {
     const s: Settings = ctx.settings, group = (k: Key, ...kids: Child[]): HTMLElement => h('fieldset', {}, h('legend', { text: t(k) }), ...kids);
     box.replaceChildren(h('div', { class: 'sheet set' }, h('header', {}, icon(WHEEL), h('h2', { text: t('settings'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), closer()),
       h('div', { class: 'cols' },
-        h('div', {}, group('set.sound', slider('master', 0, 1, 0.05), slider('sfx', 0, 1, 0.05), slider('ambience', 0, 1, 0.05), slider('music', 0, 1, 0.05)), group('set.play', slider('sensitivity', 0.2, 3, 0.1), toggle('invertY'))),
+        h('div', {}, group('set.sound', slider('master', 0, 1, 0.05), slider('sfx', 0, 1, 0.05), slider('ambience', 0, 1, 0.05), slider('music', 0, 1, 0.05), slider('voice', 0, 1, 0.05)), group('set.play', slider('sensitivity', 0.2, 3, 0.1), toggle('invertY'))),
         h('div', {}, group('set.comfort', toggle('reducedShake'), toggle('reducedFlash'), toggle('cues')),
           group('set.look', choice<Quality | 'auto'>(t('set.quality'), 'quality', s.quality, [['auto', t('q.auto')], ['low', t('q.low')], ['medium', t('q.medium')], ['high', t('q.high')]], (quality) => ctx.change({ quality })), toggle('netInfo'),
             choice(t('lang'), 'lang', s.lang, [['vi', 'Tiếng Việt'], ['en', 'English']], (lang) => ctx.change({ lang }))))),
@@ -59,10 +59,10 @@ export function createModals(ctx: Ctx): Modals {
       held ? h('div', { class: 'perk' }, icon(CARD[held]), h('p', {}, h('b', { text: t(`card.${held}` as Key) }), ' ', t(`cardx.${held}` as Key)), key('F')) : null,
       h('div', { class: 'cols' },
         h('section', { class: 'side h' }, h('h3', {}, icon(TAIL), t('hider')), h('p', { class: 'creed', text: t('help.h') }),
-          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card')), line([h('span', { text: t('help.hold') }), key('Tab')], null, t('help.net'))),
+          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card')), line([h('span', { text: t('help.hold') }), key('V')], MIC, t('help.talk')), line([h('span', { text: t('help.hold') }), key('Tab')], null, t('help.net'))),
           h('p', { text: t('help.h1') }), h('p', { text: t('help.h2') })),
         h('section', { class: 'side f' }, h('h3', {}, icon(HAT), t('farmer')), h('p', { class: 'creed', text: t('help.f') }),
-          h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card'))),
+          h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card')), line([h('span', { text: t('help.hold') }), key('V')], HORN, t('help.horn'))),
           h('p', { text: t('help.f1') }), h('p', { text: t('help.f2') }))),
       h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
   }

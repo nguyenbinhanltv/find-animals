@@ -4,7 +4,7 @@
 import {
   CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
   ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FOCUS_TICKS, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
-  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, JAM_TICKS, MAX_REWIND,
+  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, CHAT_EVERY, CHAT_MAX, JAM_TICKS, MAX_REWIND,
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { makeBody, morphBlock, NO_INPUT, stepAnimal, stepFarmer, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type Neighbor, type StepEnv } from './body.ts';
@@ -15,7 +15,7 @@ import { getNav, navClass } from './nav.ts';
 import { Mind, type Stimulus } from './npc.ts';
 import { B, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
 import { aimDir, inPicture, pickTarget, type Target } from './sight.ts';
-import { Act, ALL_SPECIES, COATS, eatActId, SPEC, type Species } from './species.ts';
+import { Act, ALL_SPECIES, COATS, eatActId, hushTicks, SPEC, type Species } from './species.ts';
 
 export interface Animal {
   id: number; b: AnimalBody; coat: number; size: number;
@@ -23,6 +23,8 @@ export interface Animal {
   /** Tick of the last accepted meal, and where it was. */
   ate: number; spot: number; growl: number;
   caughtAt: number;
+  /** Murmuring: ticks left of this one, when the next may start, until when it goes on, and when the mood comes back. */
+  hush: number; breath: number; chat: number; mood: number;
 }
 
 /** A participant of this round, human or bot. */
@@ -56,6 +58,8 @@ interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; unti
 interface Frame { tick: number; list: Target[] }
 interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x: number; z: number }
 
+/** Voice packets come every 20 ms; a mouth does not close between two words. */
+const TALK_TAIL = T(0.35);
 const EMPTY_INPUT: InputMsg = { t: 'i', s: 0, b: 0, m: 0, y: 0, p: 0, v: 0, k: -1 };
 
 export class World {
@@ -103,7 +107,7 @@ export class World {
     const r = this.rng;
     const a: Animal = {
       id: this.pool.pop()!, b: makeBody(sp, x, z, r.range(-Math.PI, Math.PI)), coat: r.int(COATS), size: r.range(0.93, 1.08),
-      mind, owner, ate: this.tick, spot: 0, growl: 0, caughtAt: -1,
+      mind, owner, ate: this.tick, spot: 0, growl: 0, caughtAt: -1, hush: 0, breath: 0, chat: 0, mood: this.tick + r.int(CHAT_EVERY),
     };
     this.animals.push(a); this.ids.set(a.id, a);
     // Order carries no information either.
@@ -217,6 +221,9 @@ export class World {
   /** A reloaded client counts from one again. */
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
 
+  /** Somebody is talking. To everybody around it looks and sounds like an animal muttering to itself, which they all do. */
+  talk(pid: string): void { const a = this.actors.get(pid)?.animal; if (a && a.caughtAt < 0) a.chat = Math.max(a.chat, this.tick + TALK_TAIL); }
+
   // ------------------------------------------------------------ simulation
   private emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r }); }
   private stir(what: Stimulus, x: number, z: number, radius: number, except = 0): void {
@@ -285,11 +292,20 @@ export class World {
     const out = stepAnimal(a.b, inp, this.env);
     if (out.morphStart) this.emit({ e: 'morph', x: a.b.x, z: a.b.z, a: from, b: a.b.morphTo }, a.b.x, a.b.z, MORPH_HEAR + 3);
     if (out.finished && out.finished === SPEC[a.b.sp].eat) this.eat(a, t);
+    this.murmur(a, t);
     if (this.hungerOn) {
       const h = t - a.ate;
       if (h < HUNGER_GROWL) a.growl = 0;
       else if (h >= HUNGER_GROWL + a.growl * HUNGER_EVERY) { a.growl = Math.floor((h - HUNGER_GROWL) / HUNGER_EVERY) + 1; this.emit({ e: 'growl', x: a.b.x, z: a.b.z }, a.b.x, a.b.z, 16); }
     }
+  }
+
+  /** Nobody is silent by nature, so an animal that never mutters is no more suspicious than one that does. */
+  private murmur(a: Animal, t: number): void {
+    if (a.hush > 0) { a.hush--; return; }
+    if (t >= a.mood) { a.chat = Math.max(a.chat, t + T(this.rng.range(0.8, CHAT_MAX))); a.mood = t + Math.round(CHAT_EVERY * this.rng.range(0.5, 1.5)); }
+    if (t >= a.chat || t < a.breath || a.b.call > 0 || a.b.act === Act.Morph) return;
+    a.hush = hushTicks(a.b.sp); a.breath = t + a.hush + this.rng.int(T(0.5));
   }
 
   /** Food within reach of this animal: the best candidate is one it did not use last. */
@@ -495,7 +511,7 @@ export class World {
   }
 
   /** Every animal as anybody may see it. Made once per tick and never changed afterwards. */
-  herd(): SnapAnimal[] { return this.animals.map((a) => ({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: Math.min(255, a.b.actT), call: a.b.call, mud: a.b.mud > 0, swim: a.b.swim })); }
+  herd(): SnapAnimal[] { return this.animals.map((a) => ({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: Math.min(255, a.b.actT), call: a.b.call, hush: a.hush, mud: a.b.mud > 0, swim: a.b.swim })); }
 
   /** `blind`: darkroom or waiting room. Only the clock gets through. */
   snapshotFor(pid: string, blind: boolean, herd: SnapAnimal[] = this.herd()): Snapshot {

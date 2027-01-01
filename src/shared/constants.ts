@@ -19,6 +19,10 @@ export const PHOTO_TICKS = T(8);
 export const RECONNECT_MS = 30_000;
 /** How long one player's animal may live by itself in one round, all gaps together. Otherwise pulling the plug would be the perfect disguise. */
 export const AWAY_TICKS = T(30);
+/** Every animal mutters to itself about this often, for up to so many seconds. Talking people make theirs do it too. */
+export const CHAT_EVERY = T(20), CHAT_MAX = 4.5;
+/** How far muttering carries (m). */
+export const MURMUR_HEAR = 8;
 /** A returning Farmer gets a moment to find the trigger again. */
 export const RESUME_TICKS = T(1.5);
 /** Once every guest is ready, an idle host no longer blocks the rematch. */
