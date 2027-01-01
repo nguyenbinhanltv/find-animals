@@ -5,6 +5,9 @@ import type { SnapAnimal, SnapFarmer, Snapshot } from '../shared/protocol.ts';
 
 export interface RenderAnimal extends SnapAnimal { /** fractional */ actF: number }
 
+/** Longest coasting, in ticks. */
+const COAST = 5;
+
 export class Timeline {
   readonly buf: Snapshot[] = [];
   private samples: { at: number; off: number }[] = [];
@@ -60,6 +63,8 @@ export class Timeline {
     const p = this.pair(t);
     if (!p) return out;
     const [lo, hi, k] = p;
+    // Packets late: let everyone coast a moment along their nose instead of freezing and hopping.
+    const over = clamp(t - hi.tick, 0, COAST) / TICK_RATE;
     const old = new Map<number, SnapAnimal>();
     if (lo !== hi) for (const a of lo.animals) old.set(a.id, a);
     for (const b of hi.animals) {
@@ -72,6 +77,7 @@ export class Timeline {
         x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), speed: lerp(a.speed, b.speed, k),
       });
     }
+    if (over > 0) for (const a of out) { a.x += Math.sin(a.yaw) * a.speed * over; a.z += Math.cos(a.yaw) * a.speed * over; a.actF += over * TICK_RATE; }
     return out;
   }
 

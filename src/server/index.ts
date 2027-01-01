@@ -1,4 +1,5 @@
 // HTTP for the built client, WebSockets for the rooms. One process, no database.
+import { isIP } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -76,7 +77,12 @@ const bump = (m: Map<string, number>, ip: string, by = 1): number => { const n =
 setInterval(() => { misses.clear(); births.clear(); }, 60_000).unref();
 function address(req: IncomingMessage): string {
   const via = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '';
-  return via || req.socket.remoteAddress || '?';
+  const ip = (via || req.socket.remoteAddress || '?').replace(/^::ffff:(?=\d+\.)/i, '').replace(/%.*$/, '');
+  if (isIP(ip) !== 6) return ip;
+  // One household owns a whole IPv6 /64, so that is what gets counted.
+  const [head, tail = ''] = ip.toLowerCase().split('::'), h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const all = ip.includes('::') ? [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':');
 }
 
 const http = createServer(serve);
