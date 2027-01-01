@@ -78,6 +78,9 @@ export class AnimalView {
   private muddy = false; private wet = false; private hopAir = false;
   private frame: THREE.Mesh | null = null;
   private track = 0; private puff = 0;
+  private state: RenderAnimal | null = null;
+  /** Frame time its skeleton has not seen yet, and whether anybody can see it at all. */
+  private owed = 0; private hidden = false; private shadowed = true;
   readonly voice: number;
   seen = 0;
   x = 0; z = 0; y = 0;
@@ -85,13 +88,16 @@ export class AnimalView {
   constructor(private readonly kits: AnimalKits, readonly id: number, sp: Species, coat: number, readonly size: number) {
     this.sp = sp; this.coat = coat; this.voice = ((id * 73) % 97) / 97;
     this.root.add(this.squash);
+    // A hundred skeletons are a lot of arithmetic. Those nobody sees keep the pose they had.
+    const walk = this.root.updateMatrixWorld.bind(this.root);
+    this.root.updateMatrixWorld = (force) => { if (!this.hidden || force) walk(force); };
     this.build(sp);
   }
   private build(sp: Species): void {
     if (this.model) { this.squash.remove(this.model); this.release(); }
     this.sp = sp;
     const k = this.kits.make(sp, this.coat);
-    this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.muddy = false;
+    this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.muddy = false; this.shadowed = true;
     this.squash.add(this.model);
   }
 
@@ -130,8 +136,11 @@ export class AnimalView {
     else r.loop('Run', clamp(s.speed / run, 0.4, 1.6), this.voice);
   }
 
-  update(s: RenderAnimal, dt: number, stage: Stage | null, far: boolean): void {
+  /** `every`: the skeleton moves only each so many frames; 0 = not at all. */
+  update(s: RenderAnimal, dt: number, stage: Stage | null, far: boolean, every = 1, turn = 0, seen = true, shadow = true): void {
     const spec = SPEC[s.sp];
+    this.hidden = !seen; this.root.visible = seen; this.state = s;
+    if (shadow !== this.shadowed) { this.shadowed = shadow; for (const m of this.meshes) m.castShadow = shadow; }
     // --- Species change: old body lingers as a golden outline. The pop comes from the morph event, so a faked one sounds the same. ---
     if (s.sp !== this.sp) {
       if (stage) { const g = this.bake(); if (g) stage.fx.ghost(g); stage.fx.burst(s.x, s.y, s.z, s.sp >= PIG || this.sp >= PIG ? 1.25 : 0.85); }
@@ -145,8 +154,10 @@ export class AnimalView {
     if (s.sp === PIG) { if (drop > 1.5 && s.speed > 1.6) { if (this.skid <= 0 && stage && this.near(stage, 16)) stage.audio.play('skid', { x: s.x, y: 0, z: s.z }); this.skid = 0.22; } else this.skid -= dt; if (s.speed < 0.5) this.skid = 0; }
     this.lastSpeed += (s.speed - this.lastSpeed) * Math.min(1, dt * 12);
 
-    this.pose(s, this.skid > 0 && s.act === Act.None);
-    if (this.rig) {
+    this.owed = Math.min(0.5, this.owed + dt);
+    if (this.rig && every && (turn + this.id) % every === 0) {
+      const dt = this.owed; this.owed = 0;
+      this.pose(s, this.skid > 0 && s.act === Act.None);
       const cd = spec.callTicks;
       this.rig.call(s.call > 0 && s.act !== Act.Caught ? 1 - s.call / cd : -1);
       // The instant of the photograph: nothing moves at all.
@@ -156,6 +167,12 @@ export class AnimalView {
     this.place(s);
     if (stage && !far) this.effects(s, dt, stage);
     this.lastActF = s.actF;
+  }
+
+  /** Somebody else's camera is about to look: be there, in today's pose. Until the next update(). */
+  wake(): void {
+    this.hidden = false; this.root.visible = true;
+    if (this.owed > 0 && this.state && this.rig) { this.pose(this.state, false); this.rig.update(this.owed, 0.08); this.owed = 0; }
   }
 
   private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean }): void {
@@ -256,12 +273,15 @@ export class AnimalView {
   dispose(): void { this.release(); (this.frame?.material as THREE.Material | undefined)?.dispose(); this.root.removeFromParent(); }
 }
 
-const MAX = 64;
+const MAX = 160;
+/** Squared distances: full care, every third frame, every fifth; and where a real shadow is worth its price. */
+const NEAR2 = 22 ** 2, MID2 = 40 ** 2, EAR2 = 14 ** 2, SHADOW2 = 24 ** 2;
 export class AnimalSet {
   readonly views = new Map<number, AnimalView>();
   readonly group = new THREE.Group();
   private readonly blobs: THREE.InstancedMesh;
   private frame = 0;
+  private readonly frustum = new THREE.Frustum(); private readonly ball = new THREE.Sphere();
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3();
   constructor(readonly kits: AnimalKits, scene: THREE.Scene) {
     scene.add(this.group);
@@ -275,13 +295,17 @@ export class AnimalSet {
 
   update(list: readonly RenderAnimal[], dt: number, stage: Stage, cam: THREE.Camera, extra: { x: number; z: number } | null): void {
     this.frame++;
+    cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices((cam as THREE.PerspectiveCamera).projectionMatrix, cam.matrixWorldInverse));
     let n = 0;
     for (const a of list) {
       let v = this.views.get(a.id);
       if (!v) { v = new AnimalView(this.kits, a.id, a.sp, a.coat, a.size); this.views.set(a.id, v); this.group.add(v.root); }
       v.seen = this.frame;
       const d2 = (a.x - cam.position.x) ** 2 + (a.z - cam.position.z) ** 2;
-      v.update(a, dt, stage, d2 > 900);
+      // Wide enough for the shadow and for whatever the next frame turns to.
+      this.ball.center.set(a.x, a.y + 0.6, a.z); this.ball.radius = 3.2;
+      const seen = this.frustum.intersectsSphere(this.ball);
+      v.update(a, dt, stage, d2 > 900, seen ? (d2 < NEAR2 ? 1 : d2 < MID2 ? 3 : 5) : d2 < EAR2 ? 3 : 0, this.frame, seen, d2 < SHADOW2);
       // Walking through somebody's picture frame should not fill the lens with cardboard.
       v.showFrame(d2 > 2.6);
       if (n < MAX - 1 && !a.swim) n = this.blob(n, a.x, a.y, a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size * (1 - Math.min(0.5, (a.y > 0 && a.act === Act.Hop ? 0.4 : 0))), a.sp >= PIG ? 1.55 : 1.2);
@@ -294,6 +318,8 @@ export class AnimalSet {
     this.q.setFromAxisAngle(this.v.set(0, 1, 0), yaw); this.m.compose(this.v.set(x, y + 0.025, z), this.q, this.s.set(w, 1, w * long)); this.blobs.setMatrixAt(n, this.m);
     return n + 1;
   }
+  /** Before a picture from anywhere but the main camera. */
+  wake(): void { for (const v of this.views.values()) v.wake(); }
   /** Contact shadows for a rebuilt moment instead of the live one. The next update() puts the live ones back. */
   shade(list: readonly PhotoAnimal[]): void {
     let n = 0;

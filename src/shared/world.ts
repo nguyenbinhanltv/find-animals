@@ -4,7 +4,7 @@
 import {
   CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
   ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FOCUS_TICKS, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
-  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, JAM_MAX, JAM_STEP, JAM_TICKS, MAX_REWIND,
+  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, JAM_TICKS, MAX_REWIND,
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { makeBody, morphBlock, NO_INPUT, stepAnimal, stepFarmer, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type Neighbor, type StepEnv } from './body.ts';
@@ -13,7 +13,7 @@ import { ALL_MASK, cartPoint, type Collider, type FarmMap, type FoodSpot } from 
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo } from './math.ts';
 import { getNav, navClass } from './nav.ts';
 import { Mind, type Stimulus } from './npc.ts';
-import { B, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type Snapshot, type WorldEvent } from './protocol.ts';
+import { B, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
 import { aimDir, inPicture, pickTarget, type Target } from './sight.ts';
 import { Act, ALL_SPECIES, COATS, eatActId, SPEC, type Species } from './species.ts';
 
@@ -35,6 +35,8 @@ export interface Actor {
   queue: InputMsg[]; last: InputMsg; ack: number; seen: number;
   /** Ticks since anything arrived. */
   dry: number;
+  /** Nobody is holding the reins; how many ticks the animal may still manage by itself. */
+  away: boolean; alone: number;
   entourage: number;
   /** One-off notes for the owner. */
   notes: ('cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood')[];
@@ -45,8 +47,10 @@ export interface FarmerState {
   focusId: number; focusT: number;
   jamUntil: number; shotAt: number; grainAt: number; throwAt: number;
   shots: number; misses: number;
-  /** Misses in a row, and how long the current jam lasts. */
-  streak: number; jamLen: number;
+  /** How long the current jam lasts. */
+  jamLen: number;
+  /** Frames left for mistakes. */
+  film: number;
 }
 interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; until: number; food: FoodSpot }
 interface Frame { tick: number; list: Target[] }
@@ -68,6 +72,7 @@ export class World {
   events: Ev[] = [];
   /** Set by the room. */
   onCaught: (a: Actor) => void = () => {};
+  onMiss: () => void = () => {};
   hungerOn = false;
   hunting = false;
   /** The farmer has left the darkroom; stays true behind the results. */
@@ -135,12 +140,12 @@ export class World {
     }
   }
 
-  addActor(pid: string, name: string, role: 'hider' | 'farmer', bot: boolean): Actor {
-    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, entourage: 0, notes: [] };
+  addActor(pid: string, name: string, role: 'hider' | 'farmer', bot: boolean, film = Infinity): Actor {
+    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, away: false, alone: AWAY_TICKS, entourage: 0, notes: [] };
     this.actors.set(pid, a);
     if (role === 'farmer') {
       const s = this.map.farmerStart;
-      this.farmer = { actor: a, b: { x: s.x, z: s.z, vx: 0, vz: 0, yaw: s.yaw, pitch: -0.1, aim: false }, focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, streak: 0, jamLen: 0 };
+      this.farmer = { actor: a, b: { x: s.x, z: s.z, vx: 0, vz: 0, yaw: s.yaw, pitch: -0.1, aim: false }, focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, jamLen: 0, film };
       a.last = { ...EMPTY_INPUT, y: s.yaw };
     }
     return a;
@@ -155,6 +160,7 @@ export class World {
     const a = this.add(sp, p.x, p.z, mind, actor);
     if (at) a.b.yaw = at.yaw;
     actor.animal = a; actor.last = { ...EMPTY_INPUT, s: actor.ack, m: a.b.yaw, y: a.b.yaw };
+    if (actor.away) this.away(actor.pid, true);
     return a;
   }
 
@@ -197,8 +203,17 @@ export class World {
     if (a.last.b & B.shoot || a.last.k >= 0) a.last = { ...a.last, b: a.last.b & ~B.shoot, k: -1 };
     return a.last;
   }
-  /** Connection gone: the body stays and stands still. */
-  halt(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.last = { ...a.last, b: 0, k: -1 }; } }
+  /**
+   * The line to this person went dead, or came back. Meanwhile their animal minds itself the way the real ones do:
+   * one that froze the moment somebody lost their connection would be a gift to the Farmer.
+   */
+  away(pid: string, on: boolean): void {
+    const p = this.actors.get(pid);
+    if (!p || p.bot) return;
+    p.away = on; p.queue.length = 0; p.last = { ...p.last, b: 0, k: -1 };
+    // In the lobby there is nothing to hide, and a body without its owner simply waits.
+    if (p.animal) p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.int(1e9)) : null;
+  }
   /** A reloaded client counts from one again. */
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
 
@@ -260,7 +275,10 @@ export class World {
       o.mx = mv ? Math.sin(m.m) : 0; o.mz = mv ? Math.cos(m.m) : 0;
       o.run = (m.b & B.run) !== 0; o.act1 = (m.b & B.act1) !== 0; o.act2 = (m.b & B.act2) !== 0; o.call = (m.b & B.call) !== 0; o.morph = m.k;
       inp = o;
-    } else inp = a.mind!.think(this, a);
+    } else {
+      inp = a.mind!.think(this, a);
+      if (a.owner?.away && --a.owner.alone <= 0) a.mind = null;
+    }
 
     const from = a.b.sp;
     this.env.selfId = a.id;
@@ -351,16 +369,17 @@ export class World {
     this.photos.push({ kind: ok ? 'caught' : 'wrong', cam, tick: t, epoch: this.epoch, subject: id, animals: this.posed(seen), labels, sp: a.b.sp, c });
     if (ok) {
       const who = a.owner!;
-      f.shotAt = t + SHOT_COOLDOWN; f.streak = 0;
+      f.shotAt = t + SHOT_COOLDOWN;
       this.capture(who, t);
       this.emit({ e: 'shot', ok: true, id, sp: a.b.sp, cam, c, name: who.name, left: this.left() });
       this.onCaught(who);
     } else {
-      f.misses++; f.jamLen = Math.min(JAM_MAX, JAM_TICKS + JAM_STEP * f.streak++); f.jamUntil = f.shotAt = t + f.jamLen;
+      f.misses++; f.film--; f.jamLen = JAM_TICKS; f.jamUntil = f.shotAt = t + f.jamLen;
       this.emit({ e: 'shot', ok: false, id, sp: a.b.sp, cam, c, name: '', left: this.left() });
       a.mind!.interrupt();
       if (a.b.act !== Act.Hop) { a.b.act = Act.Stare; a.b.actT = 0; a.b.idle = 0; a.b.yaw = lerpAngle(a.b.yaw, yawTo(a.b.x, a.b.z, f.b.x, f.b.z), 0.5); this.stares.set(a.id, t); }
       this.stir('scatter', a.b.x, a.b.z, SCATTER_RADIUS, a.id);
+      this.onMiss();
     }
   }
   private readonly stares = new Map<number, number>();
@@ -393,6 +412,8 @@ export class World {
     if (!a || a.role !== 'hider' || a.caughtAt >= 0) return;
     a.gone = true; this.capture(a, this.tick);
   }
+  /** How many of them the Farmer has on film. Somebody who went home does not count. */
+  got(): number { let n = 0; for (const a of this.actors.values()) if (a.role === 'hider' && a.caughtAt >= 0 && !a.gone) n++; return n; }
   left(): number { let n = 0; for (const a of this.actors.values()) if (a.role === 'hider' && a.caughtAt < 0) n++; return n; }
 
   grain(pid: string, x: number, z: number): boolean {
@@ -473,13 +494,16 @@ export class World {
     return out;
   }
 
+  /** Every animal as anybody may see it. Made once per tick and never changed afterwards. */
+  herd(): SnapAnimal[] { return this.animals.map((a) => ({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: Math.min(255, a.b.actT), call: a.b.call, mud: a.b.mud > 0, swim: a.b.swim })); }
+
   /** `blind`: darkroom or waiting room. Only the clock gets through. */
-  snapshotFor(pid: string, blind: boolean): Snapshot {
+  snapshotFor(pid: string, blind: boolean, herd: SnapAnimal[] = this.herd()): Snapshot {
     const p = this.actors.get(pid), f = this.farmer;
     const s: Snapshot = { tick: this.tick, ack: p?.ack ?? 0, queue: p?.queue.length ?? 0, farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
     if (blind) return s;
     if (f && this.farmerOut) s.farmer = { x: f.b.x, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, speed: Math.hypot(f.b.vx, f.b.vz), aim: f.b.aim, jam: this.tick < f.jamUntil, throwT: clamp(this.tick - f.throwAt, 0, 255) };
-    for (const a of this.animals) s.animals.push({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: a.b.actT, call: a.b.call, mud: a.b.mud > 0, swim: a.b.swim });
+    s.animals = herd;
     if (p?.role === 'hider' && p.animal && p.caughtAt < 0) s.selfAnimal = p.animal.b;
     if (p?.role === 'farmer' && f) { s.selfFarmer = f.b; s.focusId = f.focusId; s.focusT = f.focusT; }
     return s;

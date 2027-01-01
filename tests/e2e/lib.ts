@@ -9,8 +9,8 @@ export const OUT = 'tests/e2e/out';
 mkdirSync(OUT, { recursive: true });
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export async function serve(port: number): Promise<{ url: string; stop: () => void }> {
-  const p: ChildProcess = spawn(process.execPath, ['dist/server.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+export async function serve(port: number, env: Record<string, string> = {}): Promise<{ url: string; stop: () => void }> {
+  const p: ChildProcess = spawn(process.execPath, ['dist/server.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise<void>((ok, bad) => { p.stdout!.on('data', (d) => { if (String(d).includes('http')) ok(); }); p.on('exit', (c) => bad(new Error(`server exited ${c}`))); });
   return { url: `http://127.0.0.1:${port}`, stop: () => { p.removeAllListeners('exit'); p.stdout!.destroy(); p.kill(); p.unref(); } };
 }

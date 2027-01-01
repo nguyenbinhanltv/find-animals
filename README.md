@@ -33,8 +33,9 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 
 - Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
 - Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.
-- Chụp nhầm thú thật thì máy kẹt phim 8 giây. Chụp nhầm liên tiếp thì kẹt lâu hơn.
-- Hết giờ mà còn ít nhất một kẻ trốn thì phe trốn thắng.
+- Chụp nhầm thú thật thì máy kẹt phim 6 giây và mất một kiểu phim.
+- Nông dân thắng khi chụp đủ số kẻ trốn ghi trên bảng: bàn 2 đến 4 người cần một tấm, 5 và 6 người cần hai, 7 và 8 người cần ba. Hết giờ hoặc hết phim trước thì phe trốn thắng.
+- Góc màn hình có ping và số khung hình. Giữ `Tab` để xem kỹ hơn.
 
 ## Scripts
 
@@ -46,7 +47,7 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | `npm run test:e2e` | Two separate browsers play whole rounds (needs `npm run build` and `npx playwright install chromium`) |
 | `npm run test:rematch` | Three rematches in one room, counting anything that piles up |
 | `npm run typecheck` | TypeScript, strict |
-| `npm run loadtest` | 8 players + 32 NPCs with simulated lag |
+| `npm run loadtest` | 8 players + 32 NPCs with simulated lag (`-- 25 99`: 25 seconds, 99 NPCs) |
 | `npm run balance` | Strategy tournament between bots |
 | `npm run perf` | Frame cost of the busiest scene |
 | `npm run assets` | Rebuild all models from the Blender scripts (Blender 5.x) |
@@ -61,7 +62,7 @@ k8s/, deploy/  Kubernetes manifests, the Argo CD application, a check from outsi
 blender/       model sources: one script and one .blend per asset, plus lib.py and hard.py
 public/models/ exported .glb
 tests/         unit, net (real server), e2e (real browsers)
-docs/          ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
+docs/          GAME_SPECS (the rules as they are), UPGRADE_PLAN (version 2, .en.md in English), ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
 ```
 
 How it fits together:

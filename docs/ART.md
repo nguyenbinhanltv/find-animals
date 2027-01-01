@@ -23,3 +23,65 @@
 **Bones.** `root`, `body`, `neck`, `head`, `jaw`, `tail`, `eyeL`, `eyeR`, then legs (`legFL`…`legBR` + `shin…`, or `legL/legR` + `footL/footR`), `wingL/wingR`, `earL/earR`. The client overlays `Call` on bones whose name starts with `neck`, `head`, `jaw`, `ear`.
 
 **Clips (30 fps, in place).** `Idle` (loop, ≥ 5 s, breathing, blinks, one or two fidgets), `Walk` (loop), `Run` (loop), `Act1`, `Act2`, `Call`, `Startle`, `Caught`, `Rest` (loop: sitting down, eyes closed), `Stare` (loop: dead-eyed stare into the lens), plus `Swim` (duck), `Skid` (pig), `Hop` (goat). Durations and the moment of the peak come from `SPEC` in `src/shared/species.ts`. Every action has anticipation, a readable peak and a recovery, and starts and ends in the Idle pose. Feet do not slide: during stance a foot moves backward at constant speed.
+
+## The six newcomers
+
+Same factory (`blender/lib.py`), same rules as above. One script per animal, one GLB per animal, ≤ 2 400 triangles and ≤ 330 KB, four coats that are easy to tell apart at 15 m. Dimensions and timings are a contract with `SPEC` in `src/shared/species.ts`: the hit spheres are `[forward, up, radius]` in metres and have to lie inside the visible body.
+
+| | goose | sheep | buffalo | dog | cat | rabbit |
+|---|---|---|---|---|---|---|
+| who it is | the landlord | a committee member without opinions | a retired minister | the only one who enjoys working here | the owner of the farm | a witness |
+| top of head | 0.86 m | 0.86 m | 1.42 m | 0.74 m | 0.42 m | 0.34 m, ears to 0.52 m |
+| nose to tail | 0.75 m | 1.05 m | 2.3 m | 0.95 m | 0.6 m + tail | 0.42 m |
+| body radius | 0.26 | 0.38 | 0.62 | 0.3 | 0.2 | 0.19 |
+| walk / run m/s | 1.35 / 3.6 | 1.4 / 4.2 | 1.15 / 3.6 | 1.7 / 5.0 | 1.5 / 5.2 | 1.5 / 5.6 |
+| hit spheres | `-.16,.34,.24` `.08,.36,.23` `.24,.74,.14` | `-.24,.5,.33` `.12,.52,.33` `.46,.68,.19` | `-.55,.86,.5` `.12,.9,.5` `.86,1.05,.33` | `-.2,.42,.22` `.1,.44,.22` `.36,.6,.18` | `-.12,.22,.15` `.06,.23,.14` `.22,.33,.12` | `-.08,.17,.15` `.05,.19,.14` `.15,.28,.12` |
+| `Act1` s (peak) | 1.6 (0.8) **hiss**: neck low and long, wings half open | 2.0 (1.3) **graze**, swallowed at the peak | 2.4 (1.5) **chew the cud** from a mouthful of grass, jaw goes sideways | 1.7 (1.0) **eat** off the ground, tail stays busy | 1.8 (1.1) **lap** with great reluctance | 1.6 (1.0) **nibble**, very fast, body still |
+| `Act2` s (peak) | 1.8 (1.0) **graze and sift** with the bill on the ground | 1.4 (0.7) **shake** the whole fleece | 2.6 (1.3) **wallow**: kneel, sink, roll the flank, get up | 1.6 (0.8) **play bow**, then wag | 1.9 (1.0) **wash** a raised hind leg or a paw, maintaining eye contact | 1.5 (0.7) **periscope**: up on the hind legs, ears up, dead still |
+| `Call` s | 1.0 honk, neck up | 1.1 baa, tongue out | 1.5 moo, chin up | 0.8 two barks | 0.9 meow | 0.7 **thump** of a hind foot (the only silent mouth on the farm) |
+| extra clip | `Swim` 1.0 loop | none | none | none | `Hop` 0.65, airborne from 0.2 | `Burrow` 0.6, dives head first into a hole at its feet until nothing is left above ground |
+| coats | white, grey greylag, brown-saddled, buff | cream, black face, chocolate, grey badger | slate, near-black, mud brown, rare pale pink | tan village dog, black with tan, white with patches, brindle | ginger tabby, black, calico, grey | brown, grey, white, black and white Dutch |
+
+`fox.glb` is no suspect, only a visitor: the dog's build, narrower, orange with a white bib, a big brush of a tail. Clips `Idle`, `Walk` (1.4 m/s), `Run` (5.4 m/s), `Sniff` (1.2 s), one coat.
+
+**Props.** `kit2.glb` (`blender/kit2.py`, landmarks) and `kit3.glb` (`blender/kit3.py`, small things and visitors) follow `kit.py`: one top-level node per name, painted vertex colour, no textures, built with `hard.py`. Triangles are counted per frame on weak laptops: landmarks ≤ 1 800, things that stand around in numbers ≤ 350.
+
+Footprints are `width (x) × depth (z) × height` in metres, centred on the origin, ground at 0; they are the collision volumes in `src/shared/map.ts`, so nothing that looks solid may stick out further than 5 cm. The front is +Z.
+
+| `kit2.glb` | |
+|---|---|
+| `bridge` | 3.0 × 6.4, walked along z. The deck is flush with the ground (top at 0.03, the water below is sunk), posts and rails at x = ±1.55 up to 0.85 |
+| `corn` | 4.0 × 1.0 × 2.1, one row of ripe maize with cobs, dense enough to hide a pig behind it |
+| `windmill` | round tower, radius 2.1 at the foot, 8.5 high, whitewashed stone, turquoise cap. Hub at (0, 7.3, 2.05) |
+| `windmillSails` | four lattice sails of 4.1, pivot at its own origin, turns about z |
+| `stallRed`, `stallBlue` | market stall: counter 3.0 × 1.1 × 1.0 with goods on it, four posts, striped awning from 2.2 to 2.75. One sells vegetables, the other pots and fish |
+| `tractor` | 1.5 × 2.7, a rusted yellow-and-red wreck on flat tyres. The bonnet is a flat place to stand at 1.05 (front half), seat and steering wheel behind |
+| `tyres` | three old tyres, radius 0.62, flat top at 0.72 |
+| `harrow` | 2.2 × 1.1 × 0.7, rusty, weeds growing through |
+| `hayWagon` | 1.7 × 3.0 × 1.8, two big wheels, piled with hay, shafts pointing to +z beyond the footprint at 0.5 high |
+| `watchtower` | four legs at ±1.1, platform 2.6 × 2.6 at 3.0, railing, small roof up to 5.3, ladder on the +z side |
+| `shed` | 3.2 × 2.4 × 2.7 tool shed with a roofed porch on +z (the porch is the front 1.0 m, open), a hook with nothing on it, tools on the wall |
+| `sideGate` | posts at x = ±1.3, a 2.4 wide slatted gate leaf between them, 1.1 high |
+| `gateRope` | the rope that ties the leaf to the right-hand post at 0.75, three turns and a bow, pivot at the knot |
+
+| `kit3.glb` | |
+|---|---|
+| `burrow` | a mound of earth, radius 0.7, 0.34 high, dark hole on +z big enough for a rabbit |
+| `bike`, `bikeWheel`, `bikeBars` | a farmer's upright bicycle, 1.75 long along z without wheels (axles at z = ±0.56, y = 0.33); one wheel of radius 0.33 about its own origin turning about x; the handlebars with bell and basket alone, for the rider's own view, origin at the stem |
+| `trapcam` | a wooden box camera on a strapped post, 1.3 high, lens towards +z at 1.15 |
+| `bellPost`, `bellSwing` | post 1.95 high with a bracket; the brass bell, pivot at the top of the bell, hangs at (0, 1.72, 0.3) |
+| `nest`, `egg` | straw nest radius 0.42, 0.2 high; one egg 0.06, standing |
+| `carrotBed`, `carrot`, `carrotHole` | raised bed 3.0 × 0.9 × 0.16 with six tufts of leaves; a pulled carrot 0.24 with leaves, lying; a small crater radius 0.12 |
+| `loosePost` | fence post 1.05 high, 0.13 thick, crumbled earth at its foot, pivot on the ground |
+| `rubPost` | scratching post radius 0.13, 1.15 high, wound with sisal, polished by generations |
+| `key`, `stick` | a big brass key 0.2, a stick 0.5 with two leaves; pivot in the middle, long side along x (carried across the mouth) |
+| `loudspeaker` | pole 3.1 high, two grey horns |
+| `sprinkler` | 0.45 high on a tripod, pivot of the head at 0.42 |
+| `pinwheel`, `pinwheelVanes` | pole 1.7; eight paper vanes radius 0.42 in farm colours, pivot at own origin, turns about z, sits at (0, 1.62, 0.1) |
+| `ufo` | tin flying saucer 4.2 across with a glass dome and rivets, obviously made from farm equipment; origin at the middle |
+| `grainHeap` | spilled grain radius 1.7, 0.75 high |
+| `dirtHeap` | fresh earth radius 0.34, 0.2 high |
+| `meetSign` | post with a blank notice board 1.0 × 0.55 at 1.5, a paw print painted at the top |
+| `bowl` | enamel bowl radius 0.2 with scraps |
+| `cushion` | a sunny sack, radius 0.42, 0.14 high, dented by a cat |
+| `redBow` | satin bow 0.26 wide, pivot at the knot |

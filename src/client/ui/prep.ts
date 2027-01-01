@@ -88,43 +88,44 @@ export function createPicker(ctx: Ctx): Picker {
 }
 
 // ---------------------------------------------------------------- note for hiders
-export interface Brief extends View { set(o: { card: CardId | null; farmerName: string } | null): void }
+export interface BriefOpts { card: CardId | null; farmerName: string; need: number; film: number }
+export interface Brief extends View { set(o: BriefOpts | null): void }
 export function createBrief(ctx: Ctx): Brief {
   const el = h('aside', { class: 'brief', attrs: { hidden: true, 'aria-live': 'polite' } });
-  let o: { card: CardId | null; farmerName: string } | null = null;
+  let o: BriefOpts | null = null;
   function draw(): void {
     el.hidden = !o;
     if (!o) return;
-    el.replaceChildren(h('i', { class: 'tape' }), h('p', { text: ctx.t('brief', { n: o.farmerName }) }),
+    el.replaceChildren(h('i', { class: 'tape' }), h('p', { text: ctx.t('brief', { n: o.farmerName }) }), h('p', { class: 'goal', text: ctx.t('briefGoal', { n: o.need, m: o.film }) }),
       ...(o.card ? [h('div', { class: 'perk' }, icon(CARD[o.card]), h('p', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), ' ', ctx.t(`cardx.${o.card}` as Key)), key('F'))] : []));
   }
-  return { el, set(next) { if (next?.card === o?.card && next?.farmerName === o?.farmerName && !next === !o) return; o = next; draw(); }, relang: draw };
+  return { el, set(next) { if (next?.card === o?.card && next?.farmerName === o?.farmerName && next?.need === o?.need && !next === !o) return; o = next; draw(); }, relang: draw };
 }
 
 // ---------------------------------------------------------------- darkroom
-export interface DarkOpts { seconds: number; card: CardId | null; hiders: number }
+export interface DarkOpts { seconds: number; card: CardId | null; hiders: number; need: number; film: number }
 export interface Darkroom extends View { set(o: DarkOpts | null): void }
 export function createDarkroom(ctx: Ctx): Darkroom {
-  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), card = h('div', { class: 'perk' }), cardHead = h('h3'), joke = h('p', { class: 'joke' });
+  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), goal = h('p', { class: 'goal' }), card = h('div', { class: 'perk' }), cardHead = h('h3'), joke = h('p', { class: 'joke' });
   const el = h('section', { class: 'dark', attrs: { hidden: true } },
     h('div', { class: 'lamp', html: LAMP }),
     h('div', { class: 'wire' }, h('i', { class: 'line' }), ...FAILED_PRINTS.map((art) => h('div', { class: 'hung' }, h('i', { class: 'peg', html: PIN }), h('div', { class: 'neg', html: art })))),
     h('div', { class: 'bench', html: BATH }),
-    h('header', {}, title, sub),
+    h('header', {}, title, sub, goal),
     h('div', { class: 'egg' }, secs, door),
     h('div', { class: 'clip' }, cardHead, card),
     joke);
   let o: DarkOpts | null = null, j = 0;
   function text(): void {
     if (!o) return;
-    setText(title, ctx.t('dark')); setText(sub, ctx.t('darkSub', { n: o.hiders })); setText(door, ctx.t('darkDoor')); setText(cardHead, ctx.t('darkCard')); setText(joke, ctx.t(`joke.${j}` as Key));
+    setText(title, ctx.t('dark')); setText(sub, ctx.t('darkSub', { n: o.hiders })); setText(goal, ctx.t('darkGoal', { n: o.need, m: o.film })); setText(door, ctx.t('darkDoor')); setText(cardHead, ctx.t('darkCard')); setText(joke, ctx.t(`joke.${j}` as Key));
     card.replaceChildren(...(o.card ? [icon(CARD[o.card]), h('div', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), h('p', { text: ctx.t(`cardx.${o.card}` as Key) })), key('F')] : [h('p', { text: ctx.t('darkNoCard') })]));
   }
   return {
     el,
     set(next) {
       if (!next) { if (o) { o = null; el.classList.add('open'); setTimeout(() => { if (!o) el.hidden = true; }, 420); } return; }
-      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders, tick = next.seconds !== o?.seconds;
+      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders || next.need !== o?.need, tick = next.seconds !== o?.seconds;
       if (fresh) { j = Math.floor(Math.random() * JOKES); el.classList.remove('open'); el.hidden = false; }
       o = { ...next };
       if (changed) text();

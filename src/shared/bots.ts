@@ -86,7 +86,7 @@ export class BotFarmer {
   private readonly visible: SnapAnimal[] = [];
   private readonly nerve: number;
 
-  constructor(seed: number, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135)) {
+  constructor(seed: number, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
     this.rng = new Rng(seed);
     this.nerve = this.rng.range(0.85, 1.2);
   }
@@ -181,7 +181,7 @@ export class BotFarmer {
       if (e.e === 'morph') this.rumors.push({ kind: 'morph', x: e.x, z: e.z, tick: t, b: e.b, done: false });
       else if (e.e === 'growl' || e.e === 'spill' || e.e === 'grain' || e.e === 'quit') this.rumors.push({ kind: e.e, x: e.x, z: e.z, tick: t, b: 0, done: false });
       else if (e.e === 'dust') this.clouds.push({ x: e.x, z: e.z, until: e.until });
-      else if (e.e === 'shot' && !e.ok) { const m = this.mem.get(e.id); if (m) m.sus = -60; }
+      else if (e.e === 'shot' && !e.ok) { this.film--; const m = this.mem.get(e.id); if (m) m.sus = -60; }
     }
     this.rumors = this.rumors.filter((r) => t - r.tick < T(7));
     this.clouds = this.clouds.filter((c) => t < c.until);
@@ -246,7 +246,8 @@ export class BotFarmer {
 
   private decide(t: number, x: number, z: number, late: number): void {
     if (this.style === 'spray') { const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > -50); if (a) this.aimAt(a, t); return; }
-    const bar = (15 - 8 * late) * this.nerve;
+    // The last frame is not for guessing.
+    const bar = (15 - 8 * late) * this.nerve * (this.film <= 1 ? 1.6 : 1);
     let best: SnapAnimal | null = null, bs = bar;
     for (const a of this.visible) { const m = this.mem.get(a.id)!, v = m.sus - dist(x, z, a.x, a.z) * 0.35; if (v > bs) { bs = v; best = a; } }
     if (best) this.aimAt(best, t);

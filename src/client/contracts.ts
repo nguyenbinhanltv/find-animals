@@ -15,6 +15,21 @@ export interface Settings {
   /** Show approximate on-screen directions for sounds. */
   cues: boolean;
   quality: Quality | 'auto';
+  /** Ping and frame rate in the corner. */
+  netInfo: boolean;
+}
+
+/** The state of the line and the machine, for the corner of the screen. */
+export interface NetInfo {
+  /** Practice: there is no line. */
+  local: boolean;
+  /** Round trip in ms; null until the first answer. */
+  ping: number | null; jitter: number;
+  /** Percent of packets that came late. */
+  late: number;
+  fps: number;
+  /** What to complain about, if anything. `gpuMin`: too slow although everything is already turned down. */
+  trouble: '' | 'net' | 'gpu' | 'gpuMin';
 }
 
 // ---------------------------------------------------------------- UI
@@ -45,6 +60,8 @@ export interface HudState {
   /** Whole seconds left, or null for an open-ended phase. */
   seconds: number | null;
   left: number; hiders: number;
+  /** Good photos still missing, frames for bad ones, and how many of those there were. */
+  need: number; film: number; filmMax: number;
   practice: boolean;
   // hider
   species: Species;
@@ -80,6 +97,7 @@ export interface ResultView {
   caught: { name: string; ms: number; sp: Species; gone: boolean }[];
   free: { name: string; sp: Species }[];
   shots: number; misses: number;
+  why: 'photos' | 'time' | 'film' | 'empty'; need: number; got: number;
   photo: {
     image: HTMLCanvasElement; kind: 'wrong' | 'caught' | 'survivor'; sp: Species; caption: number;
     /** Centre and radius in 0..1 image space (radius relative to width). */
@@ -96,6 +114,13 @@ export interface UiApi {
   title(opts: { code: string; error?: TitleError }): void;
   /** `running`: a round is on and you sit this one out. */
   lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }): void;
+  /** Round trips of the people in the lobby, by id. */
+  pings(ms: ReadonlyMap<string, number>): void;
+  net(n: NetInfo | null): void;
+  /** Tab is held. */
+  netOpen(on: boolean): void;
+  /** The yard stands still until the Farmer is back. `mine`: that is you. null: it goes on. */
+  hold(o: { seconds: number; farmerName: string; mine: boolean } | null): void;
   /** 0..1, or null to hide. */
   loading(p: number | null): void;
   /** Player arrived mid-round. null hides it. */
@@ -103,9 +128,9 @@ export interface UiApi {
   /** Species picker during prep. null hides it. */
   picker(seconds: number | null): void;
   /** Farmer's darkroom. Opaque, hides the canvas completely. null opens the door. */
-  darkroom(opts: { seconds: number; card: CardId | null; hiders: number } | null): void;
+  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number } | null): void;
   /** One-sentence briefing for hiders at the start of prep. */
-  brief(opts: { card: CardId | null; farmerName: string } | null): void;
+  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number } | null): void;
   hud(state: HudState | null): void;
   wheelOpen(current: Species, blocks: readonly MorphBlock[]): void;
   /** What stands in the way may change while the wheel is open. Cheap to call every frame. */
@@ -119,7 +144,7 @@ export interface UiApi {
   /** Big "you have been photographed" moment for the victim. */
   exposed(p: Print): void;
   flash(): void;
-  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain', name?: string): void;
+  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain' | 'lastFilm' | 'moved', name?: string): void;
   /** The "reconnecting" banner. */
   offline(on: boolean): void;
   /** angle: 0 = ahead, +PI/2 = right, radians. near: 0..1. */

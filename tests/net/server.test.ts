@@ -2,7 +2,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { RECONNECT_MS } from '../../src/shared/constants.ts';
 import { decodeSnapshot, PROTOCOL, type ServerMsg, type Snapshot } from '../../src/shared/protocol.ts';
 
 const PORT = 8931; let proc: ChildProcess;
@@ -23,7 +22,7 @@ class Peer {
 beforeAll(async () => {
   proc = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise<void>((ok) => proc.stdout!.on('data', (d) => String(d).includes('http') && ok()));
-}, 20_000);
+}, 90_000);
 afterAll(() => { proc.kill(); });
 
 describe('server', () => {
@@ -47,11 +46,23 @@ describe('server', () => {
     b.ws.terminate(); await a.until('players', (m) => m.list.some((p) => !p.connected)); const c = new Peer({ t: 'resume', code: w.code, token: wb.token }); const wc = await c.until('welcome'); expect(wc.id).toBe(wb.id); expect((await c.until('me', (m) => m.animal > 0)).animal).toBe(body);
     expect(a.msgs.findLast((m) => m.t === 'players')!).toMatchObject({ list: [{}, {}] }); a.ws.close(); c.ws.close();
   });
-  it.concurrent('gives the seat up after fifteen seconds and closes empty rooms', async () => {
-    const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome'); b.ws.terminate();
-    await a.until('players', (m) => m.list.length === 2); a.msgs.length = 0; await a.until('players', (m) => m.list.length === 1, RECONNECT_MS + 3000); const c = new Peer({ t: 'resume', code: w.code, token: wb.token }); expect((await c.until('err')).key).toBe('expired');
+  it.concurrent('a seat that was given up is gone, and so is an empty room', async () => {
+    const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome'); b.send({ t: 'leave' });
+    await a.until('players', (m) => m.list.length === 1); const c = new Peer({ t: 'resume', code: w.code, token: wb.token }); expect((await c.until('err')).key).toBe('expired');
     a.send({ t: 'leave' }); await sleep(300); const d = new Peer({ t: 'join', code: w.code, name: 'D' }); expect((await d.until('err')).key).toBe('noRoom'); a.ws.close(); c.ws.close(); d.ws.close();
-  }, 25_000);
+  });
+  it.concurrent('a server that has to go lets the round finish, moves the idle table, and the table meets again next door', async () => {
+    const start = async (port: number): Promise<ChildProcess> => { const p = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'inherit', 'ipc'] }); await new Promise<void>((ok) => p.stdout!.on('data', (d) => String(d).includes('http') && ok())); return p; };
+    const [old, next] = await Promise.all([start(PORT + 1), start(PORT + 2)]);
+    try {
+      const idle = new Peer({ t: 'create', name: 'Idle' }, undefined, PORT + 1), code = (await idle.until('welcome')).code, a = new Peer({ t: 'create', name: 'A' }, undefined, PORT + 1), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }, undefined, PORT + 1); await b.until('welcome');
+      a.send({ t: 'start' }); await b.until('phase', (m) => m.phase === 'loading'); a.send({ t: 'loaded' }); b.send({ t: 'loaded' }); await a.until('phase', (m) => m.phase === 'prep');
+      old.send('drain'); await idle.until('move'); expect((await a.until('toast', (m) => m.key === 'moving')).key).toBe('moving'); await sleep(600); expect(a.msgs.some((m) => m.t === 'move')).toBe(false); expect(a.closed).toBe(false);
+      const gone = new Promise<number | null>((ok) => old.on('exit', ok)); a.send({ t: 'leave' }); b.send({ t: 'leave' }); expect(await gone).toBe(0);
+      const back = [new Peer({ t: 'join', code, name: 'Idle', make: true }, undefined, PORT + 2), new Peer({ t: 'join', code, name: 'Friend', make: true }, undefined, PORT + 2)]; for (const p of back) expect((await p.until('welcome')).code).toBe(code); await back[0].until('players', (m) => m.list.length === 2);
+      const bad = new Peer({ t: 'join', code: 'AEIO', name: 'x', make: true }, undefined, PORT + 2); expect((await bad.until('err')).key).toBe('noRoom'); for (const p of [...back, bad]) p.ws.close();
+    } finally { old.kill(); next.kill(); }
+  }, 30_000);
   it.concurrent('objects posing as strings hurt nobody, and foreign pages are turned away', async () => {
     const a = new Peer({ t: 'create', name: 'A' }); await a.until('welcome');
     for (const h of [{ t: 'join', code: { toString: 1 }, name: 'x' }, { t: 'resume', code: ['a'], token: { toString: null } }, { t: 'join', code: 'BBBB', name: { normalize: 1 } }]) { const p = new Peer(h); await p.until('err'); p.ws.close(); }

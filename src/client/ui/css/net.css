@@ -1,0 +1,24 @@
+/* line and frame rate: readable, never in the way */
+.ld .net { position: absolute; right: 1.1rem; bottom: .7rem; z-index: 58; display: grid; justify-items: end; gap: .25rem; text-align: right; color: var(--pale); text-shadow: 0 0 .25rem rgba(47, 33, 24, .95), 0 .08rem .1rem rgba(47, 33, 24, .9); }
+.ld .netline { display: flex; align-items: center; gap: .4rem; font-size: .82rem; line-height: 1; opacity: .92; }
+.ld .net .dot { width: .6rem; height: .6rem; border-radius: 50%; background: #CFC3A8; box-shadow: 0 0 0 .1rem rgba(47, 33, 24, .8); }
+.ld .net .dot[data-grade=good] { background: #8CC26A; }
+.ld .net .dot[data-grade=fair] { background: #F2C14E; border-radius: .1rem; }
+.ld .net .dot[data-grade=bad] { background: #E0543C; border-radius: .1rem; rotate: 45deg; }
+.ld .net .dot[data-grade=none] { display: none; }
+.ld .net em { font: 700 .86rem/1.25 var(--txt); color: #FFD98A; }
+.ld .net em:empty { display: none; }
+.ld .netmore { order: -1; margin-bottom: 6rem; padding: .6rem .9rem .65rem; border-radius: .5rem; background: rgba(47, 33, 24, .86); text-shadow: none; min-width: 15rem; text-align: left; }
+.ld .netmore b { font: 800 1.02rem/1.3 var(--disp); color: var(--yellow); }
+.ld .netmore dl { margin: .3rem 0 0; display: grid; grid-template-columns: 1fr auto; gap: .2rem 1.2rem; font-size: .88rem; }
+.ld .netmore :is(dt, dd) { margin: 0; }
+.ld .netmore dd { text-align: right; }
+/* The lobby and the title keep their own notes in that corner. */
+.ld[data-mode=menu] .net { bottom: auto; top: 4.6rem; }
+.ld[data-mode=menu] .netmore { order: 1; margin: 0; }
+.ld[data-mode=results] .net { opacity: .8; }
+
+/* the yard holds its breath */
+.ld .hold { position: absolute; z-index: 109; top: 7.4rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: .1rem; padding: .7rem 1.6rem .75rem; --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .hold b { font: 800 1.3rem/1.25 var(--disp); }
+.ld .hold span { font: 500 .98rem/1.3 var(--txt); }

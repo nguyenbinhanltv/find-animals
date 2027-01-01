@@ -64,7 +64,8 @@
 /* Stacked Vietnamese accents (Ỗ, Ễ) rise above the line box; overflow:hidden would shave them off. */
 .ld .roster li b { font: 400 1.3rem/1.2 var(--hand); padding: .4em .1em .15em 0; margin: -.4em 0 -.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ld .roster li small { font-size: .8rem; color: var(--ink2); white-space: nowrap; }
-.ld .roster li em { margin-left: auto; font: 700 .8rem/1 var(--txt); color: var(--teal); white-space: nowrap; }
+.ld .roster li .ms { margin-left: auto; font-size: .78rem; color: var(--ink2); white-space: nowrap; }
+.ld .roster li em { margin-left: .2rem; font: 700 .8rem/1 var(--txt); color: var(--teal); white-space: nowrap; }
 .ld .roster li .ic { width: 1.35rem; opacity: .75; }
 .ld .roster li .ic.hat { width: 1.6rem; margin: 0 -.12rem; opacity: 1; }
 .ld .roster li.off :is(.ic, b) { opacity: .6; }

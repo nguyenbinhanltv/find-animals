@@ -13,6 +13,7 @@ import type { Assets } from './assets.ts';
 import type { AudioApi, CueKind, HudState, Print, Quality, Settings, TitleError, UiActions, UiApi } from './contracts.ts';
 import { FarmerView, ViewModel } from './farmer.ts';
 import { Input } from './input.ts';
+import { DEAD_LINE_MS, Meter } from './meter.ts';
 import { hello, LocalConn, SocketConn, type Conn } from './net.ts';
 import { aimCamera, PhotoLab } from './photo.ts';
 import { Predictor } from './predict.ts';
@@ -20,7 +21,9 @@ import { FarmView } from './scene/farm.ts';
 import { Fx } from './scene/fx.ts';
 import { Timeline, type RenderAnimal } from './timeline.ts';
 
-const SESSION = 'lo-duoi.seat';
+const SESSION = 'lo-duoi.seat', MOVE = 'lo-duoi.move';
+/** How long a table that had to move keeps knocking at the new server. */
+const MOVE_MS = 60_000;
 const RANK: Quality[] = ['low', 'medium', 'high'];
 const MORPH_TOAST = { same: 'morphSame', cooldown: 'morphCooldown', busy: 'morphBusy', fit: 'morphFit', water: 'morphWater' } as const;
 
@@ -42,6 +45,11 @@ export class Game {
   private clouds: Cloud[] = [];
   private result: ResultMsg | null = null; private resultAt = 0; private resultShown = false;
   private lostAt = 0; private retryAt = 0; private name = '';
+  private readonly meter = new Meter(); private metered = 0;
+  /** The yard stands still until about then. */
+  private holdUntil = 0;
+  private movedUntil = 0;
+  private shade = 1;
   /** The one socket that is still knocking on the door. */
   private pending: { c: SocketConn; id: string; at: number } | null = null;
 
@@ -76,7 +84,7 @@ export class Game {
     this.input = new Input(renderer.domElement);
     this.input.muted = () => p.ui.busy;
     this.input.onGesture = () => audio.unlock();
-    this.input.onKey = (c, d, lost) => { if (lost) this.stow(); else this.key(c, d); };
+    this.input.onKey = (c, d, lost) => { if (c === 'Tab') p.ui.netOpen(d && this.mode === 'room'); if (lost) this.stow(); else this.key(c, d); };
     this.input.onCanvas = () => { if (this.mode === 'room' && this.wantsLock(true)) this.input.lock(); };
     // No frames run in a hidden tab, so say goodbye to the keys right away.
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && !this.conn?.local) this.conn?.send(this.me$.letGo(this.tl.view, this.yaw, this.pitch)); });
@@ -117,13 +125,16 @@ export class Game {
   // ------------------------------------------------------------ connection
   private readonly events = {
     msg: (m: ServerMsg) => this.onMsg(m),
-    snap: (s: Parameters<Timeline['push']>[0]) => { const now = performance.now(); this.tl.push(s, now); this.me$.reconcile(s, this.tl.server(now)); },
+    snap: (s: Parameters<Timeline['push']>[0]) => { const now = performance.now(); this.meter.packet(now, !this.ph?.pause); this.tl.push(s, now); this.me$.reconcile(s, this.tl.server(now)); },
     lost: () => this.onLost(),
   };
   /** First screen: a private yard with nobody else's rules in it. */
   boot(code: string): void {
-    const seat = sessionStorage.getItem(SESSION);
+    const seat = sessionStorage.getItem(SESSION), moved = sessionStorage.getItem(MOVE);
+    sessionStorage.removeItem(MOVE);
     this.toTitle(code);
+    // The old server was replaced: everybody meets again under the same code.
+    try { const m = JSON.parse(moved ?? 'null') as { code: string; name: string; at: number } | null; if (m && Date.now() - m.at < MOVE_MS) { this.movedUntil = performance.now() + MOVE_MS; this.name = m.name; this.knock(hello.join(m.code, m.name, true)); return; } } catch { /* then not */ }
     if (!seat) return;
     // Same tab after a reload: take the old seat back.
     try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { sessionStorage.removeItem(SESSION); }
@@ -158,7 +169,9 @@ export class Game {
           if (m.t === 'err') { const back = !!this.lostAt; this.drop(); sessionStorage.removeItem(SESSION); this.toTitle(back ? '' : room(), m.key); return; }
           if (m.t !== 'welcome') return;
           this.pending = null; this.conn?.close(); this.conn = c; this.p.ui.offline(false);
+          this.meter.reset(performance.now());
           if (this.lostAt) { this.lostAt = 0; this.p.ui.toast('connBack'); }
+          if (this.movedUntil) { this.movedUntil = 0; this.p.ui.toast('moved'); }
         }
         this.events.msg(m);
       },
@@ -167,7 +180,9 @@ export class Game {
         if (this.conn === c) { this.events.lost(); return; }
         if (this.pending?.c !== c) return;
         this.pending = null;
-        if (this.lostAt) this.retryAt = performance.now() + 900; else this.toTitle(room(), 'offline');
+        if (this.lostAt) this.retryAt = performance.now() + 900;
+        else if (performance.now() < this.movedUntil) setTimeout(() => { if (this.mode === 'title' && !this.pending) this.knock(first); }, 1500);
+        else this.toTitle(room(), 'offline');
       },
     });
     this.pending = { c, id: JSON.stringify(first), at: performance.now() };
@@ -188,6 +203,21 @@ export class Game {
     this.knock(hello.resume(s.code, s.token));
   }
 
+  /** Asks how long the line is, and notices when it is dead although nobody said so. */
+  private listen(now: number): void {
+    if (now > this.metered) { this.metered = now + 500; this.p.ui.net(this.mode === 'title' ? null : this.meter.read(now, !!this.conn?.local, this.q === 'low')); }
+    if (this.mode !== 'room' || !this.conn || this.conn.local || this.lostAt) return;
+    if (this.meter.due(now)) { const ms = this.meter.ping; this.conn.send({ t: 'ping', c: Math.round(now), ...(ms === null ? {} : { ms }) }); }
+    if (this.meter.silence(now) > DEAD_LINE_MS) { this.conn.close(); this.onLost(); }
+  }
+  /** This server goes away. Come back to its successor, the host first. */
+  private move(): void {
+    const host = !!this.players.find((q) => q.id === this.myId)?.host;
+    sessionStorage.removeItem(SESSION); sessionStorage.setItem(MOVE, JSON.stringify({ code: this.code, name: this.name, at: Date.now() }));
+    this.conn?.close(); this.p.ui.loading(0);
+    setTimeout(() => location.reload(), host ? 500 : 1500 + Math.random() * 900);
+  }
+
   /** Put away whatever a held key had opened, without using it. */
   private stow(): void { if (this.wheel) { this.wheel = false; this.p.ui.wheelClose(true); } this.echo = false; }
 
@@ -197,7 +227,7 @@ export class Game {
     this.stow(); this.fov = FOV_HIP;
     this.result = null; this.resultShown = false; this.morph = -1; this.lastSecond = -1; this.shownPhase = '';
     for (const e of this.tagEls.values()) e.remove(); this.tagEls.clear(); this.tagList = [];
-    const u = this.p.ui; u.hud(null); u.results(null); u.picker(null); u.brief(null); u.darkroom(null); u.waiting(null); u.paused(false); this.paused = false;
+    const u = this.p.ui; u.hud(null); u.results(null); u.picker(null); u.brief(null); u.darkroom(null); u.waiting(null); u.paused(false); u.hold(null); this.paused = false; this.holdUntil = 0;
   }
 
   private onMsg(m: ServerMsg): void {
@@ -215,7 +245,7 @@ export class Game {
       case 'me':
         this.me = m;
         // After a reload the card arrives once the note is already up.
-        if (this.ph?.phase === 'prep' && this.ph.role === 'hider') ui.brief({ card: m.card, farmerName: this.ph.farmerName });
+        if (this.ph?.phase === 'prep' && this.ph.role === 'hider') this.brief(m.card);
         break;
       case 'ev':
         for (const ev of m.list) {
@@ -228,7 +258,10 @@ export class Game {
       case 'react': ui.reaction(m.from, m.r); break;
       case 'toast': if (this.mode === 'room') ui.toast(m.key, m.name); if (m.key === 'cardFail' || m.key === 'echoFar' || m.key === 'noFriends' || m.key === 'noJam') audio.play('uiBad'); break;
       case 'err': if (m.key === 'kicked' || m.key === 'expired') { sessionStorage.removeItem(SESSION); this.toTitle('', m.key); } break;
-      case 'picked': case 'pong': break;
+      case 'pong': this.meter.pong(performance.now(), m.c); break;
+      case 'pings': ui.pings(new Map(m.list)); break;
+      case 'move': this.move(); break;
+      case 'picked': break;
     }
   }
   private won(m: ResultMsg): boolean { return (this.ph?.role === 'farmer') === (m.winner === 'farmer'); }
@@ -242,6 +275,9 @@ export class Game {
     this.map = getMap(m.small); this.farm.setMap(this.map);
     if (fresh && (m.phase === 'loading' || m.phase === 'lobby' || !was)) this.me$.reset(this.map);
     else { this.me$.stepEnv.map = this.map; }
+    this.tl.hold(m.pause > 0); this.holdUntil = m.pause ? performance.now() + m.pause * 1000 : 0;
+    if (m.pause) this.stow(); else ui.hold(null);
+    if (!fresh && m.phase === 'hunt' && m.film === 1 && (was?.film ?? 0) > 1) ui.toast('lastFilm');
     this.me$.epoch = m.epoch; this.me$.freeMorph = m.phase === 'lobby';
     if (m.role !== 'hider' || (m.phase !== 'lobby' && m.phase !== 'prep' && m.phase !== 'hunt')) this.stow();
     // Just photographed: hand the mouse back for the audience seats.
@@ -251,7 +287,7 @@ export class Game {
       case 'lobby': if (this.mode === 'room') { if (m.practice && was && was.phase !== 'lobby') { this.toTitle(); return; } if (fresh) this.input.unlock(); this.showLobby(); audio.scene('menu'); } break;
       case 'loading': this.conn?.send({ t: 'loaded' }); if (fresh) { this.yaw = m.role === 'farmer' ? this.map.farmerStart.yaw : this.yaw; this.pitch = m.role === 'farmer' ? -0.06 : -0.24; } break;
       case 'prep':
-        if (m.role === 'hider') { if (fresh) { ui.brief({ card: this.me?.card ?? null, farmerName: m.farmerName }); if (!this.me?.picked) this.input.unlock(); } audio.scene('yard'); } else { if (fresh && m.role === 'farmer') this.input.lock(); audio.scene('darkroom'); }
+        if (m.role === 'hider') { if (fresh) { this.brief(this.me?.card ?? null); if (!this.me?.picked) this.input.unlock(); } audio.scene('yard'); } else { if (fresh && m.role === 'farmer') this.input.lock(); audio.scene('darkroom'); }
         break;
       case 'hunt':
         if (!fresh) break;
@@ -261,6 +297,7 @@ export class Game {
       case 'results': if (fresh) { this.input.unlock(); ui.picker(null); ui.brief(null); ui.darkroom(null); } break;
     }
   }
+  private brief(card: MeMsg['card']): void { const p = this.ph!; this.p.ui.brief({ card, farmerName: p.farmerName, need: p.need, film: p.film }); }
   private showLobby(): void {
     if (this.mode !== 'room' || this.conn?.local) return;
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', this.code);
@@ -272,7 +309,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------ input
-  private get playing(): boolean { const p = this.ph; return !!p && !this.lostAt && (p.phase === 'lobby' || (p.phase === 'prep' && p.role === 'hider') || p.phase === 'hunt') && (p.role === 'hider' || p.role === 'farmer'); }
+  private get playing(): boolean { const p = this.ph; return !!p && !this.lostAt && !p.pause && (p.phase === 'lobby' || (p.phase === 'prep' && p.role === 'hider') || p.phase === 'hunt') && (p.role === 'hider' || p.role === 'farmer'); }
   private wantsLock(click = false): boolean {
     const p = this.ph;
     if (!p || this.mode !== 'room' || this.noLock) return false;
@@ -379,6 +416,7 @@ export class Game {
     if (!ev.ok) setTimeout(() => audio.play('jam', pos), 1350);
     this.farmerView.fired(); this.hands.fired();
     // The print shows the yard as it was, before the frame drops over the subject.
+    this.animals.wake();
     const image = this.lab.instant(ev.cam, [this.hands.root, this.farmerView.root, this.echoRing]);
     const print: Print = { image, ok: ev.ok, name: ev.name, sp: ev.sp, caption: ev.c };
     if (ev.ok) { const v = this.animals.views.get(ev.id); v?.snapFrame(ev.cam.x, ev.cam.z); audio.play('caught', pos); if (v) this.pops = this.pops.filter((q) => Math.hypot(q.x - v.x, q.z - v.z) > 1); }
@@ -395,6 +433,7 @@ export class Game {
     const dt = Math.min(0.1, this.lastNow ? (now - this.lastNow) / 1000 : 0.016); this.lastNow = now; this.time += dt;
     this.retry(now);
     this.conn?.pump(now);
+    this.listen(now);
     this.tl.advance(now);
     const ph = this.ph, { camera, renderer, scene, audio, ui } = this.p;
     if (this.me?.animal) this.exposedId = this.me.animal;
@@ -445,6 +484,9 @@ export class Game {
     this.echoRing.visible = this.echo && !!this.me$.animal;
     if (this.echoRing.visible) { const e = this.echoPoint(); this.echoRing.position.set(e.x, 0.05, e.z); this.echoRing.scale.setScalar(1 + Math.sin(this.time * 6) * 0.08); }
     this.hud(now); this.nameTags();
+    // Shadows are half the price of a frame. Sixty times a second is enough for them, thirty on a modest machine.
+    this.shade += dt; renderer.shadowMap.autoUpdate = false;
+    if (this.shade > (this.q === 'high' ? 0.014 : 0.03)) { this.shade = 0; renderer.shadowMap.needsUpdate = true; }
     renderer.render(scene, camera);
     this.stats.calls = renderer.info.render.calls; this.stats.tris = renderer.info.render.triangles; this.stats.error = this.me$.error;
     this.govern(dt);
@@ -454,7 +496,7 @@ export class Game {
     const b = this.me$.animal, d = this.me$.drawAnimal(), id = this.me?.animal ?? 0;
     if (!b || !d || !id) return;
     let s = this.list.find((a) => a.id === id);
-    if (!s) { const l = this.tl.latest?.animals.find((a) => a.id === id); if (!l) return; this.list.push((s = { ...l, actF: l.actT })); }
+    if (!s) { const l = this.tl.last(id); if (!l) return; this.list.push((s = { ...l, actF: l.actT })); }
     s.sp = b.sp; s.act = b.act; s.actT = b.actT; s.actF = d.actF; s.x = d.x; s.y = d.y; s.z = d.z; s.yaw = d.yaw; s.speed = d.speed; s.call = b.call; s.mud = b.mud > 0; s.swim = b.swim;
   }
 
@@ -501,6 +543,7 @@ export class Game {
     if (!ph) return;
     const t = this.tl.server(now), left = ph.ends ? Math.max(0, Math.ceil((ph.ends - t) / TICK_RATE)) : null;
     if (this.mode === 'title') { ui.hud(null); return; }
+    if (this.holdUntil) ui.hold({ seconds: Math.max(1, Math.ceil((this.holdUntil - now) / 1000)), farmerName: ph.farmerName, mine: ph.role === 'farmer' });
     if (ph.role === 'waiting' && ph.phase !== 'lobby') { ui.waiting(left ?? 0); return; } else ui.waiting(null);
     // Curtain when the mouse got away.
     const need = this.wantsLock() && !this.input.locked && !ui.busy;
@@ -514,7 +557,7 @@ export class Game {
     if (ph.phase === 'loading') { ui.hud(null); return; }
     const sec = left ?? -1;
     if (sec !== this.lastSecond) { if (ph.phase !== 'lobby' && sec > 0 && sec <= (ph.phase === 'hunt' ? 10 : 5) && this.lastSecond > sec) audio.play('countdown', { gain: 0.6 }); this.lastSecond = sec; }
-    if (ph.phase === 'prep' && ph.role === 'farmer') { ui.darkroom({ seconds: left ?? 0, card: me?.card ?? null, hiders: ph.hiders }); return; }
+    if (ph.phase === 'prep' && ph.role === 'farmer') { ui.darkroom({ seconds: left ?? 0, card: me?.card ?? null, hiders: ph.hiders, need: ph.need, film: ph.film }); return; }
     if (ph.phase === 'prep' && ph.role === 'hider') ui.picker(me && !me.picked ? Math.max(0, (left ?? 0) - 10) : null);
 
     const a = this.me$.animal, ft = this.me$.focusT;
@@ -525,7 +568,7 @@ export class Game {
     if (ph.role === 'farmer' && this.input.shooting && now > this.dryAt && (jam > 0 || (this.input.aim && focus < 1))) { this.dryAt = now + 450; audio.play('dry'); if (jam > 0) ui.toast('jammed'); }
     const spect = ph.role === 'spectator' ? this.tl.farmer() : null;
     const state: HudState = {
-      role: ph.role, phase: ph.phase, seconds: left, left: ph.left, hiders: ph.hiders, practice: ph.practice,
+      role: ph.role, phase: ph.phase, seconds: left, left: ph.left, hiders: ph.hiders, need: Math.max(0, ph.need - ph.got), film: ph.film, filmMax: ph.filmMax, practice: ph.practice,
       species: a?.sp ?? 0, acting: !a ? 0 : a.act === Act.Act1 ? 1 : a.act === Act.Act2 || a.act === Act.Hop ? 2 : a.call > 0 ? 3 : 0,
       hunger: me?.hunger ?? 0, food: me?.food ?? 0, morphCd: this.me$.morphCd, card: me?.card ?? null, cardUsed: me?.cardUsed ?? false,
       aim: ph.role === 'farmer' ? this.input.aim && jam === 0 : !!spect?.aim, focus, jam, ready: !!me && jam === 0 && t >= me.shotAt,
@@ -541,7 +584,7 @@ export class Game {
     this.p.audio.scene('results'); this.p.audio.play('stamp');
     this.p.ui.hud(null);
     this.p.ui.results({
-      winner: r.winner, role: this.ph!.role, practice: this.ph!.practice, farmerName: r.farmerName, caught: r.caught, free: r.free, shots: r.shots, misses: r.misses, duel: r.duel, meId: this.myId,
+      winner: r.winner, role: this.ph!.role, practice: this.ph!.practice, farmerName: r.farmerName, caught: r.caught, free: r.free, shots: r.shots, misses: r.misses, why: r.why, need: r.need, got: r.got, duel: r.duel, meId: this.myId,
       photo: shot && r.photo ? { image: shot.image, kind: r.photo.kind, sp: r.photo.sp, caption: r.photo.c, labels: shot.labels } : null,
     });
     this.showReady();
@@ -570,14 +613,14 @@ export class Game {
   private govern(dt: number): void {
     this.settle += dt; this.fpsT += dt; this.fpsN++;
     if (this.fpsT < 1.5) return;
-    const fps = this.fpsN / this.fpsT; this.fpsN = this.fpsT = 0; this.stats.fps = fps;
+    const fps = this.fpsN / this.fpsT; this.fpsN = this.fpsT = 0; this.stats.fps = this.meter.fps = fps; this.stats.ping = this.meter.ping ?? 0;
     if (this.p.ui.settings.quality !== 'auto' || this.settle < 5 || document.hidden) return;
     const i = RANK.indexOf(this.q);
     if (i > 0 && fps < (i === 2 ? 48 : 36)) this.applyQuality(RANK[i - 1]);
   }
 
   /** Read-only peek for automated play-tests (?debug). */
-  get debug(): object { return { mode: this.mode, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(), piles: this.piles }; }
+  get debug(): object { return { mode: this.mode, lost: !!this.lostAt, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(), piles: this.piles }; }
   look(yaw: number, pitch: number): void { this.yaw = yaw; this.pitch = pitch; }
   get controls(): Input { return this.input; }
 }

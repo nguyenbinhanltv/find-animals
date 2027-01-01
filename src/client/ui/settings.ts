@@ -19,6 +19,7 @@ export function loadSettings(): Settings {
     master: num(s.master, 0, 1, 0.8), sfx: num(s.sfx, 0, 1, 1), ambience: num(s.ambience, 0, 1, 0.6), music: num(s.music, 0, 1, 0.5),
     sensitivity: num(s.sensitivity, 0.2, 3, 1), invertY: bool(s.invertY, false),
     reducedShake: bool(s.reducedShake, still), reducedFlash: bool(s.reducedFlash, still), cues: bool(s.cues, false),
+    netInfo: bool(s.netInfo, true),
     quality: q === 'low' || q === 'medium' || q === 'high' ? (q satisfies Quality) : 'auto',
   };
 }

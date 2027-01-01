@@ -27,7 +27,7 @@ export function createModals(ctx: Ctx): Modals {
     fill();
     return h('div', { class: 'opt' }, h('label', { text: t(`set.${k}`), attrs: { for: id } }), input, out);
   }
-  function toggle(k: 'invertY' | 'reducedShake' | 'reducedFlash' | 'cues'): HTMLElement {
+  function toggle(k: 'invertY' | 'reducedShake' | 'reducedFlash' | 'cues' | 'netInfo'): HTMLElement {
     const id = `ld-${k}`, input = h('input', { attrs: { id, type: 'checkbox', role: 'switch' }, on: { change: () => ctx.change({ [k]: input.checked }) } });
     input.checked = ctx.settings[k];
     return h('div', { class: 'opt' }, h('label', { text: t(`set.${k}`), attrs: { for: id } }), input);
@@ -46,7 +46,7 @@ export function createModals(ctx: Ctx): Modals {
       h('div', { class: 'cols' },
         h('div', {}, group('set.sound', slider('master', 0, 1, 0.05), slider('sfx', 0, 1, 0.05), slider('ambience', 0, 1, 0.05), slider('music', 0, 1, 0.05)), group('set.play', slider('sensitivity', 0.2, 3, 0.1), toggle('invertY'))),
         h('div', {}, group('set.comfort', toggle('reducedShake'), toggle('reducedFlash'), toggle('cues')),
-          group('set.look', choice<Quality | 'auto'>(t('set.quality'), 'quality', s.quality, [['auto', t('q.auto')], ['low', t('q.low')], ['medium', t('q.medium')], ['high', t('q.high')]], (quality) => ctx.change({ quality })),
+          group('set.look', choice<Quality | 'auto'>(t('set.quality'), 'quality', s.quality, [['auto', t('q.auto')], ['low', t('q.low')], ['medium', t('q.medium')], ['high', t('q.high')]], (quality) => ctx.change({ quality })), toggle('netInfo'),
             choice(t('lang'), 'lang', s.lang, [['vi', 'Tiếng Việt'], ['en', 'English']], (lang) => ctx.change({ lang }))))),
       h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
   }
@@ -59,7 +59,7 @@ export function createModals(ctx: Ctx): Modals {
       held ? h('div', { class: 'perk' }, icon(CARD[held]), h('p', {}, h('b', { text: t(`card.${held}` as Key) }), ' ', t(`cardx.${held}` as Key)), key('F')) : null,
       h('div', { class: 'cols' },
         h('section', { class: 'side h' }, h('h3', {}, icon(TAIL), t('hider')), h('p', { class: 'creed', text: t('help.h') }),
-          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card'))),
+          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card')), line([h('span', { text: t('help.hold') }), key('Tab')], null, t('help.net'))),
           h('p', { text: t('help.h1') }), h('p', { text: t('help.h2') })),
         h('section', { class: 'side f' }, h('h3', {}, icon(HAT), t('farmer')), h('p', { class: 'creed', text: t('help.f') }),
           h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card'))),

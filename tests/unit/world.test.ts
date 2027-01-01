@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EYE, FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_STEP, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
+import { EYE, FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
 import { getMap, POND } from '../../src/shared/map.ts';
 import { yawTo } from '../../src/shared/math.ts';
 import { B, type CardId, type InputMsg, type WorldEvent } from '../../src/shared/protocol.ts';
@@ -48,12 +48,12 @@ describe('photographs', () => {
     s.place(0, 7); const shield = s.npc(PIG, 0, 2.1, Math.PI / 2); s.shoot(far); expect(s.shots()).toHaveLength(1); expect(s.shots()[0]).toMatchObject({ ok: false, id: shield.id });
     expect(far.caughtAt).toBe(-1);
   });
-  it('jams on a wrong shot, longer for each miss in a row, and a hit clears the streak', () => {
+  it('jams on a wrong shot and eats a frame; a good one costs neither', () => {
     const n = s.npc(GOAT, 0, 4), h = s.hider('a', PIG, 3, 4); s.w.startHunt(); s.shoot(n);
     const f = s.w.farmer!; expect(f.jamUntil - s.w.tick).toBe(JAM_TICKS); expect(n.b.act).toBe(Act.Stare);
-    s.shoot(h); expect(s.shots()).toHaveLength(1);
-    f.jamUntil = f.shotAt = s.w.tick; s.shoot(n); expect(f.jamUntil - s.w.tick).toBe(JAM_TICKS + JAM_STEP);
-    f.jamUntil = f.shotAt = s.w.tick; s.shoot(h); expect(h.caughtAt).toBeGreaterThan(0); expect(f.streak).toBe(0);
+    s.shoot(h); expect(s.shots()).toHaveLength(1); f.film = 4;
+    f.jamUntil = f.shotAt = s.w.tick; s.shoot(n); expect(f.jamUntil - s.w.tick).toBe(JAM_TICKS); expect(f.film).toBe(3);
+    f.jamUntil = f.shotAt = s.w.tick; s.shoot(h); expect(h.caughtAt).toBeGreaterThan(0); expect(f.film).toBe(3); expect(f.misses).toBe(2);
   });
   it('can photograph an animal halfway through changing', () => {
     const a = s.hider('a', PIG, 0, 4); s.w.startHunt();
