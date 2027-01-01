@@ -20,10 +20,14 @@ const ORIGINS = (process.env.ORIGINS ?? '').split(',').map((s) => s.trim()).filt
 const MSG_PER_SECOND = 90;
 /** Behind a reverse proxy, set TRUST_PROXY=1 so limits apply per visitor and not to the proxy. */
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
-/** With several proxies in a row, the header in which the outermost one names the visitor, e.g. CF-Connecting-IP. */
-const ADDRESS_HEADER = (process.env.ADDRESS_HEADER ?? '').trim().toLowerCase();
+/** With several proxies in a row, the header in which the outermost one names the visitor, e.g. CF-Connecting-IP. Needs TRUST_PROXY. */
+const ADDRESS_HEADER = TRUST_PROXY ? (process.env.ADDRESS_HEADER ?? '').trim().toLowerCase() : '';
 /** Wrong codes one address may try per minute. Codes are short because people read them aloud. */
 const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 32;
+/** Rooms one address may have open at once, so that nobody can take them all. */
+const ROOMS_PER_IP = Math.max(3, Math.ceil(MAX_ROOMS / 10));
+/** A table at which one person has sat alone in the lobby for this long is given away. */
+const LONELY_MS = 30 * 60_000;
 /** A socket this far behind is dead weight. */
 const SEND_LIMIT = 256 * 1024;
 const TICK_MS = 50;
@@ -54,7 +58,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   let path = '/';
   try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100 })); return; }
+  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100, frozenMs: Math.round(frozen) })); return; }
   const f = files.get(path === '/' ? '/index.html' : path);
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end(root ? 'Not found' : 'Client is not built yet. Run: npm run build'); return; }
   res.setHeader('Content-Type', f.type);
@@ -69,6 +73,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
 
 // ------------------------------------------------------------ rooms
 const rooms = new Map<string, Room>();
+const owners = new Map<Room, { ip: string; lonelySince: number }>();
 const ALPHABET = 'BCDGHKLMNPRTVX';                    // no vowels, no look-alikes, no accidental words
 function freshCode(): string {
   for (;;) { let c = ''; for (let i = 0; i < 4; i++) c += ALPHABET[randomInt(ALPHABET.length)]; if (!rooms.has(c)) return c; }
@@ -138,11 +143,11 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (m.t !== 'create' && m.t !== 'join' && m.t !== 'resume') return;
     if (m.v !== PROTOCOL) { fail('version'); return; }
     if (m.t === 'create') {
-      if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE) { fail('busy'); return; }
+      if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE || [...owners.values()].filter((o) => o.ip === ip).length >= ROOMS_PER_IP) { fail('busy'); return; }
       const r = new Room(freshCode(), randomInt(2 ** 31), null, token);
       const p = r.join(m.name, link);
       if (typeof p === 'string') { fail(p); return; }
-      rooms.set(r.code, r); room = r; me = p;
+      rooms.set(r.code, r); owners.set(r, { ip, lonelySince: Date.now() }); room = r; me = p;
       return;
     }
     const lost: ErrKey = m.t === 'resume' ? 'expired' : 'noRoom';
@@ -162,16 +167,23 @@ for (const small of [false, true]) for (const cls of ['small', 'duck', 'big', 'f
 { const r = new Room('WARM', 1, null); r.join('warm', { send: () => {}, snap: () => {} }); for (let i = 0; i < 100; i++) r.tick(); }
 
 // ------------------------------------------------------------ clock
+function shut(code: string, r: Room): void { for (const p of r.humans) p.link?.send({ t: 'err', key: 'expired' }); rooms.delete(code); owners.delete(r); }
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, r] of rooms) { const o = owners.get(r)!; if (r.phase !== 'lobby' || r.humans.length > 1) o.lonelySince = now; else if (now - o.lonelySince > LONELY_MS) shut(code, r); }
+}, 60_000).unref();
+/** Milliseconds all rounds stood still because this process did not get to run. */
+let frozen = 0;
 let next = performance.now(), load1 = 0;
 function loop(): void {
   const now = performance.now();
   // After a long stall (laptop lid), skip ahead rather than fast-forwarding everyone.
-  if (now - next > 500) next = now;
+  if (now - next > 500) { frozen += now - next; next = now; }
   while (next <= now) {
     const t0 = performance.now();
     for (const [code, r] of rooms) {
-      try { r.tick(); } catch (e) { console.error(`room ${code} crashed`, e); for (const p of r.humans) p.link?.send({ t: 'err', key: 'expired' }); rooms.delete(code); continue; }
-      if (r.empty) rooms.delete(code);
+      try { r.tick(); } catch (e) { console.error(`room ${code} crashed`, e); shut(code, r); continue; }
+      if (r.empty) shut(code, r);
     }
     load1 = load1 * 0.95 + ((performance.now() - t0) / TICK_MS) * 0.05;
     next += TICK_MS;

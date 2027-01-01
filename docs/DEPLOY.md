@@ -19,11 +19,11 @@ PORT=8787 node dist/server.mjs
 | `PORT` | `8787` | HTTP and WebSocket port |
 | `HOST` | `0.0.0.0` | Interface to listen on; use `127.0.0.1` behind a proxy on the same machine |
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so limits count visitors instead of the proxy. Never set it when the port is open to the internet: anyone could fake the header |
-| `ADDRESS_HEADER` | none | For several proxies in a row: the header in which the outermost one names the visitor, e.g. `CF-Connecting-IP` behind Cloudflare. Without it everybody behind the tunnel counts as one address and shares one limit of 32 connections |
+| `ADDRESS_HEADER` | none | For several proxies in a row: the header in which the outermost one names the visitor, e.g. `CF-Connecting-IP` behind Cloudflare. Only read together with `TRUST_PROXY=1`. Without it everybody behind the tunnel counts as one address and shares one limit of 32 connections |
 | `ORIGINS` | same host | Comma-separated extra page origins allowed to open a socket, e.g. `https://play.example.com` |
-| `MAX_ROOMS` | `200` | Rooms at once |
+| `MAX_ROOMS` | `200` | Rooms at once. One address may have a tenth of them open (at least 3), and a lobby with one person in it is given away after 30 minutes |
 
-`GET /health` returns `{ ok, rooms, players, load }`. `load` is the share of the 50 ms tick in use; keep it below about 0.5.
+`GET /health` returns `{ ok, rooms, players, load, frozenMs }`. `load` is the share of the 50 ms tick in use; keep it below about 0.5. `frozenMs` is how long all rounds together stood still because the machine gave the process no time; rounds last that much longer.
 
 ## HTTPS / WSS with Caddy (certificates are automatic)
 
@@ -69,6 +69,8 @@ kubectl apply -f deploy/argocd-application.yaml      # once: tell Argo CD about 
 node deploy/check.mjs https://find-animals.alandev.io.vn   # files, sockets and a round, from outside
 ```
 
+- **Who may do what:** Argo CD has a project of its own for the game (one repository, one namespace, four kinds). The pod accepts nothing but the ingress and calls nobody. In CI, the job that runs npm packages can only read.
+- **Known gap:** somebody who reaches the ingress without Cloudflare, such as a machine on the same home network, can write any address into `CF-Connecting-IP` and so dodge the per-visitor limits. Nothing else depends on that header.
 - **Going back:** revert the last commit on `deploy`.
 - **One pod only.** Rooms live in its memory. A release ends running rounds, and players land on the title screen.
 - **Address:** traffic comes through a Cloudflare Tunnel. The host name has to exist there; the certificate comes from cert-manager over DNS and needs nothing else.

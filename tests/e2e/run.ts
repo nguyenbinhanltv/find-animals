@@ -37,14 +37,16 @@ async function storyA(): Promise<void> {
   ({ f, h } = await toHunt(a, b, 3)); assert.notEqual(f.name, first, 'the farmer must rotate'); log('A roles switched');
   const n = await dbg(h, (d) => d.animals.length); assert.equal(n, 17, `expected 16 NPCs + 1 hider, got ${n}`); await capture(f, h); const duel = await dbg(f, (d) => d.result.duel); assert.equal(duel.done, 2); assert.ok(duel.winner || duel.draw); log(`A duel decided: ${JSON.stringify(duel.runs.map((r: any) => r.ms))}`); await sleep(3500); await shot(f, 'a7-duel');
 }
+/** Time the computer, not the game, added to the round. */
+const frozen = async (): Promise<number> => ((await (await fetch(`${srv.url}/health`)).json()) as { frozenMs: number }).frozenMs;
 async function storyB(): Promise<void> {
-  const [a, b] = await pair('Chi', 'Dũng'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 0); const t = Date.now();
+  const [a, b] = await pair('Chi', 'Dũng'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 0); const t = Date.now(), froze0 = await frozen();
   // A wrong picture on the nearest NPC.
   const near = async () => { const id = (await bodyOf(h)).id; return dbg(f, new Function('d', `const m=d.farmer; return d.animals.filter(a=>a.id!==${id}).map(a=>({x:a.x,y:a.y,z:a.z,id:a.id,k:Math.hypot(a.x-m.x,a.z-m.z)})).sort((p,q)=>p.k-q.k)[0]`) as never) as Promise<{ x: number; y: number; z: number; id: number }>; };
   for (let i = 0; i < 6; i++) { await walk(f, near, 4.5, false, 6000); if (await snapAt(f, near, 0.3, undefined, 3000)) { const jammed = await until(f, 'd.me.jamUntil>d.server', 2500).then(() => true, () => false); if (jammed) break; log(`B that shot did not count: ${JSON.stringify(await dbg(f, (d) => [d.focus, d.me.shotAt - d.server, d.stats.fps, d.stats.error]))}`); } } await until(f, 'd.me.jamUntil>d.server', 1000); await sleep(900); await shot(f, 'b1-jam'); await shot(h, 'b1-hider-print'); log('B wrong photo jams the camera');
   const body = await bodyOf(h); await h.page.reload(); await until(h, "d.mode==='room' && d.phase?.phase==='hunt' && d.me?.animal", 15_000); assert.equal((await bodyOf(h)).id, body.id); assert.equal(await dbg(h, (d) => d.animals.length), 17); log('B reload keeps the same body');
   await h.page.keyboard.press('Digit3'); await h.page.keyboard.down('KeyQ'); await sleep(250); await h.page.mouse.move(600, 300); await shot(h, 'b2-wheel'); await h.page.keyboard.up('KeyQ');
-  await phase(f, 'results', 95_000); const secs = (Date.now() - t) / 1000; assert.ok(secs > 85 && secs < 96, `hunt lasted ${secs}`); assert.equal(await dbg(f, (d) => d.result.winner), 'hiders'); await sleep(3000); await shot(h, 'b3-escape'); log(`B time ran out after ${secs.toFixed(0)} s, hiders win`);
+  await phase(f, 'results', 95_000); const froze = (await frozen() - froze0) / 1000, secs = (Date.now() - t) / 1000; assert.ok(secs - froze > 85 && secs - froze < 96, `hunt lasted ${secs}, of which the server stood still for ${froze}`); assert.equal(await dbg(f, (d) => d.result.winner), 'hiders'); await sleep(3000); await shot(h, 'b3-escape'); log(`B time ran out after ${secs.toFixed(1)} s, hiders win; this machine froze the server for ${froze.toFixed(1)} s of it`);
 }
 async function storyC(): Promise<void> {
   const [a, b] = await pair('Giang', 'Huy'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 1); await f.page.close(); await phase(h, 'lobby', 20_000); assert.equal(await dbg(h, (d) => d.result), null); await shot(h, 'c1-void'); log('C farmer gone: round void, back in the lobby');

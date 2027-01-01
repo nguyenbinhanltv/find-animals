@@ -1,0 +1,10 @@
+# The game answers the ingress and calls nobody. The ingress runs on the node itself, and a node always reaches its own pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: find-animals
+  labels: { app: find-animals }
+spec:
+  podSelector:
+    matchLabels: { app: find-animals }
+  policyTypes: [Ingress, Egress]

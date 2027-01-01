@@ -72,7 +72,7 @@ describe('guessing codes', () => {
 
 describe('behind a tunnel', () => {
   it('counts visitors by the header the outermost proxy writes', async () => {
-    const port = PORT + 1, p = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TRUST_PROXY: '1', ADDRESS_HEADER: 'CF-Connecting-IP' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    const port = PORT + 1, p = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TRUST_PROXY: '1', ADDRESS_HEADER: 'CF-Connecting-IP', MAX_ROOMS: '20' }, stdio: ['ignore', 'pipe', 'inherit'] });
     try {
       await new Promise<void>((ok) => p.stdout!.on('data', (d) => String(d).includes('http') && ok()));
       const from = (ip: string): object => ({ headers: { 'cf-connecting-ip': ip, 'x-forwarded-for': '10.0.0.1' } });
@@ -80,7 +80,10 @@ describe('behind a tunnel', () => {
       for (let i = 0; i < 11; i++) { const g = new Peer({ t: 'join', code: 'ZZZZ', name: 'x' }, from('203.0.113.7'), port); await g.until('err'); g.ws.close(); }
       const guesser = new Peer({ t: 'join', code, name: 'x' }, from('203.0.113.7'), port); expect((await guesser.until('err')).key).toBe('noRoom');
       const friend = new Peer({ t: 'join', code, name: 'Bình' }, from('203.0.113.8'), port); await friend.until('welcome');
-      for (const q of [host, guesser, friend]) q.ws.close();
+      // Twenty rooms in all, so three for one address. Leaving one frees it again.
+      const open = (): Peer => new Peer({ t: 'create', name: 'x' }, from('203.0.113.20'), port), mine = [open(), open(), open()]; for (const q of mine) await q.until('welcome');
+      const fourth = open(); expect((await fourth.until('err')).key).toBe('busy'); mine[0].send({ t: 'leave' }); await sleep(400); const again = open(); await again.until('welcome');
+      for (const q of [host, guesser, friend, fourth, again, ...mine]) q.ws.close();
     } finally { p.kill(); }
   }, 30_000);
 });

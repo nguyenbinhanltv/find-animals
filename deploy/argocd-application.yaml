@@ -1,11 +1,29 @@
 # Tells Argo CD about the game, once: kubectl apply -f deploy/argocd-application.yaml
+# The project keeps a mistake on the branch `deploy` inside this game: one repository, one namespace, four kinds.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: find-animals
+  namespace: argocd
+spec:
+  description: "Lộ Đuôi!, the hide-and-seek game"
+  sourceRepos: [https://github.com/nguyenbinhanltv/find-animals.git]
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: indie-game-libraries }
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: apps, kind: Deployment }
+    - { group: "", kind: Service }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: find-animals
   namespace: argocd
 spec:
-  project: default
+  project: find-animals
   source:
     repoURL: https://github.com/nguyenbinhanltv/find-animals.git
     targetRevision: deploy
@@ -15,4 +33,3 @@ spec:
     namespace: indie-game-libraries
   syncPolicy:
     automated: { prune: true, selfHeal: true }
-    syncOptions: [CreateNamespace=true]
