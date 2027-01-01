@@ -69,6 +69,9 @@ export function morphBlock(b: AnimalBody, to: Species, env: StepEnv): MorphBlock
   return '';
 }
 
+/** Height of a swimming duck's feet. */
+export const FLOAT_Y = -0.24;
+
 function begin(b: AnimalBody, act: ActId): void { b.act = act; b.actT = 0; b.idle = 0; }
 
 export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepOut {
@@ -179,9 +182,10 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
     }
     b.x = p.x; b.z = p.z;
 
-    const g = groundAt(env.map, b.x, b.z, b.y);
-    if (b.y > g) { b.vy -= 15 * DT; b.y = Math.max(g, b.y + b.vy * DT); if (b.y === g) b.vy = 0; } else { b.y = g; b.vy = 0; }
     b.swim = b.sp === DUCK && inPond(b.x, b.z, -0.15);
+    // A floating duck sits in the water, not on it; sight and photos use the same height.
+    const g = b.swim ? FLOAT_Y : groundAt(env.map, b.x, b.z, Math.max(0, b.y));
+    if (b.y > g) { b.vy -= 15 * DT; b.y = Math.max(g, b.y + b.vy * DT); if (b.y === g) b.vy = 0; } else { b.y = g; b.vy = 0; }
 
     if (moving || b.speed > 0.05) b.idle = 0; else b.idle++;
     if (b.act === Act.None && b.idle >= REST_TICKS) begin(b, Act.Rest);

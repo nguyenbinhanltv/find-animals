@@ -1,0 +1,100 @@
+:root { font-size: clamp(14px, min(1.11vw, 1.98vh), 26px); }
+
+.ld {
+  --ink: #2F2118; --ink2: #5E4433; --cream: #F4E7C9; --pale: #FBF1DA; --red: #A8402F; --red2: #8C3023; --teal: #286D6A; --yellow: #F2C14E;
+  --disp: 'Grandstander', 'Be Vietnam Pro', sans-serif; --txt: 'Be Vietnam Pro', system-ui, sans-serif; --hand: 'Patrick Hand', 'Grandstander', cursive;
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none;
+  color: var(--ink); font: 500 .9rem/1.35 var(--txt); -webkit-font-smoothing: antialiased; isolation: isolate;
+}
+.ld *, .ld *::before, .ld *::after { box-sizing: border-box; }
+.ld [hidden] { display: none !important; }
+.ld :where(h1, h2, h3, p, ul, figure, fieldset, strong, b) { margin: 0; padding: 0; }
+.ld :where(ul) { list-style: none; }
+.ld :where(i, em) { font-style: normal; }
+.ld :where(button, input, output) { font: inherit; color: inherit; }
+.ld :where(button) { border: 0; background: none; padding: 0; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.ld :where(input, label, select, dialog) { pointer-events: auto; }
+.ld button:disabled { cursor: not-allowed; }
+.ld :focus { outline: none; }
+.ld :focus-visible { outline: .2rem solid var(--ink); outline-offset: .15rem; box-shadow: 0 0 0 .18rem var(--pale), 0 0 0 .5rem var(--pale); border-radius: .5rem; }
+.ld [tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
+.ld .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Hand-cut surfaces. The border-image draws only the irregular edge and its shadow; the sheet
+   itself is a background in the same colour, which also hides the hairline seams that
+   stretched border slices leave at fractional pixel sizes. */
+.ld :where(.tool, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
+  --bg: #F4E7C9; --edge: var(--p-paper); --cut: 1.5rem; --out: .62rem; --rep: stretch; --tex: var(--t-grain);
+  border: 1px solid transparent; border-radius: .34rem;
+  border-image: var(--edge) 48 / var(--cut) / var(--out) var(--rep);
+  background: var(--tex) padding-box, linear-gradient(var(--bg), var(--bg)) padding-box;
+  /* Own layer: drawn straight, then tilted as one picture, so the nine slices never show. */
+  will-change: transform;
+}
+.ld :where(.tool, .slip, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote, .who em) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
+
+/* painted boards */
+.ld .plank { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; padding: .35rem 1.9rem .2rem; color: var(--pale); font: 800 1.35rem/1.15 var(--disp); text-shadow: 0 .11rem 0 rgba(47, 20, 14, .75); white-space: nowrap; transition: transform .12s, filter .12s; border-image-slice: 48 fill; }
+.ld .plank.red { --edge: var(--b-red); --bg: #A8402F; --tex: none; }
+.ld .plank.teal { --edge: var(--b-teal); --bg: #286D6A; --tex: none; }
+.ld .plank .ic { width: 1.3rem; }
+.ld button.plank:hover:not(:disabled) { transform: translateY(-.12rem) rotate(-.6deg); filter: brightness(1.07); }
+.ld button.plank:active:not(:disabled) { transform: translateY(.14rem); }
+.ld button.plank:disabled { filter: sepia(1) saturate(.42) brightness(.92); }
+
+/* small paper buttons */
+.ld .chip { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.35rem; padding: .3rem .85rem; font: 700 .9rem/1.2 var(--txt); white-space: nowrap; transition: transform .12s; }
+.ld .chip .ic { width: 1.35rem; }
+.ld .chip:hover, .ld .role:hover { transform: translateY(-.12rem) rotate(-.8deg); }
+.ld .chip:active, .ld .role:active { transform: translateY(.08rem); }
+.ld .q { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--teal); color: var(--pale); font: 800 1rem/1 var(--disp); padding-top: .12rem; }
+
+.ld .ic { display: inline-block; width: 1.5rem; flex: none; line-height: 0; }
+.ld .ic svg { width: 100%; height: auto; display: block; overflow: visible; }
+.ld .num { font-family: var(--disp); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* key caps */
+.ld .cap { display: inline-grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding: .1rem .38rem 0; background: var(--pale); border: .13rem solid var(--ink); border-bottom-width: .28rem; border-radius: .36rem; font: 800 .92rem/1 var(--disp); color: var(--ink); }
+
+/* rubber stamp */
+.ld .stamp { display: inline-block; padding: .28em .5em .12em; border: .1em solid currentColor; outline: .05em solid currentColor; outline-offset: .07em; border-radius: .2em; color: #A3291C; font: 800 1.5rem/1.1 var(--disp); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; transform: rotate(-9deg); opacity: .92; }
+.ld .stamp.green { color: #1F5F5C; }
+
+/* slips of paper: toasts */
+.ld .slips { position: absolute; display: grid; gap: .75rem; justify-items: center; z-index: 60; }
+.ld .news { top: 1.3rem; right: 1.4rem; justify-items: end; }
+.ld .tried { left: 50%; bottom: 13.6rem; transform: translateX(-50%); width: max-content; max-width: 34rem; }
+.ld[data-jam] .tried { bottom: 8.1rem; }
+.ld .slip { padding: .42rem .9rem .36rem; font: 400 1.16rem/1.25 var(--hand); animation: ld-slip .24s cubic-bezier(.2, 1.5, .5, 1) backwards; }
+.ld .slip:nth-child(odd) { rotate: -.9deg; }
+.ld .slip:nth-child(even) { rotate: .8deg; }
+.ld .slip.nope { --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .out { opacity: 0; transition: opacity .24s; }
+@keyframes ld-slip { from { opacity: 0; transform: translateY(.9rem) rotate(4deg); } }
+
+.ld .offline { position: absolute; z-index: 110; top: 7.4rem; left: 50%; translate: -50% 0; display: flex; gap: .7rem; align-items: center; padding: .55rem 1.2rem; color: var(--pale); font: 800 1.1rem/1.2 var(--disp); --edge: var(--p-red); --bg: #A8402F; --tex: none; }
+.ld .offline .ic { width: 1.6rem; animation: ld-rock 1s ease-in-out infinite alternate; }
+@keyframes ld-rock { from { rotate: -14deg; } to { rotate: 14deg; } }
+
+.ld .heckles { position: absolute; left: 1.4rem; bottom: 1.5rem; display: grid; gap: .6rem; justify-items: start; z-index: 42; }
+.ld[data-mode=menu] .heckles { left: auto; right: 1.4rem; bottom: 9rem; }
+.ld .heckle { display: flex; align-items: center; gap: .5rem; padding: .3rem .8rem .3rem .5rem; font: 400 1.1rem/1.1 var(--hand); rotate: var(--tilt); animation: ld-pop .3s cubic-bezier(.2, 1.6, .5, 1) backwards; }
+.ld .heckle .ic { width: 2.2rem; }
+@keyframes ld-pop { from { transform: scale(.3) translateY(1rem); opacity: 0; } }
+
+/* bearings of sounds */
+.ld .ring { position: absolute; left: 50%; top: 50%; z-index: 12; --r: min(33vh, 30vw); }
+.ld .cue { position: absolute; display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .4rem; font: 700 .86rem/1.1 var(--txt); white-space: nowrap; translate: calc(-50% + var(--x) * var(--r) * 1.15) calc(-50% + var(--y) * var(--r) * .93 + var(--row) * 2.6rem); --cut: 1.1rem; --out: .46rem; animation: ld-pop .18s ease-out backwards; }
+.ld .cue .ic { width: 1.5rem; }
+.ld .cue[data-loud='1'] { opacity: .78; scale: .86; }
+.ld .cue[data-loud='3'] { scale: 1.14; --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .cue .way { width: .95rem; height: .95rem; background: var(--red); clip-path: polygon(50% 0, 96% 92%, 50% 70%, 4% 92%); }
+
+.ld .blink { position: absolute; inset: 0; z-index: 90; opacity: 0; background: #FFFDF6; }
+.ld .blink.soft { background: radial-gradient(ellipse at center, transparent 42%, #F4E7C9 118%); }
+
+/* No transition at all rather than a tiny one: a 0.01 ms transition still paints one frame of the OLD value,
+   which turned the soft flash into a white one for exactly the people who asked for it to be soft. */
+@media (prefers-reduced-motion: reduce) {
+  .ld *, .ld *::before, .ld *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+}

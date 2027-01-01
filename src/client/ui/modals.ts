@@ -1,0 +1,95 @@
+// Settings and help as native dialogs (focus trap, Esc and inert background for free), and the
+// "click to play" curtain.
+import type { Quality, Settings } from '../contracts.ts';
+import type { Ctx, View } from './ctx.ts';
+import { h, icon, key, setText, type Child } from './dom.ts';
+import { CALL, CARD, CROSS, GATE, GRAIN, HAT, MORPH, mouse, TAIL, VERBS, WHEEL } from './icons.ts';
+import type { Key } from './i18n.ts';
+
+export interface Modals extends View { settings(): void; help(): void; paused(on: boolean): void; readonly open: boolean; readonly curtain: HTMLElement }
+
+export function createModals(ctx: Ctx): Modals {
+  const t = ctx.t, box = h('dialog', { class: 'modal' });
+  let what: 'settings' | 'help' | null = null;
+
+  const closer = (): HTMLElement => h('button', { class: 'x', attrs: { type: 'button', 'aria-label': t('close') }, on: { click: () => box.close() } }, icon(CROSS));
+  box.addEventListener('close', () => { what = null; });
+  // A click on the dimmed yard closes the sheet, as everybody expects.
+  box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+  box.addEventListener('keydown', (e) => e.stopPropagation());
+
+  function slider(k: 'master' | 'sfx' | 'ambience' | 'music' | 'sensitivity', min: number, max: number, step: number): HTMLElement {
+    const show = (v: number): string => (k === 'sensitivity' ? `${v.toFixed(1)}×` : `${Math.round(v * 100)}`);
+    const out = h('output', { text: show(ctx.settings[k]) }), id = `ld-${k}`;
+    const input = h('input', { attrs: { id, type: 'range', min, max, step }, on: { input: () => { const v = Number(input.value); setText(out, show(v)); fill(); ctx.change({ [k]: v }); } } });
+    const fill = (): void => input.style.setProperty('--v', String((Number(input.value) - min) / (max - min)));
+    input.value = String(ctx.settings[k]);
+    fill();
+    return h('div', { class: 'opt' }, h('label', { text: t(`set.${k}`), attrs: { for: id } }), input, out);
+  }
+  function toggle(k: 'invertY' | 'reducedShake' | 'reducedFlash' | 'cues'): HTMLElement {
+    const id = `ld-${k}`, input = h('input', { attrs: { id, type: 'checkbox', role: 'switch' }, on: { change: () => ctx.change({ [k]: input.checked }) } });
+    input.checked = ctx.settings[k];
+    return h('div', { class: 'opt' }, h('label', { text: t(`set.${k}`), attrs: { for: id } }), input);
+  }
+  function choice<V extends string>(label: string, name: string, now: V, options: [V, string][], pick: (v: V) => void): HTMLElement {
+    return h('div', { class: 'opt', attrs: { role: 'radiogroup', 'aria-label': label } }, h('span', { text: label }), h('div', { class: 'seg' }, ...options.map(([v, text]) => {
+      const input = h('input', { attrs: { type: 'radio', name, value: v, id: `ld-${name}-${v}` }, on: { change: () => pick(v) } });
+      input.checked = v === now;
+      return h('label', {}, input, h('span', { text }));
+    })));
+  }
+
+  function drawSettings(): void {
+    const s: Settings = ctx.settings, group = (k: Key, ...kids: Child[]): HTMLElement => h('fieldset', {}, h('legend', { text: t(k) }), ...kids);
+    box.replaceChildren(h('div', { class: 'sheet set' }, h('header', {}, icon(WHEEL), h('h2', { text: t('settings'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), closer()),
+      h('div', { class: 'cols' },
+        h('div', {}, group('set.sound', slider('master', 0, 1, 0.05), slider('sfx', 0, 1, 0.05), slider('ambience', 0, 1, 0.05), slider('music', 0, 1, 0.05)), group('set.play', slider('sensitivity', 0.2, 3, 0.1), toggle('invertY'))),
+        h('div', {}, group('set.comfort', toggle('reducedShake'), toggle('reducedFlash'), toggle('cues')),
+          group('set.look', choice<Quality | 'auto'>(t('set.quality'), 'quality', s.quality, [['auto', t('q.auto')], ['low', t('q.low')], ['medium', t('q.medium')], ['high', t('q.high')]], (quality) => ctx.change({ quality })),
+            choice(t('lang'), 'lang', s.lang, [['vi', 'Tiếng Việt'], ['en', 'English']], (lang) => ctx.change({ lang }))))),
+      h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
+  }
+
+  function drawHelp(): void {
+    const line = (keys: Child[], svg: string | null, text: string): HTMLElement => h('li', {}, h('span', { class: 'keys' }, ...keys), svg ? icon(svg) : null, h('span', { text }));
+    const walk = (): HTMLElement => line([...['W', 'A', 'S', 'D'].map(key), h('span', { text: t('help.move') }), key('Shift')], null, t('help.run'));
+    box.replaceChildren(h('div', { class: 'sheet rules' }, h('header', {}, h('b', { class: 'q', text: '?' }), h('h2', { text: t('help'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), closer()),
+      h('div', { class: 'cols' },
+        h('section', { class: 'side h' }, h('h3', {}, icon(TAIL), t('hider')), h('p', { class: 'creed', text: t('help.h') }),
+          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card'))),
+          h('p', { text: t('help.h1') }), h('p', { text: t('help.h2') })),
+        h('section', { class: 'side f' }, h('h3', {}, icon(HAT), t('farmer')), h('p', { class: 'creed', text: t('help.f') }),
+          h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card'))),
+          h('p', { text: t('help.f1') }), h('p', { text: t('help.f2') }))),
+      h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
+  }
+
+  // --- curtain ---
+  const big = h('strong'), sub = h('span'), play = h('button', { class: 'veil', attrs: { type: 'button' }, on: { click: () => ctx.actions.resume() } }, h('span', { class: 'plank red' }, big), sub);
+  const mk = (svg: string | null, fn: () => void): { b: HTMLButtonElement; s: HTMLElement } => { const s = h('span'); return { s, b: h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: fn } }, svg ? icon(svg) : h('b', { class: 'q', text: '?' }), s) }; };
+  const a = mk(WHEEL, () => ctx.openSettings()), b = mk(null, () => ctx.openHelp()), c = mk(GATE, () => ctx.actions.leave());
+  const curtain = h('div', { class: 'paused', attrs: { hidden: true } }, play, h('nav', { class: 'corner' }, c.b, b.b, a.b));
+  const curtainText = (): void => { setText(big, t('paused')); setText(sub, t('pausedSub')); setText(a.s, t('settings')); setText(b.s, t('help')); setText(c.s, t('leave')); };
+  curtainText();
+
+  const show = (w: 'settings' | 'help'): void => {
+    what = w;
+    if (w === 'settings') drawSettings(); else drawHelp();
+    box.setAttribute('aria-labelledby', 'ld-dlg');
+    if (!box.open) { document.exitPointerLock?.(); box.showModal(); }
+  };
+  return {
+    el: box, curtain,
+    settings: () => show('settings'), help: () => show('help'),
+    paused(on) { if (curtain.hidden === !on) return; curtain.hidden = !on; if (on) play.focus({ preventScroll: true }); },
+    get open() { return box.open; },
+    relang() {
+      curtainText();
+      if (!what) return;
+      const id = document.activeElement?.id;
+      show(what);
+      if (id) document.getElementById(id)?.focus();
+    },
+  };
+}

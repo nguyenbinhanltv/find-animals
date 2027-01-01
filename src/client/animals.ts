@@ -154,7 +154,7 @@ export class AnimalView {
 
   private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean }): void {
     this.x = s.x; this.y = s.y; this.z = s.z;
-    this.root.position.set(s.x, s.y - (s.swim ? 0.1 : 0), s.z);
+    this.root.position.set(s.x, s.y + (s.swim ? Math.sin(performance.now() * 0.0021 + this.voice * 9) * 0.012 : 0), s.z);
     this.root.rotation.y = s.yaw;
     let sy = this.size, sx = this.size, shake = 0;
     if (s.act === Act.Morph) { const k = clamp(s.actF / MORPH_TICKS, 0, 1), e = k * k; sy *= 1 - 0.5 * e; sx *= 1 + 0.34 * e; shake = Math.sin(s.actF * 9) * 0.05 * k; }
@@ -226,6 +226,8 @@ export class AnimalView {
     for (const m of this.meshes) m.material = paintMaterial({ tint: '#e9dcc0' });
   }
 
+  showFrame(on: boolean): void { if (this.frame) this.frame.visible = on; }
+
   /** Static copy of the current skinned pose, in world space. */
   private bake(): THREE.Object3D | null {
     const src = this.meshes[0] as THREE.SkinnedMesh | undefined;
@@ -274,6 +276,8 @@ export class AnimalSet {
       v.seen = this.frame;
       const d2 = (a.x - cam.position.x) ** 2 + (a.z - cam.position.z) ** 2;
       v.update(a, dt, stage, d2 > 900);
+      // Walking through somebody's picture frame should not fill the lens with cardboard.
+      v.showFrame(d2 > 2.6);
       if (n < MAX - 1 && !a.swim) n = this.blob(n, a.x, a.y, a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size * (1 - Math.min(0.5, (a.y > 0 && a.act === Act.Hop ? 0.4 : 0))), a.sp >= PIG ? 1.55 : 1.2);
     }
     for (const [id, v] of this.views) if (v.seen !== this.frame) { v.dispose(); this.views.delete(id); }

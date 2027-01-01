@@ -1,5 +1,6 @@
 // The farmer as others see him, and the camera in his own hands.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { DT } from '../shared/constants.ts';
 import { clamp, lerp } from '../shared/math.ts';
@@ -57,6 +58,30 @@ export class FarmerView {
   }
 }
 
+/** The farmer's own gloves and forearms, cut out of the third-person model in its aiming pose, in the camera's space. */
+function hands(a: Assets): THREE.Mesh | null {
+  const clip = a.farmer?.animations.find((c) => c.name === 'Aim');
+  if (!a.farmer || !clip) return null;
+  const m = clone(a.farmer.scene), mix = new THREE.AnimationMixer(m), cam = m.getObjectByName('cam'), skin = skinnedMeshes(m)[0];
+  if (!cam || !skin) return null;
+  mix.clipAction(clip).play(); mix.update(0.001); m.updateMatrixWorld(true);
+  const g = skin.geometry, idx = g.index!, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), col = g.getAttribute('color'), arm = skin.skeleton.bones.map((b) => /^(hand|fore|grip|thumb|finger)/i.test(b.name));
+  const mine = (i: number): boolean => { let w = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(i, k)]) w += sw.getComponent(i, k); return w > 0.5; };
+  const pos: number[] = [], rgb: number[] = [], v = new THREE.Vector3(), inv = cam.matrixWorld.clone().invert();
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    if (!tri.every(mine)) continue;
+    for (const i of tri) { skin.getVertexPosition(i, v); v.applyMatrix4(skin.matrixWorld).applyMatrix4(inv); pos.push(v.x, v.y, v.z); if (col) rgb.push(col.getX(i), col.getY(i), col.getZ(i), col.itemSize > 3 ? col.getW(i) : 1); }
+  }
+  mix.stopAllAction();
+  if (!pos.length) return null;
+  let out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (col) out.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 4)); out = mergeVertices(out, 1e-4); out.computeVertexNormals();
+  const mesh = new THREE.Mesh(out, paintMaterial()); mesh.frustumCulled = false; return mesh;
+}
+
+/** The camera in his hands is a toy-sized 23 cm wide, the one held up to the eye 17.5 cm. */
+const GRIP_SCALE = 0.76;
+
 /** First-person camera prop. Raised to the eye when aiming, shaken when jammed. */
 export class ViewModel {
   readonly root = new THREE.Group();
@@ -67,6 +92,8 @@ export class ViewModel {
       this.prop = a.camera.scene.clone(true);
       this.prop.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = paintMaterial(); m.castShadow = false; m.frustumCulled = false; } });
     } else this.prop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.1), new THREE.MeshLambertMaterial({ color: 0x43a59c }));
+    const grip = a.camera ? hands(a) : null;
+    if (grip) { grip.scale.setScalar(GRIP_SCALE); this.prop.add(grip); }
     this.paper = this.prop.getObjectByName('paper') ?? null; this.crank = this.prop.getObjectByName('crank') ?? null;
     if (this.paper) this.paper.visible = false;
     // The prop faces +Z; the eye looks along -Z.
@@ -88,7 +115,7 @@ export class ViewModel {
     const b = Math.min(1, speed / 3) * (1 - e), sh = this.jam * Math.max(0, Math.sin(time * 2.3)) * 0.012;
     this.root.position.set(
       lerp(0.17, 0, e) - this.sway.x + Math.sin(this.bob * 0.5) * 0.008 * b + Math.sin(time * 47) * sh,
-      lerp(-0.155, -0.02, e) + this.sway.y + Math.abs(Math.sin(this.bob * 0.5)) * 0.01 * b + Math.sin(time * 1.4) * 0.002 + this.jam * 0.035 + Math.sin(time * 39) * sh,
+      lerp(-0.14, -0.02, e) + this.sway.y + Math.abs(Math.sin(this.bob * 0.5)) * 0.01 * b + Math.sin(time * 1.4) * 0.002 + this.jam * 0.035 + Math.sin(time * 39) * sh,
       lerp(-0.42, -0.2, e) + this.kick * 0.05 + this.jam * 0.03,
     );
     this.root.rotation.set(this.kick * 0.14 + this.jam * 0.35 + this.sway.y, lerp(0.16, 0, e) + this.sway.x * 1.5, Math.sin(time * 2.3) * 0.16 * this.jam);

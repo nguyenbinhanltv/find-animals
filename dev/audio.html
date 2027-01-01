@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Lộ Đuôi! sound shed</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 40px; background: #efe4c8; color: #3b2a1c; font: 15px/1.4 'Be Vietnam Pro', system-ui, sans-serif; }
+  h1 { margin: 0 0 2px; font-size: 22px; } h2 { margin: 18px 0 6px; font-size: 14px; }
+  #status { margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 28px; }
+  button { margin: 0 6px 6px 0; padding: 7px 12px; border: 0; border-radius: 6px; background: #a8402f; color: #fff3da; font: inherit; cursor: pointer; }
+  button:hover { background: #8f3325; } button:focus-visible { outline: 3px solid #2d7f83; outline-offset: 2px; }
+  button[aria-pressed=true] { background: #2d6f73; }
+  #hybrids button { background: #6d5a2c; } canvas { display: block; width: 420px; background: #1d1410; border-radius: 6px; margin-bottom: 10px; }
+  #map { background: #b8bd7a; cursor: crosshair; }
+  label { display: grid; grid-template-columns: 90px 1fr 48px; gap: 10px; align-items: center; margin-bottom: 4px; } input[type=range] { accent-color: #a8402f; }
+</style>
+<h1>Sound shed</h1>
+<p id="status">Click anything to unlock the sound.</p>
+<main>
+  <section>
+    <h2>Scene</h2><div id="scenes"></div>
+    <h2>One-shots</h2><div id="shots"></div>
+    <h2>Morph calls (from, to)</h2><div id="hybrids"></div>
+    <h2>Loops, on the red dot</h2><div id="loops"></div>
+  </section>
+  <section>
+    <canvas id="map" width="420" height="300"></canvas>
+    <label><input id="walk" type="checkbox" style="justify-self:end"> <span>source walks around you</span></label>
+    <label><input id="flat" type="checkbox" style="justify-self:end"> <span>flat (no position)</span></label>
+    <h2>Last sound</h2>
+    <canvas id="spec" width="840" height="320"></canvas>
+    <canvas id="meter" width="840" height="40"></canvas>
+    <div id="sliders"></div>
+  </section>
+</main>
+<script type="module" src="./audio.ts"></script>
+</html>
