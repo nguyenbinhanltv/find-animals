@@ -16,11 +16,15 @@ export const later = (a: SnapAnimal, ticks: number): number => (a.act === Act.No
 
 export class Gate {
   private readonly told = new Map<number, { tick: number; a: SnapAnimal }>();
+  private at = -1;
   /** Forget everything: the next message is complete. */
   clear(): void { this.told.clear(); }
 
   pick(all: readonly SnapAnimal[], tick: number, ear: { x: number; z: number } | null): SnapAnimal[] {
     const out: SnapAnimal[] = [];
+    // The clock went back: another yard, in which the same number is another animal.
+    if (tick < this.at) this.clear();
+    this.at = tick;
     for (const a of all) {
       const o = this.told.get(a.id);
       if (o) {

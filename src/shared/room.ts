@@ -224,7 +224,7 @@ export class Room {
 
   // ------------------------------------------------------------ voices
   /** May `to` hear `from` right now, and how? */
-  hears(from: Player, to: Player): Channel { return !this.voice || from === to ? CH.none : channel(this.phase, this.seated.length === 2, this.role(from), this.role(to)); }
+  hears(from: Player, to: Player): Channel { return !this.voice || from === to ? CH.none : channel(this.phase, this.hiders === 1, this.role(from), this.role(to)); }
   /** Talking is calling: the animal of somebody who speaks moves its mouth. */
   speaks(p: Player): void { this.world.talk(p.id); }
 
@@ -431,8 +431,10 @@ export class Room {
   }
 
   // ------------------------------------------------------------ announcements
+  /** How many set out to hide this round, home or caught since or not: who hears whom must not change because somebody left. */
+  private get hiders(): number { let n = 0; for (const a of this.world.actors.values()) if (a.role === 'hider') n++; return n; }
   private phaseFor(p: Player): PhaseMsg {
-    const w = this.world, hiders = [...w.actors.values()].filter((a) => a.role === 'hider').length;
+    const w = this.world, hiders = this.hiders;
     const f = this.players.find((q) => q.id === this.farmerId);
     return {
       t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, small: w.map.small, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,

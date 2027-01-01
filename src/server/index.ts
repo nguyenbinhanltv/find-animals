@@ -114,7 +114,11 @@ http.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
   socket.on('error', () => socket.destroy());
   const path = (req.url ?? '').split('?')[0], to = path === '/ws' ? wss : path === '/voice' ? voiceWss : null;
   const no = !to ? '404 Not Found' : !originOk(req) ? '401 Unauthorized' : (sockets.get(address(req)) ?? 0) >= SOCKETS_PER_IP ? '429 Too Many Requests' : '';
-  if (!to || no) { socket.end(`HTTP/1.1 ${no}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); return; }
+  if (!to || no) {
+    // Said no, and hung up: whoever keeps their end open must not keep ours.
+    setTimeout(() => socket.destroy(), 2000).unref();
+    socket.end(`HTTP/1.1 ${no}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => socket.destroy()); return;
+  }
   to.handleUpgrade(req, socket, head, (ws) => to.emit('connection', ws, req));
 });
 

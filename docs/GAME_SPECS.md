@@ -172,14 +172,35 @@ The barn has two doors. Almost everything solid blocks views up to its height: h
 - **Look.** Hand-painted wooden toys in late-afternoon light. All models come from Blender scripts in this repository and use vertex colours instead of image textures.
 - **Sound.** Everything is synthesised in code. What the animals, the cart and the Farmer do is placed in space and fades with distance. Only the bell is heard everywhere. Music plays in the menu, the lobby and the results, never during a round. A setting shows the direction of important sounds on screen. It is off by default.
 - **Secrecy.** Inside a round nobody wears a name. Snapshots do not say who is human, IDs are shuffled, and only you are told which animal is yours.
-- **Settings.** Language, four volumes, mouse speed, inverted mouse, less shake, softer flashes, sound directions, picture quality. Automatic quality only steps down.
+- **Settings.** Language, five volumes, mouse speed, inverted mouse, less shake, softer flashes, sound directions, picture quality. Automatic quality only steps down.
 - **Writing.** Both languages are written separately, with their own captions under the photos.
 
 ## 10. Practice alone
 
 The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: full yard, 24 NPCs, 135 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. Bots cannot be added to a room with friends.
 
-## 11. Rooms and connection
+## 11. Talking
+
+People can talk to each other in the game. It runs over our own server and nothing is recorded. The microphone is off in every new room until you switch it on: **hold `V`** or **always on**. The host can close voices for everybody while no round is running.
+
+| Who talks | When | Who hears it |
+|---|---|---|
+| Anybody | Lobby, loading, results | Everybody |
+| A hider | Prep and hunt | The other hiders and the photographed ones, never the Farmer |
+| The Farmer | Prep and hunt, only while `V` is held | Everybody, as a megaphone |
+| A photographed hider | Until the results | Other photographed ones |
+| Somebody waiting for the next round | During a round | Others who wait |
+| Two players alone | Always | Each other |
+
+**Talking is calling.** While you talk in a round your animal opens its beak and mutters. That can be heard up to 8 m away. All other animals mutter every now and then too, about once in 20 s, and so does the animal of somebody who never talks. A muttering animal therefore proves nothing, but it is worth a look.
+
+**Who decides.** The server, for every 20 ms, from the same roles the rules use. The Farmer's browser never receives a hider's voice, and nothing tells it that somebody talks. A seat's secret token opens the line, a newer window replaces an older one, and nobody can send more than 60 packets a second.
+
+**On screen.** A line in the corner shows whether you are heard, by whom, and who is talking. In the lobby, at the results and in the pause there is a sheet with the switches and a volume for each person. What you set there is forgotten when you leave the page.
+
+**Limits.** The sound travels in one ordered stream. On a bad line it comes late, up to about a fifth of a second more, and after a jam the old part is skipped. Talking needs Chrome, Edge or another browser with audio encoding, and a page with https. Others can listen where the browser can decode.
+
+## 12. Rooms and connection
 
 Rooms are private. They have a code of four letters and an invite link. There are no accounts and nothing is stored on the server.
 
@@ -209,7 +230,7 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 
 **Limits.** 200 rooms per process by default, 20 on the live site. One address may keep a tenth of that open, but at least 3.
 
-## 12. Where the numbers live
+## 13. Where the numbers live
 
 | To change | Edit |
 |---|---|
@@ -222,11 +243,12 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 | Bots | `src/shared/bots.ts` |
 | Order of the phases, duel, results, number of practice bots | `src/shared/room.ts`. The 8 s of the last photo are written here **and** in `constants.ts` |
 | Texts | `src/client/ui/i18n.ts`, `src/client/ui/captions.ts` |
+| Who hears whom, and the quality of the sound | `src/shared/voice.ts` |
 | How far sounds carry | `src/client/audio/ranges.ts`. The server also cuts off changes, growls and sneezes in `src/shared/world.ts` |
 
 Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:rematch`. Measurements: `npm run balance`, `npm run perf`, `npm run loadtest`.
 
-## 13. Known gaps
+## 14. Known gaps
 
 - **Balance between people is unknown.** The numbers for photos and film come from games between bots, see [PLAYTEST.md](PLAYTEST.md).
 - **Only one event.** The cart comes at the same times, on the same route and drops feed at the same three points in every round. Anybody who has played once knows it in advance.

@@ -45,6 +45,10 @@ describe('a room full of voices', () => {
     expect(r.hears(hs[0].p, hs[1].p)).toBe(CH.none); expect(r.hears(hs[1].p, hs[0].p)).toBe(CH.team); expect(r.hears(hs[0].p, f.p)).toBe(CH.none);
     r.toLobby(); expect(r.hears(hs[0].p, f.p)).toBe(CH.open); expect(r.hears(late.p, f.p)).toBe(CH.open);
   });
+  it('a round for three stays a round for three when one of them goes home', () => {
+    const { f, hs } = hunt(['A', 'B', 'C'].map(sit)); expect(r.hears(hs[0].p, f.p)).toBe(CH.none); r.leave(hs[1].p); expect(r.phase).toBe('hunt'); expect(r.hears(hs[0].p, f.p)).toBe(CH.none); expect(r.hears(f.p, hs[0].p)).toBe(CH.horn);
+  });
+  it('two alone may always talk', () => { const { f, hs } = hunt(['A', 'B'].map(sit)); expect(r.hears(hs[0].p, f.p)).toBe(CH.open); expect(r.hears(hs[0].p, sit('Late').p)).toBe(CH.none); });
   it('only the host closes it, and never in the middle of a round', () => {
     const gs = ['A', 'B', 'C'].map(sit), host = gs.find((g) => g.p === r.host)!, guest = gs.find((g) => g !== host)!, said = (g: Guest): boolean => (g.msgs.findLast((m) => m.t === 'players') as Extract<ServerMsg, { t: 'players' }>).voice;
     r.handle(guest.p, { t: 'voice', on: false }); expect(r.voice).toBe(true); r.handle(host.p, { t: 'voice', on: false }); expect(r.voice).toBe(false); expect(said(guest)).toBe(false); expect(r.hears(gs[0].p, gs[1].p)).toBe(CH.none);

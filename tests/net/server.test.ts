@@ -1,5 +1,6 @@
 // The real server process over real sockets.
 import { spawn, type ChildProcess } from 'node:child_process';
+import { connect } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { CH, packUp, unpack, type Spoken } from '../../src/shared/voice.ts';
@@ -57,9 +58,16 @@ describe('voices', () => {
   it.concurrent('cannot be used to flood anybody, and the host can close them', async () => {
     const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome'), ma = await new Mouth(w.code, w.token).ready(), mb = await new Mouth(w.code, wb.token).ready();
     mb.say(1000); await sleep(500); expect(ma.got.length).toBeGreaterThan(100); expect(ma.got.length).toBeLessThan(220);
+    // A new socket is not a new budget, and the old one has nothing more to say.
+    ma.got.length = 0; const redial = await new Mouth(w.code, wb.token).ready(); redial.say(500); if (mb.ws.readyState === WebSocket.OPEN) mb.say(500); await sleep(300); expect(ma.got.length).toBeLessThan(90);
     const big = await new Mouth(w.code, wb.token).ready(); big.say(1, 2000); await sleep(200); expect(big.code).not.toBe(0); expect(b.closed).toBe(false);
     a.send({ t: 'voice', on: false }); await b.until('players', (m) => !m.voice); ma.got.length = 0; const again = await new Mouth(w.code, wb.token).ready(); again.say(5); await sleep(200); expect(ma.got).toHaveLength(0);
     for (const m of [ma, mb, big, again]) m.ws.close(); a.ws.close(); b.ws.close();
+  });
+  it.concurrent('are hung up on when refused, even if the other end holds on', async () => {
+    const s = connect({ port: PORT, host: '127.0.0.1', allowHalfOpen: true }); let closed = false; s.on('error', () => { closed = true; }); s.on('close', () => { closed = true; }); s.on('data', () => {});
+    s.write('GET /nowhere HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+    await sleep(600); s.write('still here'); await sleep(200); s.write('hello?'); await sleep(300); expect(closed).toBe(true); s.destroy();
   });
   it.concurrent('are refused to pages from elsewhere', async () => { const p = new WebSocket(`ws://127.0.0.1:${PORT}/voice`, { headers: { Origin: 'https://evil.example' } }); expect(await new Promise((ok) => { p.on('error', () => ok('no')); p.on('open', () => ok('yes')); })).toBe('no'); });
 });

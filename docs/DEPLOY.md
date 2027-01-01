@@ -19,7 +19,7 @@ PORT=8787 node dist/server.mjs
 | `PORT` | `8787` | HTTP and WebSocket port |
 | `HOST` | `0.0.0.0` | Interface to listen on; use `127.0.0.1` behind a proxy on the same machine |
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so limits count visitors instead of the proxy. Never set it when the port is open to the internet: anyone could fake the header |
-| `ADDRESS_HEADER` | none | For several proxies in a row: the header in which the outermost one names the visitor, e.g. `CF-Connecting-IP` behind Cloudflare. Only read together with `TRUST_PROXY=1`. Without it everybody behind the tunnel counts as one address and shares one limit of 32 connections |
+| `ADDRESS_HEADER` | none | For several proxies in a row: the header in which the outermost one names the visitor, e.g. `CF-Connecting-IP` behind Cloudflare. Only read together with `TRUST_PROXY=1`. Without it everybody behind the tunnel counts as one address and shares one limit of 64 connections (two per player) |
 | `ORIGINS` | same host | Comma-separated extra page origins allowed to open a socket, e.g. `https://play.example.com` |
 | `MAX_ROOMS` | `200` | Rooms at once. One address may have a tenth of them open (at least 3), and a lobby with one person in it is given away after 30 minutes |
 
@@ -77,6 +77,7 @@ node deploy/check.mjs https://find-animals.alandev.io.vn   # files, sockets and 
 - **Known gap:** somebody who reaches the ingress without Cloudflare, such as a machine on the same home network, can write any address into `CF-Connecting-IP` and so dodge the per-visitor limits. Nothing else depends on that header.
 - **Going back:** revert the last commit on `deploy`.
 - **One pod only.** Rooms live in its memory. A release waits for running rounds (`terminationGracePeriodSeconds: 320`), and idle tables meet again on the new pod under the same code. For those minutes two pods run, each with its own rooms.
+- **Voices** use a second WebSocket, `/voice`, on the same port and host. Nothing has to be opened for it. Without https browsers give no microphone, except on `localhost`.
 - **Address:** traffic comes through a Cloudflare Tunnel. The host name has to exist there; the certificate comes from cert-manager over DNS and needs nothing else.
 - **`MAX_ROOMS` is 20 in the cluster.** A full room of eight cost up to 4 % of the tick budget in the load test, and all rooms share one thread. Watch `load` in `/health` before raising it.
 
@@ -111,7 +112,7 @@ Platforms that terminate TLS for you work as they are, provided they support Web
 
 ## Sub-path hosting
 
-All client URLs are relative, so `https://example.com/lo-duoi/` works when the proxy strips the prefix and forwards `/lo-duoi/ws` to `/ws`.
+All client URLs are relative, so `https://example.com/lo-duoi/` works when the proxy strips the prefix and forwards `/lo-duoi/ws` to `/ws` and `/lo-duoi/voice` to `/voice`.
 
 ## Playing with friends at home
 

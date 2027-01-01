@@ -35,7 +35,7 @@ for (let round = 0; round < ROUNDS; round++) {
   await sleep(300); await act(h, 'pick', round % 4); await until(f, "d.phase.phase==='hunt'", 20_000); await until(f, 'd.farmer && d.animals.length>10');
   const [ca, cb] = await Promise.all([count(a), count(b)]); seen.a.push(ca); seen.b.push(cb);
   assert.ok(await walk(f, () => bodyOf(h), 5.5, true), 'farmer could not reach the hider');
-  for (let i = 0; i < 6; i++) { if (await snapAt(f, () => bodyOf(h), 0.35, undefined, 4000)) break; await walk(f, () => bodyOf(h), 3.2 - i * 0.2, false, 5000); }
+  for (let i = 0; i < 12 && (await dbg(a, (d) => d.phase.phase)) === 'hunt'; i++) { if (await snapAt(f, () => bodyOf(h), 0.35, undefined, 4000)) await sleep(900); else await walk(f, () => bodyOf(h), Math.max(1.6, 3.2 - i * 0.2), false, 5000); }
   await until(a, "d.phase.phase==='results'", 15_000); await until(b, "d.phase.phase==='results'", 15_000); console.log(`round ${round + 1}: ${f.name} had the camera, ${await dbg(a, (d) => d.result.winner)} won`);
 }
 console.table([...seen.a.map((c, i) => ({ seat: 'An', round: i + 1, ...c })), ...seen.b.map((c, i) => ({ seat: 'Bình', round: i + 1, ...c }))]);
@@ -48,7 +48,9 @@ for (const [who, list] of Object.entries(seen)) for (const [i, c] of list.entrie
   if (Math.abs(c.loops - 1) > 0.1) bad.push(`${who} round ${i + 1}: ${c.loops} game loops per screen frame`);
   if (Math.abs(c.clock - 1) > 0.1) bad.push(`${who} round ${i + 1}: the clock runs at ${c.clock}x`);
   const p = list[2 + (i % 2)], q = list[i - 2]; if (i < 2) continue;
-  for (const k of ['bodies', 'objects', 'textures'] as const) if (c[k] > q[k] + Math.max(3, q[k] * 0.03)) bad.push(`${who} round ${i + 1}: ${k} grew from ${q[k]} to ${c[k]}`);
+  for (const k of ['bodies', 'objects'] as const) if (c[k] > q[k] + Math.max(3, q[k] * 0.03)) bad.push(`${who} round ${i + 1}: ${k} grew from ${q[k]} to ${c[k]}`);
+  // An animal's texture is made when it is first looked at, so this goes up and down; it must not go up for good.
+  const top = Math.max(...list.slice(0, i).map((x) => x.textures)); if (c.textures > top + 3) bad.push(`${who} round ${i + 1}: textures grew from ${top} to ${c.textures}`);
   if (p && i > 3) for (const k of ['geometries', 'dom', 'listeners'] as const) if (c[k] > p[k] + Math.max(12, p[k] * 0.04)) bad.push(`${who} round ${i + 1}: ${k} grew from ${p[k]} to ${c[k]}`);
 }
 for (const s of [a, b]) bad.push(...s.errors.slice(0, 3));

@@ -12,10 +12,17 @@ const PER_SECOND = 60, BURST = 150;
 const BEHIND = 12_000;
 const BEAT_MS = 20_000;
 
+/** Whoever was told to go has this long to do so. */
+const GO_MS = 2000;
+
 interface Line { ws: WebSocket; room: Room; p: Player; alive: boolean }
+interface Budget { left: number; at: number }
+const bye = (ws: WebSocket, code: number, why: string): void => { ws.close(code, why); setTimeout(() => ws.terminate(), GO_MS).unref(); };
 
 export class VoiceRelay {
   private readonly lines = new Map<Player, Line>();
+  /** Belongs to the person, not to the socket: dialling again does not fill it up. */
+  private readonly budgets = new WeakMap<Player, Budget>();
   /** For /health and the tests. */
   passed = 0;
 
@@ -26,7 +33,7 @@ export class VoiceRelay {
   get size(): number { return this.lines.size; }
 
   accept(ws: WebSocket): void {
-    let line: Line | null = null, budget = BURST, filled = performance.now();
+    let line: Line | null = null;
     const late = setTimeout(() => ws.terminate(), HELLO_MS);
     ws.on('error', () => ws.terminate());
     ws.on('close', () => { clearTimeout(late); if (line && this.lines.get(line.p) === line) this.lines.delete(line.p); });
@@ -34,24 +41,29 @@ export class VoiceRelay {
     ws.on('message', (data, binary) => {
       if (!line) {
         const seat = binary ? null : this.seat(String(data));
-        if (!seat) { ws.close(4003, 'no seat'); return; }
+        if (!seat) { bye(ws, 4003, 'no seat'); return; }
         clearTimeout(late);
         line = { ws, ...seat, alive: true };
         // One mouth per seat. The newest socket is the one that is alive.
-        this.lines.get(seat.p)?.ws.close(4001, 'elsewhere'); this.lines.set(seat.p, line);
+        const old = this.lines.get(seat.p); if (old) bye(old.ws, 4001, 'elsewhere');
+        this.lines.set(seat.p, line);
         ws.send('{"ok":1}');
         return;
       }
-      if (!binary) return;
-      const now = performance.now(); budget = Math.min(BURST, budget + ((now - filled) / 1000) * PER_SECOND); filled = now;
-      if (budget < 1) return;
-      budget--;
-      if (!this.seated(line)) { ws.close(4003, 'no seat'); return; }
+      // A socket that was told to go may still have things to say. Nobody listens.
+      if (!binary || this.lines.get(line.p) !== line || !this.spend(line.p)) return;
+      if (!this.seated(line)) { this.lines.delete(line.p); bye(ws, 4003, 'no seat'); return; }
       this.pass(line, data as Buffer);
     });
   }
   private seat(text: string): { room: Room; p: Player } | null {
     try { const m = JSON.parse(text) as { code?: unknown; token?: unknown }; return typeof m?.code === 'string' && typeof m.token === 'string' ? this.find(m.code, m.token) : null; } catch { return null; }
+  }
+  private spend(p: Player): boolean {
+    const now = performance.now(), b = this.budgets.get(p) ?? { left: BURST, at: now };
+    b.left = Math.min(BURST, b.left + ((now - b.at) / 1000) * PER_SECOND); b.at = now; this.budgets.set(p, b);
+    if (b.left < 1) return false;
+    b.left--; return true;
   }
   private seated(l: Line): boolean { return l.room.players.includes(l.p); }
 
@@ -71,7 +83,7 @@ export class VoiceRelay {
   /** Lines of people who left, and lines that are dead. */
   private sweep(): void {
     for (const l of [...this.lines.values()]) {
-      if (!this.seated(l)) { l.ws.close(4003, 'no seat'); continue; }
+      if (!this.seated(l)) { this.lines.delete(l.p); bye(l.ws, 4003, 'no seat'); continue; }
       if (!l.alive) { l.ws.terminate(); continue; }
       l.alive = false; l.ws.ping();
     }
