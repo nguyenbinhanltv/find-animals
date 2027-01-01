@@ -16,6 +16,9 @@ export const LOOK = {
   far: 400,
 } as const;
 
+/** The same farm without electricity. Who sees what in it is up to FarmView. */
+export const DARK = { fog: '#060a18', horizon: '#1b2b4d', clear: '#060a18' } as const;
+
 /** Toward the sun: over the left shoulder of somebody standing at the gate, about 31 degrees up. */
 export const SUN_DIR = new THREE.Vector3(-0.72, 0.5, 0.42).normalize();
 
@@ -71,7 +74,18 @@ uniform vec3 uMiddle;
 uniform vec3 uTop;
 uniform vec3 uGlow;
 uniform vec3 uSunDir;
+uniform float uNight;
 varying vec3 vDir;
+/** A few stars, dabbed on with the tip of the brush. Rows of cells round the sky, one in six has one. */
+float stars( vec3 d, float el, float az ) {
+  float rows = 26.0, row = floor( el / 1.5707963 * rows ), at = ( row + 0.5 ) / rows * 1.5707963, n = max( 3.0, floor( cos( at ) * 104.0 ) );
+  vec2 cell = vec2( floor( az * n ), row );
+  vec3 h = fract( sin( vec3( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+  if ( h.z > 0.12 ) return 0.0;
+  float a = ( ( cell.x + 0.2 + 0.6 * h.x ) / n - 0.5 ) * 6.2831853, e = ( row + 0.2 + 0.6 * h.y ) / rows * 1.5707963;
+  float off = length( d - vec3( sin( a ) * cos( e ), sin( e ), - cos( a ) * cos( e ) ) ), size = 0.0009 + 0.0018 * fract( h.z * 53.0 ), px = fwidth( d.y ) + fwidth( d.x );
+  return smoothstep( size + max( px, 0.0008 ), size * 0.4, off ) * ( 0.45 + 0.55 * fract( h.z * 97.0 ) ) * ( 0.8 + 0.2 * sin( uPaintTime * ( 2.0 + h.x * 3.0 ) + h.y * 40.0 ) );
+}
 void main() {
   vec3 d = normalize( vDir );
   float el = asin( clamp( d.y, - 1.0, 1.0 ) ), az = atan( d.x, - d.z ) / 6.2831853 + 0.5;
@@ -94,6 +108,12 @@ void main() {
   float keep = smoothstep( 0.015, 0.1, el ) * step( cu.y, 1.0 ) * step( 0.0, cu.y );
   vec3 cc = mix( c.rgb, uHorizon, 0.5 * smoothstep( 0.42, 0.06, el ) );
   col = mix( col, cc, c.a * keep * 0.94 );
+  if ( uNight > 0.0 ) {
+    vec3 night = mix( uHorizon, vec3( 0.0035, 0.007, 0.022 ), smoothstep( 0.0, 0.5, h ) );
+    night = mix( night, vec3( 0.012, 0.018, 0.038 ), c.a * keep * 0.7 );
+    night += vec3( 0.85, 0.9, 1.0 ) * stars( d, el, az ) * ( 1.0 - c.a * keep ) * smoothstep( 0.05, 0.16, el );
+    col = mix( col, night, uNight );
+  }
   gl_FragColor = vec4( el < 0.0 ? uHorizon : col, 1.0 );
   #include <colorspace_fragment>
 }`;
@@ -123,6 +143,7 @@ const HILL_FRAG = /* glsl */`
 uniform sampler2D uBrush;
 uniform vec3 uHorizon;
 uniform vec3 uSunDir;
+uniform float uNight;
 varying vec3 vCol;
 varying vec3 vN;
 varying vec3 vP;
@@ -135,7 +156,9 @@ void main() {
   col *= 1.0 + ( b.r - 0.5 ) * 0.22 + ( b.b - 0.5 ) * 0.12;
   // Haze pools in the valleys, so each range gets a clean crest against the next.
   float pool = 0.35 * smoothstep( 16.0, 0.0, vP.y );
-  gl_FragColor = vec4( mix( col, uHorizon, clamp( vHaze + pool * vHaze, 0.0, 0.94 ) ), 1.0 );
+  // Cut out of black paper at night, the near ones blackest.
+  col *= mix( vec3( 1.0 ), vec3( 0.008, 0.013, 0.03 ), uNight );
+  gl_FragColor = vec4( mix( col, uHorizon, clamp( vHaze + pool * vHaze, 0.0, 0.94 ) * ( 1.0 - 0.45 * uNight ) ), 1.0 );
   #include <colorspace_fragment>
 }`;
 
@@ -183,10 +206,11 @@ export class Sky {
   readonly group = new THREE.Group();
   private readonly trash: { dispose(): void }[] = [];
   tris = 0;
+  private readonly horizon = new THREE.Color(LOOK.fogColor); private readonly day = new THREE.Color(LOOK.fogColor); private readonly night = new THREE.Color(DARK.horizon);
 
   constructor(kit: Kit) {
     const col = (h: string): { value: THREE.Color } => ({ value: new THREE.Color(h) });
-    const shared = { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime, uHorizon: col(LOOK.fogColor), uSunDir: { value: SUN_DIR } };
+    const shared = { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime, uNight: PAINT.uNight, uHorizon: { value: this.horizon }, uSunDir: { value: SUN_DIR } };
     const clouds = new THREE.CanvasTexture(paintClouds());
     clouds.colorSpace = THREE.SRGBColorSpace; clouds.wrapS = THREE.RepeatWrapping; clouds.flipY = false; clouds.anisotropy = 4;
     const domeMat = new THREE.ShaderMaterial({
@@ -208,6 +232,9 @@ export class Sky {
     this.tris += domeGeo.index!.count / 3 + hillGeo.index!.count / 3;
     this.woods(kit, hillMat);
   }
+
+  /** 0..1. */
+  setNight(k: number): void { this.horizon.copy(this.day).lerp(this.night, k); }
 
   /** Tree lines along the crests, copses in the near fields and one farmhouse with its chimney. */
   private woods(kit: Kit, mat: THREE.Material): void {

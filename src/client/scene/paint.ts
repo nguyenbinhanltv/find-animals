@@ -23,7 +23,18 @@ export const PAINT = {
   uRoom: { value: new THREE.Vector4(1e5, 1e5, 1e5, 1e5) },
   /** Two door centres (xz, xz) the daylight enters through. */
   uDoors: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** How much of the daylight is gone, 0..1. Whatever shines by itself has to ask here whether it may. */
+  uNight: { value: 0 },
+  /** Where the wind goes (x, z), and how hard, 0..1. */
+  uWind: { value: new THREE.Vector3(1, 0, 0) },
 };
+/** The Farmer's torch, for whatever throws its light back: where it is, where it points, how bright (0 = off), and the slope of its edge. */
+export const TORCHLIGHT = { at: new THREE.Vector3(), to: new THREE.Vector3(0, 0, 1), lit: 0, slope: 0.27, /** The lamp in his hand as this screen shows it, from whoever draws it. */ hand: null as THREE.Vector3 | null };
+/** A gust, on top of the usual breeze. Strength 0 is an ordinary afternoon. */
+export function setWind(x: number, z: number, strength: number): void {
+  const l = Math.hypot(x, z);
+  if (l > 1e-6) PAINT.uWind.value.set(x / l, z / l, strength); else PAINT.uWind.value.z = strength;
+}
 
 // --------------------------------------------------------------------- texture
 const SIZE = 256;
@@ -91,6 +102,7 @@ export function brushTexture(): THREE.Texture {
 const VERT_PARS = /* glsl */`
 uniform float uPaintScale;
 uniform float uPaintTime;
+uniform vec3 uWind;
 varying vec3 vPaintP;
 varying vec3 vPaintN;
 varying vec3 vPaintW;
@@ -116,6 +128,24 @@ vPaintN = objectNormal;
     float gust = sin( uPaintTime * 0.55 + swayAt.x * 0.16 + swayAt.y * 0.11 ) * 0.5 + 0.7;
     transformed.x += swayBy * gust * sin( uPaintTime * 1.9 + swayAt.x * 1.3 + swayAt.y * 0.7 );
     transformed.z += swayBy * gust * 0.6 * sin( uPaintTime * 1.5 + swayAt.x * 0.8 - swayAt.y * 1.1 );
+    if ( uWind.z > 0.0 ) {
+      // Everything bows the same way, in waves that run over the farm faster than anybody in it.
+      #ifdef SWAY_ATTR
+        // A tree has leaves to flutter. A scarecrow would only come apart.
+        float give = 0.7 * pow( color.a, 0.7 ), loose = smoothstep( 0.15, 0.6, color.a ); swayAt /= 0.6;
+      #else
+        float high = max( 0.0, position.y ), give = 0.95 * high * high / ( high + 0.5 ), loose = 1.0;
+      #endif
+      float own = swayAt.x * 2.3 + swayAt.y * 1.9, wave = sin( dot( swayAt, uWind.xy ) * 0.5 - uPaintTime * 5.5 );
+      float lean = 0.74 + 0.26 * wave + 0.13 * loose * sin( uPaintTime * 17.0 + own ), side = 0.16 * loose * sin( uPaintTime * 13.0 + own * 1.7 );
+      vec2 push = ( uWind.xy * lean + vec2( - uWind.y, uWind.x ) * side ) * give * uWind.z;
+      transformed.y -= dot( push, push ) * 0.5 / max( 0.25, position.y );
+      #ifdef USE_INSTANCING
+        // Each tuft was planted facing some way of its own.
+        push = vec2( dot( instanceMatrix[0].xz, push ), dot( instanceMatrix[2].xz, push ) ) / dot( instanceMatrix[0].xyz, instanceMatrix[0].xyz );
+      #endif
+      transformed.xz += push;
+    }
   }
 #endif
 `;
@@ -136,8 +166,11 @@ const VERT_WORLD = /* glsl */`
 export const LIGHT_PARS = /* glsl */`
 uniform vec4 uRoom;
 uniform vec4 uDoors;
+uniform float uNight;
 /** Signed stroke height at this fragment, about -0.5..0.5. */
 float gStroke = 0.0;
+/** How brightly the torch shines on it. */
+float gTorch = 0.0;
 
 /** 1 outdoors. Indoors, daylight falls off with the distance to the doors. */
 vec3 paintRoom( vec3 w, float up ) {
@@ -147,7 +180,8 @@ vec3 paintRoom( vec3 w, float up ) {
   float d1 = length( ( w.xz - uDoors.xy ) * vec2( 0.8, 1.0 ) ), d2 = length( w.xz - uDoors.zw );
   float glow = 1.3 * exp( - d1 * 0.24 ) + 0.9 * exp( - d2 * 0.36 );
   vec3 fill = vec3( 1.12, 0.97, 0.79 ) * ( 1.0 - 0.04 * w.y ) + vec3( 1.0, 0.8, 0.56 ) * glow;
-  return mix( vec3( 1.0 ), fill, inside );
+  // At night it is the other way round: the sky is outside.
+  return mix( vec3( 1.0 ), mix( fill, vec3( 0.4 ), uNight ), inside );
 }
 
 /** Brush-wobbled lookup, and a soft fade at the border of the shadow frustum. */
@@ -168,12 +202,36 @@ void RE_Direct_Paint( const in IncidentLight directLight, const in vec3 geometry
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Paint
+
+void RE_Direct_Torch( const in IncidentLight torch, const in vec3 geometryNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  float raw = dot( geometryNormal, torch.direction ) + gStroke * 0.34;
+  // A low beam catches every blade and pebble. A cosine would leave its spot on the ground in the dark.
+  float lit = smoothstep( - 0.14, 0.05, raw ) * ( 0.45 + 0.55 * smoothstep( 0.0, 0.7, raw ) );
+  vec3 light = lit * torch.color * ( 1.0 + gStroke * 0.5 );
+  reflectedLight.directDiffuse += light * BRDF_Lambert( material.diffuseColor );
+  gTorch = max( light.r, max( light.g, light.b ) );
+}
 `;
+/** The night swallows everything at a few paces, except what the torch has found. By day this is three's own fog. */
+export const FOG_END = /* glsl */`
+#ifdef USE_FOG
+  float fogFactor = smoothstep( fogNear, fogFar, vFogDepth ) * ( 1.0 - 0.94 * smoothstep( 0.0, 0.5, gTorch ) );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
+
+/** The only spot light on the farm is the Farmer's torch. By day nobody pays for it. */
+function torchLoop(src: string): string {
+  const from = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'), to = src.indexOf('#pragma unroll_loop_end', from);
+  if (from < 0 || to < 0) return src;
+  return src.slice(0, from) + src.slice(from, to).replace('#pragma unroll_loop_start', 'if ( uNight > 0.0 ) {\n\t#pragma unroll_loop_start')
+    .replace(/RE_Direct\(.*\);/, 'RE_Direct_Torch( directLight, geometryNormal, material, reflectedLight );') + '#pragma unroll_loop_end\n\t}' + src.slice(to + '#pragma unroll_loop_end'.length);
+}
 
 const shadowCall = 'vDirectionalShadowCoord[ i ] ) : 1.0;';
 /** Three's light loop with our shadow lookup. `far` is the shadow value outside the frustum. */
 export function lightLoop(far: string): string {
-  const src = THREE.ShaderChunk.lights_fragment_begin;
+  const src = torchLoop(THREE.ShaderChunk.lights_fragment_begin);
   const at = src.indexOf(shadowCall);
   if (at < 0) return src;
   const from = src.lastIndexOf('? getShadow(', at);
@@ -202,19 +260,24 @@ const FRAG_COLOR = /* glsl */`
 export const LIGHT_END = /* glsl */`
 {
   vec3 worldN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
-  vec3 room = paintRoom( vPaintW, worldN.y );
+  vec3 room = paintRoom( vPaintW, worldN.y ), sheen = vec3( 0.42, 0.4, 0.38 );
+  float day = 1.0 - uNight;
+  #if NUM_HEMI_LIGHTS > 0
+    // In the dark an edge against the sky is all there is to see of anybody.
+    sheen = mix( sheen, hemisphereLights[ 0 ].skyColor * 0.9, uNight );
+  #endif
   reflectedLight.indirectDiffuse *= room;
   #if NUM_DIR_LIGHTS > 0
     float toSun = dot( normal, directionalLights[ 0 ].direction ) * 0.5 + 0.5;
-    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 0.16, 0.1, 0.045 ) * toSun * toSun * room;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 0.16, 0.1, 0.045 ) * toSun * toSun * room * day;
   #endif
   float rim = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
   rim *= rim; rim *= rim;
-  reflectedLight.indirectDiffuse += ( diffuseColor.rgb * 0.7 + 0.05 ) * vec3( 0.42, 0.4, 0.38 ) * rim * saturate( worldN.y * 0.6 + 0.5 ) * room;
+  reflectedLight.indirectDiffuse += ( diffuseColor.rgb * 0.7 + 0.05 ) * sheen * rim * saturate( worldN.y * 0.6 + 0.5 ) * room;
   // Opaque pigment never goes to ink: shade keeps a chalky, slightly grey body.
   vec3 total = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   float value = dot( total, vec3( 0.3, 0.55, 0.15 ) );
-  reflectedLight.indirectDiffuse += ( vec3( value ) * vec3( 1.02, 0.98, 1.0 ) - total ) * mix( 0.24, 0.06, smoothstep( 0.02, 0.35, value ) ) + vec3( 0.008, 0.0068, 0.0076 );
+  reflectedLight.indirectDiffuse += ( vec3( value ) * vec3( 1.02, 0.98, 1.0 ) - total ) * mix( 0.24, 0.06, smoothstep( 0.02, 0.35, value ) ) * ( 0.3 + 0.7 * day ) + vec3( 0.008, 0.0068, 0.0076 ) * day;
   #ifdef TONE_MAPPING
     // Neutral tone mapping subtracts its toe from every channel, which turns brick red into crimson.
     // Hand the toe back in advance; only the highlight shoulder is wanted.
@@ -238,7 +301,8 @@ export function patchPaint(shader: THREE.WebGLProgramParametersWithUniforms, sca
     // Blades and petals are lit like the meadow around them, whichever side faces the lens.
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef SWAY_HEIGHT\n  normal = normalize( vNormal );\n#endif')
     .replace('#include <lights_fragment_begin>', lightLoop('1.0'))
-    .replace('#include <aomap_fragment>', LIGHT_END);
+    .replace('#include <aomap_fragment>', LIGHT_END)
+    .replace('#include <fog_fragment>', FOG_END);
 }
 
 // --------------------------------------------------------------------- materials

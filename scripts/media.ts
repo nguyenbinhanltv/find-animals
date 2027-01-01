@@ -1,8 +1,8 @@
-// Screenshots and raw clips from both roles, taken from a real two-browser round.
+// Screenshots and raw clips from both roles, taken from a real two-browser round, and two of the day's events from practice.
 // Pictures go to docs/img. The raw recordings (35 MB each) stay in tests/e2e/out; docs/img/clip-*.mp4 were cut from them with ffmpeg.
 // Usage: node --import tsx scripts/media.ts [folder for the pictures]   (needs `npm run build`)
 import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { act, bodyOf, dbg, launch, look, serve, sleep, snapAt, until, walk, type Seat } from '../tests/e2e/lib.ts';
+import { act, bodyOf, dbg, launch, look, seat, serve, sleep, snapAt, until, walk, type Seat } from '../tests/e2e/lib.ts';
 const OUT = process.argv[2] ?? 'docs/img', TMP = 'tests/e2e/out/video', size = { width: 1280, height: 720 }; mkdirSync(OUT, { recursive: true }); rmSync(TMP, { recursive: true, force: true });
 const srv = await serve(8914), b = await launch();
 async function open(name: string, q = ''): Promise<Seat> { const ctx = await b.newContext({ viewport: size, recordVideo: { dir: `${TMP}/${name}`, size } }), page = await ctx.newPage(), s: Seat = { page, ctx, errors: [], name }; page.on('pageerror', (e) => s.errors.push(e.message)); await page.goto(`${srv.url}/?debug=nolock${q}`); await until(s, 'd.me?.animal', 60_000); return s; }
@@ -14,7 +14,15 @@ const f = (await dbg(a, (d) => d.phase.role)) === 'farmer' ? a : c, h = f === a 
 await h.page.keyboard.press('Digit1'); await sleep(900); await pic(h, 'hider'); await sleep(900); await h.page.keyboard.press('Digit3'); await sleep(900); await h.page.keyboard.down('KeyQ'); await sleep(400); await pic(h, 'wheel'); await h.page.mouse.move(640, 360); await h.page.mouse.down(); await h.page.mouse.move(640, 480, { steps: 6 }); await sleep(150); await h.page.keyboard.up('KeyQ'); await h.page.mouse.up(); await sleep(620); await pic(h, 'morph'); await sleep(1500);
 const near = async () => { const id = (await bodyOf(h)).id; return dbg(f, new Function('d', `const m=d.farmer; return d.animals.filter(a=>a.id!==${id}).map(a=>({x:a.x,y:a.y,z:a.z,id:a.id,k:Math.hypot(a.x-m.x,a.z-m.z)})).sort((p,q)=>p.k-q.k)[0]`) as never) as Promise<{ x: number; y: number; z: number; id: number }>; };
 for (let i = 0; i < 5; i++) { await walk(f, near, 3.6, false, 5000); if (await snapAt(f, near, 0.35, undefined, 3000)) break; } await sleep(1500); await pic(f, 'wrong'); await until(f, 'd.server>d.me.jamUntil', 12_000);
-await walk(f, () => bodyOf(h), 4.5, true); for (let i = 0; i < 6; i++) { if (await snapAt(f, () => bodyOf(h), 0.35, undefined, 3500)) break; await walk(f, () => bodyOf(h), 3.2, false, 4000); } await sleep(900); await pic(f, 'caught'); await pic(h, 'exposed'); await until(f, "d.phase.phase==='results'", 10_000); await sleep(1900); await pic(f, 'photo'); await f.page.getByRole('button', { name: /Xem biên bản/ }).click().catch(() => {}); await sleep(1200); await pic(f, 'report');
-void look; for (const s of [a, c]) if (s.errors.length) console.log(s.name, s.errors.slice(0, 3)); const farmer = f.name; await a.ctx.close(); await c.ctx.close(); await b.close(); srv.stop();
+await walk(f, () => bodyOf(h), 4.5, true); for (let i = 0; i < 14; i++) { if (await snapAt(f, () => bodyOf(h), 0.35, undefined, 3500)) break; await walk(f, () => bodyOf(h), 3.2, false, 4000); } await sleep(900); await pic(f, 'caught'); await pic(h, 'exposed'); await until(f, "d.phase.phase==='results'", 10_000); await sleep(1900); await pic(f, 'photo'); await f.page.getByRole('button', { name: /Xem biên bản/ }).click().catch(() => {}); await sleep(1200); await pic(f, 'report');
+// Two events on the big farm. In practice the room is right here in the page, so they can be ordered.
+const g = await seat(b, srv.url, 'Nam', size); await act(g, 'practice', 'Nam', 'farmer'); await until(g, "d.phase.phase==='hunt'", 60_000); await sleep(1500);
+const order = (k: string, where = ''): Promise<unknown> => g.page.evaluate(`(() => { const r = window.game.conn.room, h = r.world.show.play('${k}'), f = r.world.farmer.b; ${where} })()`);
+// The saucer comes for the nearest animal on open ground in front of the Farmer.
+await order('ufo', "const q = r.world.animals.filter((a) => a.b.y < 0.1).map((a) => ({ a, k: Math.hypot(a.b.x - f.x, a.b.z - f.z) })).filter((p) => p.k > 7).sort((p, s) => p.k - s.k)[0].a.b; h.x = q.x; h.z = q.z;");
+await until(g, "d.hap?.k==='ufo'", 5000); const to = await dbg(g, (d) => ({ x: d.hap.x - d.farmer.x, z: d.hap.z - d.farmer.z })); await look(g, Math.atan2(to.x, to.z), 0.16); await until(g, 'd.animals.some((q) => q.act===16 && q.y>1.5)', 15_000).catch(() => {}); await sleep(500); await pic(g, 'ufo'); await until(g, '!d.hap', 20_000);
+await order('dark'); await sleep(3500); const by = await dbg(g, (d) => { const m = d.farmer; return d.animals.map((q: { x: number; z: number }) => ({ x: q.x - m.x, z: q.z - m.z })).filter((q: { x: number; z: number }) => Math.hypot(q.x, q.z) > 5).sort((p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))[0]; }); await look(g, Math.atan2(by.x, by.z), -0.14); await sleep(700); await pic(g, 'dark');
+if (g.errors.length) console.log('Nam', g.errors.slice(0, 3)); await g.ctx.close();
+for (const s of [a, c]) if (s.errors.length) console.log(s.name, s.errors.slice(0, 3)); const farmer = f.name; await a.ctx.close(); await c.ctx.close(); await b.close(); srv.stop();
 for (const n of ['a', 'b']) for (const v of readdirSync(`${TMP}/${n}`)) renameSync(`${TMP}/${n}/${v}`, `tests/e2e/out/clip-${n === farmer ? 'farmer' : 'hider'}.webm`);
 console.log(readdirSync(OUT).join(' ')); process.exit(0);

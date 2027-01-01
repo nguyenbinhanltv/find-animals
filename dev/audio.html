@@ -7,7 +7,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px 24px 40px; background: #efe4c8; color: #3b2a1c; font: 15px/1.4 'Be Vietnam Pro', system-ui, sans-serif; }
   h1 { margin: 0 0 2px; font-size: 22px; } h2 { margin: 18px 0 6px; font-size: 14px; }
-  #status { margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+  #status { margin: 0 0 14px; font-variant-numeric: tabular-nums; } #beat { margin: 0; white-space: pre; font-variant-numeric: tabular-nums; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 28px; }
   button { margin: 0 6px 6px 0; padding: 7px 12px; border: 0; border-radius: 6px; background: #a8402f; color: #fff3da; font: inherit; cursor: pointer; }
   button:hover { background: #8f3325; } button:focus-visible { outline: 3px solid #2d7f83; outline-offset: 2px; }
@@ -22,7 +22,8 @@
 <main>
   <section>
     <h2>Scene</h2><div id="scenes"></div>
-    <h2>Loops, on the red dot</h2><div id="loops"></div>
+    <h2>Loops, on the red dot (wind: everywhere)</h2><div id="loops"></div>
+    <h2>Country radio</h2><div id="radio"></div><p id="beat"></p>
     <div id="shots"></div>
     <h2>Changes of costume: from the row to the button</h2><table id="hybrids"></table>
   </section>

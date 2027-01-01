@@ -46,12 +46,13 @@ const VI = {
 
   // cards
   spent: 'Xài rồi',
-  'card.echo': 'Vọng Tiếng', 'card.entourage': 'Kéo Bầy', 'card.hayfever': 'Dị Ứng Rơm', 'card.quickfix': 'Vả Một Phát', 'card.quitting': 'Còi Tan Ca',
+  'card.echo': 'Vọng Tiếng', 'card.entourage': 'Kéo Bầy', 'card.hayfever': 'Dị Ứng Rơm', 'card.quickfix': 'Vả Một Phát', 'card.quitting': 'Còi Tan Ca', 'card.bow': 'Nơ Đỏ',
   'cardx.echo': 'Giữ F để ngắm, thả ra là có tiếng đổi lốt giả ở chỗ đó. Xa nhất 12 mét.',
-  'cardx.entourage': 'Tối đa ba con cùng loài gần đó lẽo đẽo theo bạn trong 4 giây.',
+  'cardx.entourage': 'Bốn con quanh đó lẽo đẽo theo bạn 14 giây. Cùng loài trước, thiếu thì con nhỏ hơn đi thế.',
   'cardx.hayfever': 'Tung bụi rơm mù mịt 2 giây. Đứa hắt xì là bạn, nên đừng đứng lại đó.',
   'cardx.quickfix': 'Máy kẹt phim thì vả một phát, chạy lại liền.',
   'cardx.quitting': 'Thổi còi là thú thật trong 12 mét ngoái về cửa chuồng. Vài con lì thì không bao giờ. Ai ngó lơ thì coi chừng.',
+  'cardx.bow': 'Buộc nơ đỏ cho con thú trước mặt, xa nhất 12 mét. Đeo được một phút, đổi lốt là nơ rớt.',
 
   // hud
   need: 'tấm nữa là lộ', need1: 'tấm nữa là lộ', film: 'Còn {n} kiểu phim', film1: 'Kiểu phim cuối!',
@@ -102,11 +103,12 @@ const VI = {
   // toasts
   'toast.joined': '{n} vác xác tới rồi', 'toast.left': '{n} về nhà rồi', 'toast.dropped': '{n} rớt mạng', 'toast.back': '{n} quay lại rồi',
   'toast.voidFarmer': 'Nông Dân bỏ trại đi mất. Ván này huỷ.', 'toast.voidEmpty': 'Không còn ai trốn. Ván này huỷ.',
-  'toast.cardFail': 'Chỗ này xài thẻ không được.', 'toast.echoFar': 'Xa quá, hết hơi.', 'toast.noFriends': 'Quanh đây không có ai cùng loài để rủ.', 'toast.noJam': 'Máy đang ngon, vả chi tội nó.',
+  'toast.cardFail': 'Chỗ này xài thẻ không được.', 'toast.echoFar': 'Xa quá, hết hơi.', 'toast.noFriends': 'Quanh đây không ai chịu đi theo bạn.', 'toast.noJam': 'Máy đang ngon, vả chi tội nó.',
   'toast.sameFood': 'Vừa ăn ở đây rồi. Đổi chỗ khác.', 'toast.newHost': '{n} lên làm chủ sân', 'toast.needPlayers': 'Cần ít nhất hai người.', 'toast.autoPick': 'Lâu quá, trại chọn giùm bạn rồi.',
   'toast.morphSame': 'Đang là nó rồi còn gì.', 'toast.morphCooldown': 'Lông chưa kịp khô. Đợi chút.', 'toast.morphBusy': 'Làm cho xong việc đang làm đã.', 'toast.morphFit': 'Chỗ này chật, biến ra là kẹt.', 'toast.morphWater': 'Con đó xuống nước là chìm.',
   'toast.jammed': 'Kẹt rồi. Bấm mạnh hơn cũng vậy.', 'toast.echoSent': 'Đã gửi tiếng đổi lốt đi.', 'toast.echoHold': 'Giữ F để ngắm đã, thả ra mới kêu.', 'toast.cardUsed': 'Mỗi ván một thẻ. Hết rồi.', 'toast.copied': 'Chép rồi đó. Dán cho cả hội đi.',
   'toast.moving': 'Máy chủ sắp thay bản mới. Hết ván này cả bàn được dời qua, mã sân giữ nguyên.', 'toast.moved': 'Cả bàn dời qua máy chủ mới rồi.', 'toast.lastFilm': 'Nông Dân chỉ còn đúng một kiểu phim.',
+  'toast.noBow': 'Phải có con thú ngay trước mặt mới buộc nơ được.', 'toast.fewSitters': 'Ảnh cả nhà cần ít nhất bốn con trong khung.', 'toast.lastFrame': 'Còn đúng một kiểu. Để dành, đừng chụp cả nhà.', 'toast.groupSoon': 'Cả nhà vừa chụp xong. Đợi tụi nó chải lông lại.', 'toast.bowOff': 'Nơ đỏ tuột rồi, rớt lại ngay đó.',
   hold: 'Cả sân đứng hình', holdx: '{n} rớt mạng. Đợi thêm {s} giây nữa.', holdMine: 'Cầm máy lên', holdMinex: 'Bạn quay lại rồi. Sân chạy tiếp ngay đây.',
   'net.title': 'Đường truyền', 'net.ping': 'Ping', 'net.jitter': 'Lên xuống', 'net.late': 'Gói tin tới trễ', 'net.fps': 'Hình mỗi giây', 'net.none': 'không dùng mạng', 'net.net': 'Mạng đang chậm.', 'net.gpu': 'Máy đang đuối. Thử giảm chất lượng hình.', 'net.gpuMin': 'Máy đang đuối. Đóng bớt thẻ khác thử.',
   connLost: 'Rớt mạng. Đang nối lại…', 'toast.connBack': 'Nối lại được rồi.', 'toast.hungry': 'Bụng sắp réo!', 'toast.ateSame': 'Ăn hoài một chỗ không no đâu.', 'toast.noGrain': 'Chưa hốt kịp thóc.',
@@ -114,7 +116,7 @@ const VI = {
 
   // sound cues
   'cue.bell': 'chuông xe', 'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
-  'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp',
+  'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp', 'cue.saucer': 'ù ù trên trời', 'cue.fox': 'con cáo', 'cue.spray': 'vòi nước', 'cue.crash': 'rầm', 'cue.group': 'chụp cả nhà',
 
   // results
   and: ' và ', gang: 'Cả đám này',
@@ -122,7 +124,7 @@ const VI = {
   'why.photos': 'Đủ {n} tấm trúng người.', 'why.time': 'Hết giờ, việc mới xong {d}/{t}.', 'why.film': 'Hết sạch phim, mới được {n}/{m} tấm.', 'why.chores': 'Việc nhà nông xong sạch, đủ {t} việc.', 'why.empty': 'Không còn ai để tìm.',
   farmerWins: 'Nông Dân thắng', hidersWin: 'Kẻ Trốn thắng', youWon: 'Bạn thắng rồi đó.', youLost: 'Phe bạn thua. Chuyện thường ở trại.', lensMan: 'Người cầm máy: {n}',
   caughtH: 'Bị chụp trúng', freeH: 'Trót lọt', claimed: 'khai là {sp}', at: 'lúc {t}', gone: 'bỏ trại về', nobodyCaught: 'Không một ai.', nobodyFree: 'Không sót đứa nào.',
-  shots: 'Bấm {s} tấm, trật {m}.', shotsNone: 'Không bấm tấm nào. Một sự kiềm chế.', shotsClean: 'Bấm {s} tấm, trúng hết. Đáng sợ.',
+  shots: 'Bấm {s} tấm, trật {m}.', shotsNone: 'Không chụp riêng con nào. Một sự kiềm chế.', shotsClean: 'Bấm {s} tấm, trúng hết. Đáng sợ.',
   leg1: 'Lượt đi', leg2: 'Lượt về', legCatch: '{n} cầm máy, thắng sau {t}', legMiss: '{n} cầm máy, để xổng', legNext: 'Giờ đổi vai. Ai cầm máy mà thắng nhanh hơn thì ăn.', legPending: 'chưa đá',
   duelWin: '{n} thắng chung cuộc', duelDraw: 'Hoà. Hai đứa đáng nghi như nhau.', stampWinF: 'Lộ hết!', stampWinH: 'Trót lọt!', 'stamp.photos': 'Lộ hết!', 'stamp.time': 'Hết giờ!', 'stamp.film': 'Hết phim!', 'stamp.chores': 'Xong việc!', 'stamp.empty': 'Vắng hoe', stampLeg: 'Còn lượt về', stampDraw: 'Hoà',
   rematch: 'Chơi ván nữa', rematchLeg: 'Đá lượt về', ready: 'Sẵn sàng', waitHost: 'Đợi {n} bấm…', waitReady: 'Đợi cả hội sẵn sàng…', readyCount: '{n}/{m} sẵn sàng', swapRole: 'Đổi vai', toLobby: 'Về sân', quit: 'Nghỉ chơi',
@@ -135,15 +137,70 @@ const VI = {
   'set.comfort': 'Dễ chịu', 'set.reducedShake': 'Bớt rung', 'set.reducedFlash': 'Bớt chớp sáng', 'set.cues': 'Hiện hướng tiếng động',
   'set.look': 'Hình ảnh', 'set.quality': 'Chất lượng', 'q.auto': 'Tự động', 'q.low': 'Nhẹ', 'q.medium': 'Vừa', 'q.high': 'Đẹp', 'set.netInfo': 'Hiện ping và FPS',
   'help.h': 'Bạn là người. Đừng để ai biết.', 'help.f': 'Trong đám thú có đứa là người.',
-  'help.move': 'đi', 'help.run': 'chạy', 'help.acts': 'làm trò thú', 'help.call': 'kêu', 'help.hold': 'giữ', 'help.morph': 'đổi lốt', 'help.card': 'xài thẻ, mỗi ván một lần', 'help.aim': 'ngắm', 'help.shoot': 'chụp', 'help.grain': 'rải thóc dụ thú', 'help.use': 'làm việc ở chỗ có đánh dấu', 'help.pull': 'việc bị kẹt thì kéo qua bên đó', 'help.hand': 'xe đạp, chòi canh, máy bẫy', 'help.net': 'coi mạng nhanh hay chậm', 'help.talk': 'nói với phe mình, mà con thú cũng kêu theo', 'help.horn': 'nói loa, cả trại nghe',
+  'help.move': 'đi', 'help.run': 'chạy', 'help.acts': 'làm trò thú', 'help.call': 'kêu', 'help.hold': 'giữ', 'help.morph': 'đổi lốt', 'help.card': 'xài thẻ, mỗi ván một lần', 'help.aim': 'ngắm', 'help.shoot': 'chụp', 'help.grain': 'rải thóc dụ thú', 'help.group': 'ảnh cả nhà: bốn con trở lên, đếm giùm mấy đứa là người', 'help.use': 'làm việc ở chỗ có đánh dấu', 'help.pull': 'việc bị kẹt thì kéo qua bên đó', 'help.hand': 'xe đạp, chòi canh, máy bẫy', 'help.net': 'coi mạng nhanh hay chậm', 'help.talk': 'nói với phe mình, coi chừng con thú kêu theo', 'help.horn': 'nói loa, cả trại nghe',
   'talk.title': 'Nói chuyện', 'talk.off': 'Tắt mic', 'talk.hold': 'Giữ V', 'talk.open': 'Mở luôn',
-  'talk.asking': 'Trình duyệt đang hỏi xin mic. Bấm cho phép.', 'talk.wait': 'Đang nối đường tiếng…', 'talk.listen': 'Bạn nghe được mọi người. Mic đang tắt.', 'talk.closed': 'Chủ sân đã tắt nói chuyện.', 'talk.allow': 'Cho cả sân nói chuyện', 'talk.each': 'Chỉnh tiếng từng người', 'talk.mute': 'tắt',
+  'talk.asking': 'Trình duyệt đang hỏi xin mic. Bấm cho phép.', 'talk.wait': 'Đang nối đường tiếng…', 'talk.listen': 'Bạn nghe được mọi người. Mic đang tắt.', 'talk.closed': 'Chủ sân đã tắt nói chuyện.', 'talk.each': 'Chỉnh tiếng từng người', 'talk.mute': 'tắt',
   'talk.key': 'giữ để nói', 'talk.hornKey': 'giữ để bắc loa', 'talk.openNow': 'Mic đang mở',
-  'talk.to.all': 'Cả phòng nghe bạn', 'talk.to.pair': 'Người kia nghe bạn', 'talk.to.team': 'Phe trốn nghe. Con thú của bạn cũng kêu.', 'talk.to.ghosts': 'Chỉ hồn ma nghe bạn', 'talk.to.farm': 'Cả trại nghe loa', 'talk.to.bench': 'Chỉ người ngồi chờ nghe bạn',
+  'talk.to.all': 'Cả phòng nghe bạn', 'talk.to.pair': 'Người kia nghe bạn', 'talk.to.team': 'Phe trốn nghe. Con thú của bạn cũng kêu.', 'talk.to.quiet': 'Phe trốn nghe bạn', 'talk.to.ghosts': 'Chỉ hồn ma nghe bạn', 'talk.to.farm': 'Cả trại nghe loa', 'talk.to.bench': 'Chỉ người ngồi chờ nghe bạn',
   'talk.x.denied': 'Trình duyệt chặn mic. Cho phép ở ổ khóa cạnh địa chỉ.', 'talk.x.none': 'Không tìm thấy mic nào.', 'talk.x.gone': 'Mic vừa bị rút ra.', 'talk.x.browser': 'Trình duyệt này cũ quá, chỉ nghe được thôi.', 'talk.x.http': 'Trang phải có https mới xin mic được.',
   'help.h1': 'Gần đồ ăn thì nút ăn sáng lên. Nhịn 40 giây là bụng réo to.', 'help.h2': 'Cả phe làm đầy thanh việc, hoặc Nông Dân hết phim, là thắng. Hết giờ là thua, nên ngồi im không cứu được ai.', 'help.h3': 'Bị chụp thì thành ma: bay đi làm nốt việc, chậm gấp đôi.',
   'help.f1': 'Chụp trúng thú thật là mất một kiểu phim và kẹt máy 6 giây. Hết phim là thua.', 'help.f2': 'Đủ số tấm ghi ở trên đầu là thắng, hết giờ cũng thắng. Tụi nó làm xong việc trước thì thua.', 'help.f3': 'Hai máy bẫy cứ 20 giây tự chụp một tấm. Bị ai xoay đi thì tới xoay lại.',
-  'help.rules': 'Luật chơi', 'help.chores': 'Mười hai việc', 'help.herd': 'Mười con', 'help.chores1': 'Mỗi người một danh sách riêng. Việc nào cũng kén con, nên kiểu gì cũng phải đổi lốt. Làm xong là để lại dấu vết, mà thú thật cũng để lại y như vậy.', 'help.herd1': 'Mỗi con một tật. Mặc lông nào thì mang luôn tật đó.', 'help.anyone': 'con nào cũng được',
+  'help.rules': 'Luật chơi', 'help.events': 'Chuyện trong ngày', 'help.chores': 'Mười hai việc', 'help.events1': 'Chừng nửa phút là loa lại có chuyện. Thú thật đa số biết phải làm gì, nhưng lúc nào cũng có vài con làm trật, nên lỡ một lần chưa phải là bằng chứng.', 'help.herd': 'Mười con', 'help.chores1': 'Mỗi người một danh sách riêng. Việc nào cũng kén con, nên kiểu gì cũng phải đổi lốt. Làm xong là để lại dấu vết, mà thú thật cũng để lại y như vậy.', 'help.herd1': 'Mỗi con một tật. Mặc lông nào thì mang luôn tật đó.', 'help.anyone': 'con nào cũng được',
+
+  // what the day brings: name, three things the loudspeaker may say, what to do, what to watch for, one line for the book
+  'hap.three': 'Ba Giờ Đúng', 'hap.three.s0': 'A lô. Ba giờ rồi. Máy ảnh sân trại chuẩn bị mở mắt.', 'hap.three.s1': 'Ba tiếng chuông, một tấm hình. Hít vô, đừng thở ra.', 'hap.three.s2': 'Ba giờ. Chụp hình lưu niệm. Năm ngoái hư hết cũng tại mấy người.',
+  'hap.three.do': 'Đứng im sau tiếng chuông thứ ba', 'hap.three.f': 'Nhìn ảnh ba giờ: ai nhoè là đáng ngờ', 'hap.three.x': 'Chuông gõ ba tiếng, rồi cả sân bị chụp một tấm phơi sáng lâu. Ai nhúc nhích là thành vệt nhoè.',
+  'hap.roll': 'Điểm Danh', 'hap.roll.s0': 'Điểm danh: {sp}! Vắng không phép là trừ thóc.', 'hap.roll.s1': 'Mời {sp} ra biển hẹn. Lẹ lên, tôi còn nghỉ trưa.', 'hap.roll.s2': 'Họp {sp}. Nội dung cuộc họp: có mặt.',
+  'hap.roll.do': 'Gọi bạn đó: ra biển hẹn!', 'hap.roll.no': 'Gọi {sp}, không gọi bạn. Đừng lanh chanh.', 'hap.roll.f': 'Coi con {sp} nào không chịu ra biển hẹn', 'hap.roll.x': 'Loa gọi đúng một loài. Con nào thuộc loài đó có 18 giây để ra tới biển hẹn.',
+  'hap.dark': 'Cúp Điện', 'hap.dark.s0': 'Cúp điện. Ai đang cắm ấm siêu tốc thì giơ chân lên.', 'hap.dark.s1': 'Mất điện rồi. Tiền điện tháng này giao cho con dê giữ mà.', 'hap.dark.s2': 'Tối thui. Ai nằm đâu nằm đó, đừng đạp trúng nhau.',
+  'hap.dark.do': 'Đứng yên một lát là nằm ngủ. Hoặc lén đi làm việc!', 'hap.dark.f': 'Cả bầy nằm ngủ. Rọi đèn coi đứa nào còn đi', 'hap.dark.x': 'Tối đen 20 giây, Nông Dân chỉ còn đèn pin. Nằm xuống như cả bầy, hoặc tranh thủ làm việc.',
+  'hap.ufo': 'Đĩa Bay', 'hap.ufo.s0': 'Có vật thể lạ trên trời. Không phải của trại, đừng gọi tôi.', 'hap.ufo.s1': 'Đĩa bay tới. Ai đặt xe thì ra nhận.', 'hap.ufo.s2': 'Khách ngoài hành tinh tới coi bò. Trại mình làm gì có bò.',
+  'hap.ufo.do': 'Quay mặt ngó đĩa bay rồi đứng im', 'hap.ufo.no': 'Bị bốc thì cứ bình tĩnh. Rớt xuống đâu, làm thú tiếp ở đó', 'hap.ufo.f': 'Cả bầy đứng ngó. Ai tỉnh bơ là đáng ngờ', 'hap.ufo.x': 'Nó bốc một con rồi thả chỗ khác. Ngó lên như cả bầy, có bị bốc thì xuống đất diễn tiếp.',
+  'hap.fox': 'Cáo Vô Sân', 'hap.fox.s0': 'Có cáo. Xin nhắc lại: có cáo. Gà đừng hỏi lại nữa.', 'hap.fox.s1': 'Con cáo hôm trước quay lại. Nó nói để quên đồ.', 'hap.fox.s2': 'Cáo vô sân. Con nhỏ thì chạy, con lớn thì làm mặt ngầu.',
+  'hap.fox.do': 'Bạn to con: bước ra, quay mặt về phía cáo', 'hap.fox.small': 'Bạn nhỏ con: cáo tới gần là chạy!', 'hap.fox.goose': 'Ngỗng mà chạy thì kỳ. Quay lại xì nó, phím 1', 'hap.fox.dog': 'Bạn là chó. Rượt nó đi!', 'hap.fox.f': 'Nhỏ chạy, lớn quay ra. Ai làm ngược là đáng ngờ', 'hap.fox.x': 'Nhỏ con thì chạy, to con thì quay ra nhìn. Ngỗng xì, chó rượt. Bị cáo tông là xù lông cho cả sân thấy.',
+  'hap.radio': 'Nhạc Đồng Quê', 'hap.radio.s0': 'Nhạc theo yêu cầu. Không ai yêu cầu hết.', 'hap.radio.s1': 'Ban nhạc Ba Con Dê, bài hay nhất. Cũng là bài duy nhất.', 'hap.radio.s2': 'Mời cả sân nhún. Nhún cho đều, loa này mắc lắm.',
+  'hap.radio.do': 'Chấm to sáng lên thì bấm 2. Lạc nhịp là lộ', 'hap.radio.f': 'Cả bầy nhún theo nhạc. Ai lạc nhịp là đáng ngờ', 'hap.radio.x': 'Nhịp đầu để nghe, sau đó cứ tới tiếng MỘT là làm một trò, phím 2 hoặc 3. Lạc nhịp là thấy liền.',
+  'hap.gust': 'Gió Lớn', 'hap.gust.s0': 'Gió lớn. Ai phơi đồ thì ra mà lượm.', 'hap.gust.s1': 'Sắp có gió. Mái chuồng gà xin phép vắng mặt.', 'hap.gust.s2': 'Gió cấp bảy. Giữ nón, giữ rơm, giữ thể diện.',
+  'hap.gust.do': 'Xoay lưng lại gió: quay mặt theo mũi tên', 'hap.gust.f': 'Cả bầy quay lưng lại gió. Ai quay ngược là đáng ngờ', 'hap.gust.x': 'Chong chóng quay trước, gió tới sau. Xoay lưng lại gió như cả bầy.',
+  'hap.sprinkler': 'Vòi Nước', 'hap.sprinkler.s0': 'Tới giờ tưới cây. Ai đứng dưới vòi thì coi như cây.', 'hap.sprinkler.s1': 'Mở vòi rồi đó. Tiền nước trừ vô tiền cám.', 'hap.sprinkler.s2': 'Tắm miễn phí. Xà bông tự túc.',
+  'hap.sprinkler.do': 'Loài bạn mê nước. Chạy vô tắm đi!', 'hap.sprinkler.dry': 'Loài bạn ghét nước. Né cái vòi ra!', 'hap.sprinkler.no': 'Vòi ở xa, hoặc bạn không quan tâm. Cứ gặm cỏ tiếp', 'hap.sprinkler.f': 'Vịt, ngỗng, heo, trâu chạy vô. Gà, mèo, cừu, thỏ chạy ra', 'hap.sprinkler.x': 'Vịt, ngỗng, heo, trâu chạy vô tắm. Gà, mèo, cừu, thỏ chạy ra. Dê với chó thì sao cũng được.',
+  'hap.burnt': 'Cơm Khét', 'hap.burnt.s0': 'Nồi cơm khét rồi. Ai cũng đói. Đừng ai nhìn tôi.', 'hap.burnt.s1': 'Bữa trưa huỷ. Mời tự kiếm cái gì mà nhai.', 'hap.burnt.s2': 'Mùi khét đó là cơm. Từng là cơm.',
+  'hap.burnt.do': 'Ăn liền đi, không thì bụng réo!', 'hap.burnt.f': 'Cả bầy lo ăn. Nghe coi bụng ai réo', 'hap.burnt.x': 'Cả sân đói cùng một lúc. Có 14 giây để ăn, trễ là bụng réo.',
+  'hap.heap': 'Lật Xe Thóc', 'hap.heap.s0': 'Xe thóc lật. Tài xế nói tại con đường.', 'hap.heap.s1': 'Đổ nguyên xe thóc. Ai dọn giùm thì dọn bằng miệng.', 'hap.heap.s2': 'Thóc đổ đầy sân. Mời xếp hàng. Thôi, biết rồi, khỏi.',
+  'hap.heap.do': 'Chạy tới ăn, hoặc thừa lúc đông mà làm việc', 'hap.heap.cat': 'Mèo không ăn thóc. Nằm coi tụi nó giành nhau', 'hap.heap.f': 'Cả bầy chạy tới ăn. Để ý đứa đi hướng khác', 'hap.heap.x': 'Một đống thóc khổng lồ. Cả bầy chạy tới, trừ mèo. Chen vô ăn, hoặc thừa lúc đông mà làm việc.',
+  'hap.ghost': 'Ma thì khỏi lo. Bay lên coi cho rõ', 'hap.secs': '{n} s', 'hap.radio.wait': 'Nghe nhịp trước đã…',
+
+  // what came of it
+  'up.three.0': 'Ảnh ba giờ nét căng. Không ai nhúc nhích.', 'up.three.1': 'Một vệt nhoè trong ảnh ba giờ.', 'up.three.n': '{n} vệt nhoè trong ảnh ba giờ.', 'up.three.me': 'Ảnh ba giờ có {n} vệt nhoè. Có bạn trong đó.',
+  'up.roll.0': 'Điểm danh xong: đủ mặt {of} con.', 'up.roll.n': 'Điểm danh xong: {n} trên {of} con không tới.', 'up.roll.none': 'Điểm danh xong: loài đó giờ không còn con nào.',
+  'up.ufo.0': 'Đĩa bay về tay không.', 'up.ufo.n': 'Đĩa bay bốc mất một con.', 'up.ufo.me': 'Nó bốc trúng bạn rồi! Xuống tới đất thì làm thú tiếp.', 'up.fox.me': 'Cáo tông trúng bạn. Lông bay tứ tung, ai cũng thấy.',
+
+  // pranks
+  'prank': 'Bạn bày trò gì?', 'prankx': 'Tới lượt kế mới nổ. Không chọn thì trại chọn giùm.',
+
+  // two cards, group portrait, match
+  'hand': 'Giữ thẻ nào?', 'handx': 'đổi', 'handKept': 'Giữ', 'group': 'Ảnh cả nhà', 'groupn': '{of} con, {n} là người', 'group0': '{of} con, không ai là người', 'round': 'Vòng {n}/{of}',
+
+  // points and prizes
+  'points': 'Điểm', 'pointsNow': 'ván này', 'pointsAll': 'tổng', 'plus': '+{n}', 'prizes': 'Lễ trao giải', 'prizesSub': 'Ai cũng cầm máy rồi. Giờ tới phần khen nhau.', 'prizesToday': 'Giải trong ngày', 'prizesNone': 'Không ai đáng được giải gì. Ban tổ chức cũng vậy.', 'toPrizes': 'Tới lễ trao giải', 'nextRoundGo': 'Vòng kế', 'nextMatch': 'Đi thêm một vòng',
+  'champ': '{n} nhất trại', 'champs': 'Đồng hạng nhất: {n}',
+  'prize.extra': 'Vai Phụ Xuất Sắc', 'prizex.extra': 'Số tấm hình lọt vào mà không ai hay: {n}.',
+  'prize.busy': 'Nhân Viên Kiểu Mẫu', 'prizex.busy': 'Làm xong {n} việc. Không ai trả lương.',
+  'prize.quick': 'Tủ Đồ Di Động', 'prizex.quick': 'Đổi lốt {n} lần. Lông chưa kịp khô.',
+  'prize.loud': 'Loa Phường', 'prizex.loud': 'Kêu {n} tiếng. Không ai hỏi.',
+  'prize.runner': 'Vận Động Viên Làng', 'prizex.runner': 'Chạy {n} mét. Không ai rượt.',
+  'prize.statue': 'Tượng Đài Xã', 'prizex.statue': 'Đứng im {n} giây. Chim tưởng cái cột.',
+  'prize.hungry': 'Cái Bụng Biết Nói', 'prizex.hungry': 'Bụng réo {n} lần. Cả chuồng đều nghe.',
+
+  // photo strip
+  'strip': 'Ảnh trong ngày', 'strip.wrong': 'Trật', 'strip.caught': 'Trúng', 'strip.survivor': 'Trót lọt', 'strip.trap': 'Máy bẫy', 'strip.group': 'Cả nhà', 'strip.big': 'Xem lớn tấm {n}', 'strip.wait': 'đang rửa', 'strip.prev': 'Tấm trước', 'strip.next': 'Tấm sau', 'copyPic': 'Chép ảnh', 'copiedPic': 'Chép rồi', 'saveStrip': 'Lưu cả dải', 'savedPic': 'Lưu về máy rồi', 'picFail': 'Không được rồi',
+
+  // the board by the gate
+  'board': 'Bảng nội quy', 'board.host': 'Bạn là chủ sân. Bấm để sửa.', 'board.guest': 'Chủ sân viết, cả nhà đọc.', 'board.on': 'có', 'board.off': 'không',
+  'board.cards': 'Chơi thẻ', 'board.events': 'Chuyện trong ngày', 'board.voice': 'Nói chuyện bằng mic', 'board.calling': 'Nói là kêu', 'board.calling.x': 'Bạn nói ra tiếng thì con thú của bạn cũng kêu.', 'board.match': 'Đi hết một vòng trại', 'board.match.x': 'Từ ba người: ai cũng cầm máy một lần, rồi cộng điểm.', 'board.fill': 'Máy ngồi ghế trống', 'board.fill.0': 'Không',
+
+  // the first minute
+  'lesson': 'Tập làm thú', 'lesson.eat': 'Ăn khi nút sáng lên', 'lesson.change': 'Giữ, chọn con khác, thả', 'lesson.chore': 'Tới chỗ có vòng, giữ', 'lesson.fit': 'Việc này kén thú. Đổi thành', 'lesson.done': 'Đủ tiêu chuẩn làm thú.',
 } as const;
 
 export type Key = keyof typeof VI;
@@ -187,12 +244,13 @@ const EN: Record<Key, string> = {
   'joke.3': 'This tray is developer. It is not soup.', 'joke.4': "Real pigs don't peek. Fake ones can't stop.", 'joke.5': "Those are the goat's wedding photos. Don't ask.",
 
   spent: 'Used',
-  'card.echo': 'Echo', 'card.entourage': 'Entourage', 'card.hayfever': 'Hay Fever', 'card.quickfix': 'Quick Fix', 'card.quitting': 'Quitting Time',
+  'card.echo': 'Echo', 'card.entourage': 'Entourage', 'card.hayfever': 'Hay Fever', 'card.quickfix': 'Quick Fix', 'card.quitting': 'Quitting Time', 'card.bow': 'Red Bow',
   'cardx.echo': 'Hold F to aim, let go to fake the sound of a transformation there. Up to 12 metres away.',
-  'cardx.entourage': 'Up to three nearby animals of your kind trail after you for 4 seconds.',
+  'cardx.entourage': 'Up to four animals nearby trail after you for 14 seconds. Your own kind first, then smaller ones.',
   'cardx.hayfever': 'A cloud of hay dust hides everything for 2 seconds. The one who sneezes is you, so do not stay for it.',
   'cardx.quickfix': 'Camera jammed? Slap it once. It works again.',
   'cardx.quitting': "Blow the whistle and most real animals within 12 metres look at the barn door. A few never listen. Note who doesn't.",
+  'cardx.bow': 'Ties a red bow on the animal in front of you, up to 12 metres away. It holds for a minute, or until the coat changes.',
 
   need: 'photos to go', need1: 'photo to go', film: '{n} frames left', film1: 'Last frame!',
   'verb.0.1': 'Peck', 'verb.0.2': 'Scratch', 'verb.0.3': 'Cluck',
@@ -238,25 +296,26 @@ const EN: Record<Key, string> = {
 
   'toast.joined': '{n} wandered in', 'toast.left': '{n} went home', 'toast.dropped': '{n} lost connection', 'toast.back': '{n} is back',
   'toast.voidFarmer': 'The Farmer walked off. Round cancelled.', 'toast.voidEmpty': 'Nobody is left hiding. Round cancelled.',
-  'toast.cardFail': "Can't use your card here.", 'toast.echoFar': 'Too far. You ran out of breath.', 'toast.noFriends': 'Nobody of your kind around to recruit.', 'toast.noJam': "It isn't broken. Leave it alone.",
+  'toast.cardFail': "Can't use your card here.", 'toast.echoFar': 'Too far. You ran out of breath.', 'toast.noFriends': 'Nobody around who would follow you.', 'toast.noJam': "It isn't broken. Leave it alone.",
   'toast.sameFood': 'You just ate here. Try somewhere else.', 'toast.newHost': '{n} is the host now', 'toast.needPlayers': 'Needs at least two players.', 'toast.autoPick': 'You took too long. The farm picked for you.',
   'toast.morphSame': 'You already are one.', 'toast.morphCooldown': 'Your coat is still drying.', 'toast.morphBusy': "Finish what you're doing first.", 'toast.morphFit': 'Too tight here for that body.', 'toast.morphWater': 'That one sinks.',
   'toast.jammed': "Jammed. Pressing harder won't help.", 'toast.echoSent': 'Fake delivered.', 'toast.echoHold': 'Hold F to aim first, then let go.', 'toast.cardUsed': 'One card per round. That was it.', 'toast.copied': 'Copied. Go bother your friends.',
   'toast.moving': 'The server is about to be replaced. After this round the whole table moves over, same code.', 'toast.moved': 'The whole table moved to the new server.', 'toast.lastFilm': 'The Farmer is down to one frame of film.',
+  'toast.noBow': 'There has to be an animal right in front of you.', 'toast.fewSitters': 'A family photo needs at least four animals in the frame.', 'toast.lastFrame': 'That is your last frame. Not on a family photo.', 'toast.groupSoon': 'They just posed. Let them fix their hair.', 'toast.bowOff': 'The red bow came off. It is lying right there.',
   hold: 'The yard holds its breath', holdx: '{n} lost connection. Waiting {s} more seconds.', holdMine: 'Pick up the camera', holdMinex: 'You are back. The yard goes on in a moment.',
   'net.title': 'Connection', 'net.ping': 'Ping', 'net.jitter': 'Swings', 'net.late': 'Packets that came late', 'net.fps': 'Frames per second', 'net.none': 'no network used', 'net.net': 'The network is slow.', 'net.gpu': 'This computer is struggling. Try a lower picture quality.', 'net.gpuMin': 'This computer is struggling. Try closing other tabs.',
   connLost: 'Connection lost. Reconnecting…', 'toast.connBack': 'Back online.', 'toast.hungry': 'Your stomach is about to talk!', 'toast.ateSame': "The same spot won't fill you up.", 'toast.noGrain': 'Still scooping more grain.',
   'toast.saddle': 'Both hands on the handlebars. Get off to take photos.', 'toast.tower': 'Up here you only look. Photos happen on the ground.', 'toast.ghost': 'Photographed, so now you haunt. Go and finish your chores.',
 
   'cue.bell': 'cart bell', 'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
-  'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle',
+  'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle', 'cue.saucer': 'humming, above', 'cue.fox': 'the fox', 'cue.spray': 'sprinkler', 'cue.crash': 'a crash', 'cue.group': 'family photo',
 
   and: ' and ', gang: 'This whole gang',
   farm: "Three O'Clock Farm", report: 'End-of-day report', photoTitle: 'Photo of the day', toReport: 'See the report',
   'why.photos': 'Photos of people: {n}. That is enough.', 'why.time': 'Time ran out with {d} of {t} chores done.', 'why.film': 'The film ran out at {n} of {m} photos.', 'why.chores': 'The chores got done, all {t} of them.', 'why.empty': 'There was nobody left to look for.',
   farmerWins: 'The Farmer wins', hidersWin: 'The Hiders win', youWon: 'That includes you.', youLost: 'That does not include you.', lensMan: 'Behind the camera: {n}',
   caughtH: 'Photographed', freeH: 'Got away', claimed: 'claimed to be a {sp}', at: 'at {t}', gone: 'went home', nobodyCaught: 'Not a soul.', nobodyFree: 'Nobody at all.',
-  shots: 'Photos: {s}. Of actual livestock: {m}.', shotsNone: 'No photos taken. Admirable restraint.', shotsClean: 'Photos: {s}. Mistakes: none. Unsettling.',
+  shots: 'Photos: {s}. Of actual livestock: {m}.', shotsNone: 'Nobody photographed on their own. Admirable restraint.', shotsClean: 'Photos: {s}. Mistakes: none. Unsettling.',
   leg1: 'First leg', leg2: 'Return leg', legCatch: '{n} on camera: won in {t}', legMiss: '{n} on camera: they got away', legNext: 'Now swap roles. Fastest win behind the camera takes it.', legPending: 'not played yet',
   duelWin: '{n} takes the duel', duelDraw: 'A draw. You are equally suspicious.', stampWinF: 'Busted!', stampWinH: 'Got away!', 'stamp.photos': 'Busted!', 'stamp.time': 'Time’s up!', 'stamp.film': 'No film!', 'stamp.chores': 'All done!', 'stamp.empty': 'Deserted', stampLeg: 'Half time', stampDraw: 'Draw',
   rematch: 'Play again', rematchLeg: 'Return leg', ready: 'Ready', waitHost: 'Waiting for {n}…', waitReady: 'Waiting for everyone…', readyCount: '{n}/{m} ready', swapRole: 'Swap roles', toLobby: 'Back to the yard', quit: 'Leave',
@@ -268,15 +327,62 @@ const EN: Record<Key, string> = {
   'set.comfort': 'Comfort', 'set.reducedShake': 'Less shake', 'set.reducedFlash': 'Softer flashes', 'set.cues': 'Show where sounds come from',
   'set.look': 'Picture', 'set.quality': 'Quality', 'q.auto': 'Auto', 'q.low': 'Light', 'q.medium': 'Medium', 'q.high': 'High', 'set.netInfo': 'Show ping and FPS',
   'help.h': 'You are a person. Tell no one.', 'help.f': 'Some of these animals are people.',
-  'help.move': 'walk', 'help.run': 'run', 'help.acts': 'animal business', 'help.call': 'call', 'help.hold': 'hold', 'help.morph': 'morph', 'help.card': 'card, once per round', 'help.aim': 'aim', 'help.shoot': 'shoot', 'help.grain': 'throw grain, lure animals', 'help.use': 'do a chore at a marked spot', 'help.pull': 'pull that way when the work sticks', 'help.hand': 'bicycle, watchtower, trap cameras', 'help.net': 'see how the connection is doing', 'help.talk': 'talk to your side, while your animal mutters along', 'help.horn': 'megaphone, for the whole farm',
+  'help.move': 'walk', 'help.run': 'run', 'help.acts': 'animal business', 'help.call': 'call', 'help.hold': 'hold', 'help.morph': 'morph', 'help.card': 'card, once per round', 'help.aim': 'aim', 'help.shoot': 'shoot', 'help.grain': 'throw grain, lure animals', 'help.group': 'family photo: four animals or more, and it counts the people', 'help.use': 'do a chore at a marked spot', 'help.pull': 'pull that way when the work sticks', 'help.hand': 'bicycle, watchtower, trap cameras', 'help.net': 'see how the connection is doing', 'help.talk': 'talk to your side, and your animal may mutter along', 'help.horn': 'megaphone, for the whole farm',
   'talk.title': 'Talking', 'talk.off': 'Mic off', 'talk.hold': 'Hold V', 'talk.open': 'Always on',
-  'talk.asking': 'Your browser is asking for the microphone. Allow it.', 'talk.wait': 'Connecting voices…', 'talk.listen': 'You hear everybody. Your mic is off.', 'talk.closed': 'The host has switched talking off.', 'talk.allow': 'Let people talk here', 'talk.each': 'Volume per person', 'talk.mute': 'off',
+  'talk.asking': 'Your browser is asking for the microphone. Allow it.', 'talk.wait': 'Connecting voices…', 'talk.listen': 'You hear everybody. Your mic is off.', 'talk.closed': 'The host has switched talking off.', 'talk.each': 'Volume per person', 'talk.mute': 'off',
   'talk.key': 'hold to talk', 'talk.hornKey': 'hold for the megaphone', 'talk.openNow': 'Your mic is open',
-  'talk.to.all': 'Everybody in the room hears you', 'talk.to.pair': 'The other one hears you', 'talk.to.team': 'The hiders hear you. Your animal mutters too.', 'talk.to.ghosts': 'Only the ghosts hear you', 'talk.to.farm': 'The whole farm hears the megaphone', 'talk.to.bench': 'Only those who wait hear you',
+  'talk.to.all': 'Everybody in the room hears you', 'talk.to.pair': 'The other one hears you', 'talk.to.team': 'The hiders hear you. Your animal mutters too.', 'talk.to.quiet': 'The hiders hear you', 'talk.to.ghosts': 'Only the ghosts hear you', 'talk.to.farm': 'The whole farm hears the megaphone', 'talk.to.bench': 'Only those who wait hear you',
   'talk.x.denied': 'The browser blocks the mic. Allow it at the padlock next to the address.', 'talk.x.none': 'No microphone found.', 'talk.x.gone': 'The microphone was unplugged.', 'talk.x.browser': 'This browser is too old to talk. You can still listen.', 'talk.x.http': 'A microphone needs a page with https.',
   'help.h1': 'Near food, the eating key lights up. Skip meals for 40 seconds and your stomach tells everyone.', 'help.h2': 'You all win when the chore bar is full, or when the Farmer is out of film. When time runs out you lose, so sitting still saves nobody.', 'help.h3': 'Photographed? You become a ghost and finish your chores at half speed.',
   'help.f1': 'A photo of a real animal costs one frame and jams the camera for 6 seconds. No film left means you lose.', 'help.f2': 'You win with the number of photos at the top, or when time runs out. You lose if they finish their chores first.', 'help.f3': 'Two trap cameras take a picture every 20 seconds. If somebody has turned one away, go and turn it back.',
-  'help.rules': 'Rules', 'help.chores': 'The chores', 'help.herd': 'The animals', 'help.chores1': 'Everybody has a private list. Every chore is picky about species, so you will have to change. Finished work leaves a trace, and real animals leave the same ones.', 'help.herd1': 'Every animal has a habit. Wear the coat and the habit comes with it.', 'help.anyone': 'any animal',
+  'help.rules': 'Rules', 'help.events': 'The events', 'help.chores': 'The chores', 'help.events1': 'Every half minute the loudspeaker has news. Most real animals know what to do. A few always get it wrong, so one mistake proves nothing yet.', 'help.herd': 'The animals', 'help.chores1': 'Everybody has a private list. Every chore is picky about species, so you will have to change. Finished work leaves a trace, and real animals leave the same ones.', 'help.herd1': 'Every animal has a habit. Wear the coat and the habit comes with it.', 'help.anyone': 'any animal',
+
+  'hap.three': "Three O'Clock", 'hap.three.s0': "Attention. It is three o'clock. The yard camera is waking up.", 'hap.three.s1': 'Three strokes, one photo. Breathe in. Stay in.', 'hap.three.s2': "Three o'clock, souvenir photo. Last year's was ruined. You know who you are.",
+  'hap.three.do': 'Stand still after the third stroke', 'hap.three.f': "Study the three o'clock photo: a blur is suspicious", 'hap.three.x': 'Three strokes, then one slow photo of the whole yard. Whoever moves comes out as a blur.',
+  'hap.roll': 'Roll Call', 'hap.roll.s0': 'Roll call for the {sps}. Absence will be deducted from your grain.', 'hap.roll.s1': 'All {sps} to the sign, please. Quickly, I have a nap at four.', 'hap.roll.s2': 'Meeting of the {sps}. On the agenda: being there.',
+  'hap.roll.do': 'That means you: get to the sign!', 'hap.roll.no': 'They want {sps}. You are not one. Carry on.', 'hap.roll.f': 'Look for {sps} that do not go to the sign', 'hap.roll.x': 'One species is called. Everyone wearing it has 18 seconds to reach the sign.',
+  'hap.dark': 'Power Cut', 'hap.dark.s0': 'Power cut. Whoever plugged in the kettle, raise a hoof.', 'hap.dark.s1': 'No electricity. The goat was in charge of the bill.', 'hap.dark.s2': 'Lights out. Lie down where you are and mind the others.',
+  'hap.dark.do': 'Keep still and you lie down. Or sneak off to a chore!', 'hap.dark.f': 'The herd lies down. Use your torch: who is still up?', 'hap.dark.x': '20 seconds of darkness, and the Farmer has only a torch. Lie down with the herd, or get a chore done.',
+  'hap.ufo': 'Flying Saucer', 'hap.ufo.s0': 'There is an object in the sky. It is not ours. Do not ring me.', 'hap.ufo.s1': 'A flying saucer is here. Whoever ordered it, please come out.', 'hap.ufo.s2': 'Visitors from space, here for the cows. We have never had cows.',
+  'hap.ufo.do': 'Turn to the saucer and stand still', 'hap.ufo.no': 'If it takes you, stay calm. Carry on wherever you land', 'hap.ufo.f': 'The herd stops to stare. Whoever does not is suspicious', 'hap.ufo.x': 'It lifts one animal and drops it somewhere else. Stare like the herd, and if it takes you, just carry on over there.',
+  'hap.fox': 'Fox', 'hap.fox.s0': 'There is a fox. I repeat, a fox. Chickens, stop asking.', 'hap.fox.s1': 'The fox is back. It says it left something here.', 'hap.fox.s2': 'Fox in the yard. Small ones run, big ones look important.',
+  'hap.fox.do': 'You are big: step up and face the fox', 'hap.fox.small': 'You are small: when it comes close, run!', 'hap.fox.goose': 'A goose does not run. Face it and hiss, key 1', 'hap.fox.dog': 'You are the dog. Chase it!', 'hap.fox.f': 'Small ones run, big ones face it. Watch for the opposite', 'hap.fox.x': 'Small ones run, big ones face it. The goose hisses, the dog gives chase. If it bowls you over, everybody sees the feathers.',
+  'hap.radio': 'Country Radio', 'hap.radio.s0': 'Music by request. Nobody requested it.', 'hap.radio.s1': 'The Three Goats with their greatest hit. Also their only one.', 'hap.radio.s2': 'Everybody bob along. In time, please, these speakers cost money.',
+  'hap.radio.do': 'Press 2 when the big dot lights. Off the beat shows', 'hap.radio.f': 'The herd bobs to the music. Off the beat is suspicious', 'hap.radio.x': 'One bar to listen, then a trick on every ONE, key 2 or 3. Being off the beat is easy to see.',
+  'hap.gust': 'Gust', 'hap.gust.s0': 'Strong wind. Whoever hung out washing, go and collect it.', 'hap.gust.s1': 'Wind is coming. The henhouse roof sends its apologies.', 'hap.gust.s2': 'Force seven. Hold on to your hats, your hay and your dignity.',
+  'hap.gust.do': 'Back to the wind: face where the arrow points', 'hap.gust.f': 'The herd turns its back to the wind. Who faces it?', 'hap.gust.x': 'The pinwheels know first, then it blows. Turn your back to the wind like the herd.',
+  'hap.sprinkler': 'Sprinklers', 'hap.sprinkler.s0': 'Watering time. Whoever stands under it counts as a plant.', 'hap.sprinkler.s1': 'The water is on. It comes out of your feed money.', 'hap.sprinkler.s2': 'Free showers. Bring your own soap.',
+  'hap.sprinkler.do': 'Your kind loves water. Run in!', 'hap.sprinkler.dry': 'Your kind hates water. Get away from it!', 'hap.sprinkler.no': 'Too far away, or not your thing. Carry on grazing', 'hap.sprinkler.f': 'In: ducks, geese, pigs, buffalo. Out: chickens, cats, sheep, rabbits', 'hap.sprinkler.x': 'Ducks, geese, pigs and buffalo run in. Chickens, cats, sheep and rabbits run out. Goats and dogs do not mind.',
+  'hap.burnt': 'Burnt Rice', 'hap.burnt.s0': 'The rice has burnt. Everybody is hungry. Do not look at me.', 'hap.burnt.s1': 'Lunch is cancelled. Please find something to chew.', 'hap.burnt.s2': 'That smell is the rice. It used to be rice.',
+  'hap.burnt.do': 'Eat now, or your stomach will talk!', 'hap.burnt.f': 'The herd is eating. Listen for a stomach', 'hap.burnt.x': 'Everybody is hungry at once. Eat within 14 seconds or your stomach tells on you.',
+  'hap.heap': 'Overturned Cart', 'hap.heap.s0': 'The grain cart has tipped over. The driver blames the road.', 'hap.heap.s1': 'A whole cartload of grain on the ground. Please clean up with your mouths.', 'hap.heap.s2': 'Grain everywhere. Form an orderly queue. Never mind.',
+  'hap.heap.do': 'Rush over and eat, or use the crowd for a chore', 'hap.heap.cat': 'Cats do not eat grain. Lie back and watch', 'hap.heap.f': 'The herd runs for it. Watch who goes elsewhere', 'hap.heap.x': 'One huge heap of grain. Everybody rushes over except the cats. Join in, or use the crowd for a chore.',
+  'hap.ghost': 'Ghosts are excused. Enjoy the view', 'hap.secs': '{n} s', 'hap.radio.wait': 'Listen to the beat first…',
+
+  'up.three.0': "The three o'clock photo is sharp. Nobody moved.", 'up.three.1': "One blur in the three o'clock photo.", 'up.three.n': "{n} blurs in the three o'clock photo.", 'up.three.me': "Blurs in the three o'clock photo: {n}. One of them is you.",
+  'up.roll.0': 'Roll call: all {of} came.', 'up.roll.n': 'Roll call: {n} of {of} did not come.', 'up.roll.none': 'Roll call: there are none of those left.',
+  'up.ufo.0': 'The saucer leaves empty-handed.', 'up.ufo.n': 'The saucer has taken somebody.', 'up.ufo.me': 'It has taken you! Once you land, carry on being livestock.', 'up.fox.me': 'The fox bowled you over. Everybody saw the feathers.',
+
+  'prank': 'Your turn to stir things up', 'prankx': 'It comes next. Wait too long and the farm decides.',
+
+  'hand': 'Which one do you keep?', 'handx': 'swap', 'handKept': 'Mine', 'group': 'Family shot', 'groupn': '{of} animals. People: {n}', 'group0': '{of} animals. People: none', 'round': 'Round {n}/{of}',
+
+  'points': 'Points', 'pointsNow': 'this round', 'pointsAll': 'total', 'plus': '+{n}', 'prizes': 'Prize giving', 'prizesSub': 'Everybody has been the Farmer once. Time to be nice.', 'prizesToday': "Today's prizes", 'prizesNone': 'Nobody earned a prize. The jury did not either.', 'toPrizes': 'To the prize giving', 'nextRoundGo': 'Next round', 'nextMatch': 'Once more around',
+  'champ': '{n} is top of the farm', 'champs': 'Joint first: {n}',
+  'prize.extra': 'Best Supporting Animal', 'prizex.extra': 'Photos you were in without anybody noticing: {n}.',
+  'prize.busy': 'Employee of the Month', 'prizex.busy': '{n} chores done. No pay.',
+  'prize.quick': 'Walking Wardrobe', 'prizex.quick': '{n} changes of coat. None of them dry.',
+  'prize.loud': 'Village Loudspeaker', 'prizex.loud': '{n} calls. Nobody had asked.',
+  'prize.runner': 'Long-Distance Livestock', 'prizex.runner': '{n} metres. Nobody was chasing.',
+  'prize.statue': 'Garden Ornament', 'prizex.statue': '{n} seconds without moving. Birds took notice.',
+  'prize.hungry': 'Talking Stomach', 'prizex.hungry': '{n} solos. The whole barn listened.',
+
+  'strip': "Today's photos", 'strip.wrong': 'Nope', 'strip.caught': 'Busted', 'strip.survivor': 'Got away', 'strip.trap': 'Trap', 'strip.group': 'Family', 'strip.big': 'Enlarge photo {n}', 'strip.wait': 'developing', 'strip.prev': 'Previous photo', 'strip.next': 'Next photo', 'copyPic': 'Copy photo', 'copiedPic': 'Copied', 'saveStrip': 'Save all', 'savedPic': 'Saved', 'picFail': 'No luck',
+
+  'board': 'Yard rules', 'board.host': 'Your yard, your rules. Click to change.', 'board.guest': 'The host writes it, you read it.', 'board.on': 'on', 'board.off': 'off',
+  'board.cards': 'Cards', 'board.events': 'Events', 'board.voice': 'Voice chat', 'board.calling': 'Talking is calling', 'board.calling.x': 'Say something and your animal calls.', 'board.match': 'Once around the farm', 'board.match.x': 'Three or more: everybody farms once, then points.', 'board.fill': 'Bots fill up to', 'board.fill.0': 'None',
+
+  'lesson': 'Livestock for beginners', 'lesson.eat': 'Eat when the key lights up', 'lesson.change': 'Hold, point, let go', 'lesson.chore': 'Go to the ring and hold', 'lesson.fit': 'A job for some only. Change into', 'lesson.done': 'You qualify as livestock.',
 };
 
 const DICT: Record<Lang, Record<Key, string>> = { vi: VI, en: EN };

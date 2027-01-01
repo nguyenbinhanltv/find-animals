@@ -15,7 +15,7 @@ Các phần này cần nhau:
 
 ## 2. Thứ tự làm
 
-**Tiến độ ngày 2/1/2027:** A, B, C, D đã xong. E, F đang làm. G mới là kế hoạch.
+**Tiến độ ngày 2/1/2027:** A, B, C, D, E, F đã xong. G mới là kế hoạch.
 
 | Đợt | Nội dung | Cỡ | Vì sao ở vị trí này |
 |---|---|---|---|
@@ -157,12 +157,14 @@ Mỗi loài có một thói quen riêng mà thú thật hay làm. Đóng loài n
 | Người chơi | Việc mỗi người | Ảnh cần | Phim (số lần được sai) | Giờ săn |
 |---:|---:|---|---:|---:|
 | 2 | 3 | 1 trên 1 | 3 | 220 giây |
-| 3 | 3 | 1 trên 2 | 3 | 240 giây |
+| 3 | 3 | 1 trên 2 | 3 | 220 giây |
 | 4 | 3 | 1 trên 3 | 4 | 240 giây |
 | 5 | 3 | 2 trên 4 | 5 | 240 giây |
 | 6 | 3 | 2 trên 5 | 6 | 240 giây |
 | 7 | 3 | 3 trên 6 | 7 | 240 giây |
 | 8 | 3 | 3 trên 7 | 8 | 240 giây |
+
+**Thanh việc đầy trước khi mọi danh sách xong.** Một danh sách xui không được làm hỏng cả buổi, nên khoảng ba phần tư số việc là đủ. Mỗi cỡ bàn có con số riêng, dò bằng bot ở cả hai phe: từ hai tới tám người là 3/3, 4/6, 6/9, 9/12, 11/15, 13/18 và 15/21. Tắt sự kiện của đợt E thì phải làm thêm tối đa hai việc.
 
 Đợt A dùng cột ảnh và phim với giờ săn hiện tại, chưa có việc vặt. Khi đó hết giờ thì phe thú vẫn thắng như cũ. Ván 2 người vẫn là hai lượt đổi vai.
 
@@ -171,7 +173,7 @@ Mỗi loài có một thói quen riêng mà thú thật hay làm. Đóng loài n
 1. Mỗi người có danh sách riêng, kèm mũi tên chỉ đường chỉ mình thấy.
 2. Tới đúng chỗ, đúng loài, giữ `E`. Con thú làm một động tác mà thú thật cũng hay làm ở đó.
 3. Một trò nhỏ hiện lên trong 4–8 giây, như bấm đúng nhịp hoặc kéo đúng hướng. Lúc này tầm nhìn thu hẹp nên khó thấy Nông Dân tới. Bỏ dở được, nhưng mất phần đang làm.
-4. Việc xong để lại **dấu vết** ngoài sân. Thú thật gây ra khoảng một phần ba số dấu vết.
+4. Việc xong để lại **dấu vết** ngoài sân. Thú thật gây ra khoảng một phần năm tới một phần tư số dấu vết. Plan ban đầu ghi một phần ba, nhưng người chơi làm việc nhanh hơn cừu.
 
 ### Danh sách việc vặt
 
@@ -192,7 +194,7 @@ Mỗi loài có một thói quen riêng mà thú thật hay làm. Đóng loài n
 
 - Mỗi danh sách cần ít nhất hai loài khác nhau, nên ai cũng phải đổi lốt giữa ván, mà đổi lốt thì có tiếng.
 - Ván 2 người không có việc số 12.
-- **Quậy trại:** khi thanh việc đạt một phần ba và hai phần ba, người vừa làm xong được chọn một trong hai sự kiện cho nổ ra ngay.
+- **Quậy trại:** khi thanh việc đạt một phần ba và hai phần ba, người vừa làm xong được chọn một trong hai sự kiện. Trò đó nổ vào lượt sự kiện kế tiếp, vì nổ ngay thì Nông dân đoán ra có người vừa làm xong việc.
 
 ### Bóng ma
 
@@ -308,7 +310,7 @@ Mỗi mùa nhiều nhất một luật. Luật nào cũng có phần lợi cho c
 | 4 | **Không khí.** Cánh hoa, mưa, lá, tuyết chung một lớp vẽ | S | Một lượt vẽ. Mức hình nào cũng thấy như nhau |
 | 5 | **Âm thanh, chữ, hai món đồ mỗi mùa** | M | Tiếng bụng réo vẫn nghe rõ như nay. 9 trên 10 người nhìn ảnh không chữ đoán đúng mùa. Lần tải đầu không nặng thêm |
 
-Lần tải đầu hiện khoảng 2,9 MB, sát trần 3 MB. Vì vậy con cáo và đồ vật theo mùa phải tải sau màn hình đầu.
+Lần tải đầu hiện là 3,05 MB, đúng sát trần khoảng 3 MB. Con cáo đã tải sau màn hình đầu, đồ vật theo mùa cũng phải làm vậy.
 
 **Bản 2: chơi theo mùa.** Nên bắt đầu sau khi có một nhóm bạn thật chơi thử việc vặt và sự kiện.
 

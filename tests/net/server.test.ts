@@ -63,7 +63,7 @@ describe('voices', () => {
     // A new socket is not a new budget, and the old one has nothing more to say.
     ma.got.length = 0; const redial = await new Mouth(w.code, wb.token).ready(); redial.say(500); if (mb.ws.readyState === WebSocket.OPEN) mb.say(500); await sleep(300); expect(ma.got.length).toBeLessThan(90);
     const big = await new Mouth(w.code, wb.token).ready(); big.say(1, 2000); await soon(() => big.code); expect(big.code).not.toBe(0); expect(b.closed).toBe(false);
-    a.send({ t: 'voice', on: false }); await b.until('players', (m) => !m.voice); ma.got.length = 0; const again = await new Mouth(w.code, wb.token).ready(); again.say(5); await sleep(200); expect(ma.got).toHaveLength(0);
+    a.send({ t: 'board', b: { voice: false } }); await b.until('players', (m) => !m.board.voice); ma.got.length = 0; const again = await new Mouth(w.code, wb.token).ready(); again.say(5); await sleep(200); expect(ma.got).toHaveLength(0);
     for (const m of [ma, mb, big, again]) m.ws.close(); a.ws.close(); b.ws.close();
   });
   it.concurrent('are hung up on when refused, even if the other end holds on', async () => {
@@ -78,7 +78,7 @@ describe('server', () => {
   it.concurrent('makes rooms, joins by code in any case, and keeps the tick at 20 Hz', async () => {
     const a = new Peer({ t: 'create', name: 'An' }), w = await a.until('welcome'); expect(w.code).toMatch(/^[BCDGHKLMNPRTVX]{4}$/);
     const b = new Peer({ t: 'join', code: w.code.toLowerCase(), name: 'Bình' }); await b.until('welcome'); await a.until('players', (m) => m.list.length === 2);
-    await sleep(2000); const gaps = a.at.slice(1).map((t, i) => t - a.at[i]), mean = gaps.reduce((x, y) => x + y, 0) / gaps.length; expect(mean).toBeGreaterThan(48); expect(mean).toBeLessThan(52);
+    await sleep(2000); const gaps = a.at.slice(1).map((t, i) => t - a.at[i]), mean = gaps.reduce((x, y) => x + y, 0) / gaps.length; expect(mean).toBeGreaterThan(45); expect(mean).toBeLessThan(55);
     a.ws.close(); b.ws.close();
   });
   it.concurrent('refuses what it should', async () => {

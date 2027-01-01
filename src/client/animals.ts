@@ -5,7 +5,7 @@ import { buried } from '../shared/body.ts';
 import { WORK } from '../shared/chores.ts';
 import { DT, EMERGE_TICKS, MORPH_TICKS, MURMUR_HEAR, STARTLE_TICKS, T, TICK_RATE } from '../shared/constants.ts';
 import { getMap, inMud, type SpotKind } from '../shared/map.ts';
-import { clamp, lerp, smooth, TAU } from '../shared/math.ts';
+import { clamp, lerp, smooth, TAU, wrap } from '../shared/math.ts';
 import type { PhotoAnimal } from '../shared/protocol.ts';
 import { Act, bit, BUFFALO, BURROW_IN, BURROW_OUT, BURROW_TICKS, CAT, CHICKEN, COATS, DOG, DUCK, GOAT, GOOSE, HOP_TICKS, HOP_WIND, hushTicks, isWork, PIG, RABBIT, SHEEP, SPEC, SPECIES_KEYS, type Species } from '../shared/species.ts';
 import type { AudioApi, CueKind, Sfx } from './contracts.ts';
@@ -13,10 +13,14 @@ import type { Assets, Gait } from './assets.ts';
 import { skinnedMeshes } from './assets.ts';
 import { remix, Rig, type Remix } from './rig.ts';
 import type { Fx, PuffKind } from './scene/fx.ts';
-import { paintMaterial } from './scene/paint.ts';
+import { PAINT, paintMaterial, TORCHLIGHT } from './scene/paint.ts';
 import type { RenderAnimal } from './timeline.ts';
 
-export interface Stage { fx: Fx; audio: AudioApi; ear: THREE.Vector3; cue(kind: CueKind, x: number, z: number, reach: number, id?: number): void }
+export interface Stage {
+  fx: Fx; audio: AudioApi; ear: THREE.Vector3; cue(kind: CueKind, x: number, z: number, reach: number, id?: number): void;
+  /** Something in the sky that everybody has to see. */
+  look?: { x: number; y: number; z: number } | null;
+}
 
 // ------------------------------------------------------------------ ten kinds of body
 const is = (set: number, sp: number): boolean => (set & (1 << sp)) !== 0;
@@ -85,6 +89,11 @@ function jobs(sp: Species, clips: readonly THREE.AnimationClip[]): THREE.Animati
     // Something hangs there. The rabbit has to stand up for it.
     if (does('rope') || does('porch')) out.push({ name: 'Nip', dur: 0.9, from: sp === RABBIT ? 'Act2' : 'Idle', at: () => (sp === RABBIT ? 0.7 : 0), turn: { neck: (k) => [(sp === GOAT ? 26 : -10) + 3 * wave(k, 2), 5 * wave(k, 1)], head: (k) => [sp === GOAT ? 8 : -4, 0, 7 * wave(k, 1, 0.25)], jaw: (k) => [9 + 9 * wave(k, 4)], tail: (k) => [0, (sp === DOG ? 26 : 4) * wave(k, 3)] } });
   }
+  // Nothing under the feet. They go on walking anyway, in case it helps.
+  const paddle = (mid: number, much: number, ph: number) => (k: number): readonly [number] => [mid + much * wave(k, 2, ph)], kick: Remix['turn'] = bird
+    ? { legL: paddle(8, 30, 0), legR: paddle(8, 30, 0.5), shinL: paddle(20, 18, 0.2), shinR: paddle(20, 18, 0.7), wingL: (k) => [0, -34 - 6 * wave(k, 5), 24 + 20 * wave(k, 5, 0.1)], wingR: (k) => [0, 34 + 6 * wave(k, 5), -24 - 20 * wave(k, 5, 0.1)] }
+    : { legFL: paddle(-14, 26, 0), legFR: paddle(-14, 26, 0.5), legBL: paddle(16, 22, 0.55), legBR: paddle(16, 22, 0.05), shinFL: paddle(26, 20, 0.22), shinFR: paddle(26, 20, 0.72), shinBL: paddle(-16, 14, 0.77), shinBR: paddle(-16, 14, 0.27) };
+  out.push({ name: 'Float', dur: 2.4, from: 'Idle', at: () => 0, turn: { ...kick, body: (k) => [-5 + 4 * wave(k, 1), 0, 6 * wave(k, 1, 0.3)], neck: (k) => [10 + 5 * wave(k, 1, 0.5), 14 * wave(k, 1, 0.15)], tail: (k) => [0, 16 * wave(k, 2)] } });
   if (does('high') || does('herd')) out.push({ name: 'Guard', dur: 5.2, from: 'Stare', at: (k) => (k * 5.2) % long('Stare'), turn: { neck: (k) => [-5, 26 * clamp(1.7 * wave(k, 1), -1, 1)], head: (k) => [-2, 8 * clamp(1.7 * wave(k, 1), -1, 1)] } });
   if (does('deep')) out.push({ name: 'Dive', dur: 1, from: 'Swim', at: (k) => k * long('Swim'), take: [{ bones: FACE, from: 'Act2', at: between(0.76, 0.98) }], turn: { tail: (k) => [0, 16 * wave(k, 3)], neck: (k) => [0, 7 * wave(k, 1)] } });
   return out.flatMap((r) => remix(clips, r) ?? []);
@@ -160,6 +169,37 @@ export class AnimalKits {
   }
 }
 
+/** a times b, both without perspective: half the work of the general case. */
+function mul(a: ArrayLike<number>, b: ArrayLike<number>, out: number[] | Float32Array, o: number): void {
+  for (let c = 0; c < 16; c += 4) { const x = b[c], y = b[c + 1], z = b[c + 2], w = c === 12 ? 1 : 0; out[o + c] = a[0] * x + a[4] * y + a[8] * z + a[12] * w; out[o + c + 1] = a[1] * x + a[5] * y + a[9] * z + a[13] * w; out[o + c + 2] = a[2] * x + a[6] * y + a[10] * z + a[14] * w; }
+}
+const LOCAL = new Array<number>(16).fill(0);
+/** A hundred skeletons are four thousand bones a frame, and three.js asks each of them politely. This goes down the whole chain in one go, parents first, and on to the matrices for the graphics card. */
+function limber(hip: THREE.Object3D): void {
+  const chain: { b: THREE.Object3D; up: number[]; me: number[] }[] = [], rest: THREE.Object3D[] = [];
+  (function down(b: THREE.Object3D, up: number[]): void { chain.push({ b, up, me: b.matrixWorld.elements }); for (const c of b.children) if ((c as THREE.Bone).isBone) down(c, b.matrixWorld.elements); else rest.push(c); })(hip, hip.parent!.matrixWorld.elements);
+  if (rest.length) return;
+  hip.updateMatrixWorld = () => {
+    for (const { b, up, me } of chain) {
+      const { x, y, z, w } = b.quaternion, s = b.scale, p = b.position, l = LOCAL;
+      l[0] = (1 - 2 * (y * y + z * z)) * s.x; l[1] = 2 * (x * y + w * z) * s.x; l[2] = 2 * (x * z - w * y) * s.x;
+      l[4] = 2 * (x * y - w * z) * s.y; l[5] = (1 - 2 * (x * x + z * z)) * s.y; l[6] = 2 * (y * z + w * x) * s.y;
+      l[8] = 2 * (x * z + w * y) * s.z; l[9] = 2 * (y * z - w * x) * s.z; l[10] = (1 - 2 * (x * x + y * y)) * s.z;
+      l[12] = p.x; l[13] = p.y; l[14] = p.z;
+      mul(up, l, me, 0);
+    }
+  };
+}
+function stitch(k: THREE.Skeleton): void {
+  const pairs = k.bones.map((b, i) => [b.matrixWorld.elements, k.boneInverses[i].elements] as const);
+  k.update = () => { const out = k.boneMatrices as Float32Array; for (let i = 0; i < pairs.length; i++) { mul(pairs[i][0], pairs[i][1], out, i * 16); out[i * 16 + 15] = 1; } if (k.boneTexture) k.boneTexture.needsUpdate = true; };
+}
+
+/** How far a neck goes round and back, in degrees: the head turns with the saucer, the feet stay where they are. */
+const NECK: readonly (readonly [round: number, back: number])[] = [[105, 62], [95, 56], [42, 30], [72, 48], [95, 60], [62, 42], [46, 32], [78, 54], [82, 58], [64, 50]];
+const STILL = new THREE.Quaternion(), QT = new THREE.Quaternion(), ET = new THREE.Euler(0, 0, 0, 'YXZ'), EYE = new THREE.Vector3();
+interface Joint { b: THREE.Object3D; was: THREE.Quaternion; round: number; back: number }
+
 const frameGeo = ((): THREE.BufferGeometry => {
   // White photo border, a little thicker at the bottom like an instant print.
   const s = new THREE.Shape(); s.moveTo(-0.72, -0.72); s.lineTo(0.72, -0.72); s.lineTo(0.72, 0.6); s.lineTo(-0.72, 0.6); s.closePath();
@@ -182,6 +222,12 @@ export class AnimalView {
   private state: RenderAnimal | null = null;
   /** Frame time its skeleton has not seen yet, and whether anybody can see it at all. */
   private owed = 0; private hidden = false; private shadowed = true;
+  /** Where its skeleton begins. Nothing hangs on it that could be drawn, unless it carries something: three.js need not look through four thousand bones a frame to find that out. */
+  private hips: THREE.Object3D[] = [];
+  /** Neck and head, as the clip left them; how far they follow something in the sky, and where that is. */
+  private joints: Joint[] = []; private eyes: THREE.Object3D[] = []; private bent = false; private gaze = 0; private round = 0; private back = 0;
+  /** Nothing under its feet, and nobody holding it any more. */
+  falling = false; private aloft = 0;
   readonly voice: number;
   seen = 0;
   x = 0; z = 0; y = 0;
@@ -191,7 +237,7 @@ export class AnimalView {
     this.root.add(this.squash);
     // A hundred skeletons are a lot of arithmetic. Those nobody sees keep the pose they had.
     const walk = this.root.updateMatrixWorld.bind(this.root);
-    this.root.updateMatrixWorld = (force) => { if (!this.hidden || force) walk(force); };
+    this.root.updateMatrixWorld = (force) => { if (this.hidden && !force) return; walk(force); this.load?.updateMatrixWorld(true); };
     this.build(sp);
   }
   private build(sp: Species): void {
@@ -199,8 +245,14 @@ export class AnimalView {
     this.sp = sp;
     const k = this.kits.make(sp, this.coat);
     this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.coats = k.coats; this.muddy = false; this.shadowed = true; this.held = 0; this.load = null;
+    const bone = (n: string): THREE.Object3D | undefined => (this.rig ? this.model.getObjectByName(n) : undefined), top = bone('neckTop'), joint = (n: string, round: number, back: number): Joint[] => { const b = bone(n); return b ? [{ b, was: new THREE.Quaternion(), round, back }] : []; };
+    this.joints = top ? [...joint('neck', 0.25, 0.2), ...joint('neckTop', 0.3, 0.25), ...joint('head', 0.45, 0.55)] : [...joint('neck', 0.45, 0.4), ...joint('head', 0.55, 0.6)];
+    this.eyes = ['eyeL', 'eyeR'].flatMap((n) => bone(n) ?? []); this.bent = false;
+    this.hips = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone && !(o.parent as THREE.Bone | null)?.isBone) this.hips.push(o); }); this.bare(true);
+    this.hips.forEach(limber); for (const m of this.meshes) if ((m as THREE.SkinnedMesh).isSkinnedMesh) stitch((m as THREE.SkinnedMesh).skeleton);
     this.squash.add(this.model);
   }
+  private bare(on: boolean): void { for (const b of this.hips) b.visible = !on; }
 
   /** Every body has its own bones, and three.js keeps those in a texture of their own until told otherwise. */
   private release(): void {
@@ -219,6 +271,46 @@ export class AnimalView {
     this.held = what; this.load?.removeFromParent(); this.load = null;
     const jaw = what ? this.model.getObjectByName('jaw') : null;
     if (jaw) jaw.add((this.load = this.kits.load(what, this.sp)));
+    this.bare(!this.load);
+  }
+
+  /** Everybody who stands about looks up when something flies over. Whoever eats, works, runs or sleeps has better things to do. */
+  private follow(s: RenderAnimal, look: Stage['look'], dt: number): void {
+    const free = !!look && s.speed < 0.08 && (s.act === Act.None || s.act === Act.Stare || (s.act === Act.Rest && (this.eyes[0]?.scale.y ?? 0) > 0.5)) && !this.falling;
+    if (!free && this.gaze < 0.001) { this.gaze = 0; return; }
+    if (free) {
+      const [most, high] = NECK[s.sp], hit = SPEC[s.sp].hit[2], dx = look!.x - s.x, dz = look!.z - s.z, flat = Math.hypot(dx, dz), deg = THREE.MathUtils.RAD2DEG;
+      let a = wrap(Math.atan2(dx, dz) - s.yaw) * deg;
+      // Right behind it is as far one way as the other. It stays with the side it has chosen.
+      if (Math.abs(a) > 145 && this.gaze > 0.05 && a * this.round < 0) a = -a;
+      // From straight below there is no left and no right.
+      a = clamp(a, -most, most) * smooth(flat / 1.2); const b = clamp(Math.atan2(look!.y - s.y - hit[1] * s.size, Math.max(0.3, flat - hit[0])) * deg, -20, high);
+      const k = this.gaze < 0.02 ? 1 : 1 - Math.exp(-dt * 7); this.round += (a - this.round) * k; this.back += (b - this.back) * k;
+    }
+    // Some are quicker on the uptake than others, and it has nothing to do with what they are.
+    this.gaze = clamp(this.gaze + (free ? dt : -dt) / (0.45 + this.voice * 0.5), 0, 1);
+  }
+  /** The mixer writes only what has changed, so it has to find the bones as it left them. */
+  private unbend(): void { if (this.bent) for (const j of this.joints) j.b.quaternion.copy(j.was); this.bent = false; }
+  private bend(): void {
+    if (!this.gaze) return;
+    const k = smooth(this.gaze), rad = THREE.MathUtils.DEG2RAD * k; this.bent = true;
+    for (const j of this.joints) { const q = j.b.quaternion; j.was.copy(q); q.slerp(STILL, k * 0.9).premultiply(QT.setFromEuler(ET.set(-this.back * j.back * rad, this.round * j.round * rad, 0))); }
+  }
+
+  /** What the torch finds in the dark before it finds anything else: two sparks. The same for everybody who has eyes, and for nobody who has them shut. */
+  glint(cam: THREE.Vector3, put: (x: number, y: number, z: number, k: number) => void): void {
+    const { at, to, lit, slope } = TORCHLIGHT, dx = this.x - at.x, dy = this.y + 0.4 - at.y, dz = this.z - at.z, d = dx * to.x + dy * to.y + dz * to.z;
+    if (this.hidden || d < 0.5 || d > 30 || dx * dx + dy * dy + dz * dz - d * d > (d * slope + 1.2) ** 2) return;
+    for (const e of this.eyes) {
+      const open = e.scale.y; if (open < 0.35) continue;
+      e.updateWorldMatrix(true, false); EYE.setFromMatrixPosition(e.matrixWorld);
+      const x = EYE.x - at.x, y = EYE.y - at.y, z = EYE.z - at.z, l = Math.hypot(x, y, z), c = x * to.x + y * to.y + z * to.z, off = Math.sqrt(Math.max(0, l * l - c * c)) / Math.max(0.1, c * slope);
+      const vx = EYE.x - cam.x, vy = EYE.y - cam.y, vz = EYE.z - cam.z, v = Math.hypot(vx, vy, vz) || 1;
+      // Brightest for whoever holds the lamp.
+      const home = smooth(((x * vx + y * vy + z * vz) / (l * v) - 0.93) / 0.06), k = smooth((1.15 - off) / 0.5) * lit * (0.22 + 0.78 * home) * Math.min(1, open) * clamp((26 - l) / 8, 0, 1);
+      if (k > 0.02) put(EYE.x, EYE.y, EYE.z, k);
+    }
   }
 
   /** Which clip, where in it. Pure function of the public state. `call`: how far into a call, 0..1, or below zero. */
@@ -240,9 +332,12 @@ export class AnimalView {
       case Act.Sit: r.loop('Sit', 1, this.voice); return;
       case Act.Heave: r.loop('Heave', 1, 0); return;
       case Act.Dive: r.loop('Dive', 1, 0); return;
+      case Act.Float: r.loop('Float', 1, this.voice); return;
       case Act.Guard: r.loop(r.has('Guard') ? 'Guard' : 'Stare', 1, 0); return;
       case Act.Gnaw: { const p = this.place$, n = p === 'rope' || p === 'porch' || p === 'latch' ? 'Nip' : p === 'dig' ? 'Dig' : 'Gnaw'; r.loop(r.has(n) ? n : 'Gnaw', 1, 0); return; }
     }
+    // Faster on the way down. It does not help either.
+    if (this.falling) { r.loop('Float', 2.2, this.voice); return; }
     if (s.swim && r.has('Swim')) { r.loop('Swim', 0.5 + s.speed * 0.45, this.voice); return; }
     if (skid) { r.loop('Skid', 1, 0); return; }
     const walk = this.gait.walk * this.size, run = this.gait.run * this.size;
@@ -257,6 +352,9 @@ export class AnimalView {
     const spec = SPEC[s.sp], out = this.under;
     this.under = buried(s.act, s.actF); if (this.under) seen = false;
     this.hidden = !seen; this.root.visible = seen; this.state = s;
+    this.aloft = s.act === Act.Float ? 0.3 : this.aloft - dt;
+    this.falling = s.act === Act.None && !s.swim && s.y > 0.2 && (this.aloft > 0 || this.y - s.y > dt * (this.falling ? 0.3 : 1.4));
+    this.follow(s, stage?.look, dt);
     if (shadow !== this.shadowed) { this.shadowed = shadow; for (const m of this.meshes) m.castShadow = shadow; }
     // --- Species change: old body lingers as a golden outline. The pop comes from the morph event, so a faked one sounds the same. ---
     if (s.sp !== this.sp) {
@@ -281,10 +379,12 @@ export class AnimalView {
     this.owed = Math.min(0.5, this.owed + dt);
     if (this.rig && every && !this.under && (turn + this.id) % every === 0) {
       const dt = this.owed, k = left ? this.said / all : -1; this.owed = 0;
+      this.unbend();
       this.pose(s, this.skid > 0 && s.act === Act.None, s.call > 0 ? k : -1);
       this.rig.call(s.act === Act.Caught ? -1 : k, s.call > 0 ? 1 : 0.55);
       // The instant of the photograph: nothing moves at all.
-      if (!(s.act === Act.Caught && s.actF <= FREEZE)) this.rig.update(dt, out ? 0 : isWork(s.act) ? 0.22 : s.act === Act.None || s.act === Act.Rest ? 0.16 : 0.08);
+      if (!(s.act === Act.Caught && s.actF <= FREEZE)) this.rig.update(dt, out ? 0 : isWork(s.act) ? 0.22 : s.act === Act.Float ? 0.3 : s.act === Act.None || s.act === Act.Rest ? 0.16 : 0.08);
+      this.bend();
     }
     this.tint(s.mud && is(WALLOWS, s.sp)); this.carry(s.mouth);
     this.tip = clamp(this.tip + (s.act === Act.Dive ? dt : -dt) / 0.4, 0, 1);
@@ -297,7 +397,7 @@ export class AnimalView {
   wake(): void {
     if (this.under) return;
     this.hidden = false; this.root.visible = true;
-    if (this.owed > 0 && this.state && this.rig) { this.pose(this.state, false); this.rig.update(this.owed, 0.08); this.owed = 0; }
+    if (this.owed > 0 && this.state && this.rig) { this.unbend(); this.pose(this.state, false); this.rig.update(this.owed, 0.08); this.bend(); this.owed = 0; }
   }
 
   private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean }): void {
@@ -407,7 +507,7 @@ export class AnimalView {
     for (const m of this.meshes) m.material = paintMaterial({ tint: '#e9dcc0' });
   }
 
-  showFrame(on: boolean): void { if (this.frame) this.frame.visible = on; }
+  showFrame(on: boolean): void { if (this.frame) { this.frame.visible = on; (this.frame.material as THREE.MeshBasicMaterial).color.set('#fbf4e4').multiplyScalar(1 - 0.9 * PAINT.uNight.value); } }
 
   /** Static copy of the current skinned pose, in world space. */
   private bake(): THREE.Object3D | null {
@@ -433,12 +533,26 @@ export class AnimalView {
 }
 
 const MAX = 160;
+const GLINT_VERT = /* glsl */`
+attribute vec4 iAt; varying vec2 vQ; varying float vK;
+void main() {
+  vQ = position.xy * 2.0; vK = iAt.w;
+  vec4 mv = viewMatrix * vec4( iAt.xyz, 1.0 ); float d = length( mv.xyz );
+  // In front of the eye it comes from, and never smaller than a dot.
+  mv.xyz *= 1.0 - min( 0.2, 0.03 / d ); mv.xy += vQ * max( 0.03, d * 0.0034 );
+  gl_Position = projectionMatrix * mv;
+}`, GLINT_FRAG = /* glsl */`
+varying vec2 vQ; varying float vK;
+void main() { float r = length( vQ ), a = vK * ( smoothstep( 0.5, 0.22, r ) * 0.75 + 0.25 * max( 0.0, 1.0 - r ) ); gl_FragColor = vec4( vec3( 0.8, 1.0, 0.62 ) * a, 1.0 ); }`;
 /** Squared distances: full care, every third frame, every fifth; and where a real shadow is worth its price. */
 const NEAR2 = 22 ** 2, MID2 = 40 ** 2, EAR2 = 14 ** 2, SHADOW2 = 24 ** 2;
 export class AnimalSet {
   readonly views = new Map<number, AnimalView>();
   readonly group = new THREE.Group();
   private readonly blobs: THREE.InstancedMesh;
+  /** Eyes in the torchlight. One draw, and none by day. */
+  private readonly sparks: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; private readonly sparkAt = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 8), 4); private sparkN = 0;
+  private readonly spark = (x: number, y: number, z: number, k: number): void => { if (this.sparkN < MAX * 2) this.sparkAt.setXYZW(this.sparkN++, x, y, z, k); };
   private frame = 0;
   private readonly frustum = new THREE.Frustum(); private readonly ball = new THREE.Sphere();
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3();
@@ -450,6 +564,9 @@ export class AnimalSet {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.blobs = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MAX);
     this.blobs.frustumCulled = false; this.blobs.renderOrder = 1; scene.add(this.blobs);
+    const quad = new THREE.PlaneGeometry(1, 1), sg = new THREE.InstancedBufferGeometry(); sg.index = quad.index; sg.setAttribute('position', quad.attributes.position); sg.setAttribute('iAt', this.sparkAt.setUsage(THREE.DynamicDrawUsage)); sg.instanceCount = 0;
+    this.sparks = new THREE.Mesh(sg, new THREE.ShaderMaterial({ vertexShader: GLINT_VERT, fragmentShader: GLINT_FRAG, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    this.sparks.name = 'glints'; this.sparks.frustumCulled = false; this.sparks.renderOrder = 6; this.sparks.matrixAutoUpdate = false; scene.add(this.sparks);
   }
 
   update(list: readonly RenderAnimal[], dt: number, stage: Stage, cam: THREE.Camera, extra: { x: number; z: number } | null): void {
@@ -469,11 +586,16 @@ export class AnimalSet {
       v.update(a, dt, stage, d2 > 900, seen ? (d2 * zoom < NEAR2 ? 1 : d2 * zoom < MID2 ? 3 : 5) : d2 < EAR2 ? 3 : 0, this.frame, seen, d2 < SHADOW2);
       // Walking through somebody's picture frame should not fill the lens with cardboard.
       v.showFrame(d2 > 2.6);
-      if (n < MAX - 1 && !a.swim && !buried(a.act, a.actF)) n = this.under(n, a, a.act === Act.Hop ? 1 - 0.95 * Math.sin(clamp((a.actF - HOP_WIND) / (HOP_TICKS - HOP_WIND), 0, 1) * Math.PI) : 1);
+      if (n < MAX - 1 && !a.swim && !buried(a.act, a.actF)) n = a.act === Act.Float || v.falling ? this.under(n, { ...a, y: 0 }, clamp(1 - a.y * 0.2, 0.3, 1)) : this.under(n, a, a.act === Act.Hop ? 1 - 0.95 * Math.sin(clamp((a.actF - HOP_WIND) / (HOP_TICKS - HOP_WIND), 0, 1) * Math.PI) : 1);
     }
     for (const [id, v] of this.views) if (v.seen !== this.frame) { v.dispose(); this.views.delete(id); }
     if (extra) n = this.blob(n, extra.x, 0, extra.z, 0, 0.95, 1);
     this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
+    // The brown of an afternoon shadow would shine in the dark.
+    (this.blobs.material as THREE.MeshBasicMaterial).color.setScalar(1 - PAINT.uNight.value);
+    this.sparkN = 0; if (TORCHLIGHT.lit > 0) for (const v of this.views.values()) v.glint(cam.position, this.spark);
+    // Visible for the very first frame, so that its shader is ready when the lights go out.
+    this.sparks.visible = this.sparkN > 0 || this.frame < 3; this.sparks.geometry.instanceCount = this.sparkN; if (this.sparkN) this.sparkAt.needsUpdate = true;
   }
   /** The dark spot an animal stands on. It goes down a hole together with its owner. */
   private under(n: number, a: { sp: Species; x: number; y: number; z: number; yaw: number; size: number }, k = 1): number { return this.blob(n, a.x, Math.max(0, a.y), a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size * k * clamp(1 + a.y / 0.7, 0, 1), MAKE[a.sp].long); }

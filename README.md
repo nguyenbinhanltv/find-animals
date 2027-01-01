@@ -8,6 +8,7 @@ Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một 
 |---|---|
 | ![Nông dân cầm máy ảnh](docs/img/farmer.jpg) | ![Kẻ trốn đang làm dê](docs/img/hider.jpg) |
 | ![Chụp nhầm, kẹt phim](docs/img/wrong.jpg) | ![Chọn loài để đổi lốt](docs/img/wheel.jpg) |
+| ![Cúp điện, chỉ còn cây đèn pin](docs/img/dark.jpg) | ![Đĩa bay bốc một con lên trời](docs/img/ufo.jpg) |
 
 Clip: [Nông dân](docs/img/clip-farmer.mp4) · [Kẻ trốn](docs/img/clip-hider.mp4)
 
@@ -30,10 +31,13 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | Việc chính | `1` `2` diễn, `3` kêu | giữ chuột phải để ngắm, chuột trái để chụp |
 | Mẹo | giữ `Q` để đổi loài | `E` rải thóc |
 | Việc vặt, đồ nghề | tới đúng chỗ, giữ `E`, kẹt thì bấm `A` hoặc `D` | `R` lên xe đạp, trèo tháp canh, chỉnh máy bẫy |
-| Thẻ dùng một lần | `F` | `F` |
+| Thẻ dùng một lần | `F`, trước giờ săn thì `F` đổi thẻ | `F`, trước giờ săn thì `F` đổi thẻ |
+| Trong phe mình thôi | `4` `5` chọn trò phá | `G` chụp ảnh cả nhà, đếm được mấy người trong ảnh |
 | Nói chuyện | giữ `V`, cả phe trốn nghe | giữ `V`, cả trại nghe loa |
 
-- Mỗi kẻ trốn có ba việc riêng, như đẻ trứng, trộm cà rốt, gặm dây cổng, lùa cừu. Việc nào cũng kén loài, nên phải đổi lốt. Làm đủ 75 % số việc của cả phe là phe trốn thắng.
+- Mỗi kẻ trốn có ba việc riêng, như đẻ trứng, trộm cà rốt, gặm dây cổng, lùa cừu. Việc nào cũng kén loài, nên phải đổi lốt. Không cần xong hết: làm đủ khoảng ba phần tư số việc của cả phe là phe trốn thắng.
+- Cứ khoảng nửa phút cả trại lại gặp chuyện: ba giờ đứng hình, điểm danh, cúp điện, đĩa bay, cáo, nhạc đồng quê, gió lớn, vòi tưới, cơm khét, xe thóc đổ. Thú thật đều biết phải làm gì. Ai làm sai thì lộ.
+- Hết ván xem dải ảnh: tấm trượt, tấm trúng, ai đã đứng ngay trong khung mà không bị nhận ra. Chủ phòng bật **Đi hết một vòng trại** thì mỗi người cầm máy một lần, cộng điểm, cuối cùng trao giải.
 - Bị chụp rồi thì thành ma: bay khắp trại và làm nốt việc, chậm gấp đôi.
 - Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
 - Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.

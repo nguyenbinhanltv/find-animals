@@ -1,0 +1,25 @@
+/* the notice board by the gate */
+.ld .board { position: absolute; left: 24.4rem; top: 0; width: 19.4rem; padding-top: 1.5rem; pointer-events: auto; transform-origin: 50% 0; rotate: .5deg; }
+.ld .board > .string { position: absolute; top: -.4rem; left: 16%; width: .17rem; height: 2.3rem; background: #6B4729; }
+.ld .board > .string + .string { left: 84%; }
+.ld .cork { padding: .7rem 1rem .6rem; border: .62rem solid #8A5E38; border-radius: .5rem .4rem .55rem .45rem; background: var(--t-grain), #F4E7C9; box-shadow: 0 .4rem .9rem rgba(47, 33, 24, .45), inset 0 .12rem .35rem rgba(47, 33, 24, .5), 0 0 0 .13rem #5B3A20; }
+.ld .board h2 { font: 800 1.2rem/1.2 var(--disp); color: var(--red2); padding-top: .1rem; }
+.ld .board .by { font: 400 1.02rem/1.2 var(--hand); color: var(--ink2); padding-bottom: .25rem; border-bottom: .13rem solid var(--red); }
+.ld .board li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 1.95rem; padding: .1rem 0; }
+.ld .board li + li { border-top: 1px dashed #BFA277; }
+.ld .board li > div:first-child { display: grid; }
+.ld .board li :is(label, span) { font: 700 .9rem/1.2 var(--txt); }
+.ld .board.mine li label { cursor: pointer; }
+.ld .board li small { font: 400 .98rem/1.1 var(--hand); color: var(--ink2); text-wrap: balance; }
+.ld .board li em { font: 800 1rem/1 var(--disp); color: #7A5A42; padding-top: .15rem; }
+.ld .board li em.on { color: var(--teal); }
+.ld .board input[type=checkbox] { flex: none; width: 2.7rem; height: 1.45rem; }
+.ld .board input[type=checkbox]::after { width: .98rem; height: .98rem; top: .07rem; }
+.ld .board input[type=checkbox]:checked::after { transform: translateX(1.2rem); }
+.ld .board input:disabled { opacity: .45; cursor: not-allowed; }
+.ld .board .moot > div { opacity: .6; }
+.ld .board .fill { flex-wrap: wrap; row-gap: .25rem; padding-top: .25rem; }
+.ld .board .seg { gap: .2rem; flex-wrap: nowrap; }
+.ld .board .seg span { padding: .2rem .5rem .16rem; font-size: .84rem; white-space: nowrap; }
+@media (max-width: 1000px) { .ld .board { left: 23rem; width: 18.6rem; } .ld .cork { padding: .5rem .8rem .4rem; } .ld .board li { min-height: 1.8rem; } }
+.ld .roster li.bot b { color: var(--ink2); }

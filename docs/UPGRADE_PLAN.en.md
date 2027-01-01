@@ -12,8 +12,8 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **B** | Voice chat, self-hosted | M | Done |
 | **C** | Bigger farm, bigger herd, ten species | L | Done |
 | **D** | Tasks, new win rules, ghosts | L | Done, together with C |
-| **E** | Ten events | L | Rules done, screen and sound to do |
-| **F** | Photo strip, match scoring, new cards, tutorial | M | Rules done, screen to do |
+| **E** | Ten events | L | Done |
+| **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
 | **G** | Four seasons | L | Researched and planned, nothing built |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
@@ -183,7 +183,7 @@ The biggest change: **when time runs out, the Farmer wins**. Sitting still is no
 | Players | Chores each | Photos needed | Film (wrong photos allowed) | Hunt |
 |---:|---:|---|---:|---:|
 | 2 | 3 | 1 of 1 | 3 | 220 s |
-| 3 | 3 | 1 of 2 | 3 | 240 s |
+| 3 | 3 | 1 of 2 | 3 | 220 s |
 | 4 | 3 | 1 of 3 | 4 | 240 s |
 | 5 | 3 | 2 of 4 | 5 | 240 s |
 | 6 | 3 | 2 of 5 | 6 | 240 s |
@@ -192,7 +192,7 @@ The biggest change: **when time runs out, the Farmer wins**. Sitting still is no
 
 These are the tuned numbers. The first draft had four chores each for small groups and hunts from 120 seconds. Bots on both sides showed that nobody finishes that.
 
-**The bar is full before every list is.** One unlucky list must not lose the evening for everybody, so 75 % of all chores are enough. With the events of wave E switched on it is 60 %, because every half minute something else has to be done.
+**The bar is full before every list is.** One unlucky list must not lose the evening for everybody, so about three quarters of all chores are enough. Every table size has its own number, found with bots on both sides: 3 of 3, 4 of 6, 6 of 9, 9 of 12, 11 of 15, 13 of 18 and 15 of 21 for two to eight players. Without the events of wave E up to two more are asked for.
 
 Wave A uses the photo and film columns with today's hunt times and without chores. Running out of time then still means that the hiders win. Two-player rounds stay a pair with swapped roles.
 
@@ -201,7 +201,7 @@ Wave A uses the photo and film columns with today's hunt times and without chore
 1. Everybody has a private list and an arrow that only they can see.
 2. Be at the right place as the right species and hold `E`. The animal does something that real animals also do there.
 3. A small game of 4–8 seconds appears, such as hitting a rhythm or pulling in the right direction. The view narrows, so the Farmer is easy to miss. It can be broken off, at the cost of the progress made.
-4. A finished chore leaves a **trace** in the yard. Real animals cause about one third of all traces.
+4. A finished chore leaves a **trace** in the yard. Real animals cause a fifth to a quarter of all traces. The plan said one third, but players turned out to be quicker than sheep.
 
 | # | Chore | Species | Trace |
 |---|---|---|---|
@@ -220,7 +220,7 @@ Wave A uses the photo and film columns with today's hunt times and without chore
 
 - Every list needs at least two species, so everybody has to change costume during the round, and changing makes a noise.
 - Chore 12 does not appear in two-player rounds.
-- **Mischief:** when the bar reaches one third and two thirds, whoever finished that chore picks one of two events, which happens at once.
+- **Mischief:** when the bar reaches one third and two thirds, whoever finished that chore picks one of two events. It comes when the next event is due, because an event out of turn would tell the Farmer that a chore has just been finished.
 
 ### Ghosts
 
@@ -338,7 +338,7 @@ First simulation, one run per farm: 45–48 % of the herd is moving and leaves 8
 | G4 | **Air.** One mesh for petals, drizzle, leaves and flakes, driven by the clock | S | G2 | One draw call. The same amount near the animals at every quality |
 | G5 | **Sound, words and two props per season** | M | G1 | Growls as audible as today. Shown a picture without text, 9 of 10 people name the season. At most 150 KB per season, and the first download does not grow |
 
-The first download is about 2.9 MB today, just under the limit of 3 MB. The fox and all seasonal props therefore load after the title screen.
+The first download is 3.05 MB today, which is right at the limit of about 3 MB. The fox already loads after the title screen, and all seasonal props have to do the same.
 
 **Release 2: the year is played.** It should start after one real evening with chores and events.
 

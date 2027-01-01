@@ -14,8 +14,10 @@ export const Act = {
   None: 0, Act1: 1, Act2: 2, Startle: 3, Morph: 4, Emerge: 5, Hop: 6, Rest: 7, Stare: 8, Caught: 9, Burrow: 10,
   /** Jobs about the farm: sitting on something, gnawing or digging, shoving, diving, keeping watch. */
   Sit: 11, Gnaw: 12, Heave: 13, Dive: 14, Guard: 15,
+  /** In the beam of something that is none of our business. */
+  Float: 16,
 } as const;
-export const isWork = (a: number): boolean => a >= Act.Sit;
+export const isWork = (a: number): boolean => a >= Act.Sit && a <= Act.Guard;
 export type ActId = (typeof Act)[keyof typeof Act];
 
 export interface ActSpec { dur: number; /** moment the joke lands / the mouthful is swallowed */ peak: number; /** after this tick plain walking may cut the recovery short */ free: number }

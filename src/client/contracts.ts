@@ -1,6 +1,7 @@
 // Seams between the client modules. The game loop (game.ts) talks to the UI, the audio
 // engine and the scene only through these types.
-import type { CardId, DuelState, Lang, Phase, PlayerInfo, Role, ToastKey, ErrKey } from '../shared/protocol.ts';
+import type { Board, CardId, DuelState, Lang, Phase, PlayerInfo, Prize, Role, Score, ToastKey, ErrKey } from '../shared/protocol.ts';
+import type { HapKind } from '../shared/happenings.ts';
 import type { Handle, MorphBlock } from '../shared/body.ts';
 import type { ChoreKind } from '../shared/chores.ts';
 import type { SpotKind } from '../shared/map.ts';
@@ -50,8 +51,8 @@ export interface VoiceState {
   live: boolean; /** 0..1 */ level: number;
   /** You are the Farmer in mid-round: V is a megaphone. */
   horn: boolean;
-  /** Who hears you: everybody in the room, the other one, the hiders, the ghosts, the whole farm, or those who wait. */
-  reach: 'all' | 'pair' | 'team' | 'ghosts' | 'farm' | 'bench';
+  /** Who hears you: everybody in the room, the other one, the hiders (`quiet`: and your animal keeps its mouth shut), the ghosts, the whole farm, or those who wait. */
+  reach: 'all' | 'pair' | 'team' | 'quiet' | 'ghosts' | 'farm' | 'bench';
   /** Whose mouth is open. `ch`: shared/voice.ts, 0 = you. */
   speaking: { id: string; name: string; ch: number }[];
 }
@@ -81,8 +82,12 @@ export interface UiActions {
   /** How loud somebody is to you: 0..2, 1 = as they come. */
   hearLevel(name: string, v: number): void;
   hearLevelOf(name: string): number;
-  /** Host: may people talk in this room? */
-  allowVoice(on: boolean): void;
+  /** Host: changes a line on the board by the gate. */
+  board(b: Partial<Board>): void;
+  /** Before the hunt: keep the first or the second card. The F key swaps them, too. */
+  keep(i: 0 | 1): void;
+  /** One of the two pranks on offer. Keys 4 and 5 do the same. */
+  prank(i: 0 | 1): void;
 }
 
 /** One line of a hider's private list. */
@@ -107,7 +112,32 @@ export interface WorkLine {
   /** Where along the way it will stick next, and which way it will have to be pulled. */
   next: { k: number; way: -1 | 1 } | null;
 }
+/** What is going on in the whole yard. Everybody sees the same, so nothing in here may depend on who is a person. */
+export interface HapLine {
+  k: HapKind;
+  /** Whole seconds until it is over. */
+  left: number;
+  /** roll: the species that is called. */
+  sp: Species;
+  /** It asks something of the animal you are at the moment. Always false for the Farmer. */
+  mine: boolean;
+  /** roll, heap, sprinkler: the nearest place it is about; 0 = ahead, +PI/2 = right; metres. */
+  way: { angle: number; metres: number } | null;
+  /** gust: where the wind blows to, seen from the camera. null = it has not picked up yet, or there is none. */
+  wind: number | null;
+  /** radio: 0..1 through the bar, 0 = the "one". -1 during the intro and for everything else. */
+  beat: number;
+}
 export interface HudState {
+  /** Which round of once around the farm this is. null = just a round. */
+  match: { n: number; of: number } | null;
+  hap: HapLine | null;
+  /** Two pranks to choose from (keys 4 and 5), and how much of the time to think is left, 1..0. */
+  prank: { a: HapKind; b: HapKind; left: number } | null;
+  /** Lobby only: what a newcomer has tried so far. null = knows it all, or this is a round. */
+  lesson: { eat: boolean; change: boolean; chore: boolean } | null;
+  /** Farmer: 0..1 until the next group portrait (key G) is possible. */
+  group: number;
   role: Role; phase: Phase;
   /** Whole seconds left, or null for an open-ended phase. */
   seconds: number | null;
@@ -157,7 +187,19 @@ export interface Print {
   image: HTMLCanvasElement;
   ok: boolean; name: string; sp: Species; caption: number;
 }
+/** One picture of the evening. */
+export interface StripShot {
+  image: HTMLCanvasElement; kind: 'wrong' | 'caught' | 'survivor' | 'trap' | 'group'; sp: Species; caption: number;
+  /** People who were in it and were not noticed. Centre and radius as in ResultView.photo. */
+  labels: { name: string; x: number; y: number; r: number }[];
+}
 export interface ResultView {
+  /** So many pictures will follow through strip(), oldest first. */
+  strip: number;
+  scores: readonly Score[]; prizes: readonly Prize[];
+  match: { n: number; of: number } | null;
+  /** Once around the farm is complete: this is the final table. */
+  final: boolean;
   winner: 'farmer' | 'hiders'; role: Role; practice: boolean;
   farmerName: string;
   caught: { name: string; ms: number; sp: Species; gone: boolean }[];
@@ -174,14 +216,14 @@ export interface ResultView {
   duel: DuelState | null;
   meId: string;
 }
-export type CueKind = 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
+export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
 
 export interface UiApi {
   readonly settings: Settings;
   readonly lang: Lang;
   title(opts: { code: string; error?: TitleError }): void;
   /** `running`: a round is on and you sit this one out. */
-  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }): void;
+  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board }): void;
   /** Round trips of the people in the lobby, by id. */
   pings(ms: ReadonlyMap<string, number>): void;
   net(n: NetInfo | null): void;
@@ -200,9 +242,17 @@ export interface UiApi {
   /** Species picker during prep. null hides it. `helps`: bit mask of the species that could do something on your list. */
   picker(seconds: number | null, helps?: number): void;
   /** Farmer's darkroom. Opaque, hides the canvas completely. null opens the door. */
-  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number; /** chores that win it for the hiders */ total: number } | null): void;
+  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number; /** chores that win it for the hiders */ total: number; /** two cards to choose from; `card` is the one that would be kept */ hand: readonly [CardId, CardId] | null; match: HudState['match'] } | null): void;
   /** One-sentence briefing for hiders at the start of prep. */
-  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number; total: number; /** your own list */ chores: readonly ChoreKind[] } | null): void;
+  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number; total: number; /** your own list */ chores: readonly ChoreKind[]; /** as in darkroom() */ hand: readonly [CardId, CardId] | null; match: HudState['match'] } | null): void;
+  /** The loudspeaker on the pole says what happens now. `sp`: for the roll call. */
+  speaker(k: HapKind, sp: Species): void;
+  /** What came of it. three: n blurs in the picture. roll: n of `of` stayed away. ufo: n = 1 if it took somebody. `mine`: it was about you. */
+  upshot(k: HapKind, n: number, of: number, mine: boolean): void;
+  /** Farmer: a group portrait is ready. So many sitters, n of them people. */
+  group(of: number, n: number, image: HTMLCanvasElement): void;
+  /** Results: another picture for the strip. results(null) throws them all away. */
+  strip(s: StripShot): void;
   hud(state: HudState | null): void;
   /** `helps`: as in picker(), for the jobs that are still open. */
   wheelOpen(current: Species, blocks: readonly MorphBlock[], helps?: number): void;
@@ -221,7 +271,7 @@ export interface UiApi {
   trap(i: number, image: HTMLCanvasElement | null): void;
   /** Hider or ghost: a job is done, or a part of it. */
   chore(k: ChoreKind, done: boolean): void;
-  toast(key: ToastKey | 'saddle' | 'tower' | 'ghost' | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain' | 'lastFilm' | 'moved', name?: string): void;
+  toast(key: ToastKey | 'saddle' | 'tower' | 'ghost' | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain' | 'lastFilm' | 'moved' | 'groupSoon' | 'bowOff', name?: string): void;
   /** The "reconnecting" banner. */
   offline(on: boolean): void;
   /** angle: 0 = ahead, +PI/2 = right, radians. near: 0..1. */
@@ -251,6 +301,17 @@ export type Sfx =
   | 'mount' | 'ladder' | 'bikeBell'
   | 'choreStep' | 'choreDone' | 'barUp'             // flat: part of a job, a whole one, somebody's job has moved the bar
   | 'grain' | 'spill' | 'burst' | 'sneeze' | 'hay' | 'whistle' | 'caught'
+  | 'speaker'                                       // the loudspeaker clears its throat before every announcement; flat
+  | 'stroke' | 'exposure'                           // three o'clock: one stroke of the bell, then the long click; both flat, the whole yard hears them
+  | 'powerOff' | 'powerOn'                          // the mains hum dies, and comes back; flat
+  | 'saucerIn' | 'saucerLift' | 'saucerDrop' | 'saucerOut'
+  | 'yap' | 'feathers'                              // the fox, and what it leaves behind
+  | 'hissOn' | 'hissOff'                            // sprinklers
+  | 'lid' | 'rumble'                                // burnt rice: a pot lid, and everybody's stomach
+  | 'crash'                                         // the cart goes over
+  | 'whoosh'                                        // the gust picks up; flat
+  | 'prank' | 'onBeat' | 'offBeat'                  // flat
+  | 'bow' | 'groupShot'
   | 'uiTick' | 'uiOpen' | 'uiGood' | 'uiBad' | 'countdown' | 'win' | 'lose' | 'stamp';
 export interface SfxOpts { x?: number; y?: number; z?: number; gain?: number; rate?: number; a?: Species; b?: Species; /** 0..1 per-animal voice variation */ voice?: number }
 export type AudioScene = 'menu' | 'yard' | 'darkroom' | 'results' | 'off';
@@ -262,6 +323,8 @@ export interface AudioApi {
   /** Positional when x/z are given, otherwise flat. */
   play(name: Sfx, opts?: SfxOpts): void;
   /** Continuous positional source, created on first call. gain 0 silences it. */
-  loop(key: string, name: 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon', x: number, y: number, z: number, gain: number): void;
+  loop(key: string, name: 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'wind' | 'pant', x: number, y: number, z: number, gain: number): void;
   scene(s: AudioScene): void;
+  /** The country station out of every loudspeaker: seconds since its first beat (100 to the minute, seven bars of four, the first one is the intro). Called every frame while it plays; null = off. Must not drift. */
+  radio(at: number | null): void;
 }

@@ -37,7 +37,7 @@ describe('pictures', () => {
 
 describe('letters that no client would write', () => {
   const ODD: unknown[] = [NaN, Infinity, -Infinity, -1, 0, 1, 1.5, 255, 256, 1e9, 2 ** 53, 1e308, -1e308, '', '7', 'x'.repeat(5000), null, undefined, true, [], [1], {}, { valueOf: 1 }, '\u202eevil', '__proto__'];
-  const TYPES = ['i', 'start', 'loaded', 'rematch', 'swap', 'lobby', 'pick', 'card', 'grain', 'react', 'name', 'voice', 'ping', 'create', 'join', 'resume', 'nonsense', '', 'constructor'], KEYS = ['s', 'b', 'm', 'y', 'p', 'v', 'k', 'sp', 'x', 'z', 'r', 'name', 'on', 'c', 'ms', 'code', 'token'];
+  const TYPES = ['i', 'start', 'loaded', 'rematch', 'swap', 'lobby', 'pick', 'card', 'grain', 'react', 'name', 'board', 'keep', 'prank', 'voice', 'ping', 'create', 'join', 'resume', 'nonsense', '', 'constructor'], KEYS = ['s', 'b', 'm', 'y', 'p', 'v', 'k', 'sp', 'x', 'z', 'r', 'name', 'i', 'c', 'ms', 'code', 'token', 'make'];
   const healthy = (t: Table): void => { const w = t.r.world; for (const a of w.animals) for (const [k, v] of Object.entries(a.b)) if (typeof v === 'number') expect(Number.isFinite(v), `${k} of ${a.id}`).toBe(true); if (w.farmer) for (const [k, v] of Object.entries(w.farmer.b)) if (typeof v === 'number') expect(Number.isFinite(v), k).toBe(true); for (const q of w.actors.values()) if (q.ghost) for (const v of Object.values(q.ghost)) expect(Number.isFinite(v)).toBe(true); const b = w.map.bounds; for (const a of w.animals) { expect(a.b.x).toBeGreaterThan(b.x0 - 0.5); expect(a.b.x).toBeLessThan(b.x1 + 0.5); expect(a.b.z).toBeGreaterThan(b.z0 - 0.5); expect(a.b.z).toBeLessThan(b.z1 + 0.5); } };
   it('break nothing, whoever sends them and whenever', () => {
     const rng = new Rng(4), phases = new Set<string>();
@@ -47,6 +47,8 @@ describe('letters that no client would write', () => {
       const spell = (ticks: number): void => t.run(ticks, () => { phases.add(r.phase); for (let i = 0; i < 6; i++) mail(); });
       spell(40); if (r.phase === 'lobby') r.start(); spell(20); for (const g of gs) r.handle(g.p, { t: 'loaded' }); spell(330); healthy(t); spell(200);
       const h = gs.find((g) => r.role(g.p) === 'hider'); if (h && r.phase === 'hunt') t.nab(h.id); spell(200); healthy(t); expect(r.players).toHaveLength(4); for (const g of gs) { expect(g.last).not.toBeNull(); expect(g.p.name.length).toBeLessThanOrEqual(20); }
+      // Nonsense on the board rubs nothing out and writes nothing new.
+      expect(Object.entries(r.board).map(([k, v]) => `${k}:${typeof v}`).join()).toBe('cards:boolean,events:boolean,voice:boolean,calling:boolean,match:boolean,fill:number'); expect([0, 4, 6, 8]).toContain(r.board.fill);
     }
     expect([...phases]).toEqual(expect.arrayContaining(['lobby', 'loading', 'prep', 'hunt']));
   }, 60000);

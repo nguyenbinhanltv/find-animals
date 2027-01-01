@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { getMap, MUD, POND, rotX, rotZ, ROUTES, STREAM_HW, STREAMS, type MapObject } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
-import { brushTexture, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { brushTexture, FOG_END, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
 
 /** World rectangle covered by the painted canvas and the baked shade: all of the farm, whatever part of it is open. */
 export const PAINTED = { x: -53, z: -43, w: 106, d: 86 } as const;
@@ -488,7 +488,8 @@ export class Ground {
           #ifndef USE_SHADOWMAP
             directLight.color *= 1.0 - gShade.r;
           #endif`))
-        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.0 - 0.62 * gShade.g;\nreflectedLight.directDiffuse *= 1.0 - 0.25 * gShade.g;\n${LIGHT_END}`);
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= 1.0 - 0.62 * gShade.g;\nreflectedLight.directDiffuse *= 1.0 - 0.25 * gShade.g;\n${LIGHT_END}`)
+        .replace('#include <fog_fragment>', FOG_END);
     };
     this.mesh = new THREE.Mesh(terrain(), this.mat);
     this.mesh.name = 'ground';

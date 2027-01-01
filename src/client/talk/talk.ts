@@ -57,7 +57,10 @@ export class Talk {
     // At zero nothing is fetched either.
     if (volume <= 0) this.hangUp(); else if (was <= 0) this.dial();
   }
-  roster(list: readonly PlayerInfo[], me: string, allowed: boolean): void {
+  /** Talking is calling, unless the host has said otherwise. */
+  private calling = true;
+  roster(list: readonly PlayerInfo[], me: string, allowed: boolean, calling = true): void {
+    this.calling = calling;
     this.people = list; this.me = me; this.ears?.forget(new Set(list.map((p) => p.n)));
     if (allowed === this.allowed) return;
     this.allowed = allowed; if (allowed) this.dial(); else { this.hangUp(); this.setMode('off'); }
@@ -70,7 +73,7 @@ export class Talk {
   private get horn(): boolean { return this.role === 'farmer' && (this.phase === 'prep' || this.phase === 'hunt'); }
   private get reach(): VoiceState['reach'] {
     if (this.phase !== 'prep' && this.phase !== 'hunt') return 'all';
-    return this.role === 'farmer' ? 'farm' : this.role === 'waiting' ? 'bench' : this.pair ? 'pair' : this.role === 'hider' ? 'team' : 'ghosts';
+    return this.role === 'farmer' ? 'farm' : this.role === 'waiting' ? 'bench' : this.pair ? 'pair' : this.role === 'hider' ? (this.calling ? 'team' : 'quiet') : 'ghosts';
   }
   private gate(): 'on' | 'auto' | 'off' {
     if (!this.up || this.mode === 'off') return 'off';

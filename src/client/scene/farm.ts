@@ -1,7 +1,8 @@
 // The whole set: ground, props, water, sky, sign and carts behind one small interface.
 import * as THREE from 'three';
-import type { CartPose } from '../../shared/collide.ts';
+import { NO_SOLIDS, raycast, type CartPose } from '../../shared/collide.ts';
 import { BARN_DOOR, GATE, type FarmMap, type Yard } from '../../shared/map.ts';
+import { clamp, lerp, smooth, wrap } from '../../shared/math.ts';
 import type { Props } from '../../shared/props.ts';
 import type { Quality } from '../contracts.ts';
 import { CartView, Piles, type Pile } from './farm-cart.ts';
@@ -10,9 +11,9 @@ import { Plants } from './farm-plants.ts';
 import { PropsView } from './farm-props.ts';
 import { buildStatic, Rustle, type StaticWorld } from './farm-static.ts';
 import { Ground } from './ground.ts';
-import { PAINT, paintMaterial } from './paint.ts';
+import { PAINT, paintMaterial, TORCHLIGHT } from './paint.ts';
 import { Sign } from './sign.ts';
-import { LOOK, Sky, SUN_DIR } from './sky.ts';
+import { DARK, LOOK, Sky, SUN_DIR } from './sky.ts';
 import { Water } from './water.ts';
 
 export { LOOK, SUN_DIR } from './sky.ts';
@@ -26,6 +27,12 @@ const SHADOW = { low: 0, medium: 1024, high: 2048 } as const;
 const REACH = { low: 0, medium: 20, high: 27 } as const;
 
 export interface FarmParts { kit: THREE.Object3D | null; kit2: THREE.Object3D | null; kit3: THREE.Object3D | null; cart: THREE.Object3D | null }
+/** The lamp of the sky and the light from everywhere, by day and when the power is gone. */
+const SUN = { day: new THREE.Color('#ffe5b8'), night: new THREE.Color('#86a8ff'), on: 3.4, off: 0.13 } as const;
+const FILL = { sky: new THREE.Color('#c3d3ec'), ground: new THREE.Color('#ecd2ac'), skyN: new THREE.Color('#5a80f0'), groundN: new THREE.Color('#22357c'), on: 1.65, off: 0.15 } as const;
+const FOG = { day: new THREE.Color(LOOK.fogColor), night: new THREE.Color(DARK.fog), clear: new THREE.Color(LOOK.clear), clearN: new THREE.Color(DARK.clear) } as const;
+/** How far one sees in the dark, and how much of the moon reaches the eye: everybody, and the Farmer, who has a torch and is blind beside it. */
+const SEES = { all: { near: 3, far: 20, moon: 1.8 }, farmer: { near: 1, far: 9, moon: 0.3 } } as const;
 /** A yard that has been built once is kept: rounds begin in the blink of an eye. */
 interface Built { world: StaticWorld; plants: Plants }
 
@@ -45,6 +52,8 @@ export class FarmView {
   private readonly rings = new Marks();
   private readonly piles = new Piles();
   private readonly shafts: THREE.Mesh;
+  private readonly torch = new Torch();
+  private dark = 0;
   private sign: Sign | null = null;
   private vane: THREE.Mesh | null = null;
   private readonly yards = new Map<Yard, Built>();
@@ -63,12 +72,12 @@ export class FarmView {
     scene.fog = new THREE.Fog(LOOK.fogColor, LOOK.fogNear, LOOK.fogFar);
     scene.background = new THREE.Color(LOOK.clear);
 
-    this.sun = new THREE.DirectionalLight('#ffe5b8', 3.4);
+    this.sun = new THREE.DirectionalLight(SUN.day, SUN.on);
     this.sun.shadow.camera.near = 1; this.sun.shadow.camera.far = 130;
     this.sun.shadow.bias = -0.0002; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 2.2;
     this.right.crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
     this.up.crossVectors(SUN_DIR, this.right);
-    this.fill = new THREE.HemisphereLight('#c3d3ec', '#ecd2ac', 1.65);
+    this.fill = new THREE.HemisphereLight(FILL.sky, FILL.ground, FILL.on);
 
     this.sky = new Sky(this.kit);
     this.carts = [new CartView(parts.cart), new CartView(parts.cart, true)];
@@ -76,7 +85,7 @@ export class FarmView {
     this.shafts = lightShafts();
     // Half a second of brushwork belongs to the loading screen, not to the first round.
     this.ground.paint(CANVAS[quality]);
-    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, ...this.carts.map((c) => c.root));
+    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam, ...this.carts.map((c) => c.root));
     scene.add(this.root);
     this.setQuality(quality);
     this.follow(0, 0);
@@ -142,6 +151,25 @@ export class FarmView {
   get litter(): THREE.Object3D { return this.piles.group; }
   setPiles(list: readonly Pile[], tick: number): void { this.piles.set(list, tick); }
 
+  /**
+   * The power is gone. `dark`: 0 = day, 1 = pitch dark. `torch`: the Farmer's eye and where it looks.
+   * `farmer`: these are his own eyes, and they see what the torch shows them.
+   */
+  setNight(dark: number, torch: TorchPose | null, farmer: boolean): void {
+    if (!dark && !this.dark) return;
+    this.dark = dark;
+    // Light is a matter of proportion: half dark to the eye is a quarter of the sun.
+    const day = (1 - dark) ** 2, k = 1 - day, see = farmer ? SEES.farmer : SEES.all, fog = this.scene.fog as THREE.Fog;
+    PAINT.uNight.value = k;
+    this.sun.color.copy(SUN.day).lerp(SUN.night, k); this.sun.intensity = lerp(SUN.off * see.moon, SUN.on, day);
+    this.fill.color.copy(FILL.sky).lerp(FILL.skyN, k); this.fill.groundColor.copy(FILL.ground).lerp(FILL.groundN, k); this.fill.intensity = lerp(FILL.off * see.moon, FILL.on, day);
+    fog.color.copy(FOG.day).lerp(FOG.night, k); fog.near = lerp(see.near, LOOK.fogNear, day); fog.far = lerp(see.far, LOOK.fogFar, day ** 2);
+    (this.scene.background as THREE.Color).copy(FOG.clear).lerp(FOG.clearN, k);
+    this.sky.setNight(k);
+    this.shafts.visible = this.quality !== 'low' && !dark;
+    this.torch.set(dark, torch, farmer, this.map);
+  }
+
   setQuality(q: Quality): void {
     this.quality = q;
     const size = SHADOW[q], sh = this.sun.shadow;
@@ -154,7 +182,7 @@ export class FarmView {
     }
     this.now?.plants.setLush(q !== 'low');
     this.water.setFancy(q !== 'low');
-    this.shafts.visible = q !== 'low';
+    this.shafts.visible = q !== 'low' && !this.dark;
   }
 
   follow(x: number, z: number): void {
@@ -169,8 +197,8 @@ export class FarmView {
   update(dt: number, time: number): void {
     PAINT.uPaintTime.value = time;
     this.now?.plants.update(time);
-    this.corn.update(dt); this.props.update(dt, time);
-    if (this.vane) this.vane.rotation.y = 0.5 + Math.sin(time * 0.23) * 0.7 + Math.sin(time * 1.1) * 0.12;
+    this.corn.update(dt); this.props.update(dt, time); this.torch.update(dt);
+    if (this.vane) { const w = PAINT.uWind.value, idle = 0.5 + Math.sin(time * 0.23) * 0.7 + Math.sin(time * 1.1) * 0.12; this.vane.rotation.y = idle + wrap(Math.atan2(w.y, -w.x) + Math.sin(time * 9) * 0.07 - idle) * smooth(w.z); }
   }
 
   /** Triangles by layer, for the dev page. */
@@ -181,7 +209,7 @@ export class FarmView {
     for (const { world, plants } of this.yards.values()) { for (const m of world.group.children) (m as THREE.Mesh).geometry.dispose(); world.shade.dispose(); plants.dispose(); }
     this.yards.clear(); this.now = null;
     this.root.removeFromParent();
-    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.sign?.dispose(); this.kit.dispose();
+    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
     this.shafts.geometry.dispose(); (this.shafts.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose(); this.sun.dispose(); this.fill.dispose();
     this.scene.fog = null; this.scene.background = null;
@@ -214,7 +242,7 @@ class Marks {
   private readonly m = new THREE.Matrix4();
   constructor() {
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uPaintTime: PAINT.uPaintTime, uBrush: PAINT.uBrush },
+      uniforms: { uPaintTime: PAINT.uPaintTime, uBrush: PAINT.uBrush, uNight: PAINT.uNight },
       // Lifted towards the eye in depth only, so that no blade of grass cuts the line.
       vertexShader: /* glsl */`
         varying vec2 vU; varying float vR;
@@ -226,7 +254,7 @@ class Marks {
           gl_Position.z = near.z / near.w * gl_Position.w;
         }`,
       fragmentShader: /* glsl */`
-        uniform float uPaintTime; uniform sampler2D uBrush; varying vec2 vU; varying float vR;
+        uniform float uPaintTime; uniform float uNight; uniform sampler2D uBrush; varying vec2 vU; varying float vR;
         void main() {
           float d = length( vU ), px = fwidth( d ), beat = 0.5 + 0.5 * sin( uPaintTime * 2.1 );
           float n = max( 6.0, floor( vR * 6.0 ) ), turn = ( atan( vU.y, vU.x ) / 6.2831853 + uPaintTime * 0.012 ) * n;
@@ -236,7 +264,7 @@ class Marks {
           float glow = smoothstep( vR, vR * 0.35, d ) * -0.5 + 0.5;
           float a = max( line * dash * ( 0.72 + 0.28 * beat ), step( d, vR ) * glow * ( 0.1 + 0.07 * beat ) );
           if ( a < 0.01 ) discard;
-          gl_FragColor = vec4( mix( vec3( 1.0, 0.62, 0.12 ), vec3( 1.0, 0.64, 0.1 ), line * dash ), a );
+          gl_FragColor = vec4( mix( vec3( 1.0, 0.62, 0.12 ), vec3( 1.0, 0.64, 0.1 ), line * dash ) * ( 1.0 - 0.6 * uNight ), a );
           #include <colorspace_fragment>
         }`,
       transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide,
@@ -252,6 +280,146 @@ class Marks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+}
+
+// ------------------------------------------------------------------ torch
+export interface TorchPose { x: number; y: number; z: number; yaw: number; pitch: number }
+/** Metres, half the opening angle, and how much of that is soft edge. The hand is lower than the eye, and to the right of it. */
+const TORCH = { reach: 24, angle: 15.5 * THREE.MathUtils.DEG2RAD, soft: 0.8, power: 12, right: 0.2, down: 0.24, ahead: 0.42 } as const;
+const MOTES = 220;
+/** What hangs in the light: the haze in the cone, dust for everybody, and a glare for whoever looks into it. One draw, and none by day. */
+const BEAM_VERT = /* glsl */`
+attribute vec4 aWhat; // 0 cone from outside, 1 the same for an eye inside it, 2 dust, 3 glare; corner; seed
+uniform vec3 uFrom; uniform vec3 uX; uniform vec3 uY; uniform vec3 uZ;
+/** Reach, slope of the edge, strength, and how much of it its owner gets to see. */
+uniform vec4 uBeam;
+/** 1 while the eye is inside. */
+uniform float uIn;
+uniform float uPaintTime;
+varying vec3 vAt; varying vec4 vHow;
+void main() {
+  float kind = aWhat.x, reach = uBeam.x; vec3 p = vec3( 0.0 ); vec4 mv;
+  vHow = vec4( kind, aWhat.yz, 1.0 );
+  if ( kind < 0.5 ) {
+    p = uFrom + uZ * position.z * reach + ( uX * position.x + uY * position.y ) * ( 0.03 + position.z * reach * uBeam.y );
+    vHow.w = 1.0 - uIn; mv = viewMatrix * vec4( p, 1.0 );
+  } else if ( kind < 1.5 ) {
+    vec3 ray = vec3( aWhat.y / projectionMatrix[ 0 ][ 0 ], aWhat.z / projectionMatrix[ 1 ][ 1 ], - 1.0 );
+    vAt = cameraPosition + ray * mat3( viewMatrix ); vHow.w = uIn;
+    gl_Position = uIn > 0.5 ? vec4( aWhat.yz, - 0.9999, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 );
+    return;
+  } else if ( kind < 2.5 ) {
+    // Dust stays where it is. Only the light moves.
+    vec3 mid = uFrom + uZ * 4.4, drift = vec3( sin( uPaintTime * 0.31 + aWhat.w * 40.0 ), sin( uPaintTime * 0.23 + aWhat.w * 70.0 ) * 0.6 - uPaintTime * 0.05, cos( uPaintTime * 0.27 + aWhat.w * 90.0 ) ) * 0.3;
+    p = mid + mod( position * 8.4 + drift - mid + 4.2, 8.4 ) - 4.2;
+    vec3 q = p - uFrom; float d = dot( q, uZ );
+    vHow.w = smoothstep( 1.0, 0.3, length( q - uZ * d ) / max( 0.01, d * uBeam.y ) ) * smoothstep( 0.5, 1.2, d ) * smoothstep( min( 8.4, reach ), 3.0, d ) * ( 0.3 + 0.7 * fract( aWhat.w * 17.0 ) );
+    mv = viewMatrix * vec4( p, 1.0 );
+    mv.xy += aWhat.yz * max( 0.008 + 0.009 * fract( aWhat.w * 31.0 ), - mv.z * 0.0016 );
+  } else {
+    // A lamp pointed at you is all there is to see of the man behind it.
+    vec3 v = cameraPosition - uFrom; float d = length( v ), at = dot( v / d, uZ ), into = smoothstep( 0.86, 0.99, at );
+    vHow.w = ( 0.4 + 1.6 * into ) * smoothstep( - 0.35, 0.35, at ) * uBeam.w;
+    mv = viewMatrix * vec4( uFrom, 1.0 );
+    mv.xyz *= 1.0 - min( 0.3, 0.25 / d );
+    mv.xy += aWhat.yz * ( 0.22 + d * 0.03 ) * ( 0.8 + 2.6 * into );
+  }
+  vAt = p;
+  gl_Position = vHow.w * uBeam.z > 0.0005 ? projectionMatrix * mv : vec4( 2.0, 2.0, 2.0, 1.0 );
+}`;
+const BEAM_FRAG = /* glsl */`
+uniform sampler2D uBrush; uniform float uPaintTime; uniform vec4 uBeam; uniform vec3 uFrom; uniform vec3 uZ;
+varying vec3 vAt; varying vec4 vHow;
+/** Everything that hangs between here and the far side of the cone, added up along the ray. No edges, because there are none. */
+float haze( vec3 from, vec3 v, float t0 ) {
+  float s = uBeam.y, k = 1.0 + s * s, vz = dot( v, uZ ); vec3 o = from - uFrom + uZ * ( 0.03 / s );
+  float oz = dot( o, uZ ), a = 1.0 - vz * vz * k, b = dot( o, v ) - oz * vz * k, c = dot( o, o ) - oz * oz * k, q = sqrt( max( 0.0, b * b - a * c ) );
+  float t1 = a < 0.0 && vz > 0.0 ? 1e3 : ( q - b ) / a;
+  if ( abs( vz ) > 0.001 ) t1 = min( t1, ( ( vz > 0.0 ? uBeam.x : 0.05 ) - oz ) / vz );
+  if ( v.y < - 0.001 ) t1 = min( t1, - from.y / v.y );
+  if ( t1 <= t0 ) return 0.0;
+  float sum = 0.0, dt = ( t1 - t0 ) / 9.0, grain = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+  for ( int i = 0; i < 9; i ++ ) {
+    vec3 p = o + v * ( t0 + ( float( i ) + 0.2 + 0.6 * grain ) * dt ); float d = dot( p, uZ ), r = length( p - uZ * d ) / max( 0.02, d * s ), e = max( 0.0, 1.0 - r * r );
+    sum += e * sqrt( e ) * smoothstep( 0.0, 1.0, d ) * ( 1.0 - smoothstep( 0.4, 1.0, d / uBeam.x ) ) / ( 1.0 + d * 0.16 );
+  }
+  // It shows best to those who have it coming at them.
+  vec3 mid = from + v * mix( t0, t1, 0.5 ); float mist = texture2D( uBrush, vec2( mid.x + mid.z * 0.6 + mid.y * 0.5, mid.y * 1.7 - mid.z * 0.3 ) * 0.06 + uPaintTime * vec2( 0.008, 0.004 ) ).b;
+  return sum * dt * ( 0.7 + 0.9 * pow( max( 0.0, - vz ), 3.0 ) ) * ( 0.8 + 0.4 * smoothstep( 0.25, 0.75, mist ) );
+}
+void main() {
+  float a = vHow.w;
+  if ( vHow.x < 1.5 ) {
+    if ( vHow.x < 0.5 && ! gl_FrontFacing ) discard;
+    vec3 v = vAt - cameraPosition; float l = length( v ), h = haze( cameraPosition, v / l, vHow.x < 0.5 ? l : 0.0 );
+    a *= ( 1.0 - exp( - h * mix( 0.16, 0.5, uBeam.w ) ) ) * mix( 0.2, 0.6, uBeam.w );
+  } else {
+    float r = length( vHow.yz );
+    a *= vHow.x < 2.5 ? smoothstep( 1.0, 0.2, r ) * 0.8 : 0.9 * exp( - r * r * 40.0 ) + 0.34 * max( 0.0, 1.0 - r ) * ( 1.0 - r );
+  }
+  gl_FragColor = vec4( vec3( 1.0, 0.79, 0.46 ) * a * uBeam.z, 1.0 );
+}`;
+
+const EYE = new THREE.Vector3();
+class Torch {
+  /** Always there and always counted. A light that comes and goes makes three.js write every shader anew. */
+  readonly light = new THREE.SpotLight('#ffdca6', 0, TORCH.reach * 1.15, TORCH.angle, TORCH.soft, 0.55);
+  readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly x = new THREE.Vector3(); private readonly y = new THREE.Vector3(); private readonly z = new THREE.Vector3();
+  private readonly how = new THREE.Vector4(TORCH.reach, Math.tan(TORCH.angle), 0, 0);
+  private dark = 0; private lit = 0; private reach: number = TORCH.reach; private to: number = TORCH.reach;
+  /** Seen once by the renderer, behind the loading curtain: then the first night comes without a jolt. */
+  private fresh = 2;
+
+  constructor() {
+    const pos: number[] = [], what: number[] = [], idx: number[] = [], SEG = 48;
+    // Tip, rim, and a lid on the far end.
+    for (let j = 0; j < 3; j++) for (let i = 0; i <= SEG; i++) {
+      const a = i / SEG * Math.PI * 2, v = pos.length / 3, r = j < 2 ? 1 : 0;
+      pos.push(Math.cos(a) * r, Math.sin(a) * r, j ? 1 : 0); what.push(0, 0, 0, 0);
+      if (j < 2 && i < SEG) idx.push(v, v + 1, v + SEG + 1, v + 1, v + SEG + 2, v + SEG + 1);
+    }
+    const quad = (x: number, y: number, z: number, kind: number, seed: number): void => { const v = pos.length / 3; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x, y, z); what.push(kind, a, b, seed); } idx.push(v, v + 1, v + 2, v, v + 2, v + 3); };
+    quad(0, 0, 0, 1, 0);
+    for (let i = 0; i < MOTES; i++) { const r = (k: number): number => (Math.sin((i + 1) * k) * 43758.5453) % 1; quad(Math.abs(r(12.9898)), Math.abs(r(78.233)), Math.abs(r(37.719)), 2, i / MOTES); }
+    quad(0, 0, 0, 3, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aWhat', new THREE.Float32BufferAttribute(what, 4)); g.setIndex(idx);
+    const from = this.light.position;
+    this.beam = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime, uFrom: { value: from }, uX: { value: this.x }, uY: { value: this.y }, uZ: { value: this.z }, uBeam: { value: this.how }, uIn: { value: 0 } },
+      vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    }));
+    this.beam.name = 'torch'; this.beam.frustumCulled = false; this.beam.renderOrder = 7; this.beam.matrixAutoUpdate = false;
+    this.beam.onBeforeRender = (_r, _s, camera) => this.seen(EYE.setFromMatrixPosition(camera.matrixWorld));
+  }
+
+  set(dark: number, p: TorchPose | null, own: boolean, map: FarmMap | null): void {
+    this.dark = p ? dark : 0; this.how.w = own ? 0 : 1;
+    if (!p) return;
+    const c = Math.cos(p.pitch), s = Math.sin(p.pitch), sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), at = this.light.position, aim = this.light.target.position;
+    if (TORCHLIGHT.hand) at.copy(TORCHLIGHT.hand); else at.set(p.x - cy * TORCH.right + sy * TORCH.ahead * c, p.y - TORCH.down + s * TORCH.ahead, p.z + sy * TORCH.right + cy * TORCH.ahead * c);
+    // The hand points at what the eye is looking at.
+    aim.set(p.x + sy * c * 12, p.y + s * 12, p.z + cy * c * 12);
+    this.z.subVectors(aim, at).normalize(); this.x.set(this.z.z, 0, -this.z.x).normalize(); this.y.crossVectors(this.z, this.x);
+    // It casts no shadow, but it must not shine through a barn either. A post in the middle of it is no barn.
+    let far = 0;
+    if (map) for (const o of [0, 0.14, -0.14]) { const y = p.yaw + o; far = Math.max(far, raycast(map, NO_SOLIDS, p.x, p.y - TORCH.down, p.z, Math.sin(y) * c, s, Math.cos(y) * c, TORCH.reach)); }
+    this.to = far || TORCH.reach;
+  }
+  update(dt: number): void {
+    if (this.fresh && !--this.fresh) this.beam.visible = false;
+    if (!this.dark && !this.lit) return;
+    // It takes him a moment to find the switch.
+    this.lit = this.dark ? Math.min(clamp(this.lit + (this.dark > 0.9 ? dt : -dt) / 0.25, 0, 1), smooth(this.dark / 0.6)) : 0;
+    this.reach += (this.to - this.reach) * (this.to < this.reach ? 1 - Math.exp(-dt * 18) : 1 - Math.exp(-dt * 7));
+    this.how.x = this.reach; this.how.z = this.lit; this.beam.visible = this.lit > 0;
+    TORCHLIGHT.at.copy(this.light.position); TORCHLIGHT.to.copy(this.z); TORCHLIGHT.lit = this.lit; TORCHLIGHT.slope = this.how.y;
+    this.light.intensity = TORCH.power * this.lit; this.light.distance = Math.min(TORCH.reach * 1.15, this.reach * 1.2 + 2.5);
+  }
+  /** Is this eye inside the cone? Then there is no outside to draw. */
+  private seen(eye: THREE.Vector3): void { const v = eye.sub(this.light.position), d = v.dot(this.z), r = Math.sqrt(Math.max(0, v.lengthSq() - d * d)); this.beam.material.uniforms.uIn.value = d > -0.3 && d < this.reach + 0.1 && r < 0.03 + Math.max(0, d) * this.how.y + 0.12 ? 1 : 0; }
+  dispose(): void { this.beam.geometry.dispose(); this.beam.material.dispose(); this.light.dispose(); }
 }
 
 /** Gaps between the west gable boards (z, top of the gap), from 3.4 m up. Must match the barn in kit.py. */

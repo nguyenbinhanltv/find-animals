@@ -120,6 +120,17 @@ function make(map: FarmMap, rng: Rng, k: ChoreKind, used: Set<number>): Job | nu
 }
 
 /** Lists for everybody. No list can be worked off in one costume. */
+/** One job for the lobby, close to where everybody stands about. Nothing depends on it. */
+export function lesson(map: FarmMap, rng: Rng, x: number, z: number): Job[] {
+  let best: Job | null = null, bd = Infinity;
+  for (let i = 0; i < 12; i++) {
+    const k = rng.pick(['egg', 'carrots', 'rope'] as const), j = make(map, rng, k, new Set()), s = j && map.spots.find((q) => q.id === j.at[0]);
+    if (!j || !s) continue;
+    const d = dist(s.x, s.z, x, z);
+    if (d < bd) { bd = d; best = { ...j, at: j.at.slice(0, 1), all: j.all.slice(0, 1) }; }
+  }
+  return best ? [best] : [];
+}
 export function assign(map: FarmMap, rng: Rng, hiders: number, each: number): Job[][] {
   const used = new Set<number>(), out: Job[][] = Array.from({ length: hiders }, () => []);
   const bells = map.spots.filter((s) => s.kind === 'bell');

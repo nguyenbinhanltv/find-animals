@@ -40,7 +40,7 @@ export const boots = one(0.28, (o, r, v) => {
 });
 
 // ---------------------------------------------------------------- feathers
-const wingbeat = (o: Buf, r: Rng, t: number, g: number): void => {
+export const wingbeat = (o: Buf, r: Rng, t: number, g: number): void => {
   noise(o, r, { t, dur: 0.075, f: (u) => 760 - 420 * u, q: 0.9, g: 1.5 * g, env: (u) => Math.sin(Math.PI * u ** 0.6) ** 2 });
   noise(o, r, { t: t + 0.012, dur: 0.05, f: 3000, q: 0.6, g: 0.35 * g, env: swell });
   thud(o, t + 0.006, 190, 80, 0.016, 0.5 * g);

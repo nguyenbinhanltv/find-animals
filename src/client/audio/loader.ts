@@ -8,6 +8,8 @@ import type { Job, Made } from './worker.ts';
 const id = (name: SoundName, take: number): string => `${name}.${take}`;
 /** What the player can hear first comes first. */
 const FIRST: readonly SoundName[] = ['uiTick', 'uiOpen', 'uiGood', 'uiBad', 'stamp', 'wind', 'insects', 'banjo', 'banjoSoft', 'tuba', 'block', 'jawHarp', 'countdown', ...SPECIES_KEYS, 'darkroom'];
+/** Nothing of this happens in the first half minute of a hunt, so it waits until every change of costume is ready. The tune is the longest job of all. */
+const LAST: readonly SoundName[] = ['bow', 'groupShot', 'prank', 'speaker', 'stroke', 'exposure', 'powerOff', 'powerOn', 'crash', 'lid', 'rumble', 'whoosh', 'gale', 'hissOn', 'spray', 'hissOff', 'yap', 'trot', 'feathers', 'saucerIn', 'saucer', 'saucerLift', 'saucerDrop', 'saucerOut', 'onBeat', 'offBeat', 'radio'];
 /** Short, because what is wanted at once has to wait for whatever is already on its way. */
 const IN_FLIGHT = 2;
 
@@ -22,9 +24,11 @@ export class Loader {
   private idle = false;
 
   constructor() {
-    for (const name of [...FIRST, ...NAMES.filter((n) => n !== 'hybrid' && !FIRST.includes(n))]) for (let take = 0; take < BANK[name].takes; take++) this.queue.push({ name, take });
+    const line = (names: readonly SoundName[]): void => { for (const name of names) for (let take = 0; take < BANK[name].takes; take++) this.queue.push({ name, take }); };
+    line([...FIRST, ...NAMES.filter((n) => n !== 'hybrid' && !FIRST.includes(n) && !LAST.includes(n))]);
     // Ninety changes of costume in two takes would be 33 MB. One take of each lies ready, and heard() swaps it for the other.
     for (const a of ALL_SPECIES) for (const b of ALL_SPECIES) if (a !== b) this.queue.push({ name: 'hybrid', take: hybridTake(a, b, 0) });
+    line(LAST);
     try {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'audio-synth' });
       this.worker.onmessage = (e: MessageEvent<Made>): void => { const m = e.data; this.flying.delete(id(m.name, m.take)); this.store(m, m.ch, m.ms); this.pump(); };

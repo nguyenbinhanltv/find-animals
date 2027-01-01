@@ -7,7 +7,7 @@ import type { Buf } from './dsp.ts';
 import { one } from './foley.ts';
 
 /** Seasoned timber, hit. */
-const plank = (o: Buf, r: Rng, t: number, p: number, g: number): void => {
+export const plank = (o: Buf, r: Rng, t: number, p: number, g: number): void => {
   modal(o, t, [[152 * p, 0.08, 1], [247 * p, 0.055, 0.8], [418 * p, 0.032, 0.55], [733 * p, 0.018, 0.4], [1290 * p, 0.008, 0.25]], g);
   noise(o, r, { t, dur: 0.03, f: 1700, q: 0.5, g: 0.9 * g });
 };

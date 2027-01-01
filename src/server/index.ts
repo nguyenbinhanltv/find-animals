@@ -208,7 +208,7 @@ for (const y of YARDS) for (const cls of NAV_CLASSES) getNav(getMap(y), cls);
 function shut(code: string, r: Room): void { for (const p of r.humans) p.link?.send({ t: 'err', key: 'expired' }); rooms.delete(code); owners.delete(r); }
 setInterval(() => {
   const now = Date.now();
-  for (const [code, r] of rooms) { const o = owners.get(r)!; if (r.phase !== 'lobby' || r.humans.length > 1) o.lonelySince = now; else if (now - o.lonelySince > LONELY_MS) shut(code, r); }
+  for (const [code, r] of rooms) { const o = owners.get(r)!; if (r.running || r.humans.length > 1) o.lonelySince = now; else if (now - o.lonelySince > LONELY_MS) shut(code, r); }
 }, 60_000).unref();
 /** Milliseconds all rounds stood still because this process did not get to run. */
 let frozen = 0;

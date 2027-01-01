@@ -1,7 +1,7 @@
 // The lake and the stream: painted ripples that slide, a current, a wobbling foam edge, and a bed that shows through near the bank.
 import * as THREE from 'three';
 import { waterSheet } from './ground.ts';
-import { LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { FOG_END, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
 
 /** Height of the water. Bodies in it should be drawn relative to this (see groundY for the bed). */
 export const WATER_Y = -0.07;
@@ -74,7 +74,8 @@ export class Water {
         .replace('#include <color_fragment>', '')
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${COLOR}`)
         .replace('#include <lights_fragment_begin>', lightLoop('1.0'))
-        .replace('#include <aomap_fragment>', LIGHT_END);
+        .replace('#include <aomap_fragment>', LIGHT_END)
+        .replace('#include <fog_fragment>', FOG_END);
     };
     this.mesh = new THREE.Mesh(waterSheet(WATER_Y), this.mat);
     this.mesh.receiveShadow = true; this.mesh.name = 'water'; this.mesh.renderOrder = 1;

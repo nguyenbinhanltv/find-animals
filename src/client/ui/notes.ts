@@ -7,7 +7,7 @@ import type { Key } from './i18n.ts';
 
 export type ToastArg = Parameters<UiApi['toast']>[0];
 /** About people and the room; everything else is about something you just tried to do. */
-const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied', 'moving', 'moved', 'lastFilm', 'ghost']);
+const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied', 'moving', 'moved', 'lastFilm', 'ghost', 'bowOff']);
 
 export interface HoldOpts { seconds: number; farmerName: string; mine: boolean }
 export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; offline(on: boolean): void; hold(o: HoldOpts | null): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
@@ -75,9 +75,9 @@ export function createNotes(ctx: Ctx): Notes {
       const a = (dir / DIRS) * Math.PI * 2, el = h('div', { class: 'cue' }, h('i', { class: 'way', style: `transform:rotate(${dir * 45}deg)` }), icon(CUE[kind]), h('span', { text: ctx.t(`cue.${kind}` as Key) }));
       el.style.setProperty('--x', Math.sin(a).toFixed(3));
       el.style.setProperty('--y', (-Math.cos(a)).toFixed(3));
-      // Two different sounds from one side sit next to each other, not on top of each other.
+      // Two different sounds from one side sit next to each other, not on top of each other; from behind they grow away from the tools.
       const beside = [...cues.keys()].filter((k) => k.endsWith(String(dir))).length;
-      el.style.setProperty('--row', String(beside));
+      el.style.setProperty('--row', String(Math.cos(a) < -0.5 ? -beside : beside));
       ring.append(el);
       c = { el, timer: 0 };
       cues.set(id, c);

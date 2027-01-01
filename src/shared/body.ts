@@ -78,7 +78,7 @@ export type MorphBlock = '' | 'same' | 'cooldown' | 'busy' | 'fit' | 'water';
 export function morphBlock(b: AnimalBody, to: Species, env: StepEnv): MorphBlock {
   if (to === b.sp) return 'same';
   if (b.morphCd > 0 && !env.freeMorph) return 'cooldown';
-  if (b.act === Act.Morph || b.act === Act.Caught || b.act === Act.Hop || b.act === Act.Stare || b.act === Act.Burrow) return 'busy';
+  if (b.act === Act.Morph || b.act === Act.Caught || b.act === Act.Hop || b.act === Act.Stare || b.act === Act.Burrow || b.act === Act.Float) return 'busy';
   const s = SPEC[to];
   if (!s.swims && inWater(b.x, b.z, s.radius * 0.5)) return 'water';
   // Only climbers know how to be on top of things, and goats stay off the high ones.
@@ -118,6 +118,8 @@ const WALLOWS = bit(PIG, BUFFALO), CARRIES = bit(DOG, CAT);
 export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepOut {
   out.morphStart = out.morphDone = out.called = false; out.finished = out.peak = out.worked = 0;
   if (b.act === Act.Caught) { b.actT++; b.speed = b.vx = b.vz = 0; return out; }
+  // Kicking does not help.
+  if (b.act === Act.Float) { b.actT++; b.speed = b.vx = b.vz = b.vy = 0; if (b.morphCd > 0) b.morphCd--; if (b.call > 0) b.call--; if (inp.call && b.call === 0) { b.call = SPEC[b.sp].callTicks; out.called = true; } return out; }
 
   if (b.morphCd > 0) b.morphCd--;
   if (b.mud > 0) b.mud--;

@@ -16,7 +16,7 @@ export function createTalk(ctx: Ctx): TalkView {
   const reach = (s: VoiceState): string => ctx.t(`talk.to.${s.reach}` as Key);
 
   function sheet(s: VoiceState): void {
-    const t = ctx.t, had = document.activeElement?.id ?? '', host = list.find((p) => p.id === me)?.host ?? false, others = list.filter((p) => p.id !== me && !p.bot);
+    const t = ctx.t, had = document.activeElement?.id ?? '', others = list.filter((p) => p.id !== me && !p.bot);
     const seg = (m: MicMode): HTMLElement => {
       const input = h('input', { attrs: { type: 'radio', name: 'ld-mic', value: m, id: `ld-mic-${m}` }, on: { change: () => ctx.actions.mic(m) } });
       input.checked = s.mode === m;
@@ -28,7 +28,6 @@ export function createTalk(ctx: Ctx): TalkView {
       input.value = String(ctx.actions.hearLevelOf(p.name)); fill();
       return h('div', { class: 'opt' }, h('label', { text: p.name, attrs: { for: id } }), input, out);
     };
-    const sw = h('input', { attrs: { id: 'ld-allow', type: 'checkbox', role: 'switch' }, on: { change: () => ctx.actions.allowVoice(sw.checked) } }); sw.checked = s.allowed;
     const more = h('details', { on: { toggle: () => { open = more.open; } } }, h('summary', { text: t('talk.each') }), ...others.map(fader)); more.open = open;
     el.replaceChildren(
       h('h2', {}, icon(s.allowed && s.mode !== 'off' ? MIC : MIC_OFF), t('talk.title')),
@@ -37,8 +36,7 @@ export function createTalk(ctx: Ctx): TalkView {
         s.mode !== 'off' && meter,
         h('p', { class: s.trouble ? 'bad' : '', text: s.trouble ? t(`talk.x.${s.trouble}` as Key) : s.asking ? t('talk.asking') : !s.up ? t('talk.wait') : s.mode === 'off' ? t('talk.listen') : reach(s) }),
         others.length > 0 && more,
-      ] : [h('p', { text: t('talk.closed') })]).filter((x): x is HTMLElement => !!x),
-      host ? h('div', { class: 'opt allow' }, h('label', { text: t('talk.allow'), attrs: { for: 'ld-allow' } }), sw) : '');
+      ] : [h('p', { text: t('talk.closed') })]).filter((x): x is HTMLElement => !!x));
     if (had) document.getElementById(had)?.focus();
   }
 
@@ -50,10 +48,10 @@ export function createTalk(ctx: Ctx): TalkView {
   }
 
   function draw(force = false): void {
-    const s = v; el.hidden = line.hidden = !s;
+    const s = v; el.hidden = line.hidden = !s; el.classList.toggle('closed', !!s && !s.allowed);
     if (!s) { sheetKey = lineKey = ''; return; }
     (meter.firstElementChild as HTMLElement).style.scale = `${s.live ? s.level.toFixed(2) : (s.level * 0.5).toFixed(2)} 1`; meter.classList.toggle('live', s.live);
-    const a = JSON.stringify([s.allowed, s.up, s.mode, s.asking, s.trouble, s.reach, me, list.map((p) => [p.id, p.name, p.host])]);
+    const a = JSON.stringify([s.allowed, s.up, s.mode, s.asking, s.trouble, s.reach, me, list.map((p) => [p.id, p.name])]);
     // Rebuilding a slider under somebody's finger would take it away.
     if (force || (a !== sheetKey && !el.querySelector('input[type=range]:active'))) { sheetKey = a; sheet(s); }
     line.hidden = !s.allowed || (!s.up && !s.trouble);

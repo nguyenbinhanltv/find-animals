@@ -60,7 +60,9 @@ export function createUi(root: HTMLElement, actions: UiActions): UiApi {
   ui.append(hud.el, ...notes.els, modals.curtain, menu.el, waiting.el, brief.el, picker.el, wheel.el, ...prints.els, results.el, dark.el, talk.el, talk.line, net.el, blink, loading.el, modals.el);
   comfort();
   root.append(ui);
-  ui.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button:not(:disabled), input[type=checkbox], input[type=radio]')) actions.click(); });
+  // A button that the mouse has pressed does not keep the keyboard: the arrow keys walk.
+  let mouse = false; addEventListener('pointerdown', () => { mouse = true; }, true); addEventListener('keydown', () => { mouse = false; }, true);
+  ui.addEventListener('click', (e) => { if (mouse && e.target instanceof HTMLInputElement && e.target.type === 'radio') e.target.blur(); if (e.target instanceof Element && e.target.closest('button:not(:disabled), input[type=checkbox], input[type=radio]')) actions.click(); });
   // Clicking into the yard must give the keyboard back to the animal, even if the game cancels the default action.
   addEventListener('pointerdown', (e) => { const a = document.activeElement; if (a instanceof HTMLInputElement && ui.contains(a) && !(e.target instanceof Element && e.target.closest('.ld input, .ld label'))) a.blur(); }, true);
   // The darkroom hides the curtain, so a click in there has to re-lock the pointer itself.
@@ -86,6 +88,8 @@ export function createUi(root: HTMLElement, actions: UiActions): UiApi {
     picker(s, helps) { if (s !== null) mode('round'); ui.toggleAttribute('data-picking', s !== null); picker.set(s, helps); },
     darkroom(o) { if (o) mode('round'); dark.set(o); },
     brief(o) { if (o) mode('round'); brief.set(o); },
+    speaker: (k, sp) => hud.happen.speaker(k, sp), upshot: (k, n, of, mine) => hud.happen.upshot(k, n, of, mine),
+    group: (of, n, image) => hud.group(of, n, image), strip: (s) => results.strip(s),
     hud(s) { card = s && !s.cardUsed ? s.card : null; if (s && (s.phase === 'hunt' || s.phase === 'prep') && ui.dataset.mode !== 'round') mode('round'); hud.update(s); },
     wheelOpen(c, b, helps) { ui.toggleAttribute('data-wheel', true); wheel.open(c, b, helps); }, wheelMove: (x, y) => wheel.move(x, y),
     wheelBlocks: (c, b) => wheel.update(c, b),

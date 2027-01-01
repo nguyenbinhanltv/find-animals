@@ -30,7 +30,7 @@ export class Stage {
   hider(pid: string, sp: Species, x: number, z: number, yaw = 0): Animal { const a = this.w.addActor(pid, pid, 'hider', false), n = this.w.spawn(a, sp); Object.assign(n.b, { x, z, yaw }); n.size = 1; return n; }
   /** A real animal that does what `keys` says, which is nothing unless asked. */
   npc(sp: Species, x: number, z: number, yaw = 0, keys: (a: Animal) => Partial<AnimalInput> = () => ({})): Animal {
-    const a = (this.w as unknown as { add(...q: unknown[]): Animal }).add(sp, x, z, { think: (_: World, me: Animal) => ({ ...NO_INPUT, ...keys(me) }), notice() {}, interrupt() {}, tail() {} }, null);
+    const a = (this.w as unknown as { add(...q: unknown[]): Animal }).add(sp, x, z, { think: (_: World, me: Animal) => ({ ...NO_INPUT, ...keys(me) }), notice() {}, interrupt() {}, tail() {}, happen() {}, land() {} }, null);
     a.b.yaw = yaw; a.size = 1; return a;
   }
   send(pid: string, p: Partial<InputMsg>): void { const s = (this.seq.get(pid) ?? 0) + 1; this.seq.set(pid, s); this.w.input(pid, { t: 'i', s, b: 0, m: 0, y: 0, p: 0, v: this.w.tick, k: -1, ...p }); }
@@ -95,4 +95,9 @@ export class Table {
   nab(pid: string): void { const w = this.r.world as unknown as { capture(a: unknown, t: number): void }, a = this.r.world.actors.get(pid)!; w.capture(a, this.r.world.tick); this.r.world.onCaught(a); }
   actor(g: Guest): Actor { return this.r.world.actors.get(g.id)!; }
 }
+/** What may be in an event, and nothing else. */
+export const SHAPES: Readonly<Record<string, string>> = {
+  trace: 'e,id,k,n,t,x,yaw,z', flash: 'e,i', morph: 'a,b,e,x,z', growl: 'e,x,z', sneeze: 'e,x,z', dust: 'e,until,x,z', grain: 'e,fx,fz,id,until,x,z', spill: 'e,id,until,x,z', eaten: 'e,id', bell: 'e,i', quit: 'e,x,z', fixed: 'e', shot: 'c,cam,e,id,left,name,ok,sp',
+  hap: 'e,h', upshot: 'e,ids,k,n,of', bow: 'e,id,until,x,z', group: 'e,x,z',
+};
 export const NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];

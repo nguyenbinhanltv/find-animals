@@ -1,9 +1,10 @@
 // UI harness: a painted stand-in for the yard and a button for every state the interface has.
 // Open /dev/ui.html#<state>,<lang>  (add ",bare" to hide the picker).
 import { createUi } from '../src/client/ui/index.ts';
-import type { ChoreLine, HudState, Print, ResultView, VoiceState } from '../src/client/contracts.ts';
+import type { ChoreLine, HapLine, HudState, Print, ResultView, StripShot, VoiceState } from '../src/client/contracts.ts';
 import type { ChoreKind } from '../src/shared/chores.ts';
-import type { PlayerInfo } from '../src/shared/protocol.ts';
+import { HAPS, type HapKind } from '../src/shared/happenings.ts';
+import { BOARD, type Board, type PlayerInfo, type Score } from '../src/shared/protocol.ts';
 import type { Species } from '../src/shared/species.ts';
 
 const scene = document.querySelector<HTMLCanvasElement>('#scene')!, calls: string[] = [];
@@ -47,7 +48,7 @@ const log = (name: string) => (...a: unknown[]): void => { calls.push(`${name}($
 const ui = createUi(document.querySelector<HTMLElement>('#ui')!, {
   host: log('host'), join: log('join'), practice: log('practice'), start: log('start'), rematch: log('rematch'), swapRole: log('swapRole'), toLobby: log('toLobby'),
   leave: log('leave'), pick: log('pick'), react: log('react'), settings: log('settings'), resume: log('resume'), click: log('click'),
-  mic: log('mic'), hearLevel: log('hearLevel'), hearLevelOf: () => 1, allowVoice: log('allowVoice'),
+  mic: log('mic'), hearLevel: log('hearLevel'), hearLevelOf: () => 1, board: log('board'), keep: log('keep'), prank: log('prank'),
 });
 
 const who = (i: number, name: string, o: Partial<PlayerInfo> = {}): PlayerInfo => ({ id: `p${i}`, name, host: i === 0, connected: true, bot: false, ready: false, wins: 0, waiting: false, n: i, ...o });
@@ -57,11 +58,17 @@ const todo = (k: ChoreKind, o: Partial<ChoreLine> = {}): ChoreLine => ({ k, done
 const list = [todo('egg', { way: { angle: -0.9, metres: 18 } }), todo('carrots', { left: 2, of: 3, way: { angle: 1.9, metres: 41 } }), todo('key', { can: false, way: { angle: 3, metres: 63 } })];
 const hud: HudState = {
   role: 'hider', phase: 'hunt', seconds: 227, left: 4, hiders: 6, need: 3, film: 4, filmMax: 6, practice: false, species: 0, acting: 0, hunger: 0, food: 0, morphCd: 0, chores: list, use: null, work: null, mouth: 0, card: 'echo', cardUsed: false, done: 5, total: 14,
+  match: null, hap: null, prank: null, lesson: null, group: 0,
   aim: false, hand: null, ride: false, tower: false, askew: [false, false], focus: 0, jam: 0, ready: true, grain: 0, farmerName: 'Bảy Cám',
 };
 const H = (o: Partial<HudState>): void => ui.hud({ ...hud, ...o });
 const F = (o: Partial<HudState>): void => H({ role: 'farmer', card: 'quitting', chores: [], ...o });
 const G = (o: Partial<HudState>): void => H({ role: 'spectator', left: 2, card: null, chores: list.map((c) => ({ ...c, can: true })), ...o });
+const L = (k: HapKind, o: Partial<HapLine> = {}): HapLine => ({ k, left: 12, sp: 0, mine: true, way: null, wind: null, beat: -1, ...o });
+/** One of each as it looks when it means you, with everything that can hang on it. */
+const day: Record<HapKind, HapLine> = { three: L('three', { left: 5 }), roll: L('roll', { sp: 5, left: 14, way: { angle: 0.9, metres: 31 } }), dark: L('dark', { left: 18 }), ufo: L('ufo'), fox: L('fox'), radio: L('radio', { beat: 0.05 }), gust: L('gust', { wind: -1.1 }), sprinkler: L('sprinkler', { way: { angle: -0.6, metres: 9 } }), burnt: L('burnt', { left: 3 }), heap: L('heap', { mine: false, left: 17, way: { angle: 2.6, metres: 22 } }) };
+const hapOf = (k: HapKind, o: Partial<HudState> = {}, l: Partial<HapLine> = {}): void => { ui.speaker(k, day[k].sp); H({ species: k === 'roll' ? 5 : k === 'sprinkler' ? 1 : 3, hap: { ...day[k], ...l }, ...o }); };
+const watch = (k: HapKind, o: Partial<HudState> = {}): void => { ui.speaker(k, day[k].sp); F({ hap: { ...day[k], mine: false }, ...o }); };
 const P = (ok: boolean, sp: Species, caption: number, seed: number): Print => ({ image: shot(seed), ok, name: 'Thuỳ Dương', sp, caption });
 const link = 'https://example.test/?r=KHTM';
 const R = (o: Partial<ResultView>): ResultView => ({
@@ -69,25 +76,42 @@ const R = (o: Partial<ResultView>): ResultView => ({
   caught: [{ name: 'Thuỳ Dương', ms: 41200, sp: 0, gone: false }, { name: 'Ba Khía', ms: 72900, sp: 2, gone: false }, { name: 'Tư Thóc', ms: 90000, sp: 3, gone: true }],
   free: [{ name: 'Út Rơm', sp: 1 }, { name: 'Sáu Mương', sp: 3 }], shots: 8, misses: 5, why: 'chores', need: 4, got: 3, done: 14, total: 14,
   photo: { image: shot(91), kind: 'survivor', sp: 1, caption: 1, labels: [{ name: 'Út Rơm', x: 0.34, y: 0.62, r: 0.07 }, { name: 'Sáu Mương', x: 0.7, y: 0.7, r: 0.09 }] },
-  duel: null, meId: 'p0', ...o,
+  duel: null, meId: 'p0', strip: 0, scores: [], prizes: [], match: null, final: false, ...o,
 });
+const B = (o: Partial<Board> = {}): Board => ({ ...BOARD, ...o });
+const room = { code: 'KHTM', link, practice: false, running: false } as const;
+const table: Score[] = [['Bảy Cám', 4, 23], ['Út Rơm', 6, 21], ['Ba Khía', 1, 17], ['Thuỳ Dương', 2, 12], ['Sáu Mương', 6, 12], ['Tư Thóc', 0, 9], ['MMMMMMMMMMMMMMMM', 3, 8], ['Hai Lúa', 2, 4]].map(([name, add, total], i) => ({ id: `p${i}`, name: String(name), bot: i > 6, add: Number(add), total: Number(total) }));
+const reelOf: Omit<StripShot, 'image'>[] = [
+  { kind: 'wrong', sp: 0, caption: 0, labels: [{ name: 'Út Rơm', x: 0.3, y: 0.6, r: 0.08 }] }, { kind: 'trap', sp: 0, caption: 3, labels: [{ name: 'Ba Khía', x: 0.72, y: 0.66, r: 0.07 }, { name: 'Sáu Mương', x: 0.2, y: 0.7, r: 0.07 }] },
+  { kind: 'caught', sp: 2, caption: 1, labels: [{ name: 'Ba Khía', x: 0.5, y: 0.6, r: 0.1 }] }, { kind: 'group', sp: 0, caption: 0, labels: [{ name: 'Út Rơm', x: 0.4, y: 0.62, r: 0.06 }, { name: 'Tư Thóc', x: 0.6, y: 0.7, r: 0.06 }, { name: 'Thuỳ Dương', x: 0.8, y: 0.6, r: 0.06 }] },
+  { kind: 'wrong', sp: 6, caption: 2, labels: [] }, { kind: 'survivor', sp: 3, caption: 2, labels: [{ name: 'Sáu Mương', x: 0.6, y: 0.66, r: 0.09 }] }];
+const strip = (n = 6): void => reelOf.slice(0, n).forEach((s, i) => ui.strip({ ...s, image: shot(130 + i * 7) }));
+const ready = (o: Partial<Parameters<typeof ui.resultsReady>[0]> = {}): void => ui.resultsReady({ canRematch: true, isHost: true, players: crowd, meId: 'p0', ...o });
+const prizes: ResultView['prizes'] = [{ k: 'extra', name: 'Út Rơm', n: 4 }, { k: 'loud', name: 'Thuỳ Dương', n: 31 }, { k: 'statue', name: 'Ba Khía', n: 47 }];
 
 const states: Record<string, () => void> = {
   title: () => ui.title({ code: '' }),
   'title-invited': () => ui.title({ code: 'KHTM' }),
   'title-error': () => ui.title({ code: 'KHTM', error: 'expired' }),
   'title-hud': () => { ui.title({ code: '' }); H({ phase: 'lobby', seconds: null, card: null, chores: [], total: 0 }); },
-  lobby: () => { ui.lobby({ code: 'KHTM', link, players: crowd, meId: 'p0', practice: false, running: false }); H({ phase: 'lobby', seconds: null, card: null, species: 6, food: 1, chores: [], done: 0, total: 0 }); },
-  'lobby-alone': () => ui.lobby({ code: 'KHTM', link, players: crowd.slice(0, 1), meId: 'p0', practice: false, running: false }),
-  'lobby-guest': () => { ui.lobby({ code: 'KHTM', link, players: crowd.slice(0, 4), meId: 'p3', practice: false, running: false }); ui.paused(true); },
+  lobby: () => { ui.lobby({ ...room, players: crowd, meId: 'p0', board: B() }); H({ phase: 'lobby', seconds: null, card: null, species: 6, food: 1, chores: [], done: 0, total: 0 }); },
+  'lobby-alone': () => ui.lobby({ ...room, players: crowd.slice(0, 1), meId: 'p0', board: B() }),
+  'lobby-bots': () => { ui.lobby({ ...room, players: [crowd[0], crowd[3], who(8, 'Hai Lúa', { bot: true }), who(9, 'Mười Trứng', { bot: true, waiting: true })], meId: 'p0', board: B({ fill: 4, calling: false, match: false }) }); ui.voice({ ...talk, reach: 'all', speaking: [] }); H({ ...den, lesson: { eat: true, change: false, chore: false } }); },
+  'lobby-quiet': () => { ui.lobby({ ...room, players: crowd.slice(0, 1), meId: 'p0', board: B({ fill: 6, voice: false }) }); ui.voice({ ...talk, allowed: false }); H({ ...den, lesson: { eat: false, change: false, chore: false } }); },
+  'lobby-listen': () => { states['lobby-bots'](); ui.lobby({ ...room, players: crowd.slice(0, 4), meId: 'p0', board: B({ fill: 8 }) }); ui.voice({ ...talk, mode: 'off', live: false, reach: 'all', speaking: [] }); },
+  'lobby-taught': () => { states['lobby-bots'](); H({ ...den, lesson: { eat: true, change: true, chore: true } }); },
+  'lobby-guest': () => { ui.lobby({ ...room, players: crowd.slice(0, 4), meId: 'p3', board: B({ events: false, fill: 8 }) }); ui.voice({ ...talk, reach: 'all', speaking: [] }); H({ ...den, lesson: { eat: true, change: true, chore: false } }); ui.paused(true); },
   loading: () => { ui.loading(0); ui.loading(0.62); },
   waiting: () => { H({ role: 'waiting' }); ui.waiting(48); },
   picker: () => { H({ phase: 'prep', seconds: 13 }); ui.brief(note); ui.picker(4, 0b1010010101); },
   'picker-over': () => { states.picker(); document.querySelectorAll<HTMLElement>('.ld .disguise')[6].dispatchEvent(new PointerEvent('pointerenter')); },
   'picker-chosen': () => { states.picker(); document.querySelectorAll<HTMLElement>('.ld .disguise')[8].click(); },
   brief: () => { H({ phase: 'prep', seconds: 9, card: 'hayfever' }); ui.brief({ ...note, card: 'hayfever' }); },
-  darkroom: () => { F({ phase: 'prep', seconds: 11 }); ui.darkroom({ seconds: 11, card: 'quitting', hiders: 5, need: 4, film: 6, total: 14 }); },
-  'darkroom-fix': () => ui.darkroom({ seconds: 3, card: 'quickfix', hiders: 1, need: 1, film: 4, total: 3 }),
+  'brief-two': () => { H({ phase: 'prep', seconds: 9, card: 'entourage', match: { n: 2, of: 5 } }); ui.brief({ ...note, card: 'entourage', hand: ['echo', 'entourage'], match: { n: 2, of: 5 } }); },
+  'picker-two': () => { H({ phase: 'prep', seconds: 13 }); ui.brief({ ...note, hand: ['hayfever', 'entourage'], match: { n: 2, of: 5 } }); ui.picker(4, 0b1010010101); },
+  'darkroom-two': () => ui.darkroom({ seconds: 9, card: 'bow', hiders: 5, need: 4, film: 6, total: 14, hand: ['bow', 'quitting'], match: { n: 2, of: 5 } }),
+  darkroom: () => { F({ phase: 'prep', seconds: 11 }); ui.darkroom({ seconds: 11, card: 'quitting', hiders: 5, need: 4, film: 6, total: 14, hand: null, match: null }); },
+  'darkroom-fix': () => ui.darkroom({ seconds: 3, card: 'quickfix', hiders: 1, need: 1, film: 4, total: 3, hand: null, match: null }),
   hider: () => H({}),
   'hider-eat': () => H({ species: 2, food: 1, morphCd: 0.62, card: 'entourage' }),
   'hider-same': () => H({ species: 1, food: 2, acting: 1, card: 'hayfever', cardUsed: true }),
@@ -103,6 +127,28 @@ const states: Record<string, () => void> = {
   'bar-big': () => H({ done: 15, total: 16, chores: [todo('bells'), todo('guard'), todo('rope')] }),
   'hider-hunger1': () => H({ species: 3, hunger: 1, food: 1, seconds: 12 }),
   'hider-hunger2': () => H({ species: 0, hunger: 2, food: 2, acting: 3 }),
+  ...Object.fromEntries(HAPS.flatMap((k): [string, () => void][] => [[`hap-${k}`, () => hapOf(k)], [`watch-${k}`, () => watch(k)]])),
+  'hap-roll-no': () => hapOf('roll', { species: 0 }, { mine: false }),
+  'hap-ufo-no': () => hapOf('ufo', {}, { mine: false }),
+  'hap-dry': () => hapOf('sprinkler', { species: 5 }),
+  'hap-goose': () => hapOf('fox', { species: 4 }),
+  'hap-intro': () => hapOf('radio', {}, { beat: -1 }),
+  'hap-ghost': () => { ui.speaker('gust', 0); G({ hap: { ...day.gust, mine: false }, prank: { a: 'heap', b: 'dark', left: 0.5 } }); ui.reaction('Út Rơm', 0); ui.reaction('Ba Khía', 4); },
+  /** Everything at once: the worst afternoon a hider can have. */
+  'hap-all': () => { hapOf('roll', { hunger: 1, use: 'nest', card: 'entourage', mouth: 2, prank: { a: 'sprinkler', b: 'heap', left: 0.7 }, match: { n: 2, of: 5 } }); ui.toast('joined', 'Ỗng Ễnh Ương'); ui.toast('lastFilm'); ui.toast('sameFood'); ui.voice(talk); },
+  'hap-work': () => { hapOf('burnt', { species: 2, use: 'rope', hunger: 2, work: { kind: 'rope', k: 0.46, pull: -1, pulled: 0.6, next: { k: 0.46, way: -1 } }, prank: { a: 'three', b: 'radio', left: 0.25 } }); ui.print(P(true, 2, 0, 40)); },
+  'hap-cues': () => { hapOf('ufo'); states.cues(); hapOf('ufo'); },
+  'hap-hold': () => { hapOf('dark'); ui.hold({ seconds: 21, farmerName: 'Bảy Cám', mine: false }); },
+  'hap-offline': () => { hapOf('heap'); ui.offline(true); },
+  'hap-print': () => { hapOf('fox', { prank: { a: 'sprinkler', b: 'burnt', left: 0.9 } }); ui.print(P(true, 2, 0, 40)); },
+  'up-three': () => { F({}); ui.upshot('three', 3, 0, false); F({}); },
+  'up-roll': () => { F({}); ui.upshot('roll', 2, 9, false); F({}); },
+  'up-mine': () => { H({}); ui.upshot('ufo', 7, 0, true); H({}); },
+  'up-blur': () => { H({}); ui.upshot('three', 3, 0, true); H({}); },
+  'watch-aim': () => watch('three', { aim: true, focus: 0.4, match: { n: 4, of: 8 } }),
+  'watch-all': () => { watch('sprinkler', { group: 0.6, hand: 'bike', match: { n: 2, of: 5 }, card: 'bow' }); ui.trap(0, shot(17)); ui.trap(1, shot(18)); ui.group(7, 2, shot(77)); ui.print(P(false, 0, 0, 12)); ui.toast('bowOff'); ui.toast('groupSoon'); },
+  group: () => { F({ group: 0.95, card: 'bow' }); ui.group(7, 2, shot(77)); },
+  'group-none': () => { F({ group: 0.95, card: 'bow', cardUsed: true }); ui.group(5, 0, shot(78)); },
   farmer: () => F({}),
   'farmer-wind': () => F({ ready: false, grain: 0.4, card: 'quickfix' }),
   'farmer-aim': () => F({ aim: true, focus: 0.35 }),
@@ -136,12 +182,22 @@ const states: Record<string, () => void> = {
   hold: () => { H({}); ui.hold({ seconds: 21, farmerName: 'Bảy Cám', mine: false }); },
   cues: () => {
     H({}); // needs the sound-cues setting switched on
-    const kinds = ['bell', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
-    kinds.forEach((k, i) => ui.cue(k, (i * Math.PI) / 5.5 + 0.2, (i % 3) / 2)); ui.cue('sneeze', Math.PI / 2, 0.9);
+    const kinds = ['saucer', 'fox', 'spray', 'crash', 'group', 'bell', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
+    kinds.forEach((k, i) => ui.cue(k, (i * Math.PI) / 8 + 0.2, (i % 3) / 2)); ui.cue('sneeze', Math.PI / 2, 0.9);
   },
   paused: () => { H({}); ui.paused(true); },
   'results-photo': () => { ui.results(R({})); },
   results: () => { ui.results(R({})); ui.resultsReady({ canRematch: true, isHost: true, players: crowd, meId: 'p0' }); skip(); },
+  'results-strip': () => { ui.results(R({ strip: 6, scores: table, prizes, match: { n: 2, of: 5 } })); ready(); strip(); skip(); },
+  'results-strip-wait': () => { ui.results(R({ strip: 6, scores: table, match: { n: 2, of: 5 } })); ready(); strip(2); skip(); },
+  'results-strip-big': () => { states['results-strip'](); document.querySelectorAll<HTMLButtonElement>('.ld .strip button')[3]?.click(); },
+  'results-strip-full': () => { ui.results(R({ strip: 6, scores: table, prizes, match: { n: 2, of: 5 }, winner: 'farmer', why: 'photos', need: 6, got: 6, done: 9, free: [{ name: 'Hai Lúa', sp: 7 }], caught: table.slice(1, 7).map((c, i) => ({ name: c.name, ms: 31000 * (i + 1), sp: (i % 10) as Species, gone: false })) })); ready({ isHost: false, meId: 'p4' }); strip(); skip(); },
+  'results-strip-four': () => { ui.results(R({ strip: 4 })); ready(); strip(4); skip(); },
+  'results-nophoto': () => { ui.results(R({ strip: 3, scores: table, photo: null })); ready(); strip(3); skip(); },
+  'results-final': () => { ui.results(R({ strip: 4, scores: table, prizes, match: { n: 5, of: 5 }, final: true })); ready(); strip(4); skip(); },
+  prizegiving: () => { states['results-final'](); document.querySelector<HTMLButtonElement>('.ld .acts .plank')?.click(); },
+  'prizegiving-few': () => { ui.results(R({ scores: table.slice(0, 3).map((s) => ({ ...s, total: 12 })), prizes: prizes.slice(0, 1), match: { n: 3, of: 3 }, final: true })); ready({ isHost: false, meId: 'p3' }); skip(); document.querySelector<HTMLButtonElement>('.ld .acts .plank')?.click(); },
+  'prizegiving-none': () => { ui.results(R({ scores: table, match: { n: 3, of: 3 }, final: true })); ready(); skip(); document.querySelector<HTMLButtonElement>('.ld .acts .plank')?.click(); },
   'results-guest': () => { ui.results(R({ winner: 'farmer', why: 'photos', need: 6, got: 6, done: 9, free: [], caught: R({}).caught.concat(R({}).caught.slice(0, 3)).map((c, i) => ({ ...c, name: crowd[i].name })), role: 'farmer', photo: { image: shot(23), kind: 'wrong', sp: 0, caption: 0, labels: [] } })); ui.resultsReady({ canRematch: true, isHost: false, players: crowd.slice(0, 5), meId: 'p4' }); skip(); },
   'results-time': () => { ui.results(R({ winner: 'farmer', why: 'time', done: 13, role: 'farmer' })); ui.resultsReady({ canRematch: true, isHost: true, players: crowd, meId: 'p0' }); skip(); },
   'results-film': () => { ui.results(R({ why: 'film', done: 9 })); ui.resultsReady({ canRematch: true, isHost: true, players: crowd, meId: 'p0' }); skip(); },
@@ -152,12 +208,14 @@ const states: Record<string, () => void> = {
   'results-draw': () => { ui.results(R({ need: 1, got: 0, done: 3, total: 3, caught: [], free: [R({}).free[0]], shots: 0, misses: 0, duel: { done: 2, runs: [{ farmer: 'p0', name: 'Út Rơm', ms: null }, { farmer: 'p1', name: 'Bảy Cám', ms: null }], winner: null, draw: true } })); skip(); },
   settings: () => { ui.title({ code: '' }); [...document.querySelectorAll<HTMLButtonElement>('.ld .menu .corner .chip')][1]?.click(); },
   help: () => { ui.title({ code: '' }); document.querySelector<HTMLButtonElement>('.ld .menu .corner .chip')?.click(); },
+  'help-events': () => { states.help(); document.getElementById('ld-page-events')?.click(); },
   'help-chores': () => { states.help(); document.getElementById('ld-page-chores')?.click(); },
   'help-herd': () => { states.help(); document.getElementById('ld-page-herd')?.click(); },
   'help-card': () => { ui.title({ code: '' }); F({}); ui.paused(true); document.querySelectorAll<HTMLButtonElement>('.ld .paused .corner .chip')[1]?.click(); },
 };
 const talk: VoiceState = { allowed: true, up: true, mode: 'hold', asking: false, trouble: '', live: true, level: 0.6, horn: false, reach: 'team', speaking: [{ id: 'p1', name: 'Bảy Cám', ch: 4 }, { id: 'p3', name: 'Ba Khía', ch: 1 }] };
-const note: Parameters<typeof ui.brief>[0] & object = { card: 'entourage', farmerName: 'Bảy Cám', need: 4, film: 6, total: 14, chores: ['egg', 'carrots', 'bells'] };
+const note: Parameters<typeof ui.brief>[0] & object = { card: 'entourage', farmerName: 'Bảy Cám', need: 4, film: 6, total: 14, chores: ['egg', 'carrots', 'bells'], hand: null, match: null };
+const den: Partial<HudState> = { phase: 'lobby', seconds: null, card: null, species: 6, food: 1, chores: [todo('mud')], done: 0, total: 0 };
 function skip(): void { document.querySelector<HTMLButtonElement>('.ld .skip')?.click(); }
 
 function go(name: string): void {

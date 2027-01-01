@@ -1,7 +1,8 @@
 // Title and lobby: a farm sign-post standing at the left edge of the live yard.
 import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from '../../shared/constants.ts';
-import type { PlayerInfo } from '../../shared/protocol.ts';
+import type { Board, PlayerInfo } from '../../shared/protocol.ts';
 import type { TitleError } from '../contracts.ts';
+import { createBoard } from './board.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setAttrs } from './dom.ts';
 import { DICE, GATE, HAT, LINK, TAIL, WHEEL, WIND_UP } from './icons.ts';
@@ -9,14 +10,14 @@ import { NAMES, type Key } from './i18n.ts';
 import { loadName, saveName } from './settings.ts';
 
 export interface TitleOpts { code: string; error?: TitleError }
-export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }
+export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board }
 export interface Menu extends View { title(o: TitleOpts): void; lobby(o: LobbyOpts): void; pings(ms: ReadonlyMap<string, number>): void; hide(): void; readonly showing: 'title' | 'lobby' | null }
 
 const CODE_MAX = 8;
 const nail = (): HTMLElement => h('i', { class: 'nail', attrs: { 'aria-hidden': 'true' } });
 
 export function createMenu(ctx: Ctx): Menu {
-  const el = h('div', { class: 'menu', attrs: { hidden: true } });
+  const el = h('div', { class: 'menu', attrs: { hidden: true } }), board = createBoard(ctx);
   let showing: Menu['showing'] = null, titleOpts: TitleOpts = { code: '' }, lobbyOpts: LobbyOpts | null = null;
   let name = loadName(), code = '', nameField: HTMLInputElement | null = null, pings: ReadonlyMap<string, number> = new Map();
 
@@ -79,7 +80,7 @@ export function createMenu(ctx: Ctx): Menu {
 
   function row(p: PlayerInfo, meId: string): HTMLElement {
     const t = ctx.t, notes = [p.host && t('isHost'), p.id === meId && t('you'), p.bot && t('bot'), !p.connected && t('offline'), p.waiting && t('nextRound')].filter((s): s is string => !!s);
-    return h('li', { class: p.connected || p.bot ? '' : 'off' },
+    return h('li', { class: p.bot ? 'bot' : p.connected ? '' : 'off' },
       icon(p.host ? HAT : p.bot ? WIND_UP : TAIL, p.host ? 'hat' : ''), h('b', { text: p.name }), notes.length > 0 && h('small', { text: notes.join(', ') }),
       h('span', { class: 'ms num', text: p.connected && pings.has(p.id) ? `${pings.get(p.id)} ms` : '', attrs: { 'data-p': p.id } }), p.wins > 0 && h('em', { text: t('wins', { n: p.wins }) }));
   }
@@ -92,13 +93,15 @@ export function createMenu(ctx: Ctx): Menu {
     const ticket = h('div', { class: 'ticket' }, nail(), h('span', { text: t('yardCode') }), h('output', { text: o.code }),
       h('button', { class: 'copy', attrs: { type: 'button', 'data-keep': 'copy' }, on: { click: () => void copy(o.link) } }, icon(LINK), t('copy')));
     const roster = h('section', { class: 'roster' }, h('h2', { text: o.practice ? t('practiceYard') : t('present', { n: o.players.length }).replace('8', String(MAX_PLAYERS)) }), h('ul', {}, ...o.players.map((p) => row(p, o.meId))));
-    const few = here < MIN_PLAYERS && !o.practice;
+    const few = here < MIN_PLAYERS && !o.practice && !o.board.fill;
     const start = o.running ? null : me?.host || o.practice
       ? h('button', { class: 'sign red', attrs: { type: 'button', 'data-keep': 'start', 'aria-describedby': few ? 'ld-why' : null }, on: { click: () => ctx.actions.start() } }, nail(), h('span', { class: 'paint', text: t('start') }))
       : null;
     if (start && few) start.disabled = true;
     const why = o.running ? '' : few && start ? t('needTwo') : !start ? t('waitStart', { n: host?.name ?? t('isHost') }) : '';
+    board.set(o.board, !!me?.host && !o.running);
     el.replaceChildren(
+      o.practice ? '' : board.el,
       h('div', { class: 'post' }, h('i', { class: 'pole', attrs: { 'aria-hidden': 'true' } }), o.practice ? null : ticket, roster, start, why ? h('p', { class: 'why', text: why, attrs: { id: 'ld-why' } }) : null),
       corner(h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: () => ctx.actions.leave() } }, icon(GATE), t('leave'))),
       o.running ? '' : h('p', { class: 'hint' }, t('lobbyHint'), h('span', { class: 'walk' }, ...['W', 'A', 'S', 'D'].map(key), t('help.move'), key('Shift'), t('help.run'), h('i', { text: t('lobbyMouse') }))));
@@ -121,6 +124,6 @@ export function createMenu(ctx: Ctx): Menu {
     lobby(o) { lobbyOpts = o; nameField = null; show('lobby'); drawLobby(); },
     pings(ms) { pings = ms; if (showing === 'lobby') for (const s of el.querySelectorAll<HTMLElement>('.ms')) { const v = ms.get(s.dataset.p ?? ''); s.textContent = v === undefined ? '' : `${v} ms`; } },
     hide() { if (!showing) return; showing = null; setAttrs(el, { hidden: true }); el.replaceChildren(); nameField = null; },
-    relang() { if (showing === 'title') drawTitle(); else if (showing === 'lobby') drawLobby(); },
+    relang() { board.relang(); if (showing === 'title') drawTitle(); else if (showing === 'lobby') drawLobby(); },
   };
 }

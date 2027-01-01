@@ -12,7 +12,7 @@ import { skinnedMeshes, type Assets } from './assets.ts';
 import { Rig } from './rig.ts';
 import { Carver } from './scene/farm-kit.ts';
 import { BIKE_AXLE, BIKE_HUB, BIKE_SIZE, bikeShapes } from './scene/farm-props.ts';
-import { paintMaterial } from './scene/paint.ts';
+import { PAINT, paintMaterial, TORCHLIGHT } from './scene/paint.ts';
 
 function standIn(): THREE.Object3D {
   const g = new THREE.Group(), add = (geo: THREE.BufferGeometry, c: number, y: number): void => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c })); m.position.y = y; g.add(m); };
@@ -87,8 +87,19 @@ const LEG = { ride: 1.14, climb: 1.06, sole: 0.1, ball: 0.07 } as const, CRANK =
 /** The ladder in the tower's own space: which plane it stands in, how far off he keeps his belly, and the rungs. */
 const RUNG = { z: 1.33, off: 0.36, first: 0.28, gap: 0.3, top: 3.56, x: 0.13 } as const, EDGE = FARMER.deck - 0.5;
 
+/** A lamp clipped to the top of the camera, out of sight until the power fails. Its glass is painted brighter than white: that is enough to shine in the dark. */
+function lamp(): THREE.Mesh {
+  const g = new Carver(7).box(0.02, 0.03, 0.03, 'metal', -0.045, 0.084, 0.004).cyl(0.021, 0.021, 0.055, 'yellow', -0.045, 0.11, -0.006, 12, Math.PI / 2).cyl(0.031, 0.022, 0.026, 'yellowDark', -0.045, 0.11, 0.034, 12, Math.PI / 2).cyl(0.026, 0.026, 0.004, 'white', -0.045, 0.11, 0.047, 12, Math.PI / 2).done();
+  const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0.0475) c.setXYZ(i, 46, 34, 17);
+  const m = new THREE.Mesh(g, paintMaterial()); m.visible = false; m.frustumCulled = false; return m;
+}
+const GLASS = new THREE.Vector3();
+/** Tells the light where it comes from. */
+function shine(m: THREE.Mesh, on: boolean): void { m.visible = on; if (on) { m.updateWorldMatrix(true, false); TORCHLIGHT.hand = GLASS.set(-0.045, 0.11, 0.06).applyMatrix4(m.matrixWorld); } }
+
 export class FarmerView {
   readonly root = new THREE.Group();
+  private readonly lamp = lamp();
   /** Leans into the corners. */
   private readonly tilt = new THREE.Group(); private readonly bike = new THREE.Group(); private readonly wheels: THREE.Mesh[] = []; private readonly cranks: THREE.Mesh;
   private body: Body | null = null; private rig: Rig | null = null;
@@ -102,6 +113,7 @@ export class FarmerView {
     if (a.farmer) {
       const m = clone(a.farmer.scene);
       for (const s of skinnedMeshes(m)) { s.material = paintMaterial(); s.castShadow = true; s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2); }
+      m.getObjectByName('cam')?.add(this.lamp);
       this.body = Body.of(m); this.rig = new Rig(m, a.farmer.animations); this.tilt.add(m);
     } else this.tilt.add(standIn());
     const s = bikeShapes(a.kit3?.scene ?? null), part = (g: THREE.BufferGeometry, y = 0, z = 0): THREE.Mesh => { const m = new THREE.Mesh(g, paintMaterial({ scale: 1.45, brush: 0.9 })); m.position.set(0, y, z); m.castShadow = m.receiveShadow = true; this.bike.add(m); return m; };
@@ -133,6 +145,7 @@ export class FarmerView {
       r.update(dt);
       if (this.body && (this.ride > 0 || this.cling > 0 || Math.abs(this.tip) > 0.01)) { this.body.take(); this.root.updateWorldMatrix(true, true); this.pose(this.body, f, !!over); }
     }
+    if (this.root.visible) shine(this.lamp, PAINT.uNight.value > 0 && !!this.lamp.parent);
     this.steps(f, dt, audio, ear, step);
   }
   /** Where he stands, which way he faces, and how much of him is a cyclist. */
@@ -252,6 +265,7 @@ const noBars = (): THREE.Object3D => new THREE.Mesh(new Carver(5).cyl(0.014, 0.0
 export class ViewModel {
   readonly root = new THREE.Group();
   private readonly held = new THREE.Group(); private readonly bars = new THREE.Group();
+  private readonly lamp = lamp();
   private readonly prop: THREE.Object3D; private readonly paper: THREE.Object3D | null; private readonly crank: THREE.Object3D | null;
   private aim = 0; private bob = 0; private kick = 0; private jam = 0; private sway = new THREE.Vector2(); private ride = 0; private steer = 0; private road = 0;
   constructor(a: Assets, private readonly camera: THREE.Camera) {
@@ -263,6 +277,7 @@ export class ViewModel {
     if (grip) { grip.scale.setScalar(GRIP_SCALE); this.prop.add(grip); }
     this.paper = this.prop.getObjectByName('paper') ?? null; this.crank = this.prop.getObjectByName('crank') ?? null;
     if (this.paper) this.paper.visible = false;
+    this.prop.add(this.lamp);
     // The prop faces +Z; the eye looks along -Z.
     this.prop.rotation.y = Math.PI;
     const bars = a.kit3?.scene.getObjectByName('bikeBars')?.clone(true) ?? noBars(), fists = hands(a, steering, /^(arm|hand|fore|grip)/i);
@@ -297,6 +312,8 @@ export class ViewModel {
       lerp(-0.42, -0.2, e) + this.kick * 0.05 + this.jam * 0.03,
     );
     this.held.rotation.set(this.kick * 0.14 + this.jam * 0.35 + this.sway.y, lerp(0.16, 0, e) + this.sway.x * 1.5, Math.sin(time * 2.3) * 0.16 * rock);
+    // On the bicycle the other hand has it. Nobody has asked which.
+    if (!show || away > 0) { TORCHLIGHT.hand = null; this.lamp.visible = false; } else shine(this.lamp, PAINT.uNight.value > 0);
     return e;
   }
   /** The handlebars belong to the bicycle, not to his nose: look up and they are gone, look down and there is the bread. */

@@ -2,6 +2,7 @@
 // (a snapshot, audible events, its own HUD state) and nothing else.
 import { CART_EVERY, CART_FIRST, EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
 import { moveDir, type AnimalInput } from './body.ts';
+import { DRY, foxPose, onBar, SPRAY, WET, type Hap, type HapKind } from './happenings.ts';
 import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
 import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
 import { BARN_DOOR, type Collider, type FarmMap, type Spot } from './map.ts';
@@ -11,11 +12,13 @@ import { Mind, type Stimulus, type Task } from './npc.ts';
 import { Props } from './props.ts';
 import { B, type InputMsg, type MeMsg, type Snapshot, type SnapAnimal, type WorldEvent } from './protocol.ts';
 import { aimDir, rayAnimal } from './sight.ts';
-import { Act, ALL_SPECIES, eatActId, isWork, SHEEP, SPEC, type Species } from './species.ts';
+import { Act, ALL_SPECIES, CAT, CHICKEN, DOG, DUCK, eatActId, isWork, RABBIT, SHEEP, SPEC, type Species } from './species.ts';
 import type { Animal, World } from './world.ts';
 
 // ---------------------------------------------------------------- hider
 export type HiderStyle = 'perform' | 'still';
+/** What somebody with a list goes along with. A dark yard or a crowd around a heap of grain is rather an opportunity. */
+const OBEYS: Record<HapKind, number> = { three: 0.9, roll: 0.85, dark: 0.3, ufo: 0.55, fox: 0.7, radio: 0.5, gust: 0.7, sprinkler: 0.75, burnt: 0.97, heap: 0.45 };
 
 /** A friend pretending to be an animal: NPC habits plus nerves, hunger and bad ideas. */
 export class HiderMind extends Mind {
@@ -35,6 +38,9 @@ export class HiderMind extends Mind {
     if (w.hunting && (what === 'bell' || what === 'spill' || what === 'grain') && (a.b.work || this.rng.chance(0.65))) return;
     super.notice(w, a, what, x, z, d);
   }
+
+  /** Friends do what the others do, most of the time, and when they see it in time. */
+  override happen(w: World, a: Animal, h: Hap): void { if (this.style === 'perform' && this.rng.chance(OBEYS[h.k] * (a.b.work ? 0.75 : 1))) super.happen(w, a, h); }
 
   override think(w: World, a: Animal): AnimalInput {
     if (this.style === 'still') { const i = this.inp; i.mx = i.mz = 0; i.run = i.act1 = i.act2 = i.call = i.use = false; i.morph = -1; return i; }
@@ -56,7 +62,7 @@ export class HiderMind extends Mind {
     // Losing one's nerve under the lens: bolt for the far side of something.
     if (this.scare === 6 && this.rng.chance(0.45)) this.q = [{ k: 'dash', yaw: f.b.yaw + (this.rng.chance(0.5) ? 1.3 : -1.3), n: T(this.rng.range(0.7, 1.5)) }, { k: 'wait', n: T(0.6) }];
 
-    if ((--this.nextMorph <= 0 || (this.want >= 0 && this.want !== b.sp)) && b.morphCd === 0 && !b.work && (!line || off > 1.1)) {
+    if ((--this.nextMorph <= 0 || (this.want >= 0 && this.want !== b.sp)) && b.morphCd === 0 && !b.work && w.bow?.id !== a.id && (!line || off > 1.1)) {
       const to = (this.want >= 0 && this.want !== b.sp ? this.want : this.rng.pick(ALL_SPECIES.filter((s) => s !== b.sp))) as Species;
       if (w.canMorph(a, to)) { inp.morph = to; inp.mx = inp.mz = 0; this.nextMorph = T(this.rng.range(60, 120)); this.want = -1; this.q = []; }
       else { this.nextMorph = T(2); if (this.q.length === 0 || w.tick % 40 === 0) { const p = this.around(w, a, b.x, b.z, 2, 5); if (p) this.q = [this.go(p.x, p.z)]; } }
@@ -112,11 +118,29 @@ export class HiderMind extends Mind {
 }
 
 // ---------------------------------------------------------------- farmer
+/** Does this one do what is done? Above zero = no. Nothing = cannot tell yet. */
+function verdict(h: Hap, a: SnapAnimal, t: number): number {
+  const c = t - h.t, left = h.until - t, me = 1 << a.sp;
+  switch (h.k) {
+    case 'roll': return a.sp === h.v && left < T(3) ? (dist(a.x, a.z, h.x, h.z) > 7 ? 7 : -5) : 0;
+    case 'radio': return a.act === Act.Act2 && a.actT < 4 && c > 0 ? (onBar(h, t) < 0 || onBar(h, t) > 14 ? 5 : -4) : 0;
+    case 'gust': return c > T(6) && left > T(2) && a.speed < 0.1 ? (Math.abs(wrap(a.yaw - h.v)) > 0.8 ? 6 : -4) : 0;
+    case 'sprinkler': {
+      if (c < T(5) || left < T(2)) return 0;
+      let d = Infinity; for (let i = 0; i < h.path.length; i += 2) d = Math.min(d, dist(a.x, a.z, h.path[i], h.path[i + 1]));
+      return DRY & me ? (d < SPRAY - 0.5 ? 7 : 0) : WET & me && d < 11 ? (d > SPRAY + 1 ? 4 : -4) : 0;
+    }
+    case 'heap': return c > T(7) && left > T(3) && a.sp !== CAT && dist(a.x, a.z, h.x, h.z) < 20 ? (dist(a.x, a.z, h.x, h.z) > 5 ? 4 : -4) : 0;
+    case 'fox': { const f = foxPose(h, t), d = f ? dist(f.x, f.z, a.x, a.z) : 99; return f && d < 3.5 && (a.sp === CHICKEN || a.sp === DUCK || a.sp === RABBIT) ? (a.speed < 0.4 ? 6 : -4) : 0; }
+    case 'dark': return c > T(9) && left > T(2) && a.sp !== CAT && a.sp !== DOG ? (a.speed > 0.3 || isWork(a.act) ? 5 : -3) : 0;
+    default: return 0;
+  }
+}
 export type FarmerStyle = 'observe' | 'spray';
 export interface FarmerAct { msg: InputMsg; card: boolean; grain: P2 | null }
 
 interface Memory { sp: Species; x: number; z: number; seen: number; still: number; runs: number; act: number; sus: number; fed: number }
-interface Rumor { kind: 'morph' | 'growl' | 'spill' | 'grain' | 'quit'; x: number; z: number; tick: number; b: Species; done: boolean }
+interface Rumor { kind: 'morph' | 'growl' | 'spill' | 'grain' | 'quit' | 'bow'; x: number; z: number; tick: number; b: Species; done: boolean }
 
 export class BotFarmer {
   private readonly rng: Rng;
@@ -137,6 +161,8 @@ export class BotFarmer {
   private props: Props | null = null;
   private seenZones: number[] = [];
   private readonly nerve: number;
+  /** What is going on, and who has already been judged by it. */
+  private hap: Hap | null = null; private readonly judged = new Set<number>();
 
   constructor(seed: Seed, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
     this.rng = new Rng(seed);
@@ -157,6 +183,11 @@ export class BotFarmer {
     const jam = t < me.jamUntil;
     const late = clamp((t - this.start) / this.total, 0, 1);
     if (!this.target && !jam && t % 5 === 0) this.decide(t, self.x, self.z, late);
+    // Not sure enough for a frame, but sure enough for a ribbon.
+    if (me.card === 'bow' && !me.cardUsed && !this.target && t % 10 === 0) {
+      const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > 9 && dist(v.x, v.z, self.x, self.z) < 9);
+      if (a) { const y = yawTo(self.x, self.z, a.x, a.z); if (Math.abs(wrap(y - this.yaw)) < 0.12) out.card = true; else { this.yaw = wrap(this.yaw + clamp(wrap(y - this.yaw), -0.3, 0.3)); msg.y = this.yaw; } }
+    }
     const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
     const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
       && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
@@ -236,6 +267,10 @@ export class BotFarmer {
       if (e.e === 'morph') this.rumors.push({ kind: 'morph', x: e.x, z: e.z, tick: t, b: e.b, done: false });
       else if (e.e === 'growl' || e.e === 'spill' || e.e === 'grain' || e.e === 'quit') this.rumors.push({ kind: e.e, x: e.x, z: e.z, tick: t, b: 0, done: false });
       else if (e.e === 'trace') this.props!.apply(e);
+      // It has come off, so its wearer is somebody else now. There are not many ways to do that.
+      else if (e.e === 'bow' && !e.id && e.until === 0 && (e.x || e.z)) this.rumors.push({ kind: 'bow', x: e.x, z: e.z, tick: t, b: 0, done: false });
+      else if (e.e === 'hap') { this.hap = e.h; this.judged.clear(); }
+      else if (e.e === 'upshot' && e.k === 'three') for (const id of e.ids) { const m = this.mem.get(id); if (m) m.sus += this.rng.range(5, 11); }
       else if (e.e === 'dust') this.clouds.push({ x: e.x, z: e.z, until: e.until });
       else if (e.e === 'shot' && !e.ok) { this.film--; const m = this.mem.get(e.id); if (m) m.sus = -60; }
     }
@@ -246,11 +281,12 @@ export class BotFarmer {
   /** 5 Hz: judge only what is in view and unobstructed. */
   private observe(map: FarmMap, s: Snapshot, t: number, x: number, z: number, solids: readonly Collider[]): void {
     const vis = this.visible; vis.length = 0;
-    const stirred = this.rumors.some((r) => r.kind !== 'growl' && r.kind !== 'morph' && t - r.tick < T(5));
+    const h = this.hap && t <= this.hap.until ? this.hap : null, dark = h?.k === 'dark';
+    const stirred = !!h || this.rumors.some((r) => r.kind !== 'growl' && r.kind !== 'morph' && t - r.tick < T(5));
     for (const a of s.animals) {
       if (a.act === Act.Caught) continue;
       const d = dist(x, z, a.x, a.z);
-      if (d > 24 || Math.abs(wrap(yawTo(x, z, a.x, a.z) - this.yaw)) > 0.85) continue;
+      if (d > (dark ? 13 : 24) || Math.abs(wrap(yawTo(x, z, a.x, a.z) - this.yaw)) > (dark ? 0.35 : 0.85)) continue;
       if (!clearLine(map, solids, this.clouds, 2.1, x, EYE, z, a.x, a.y + 0.45, a.z)) continue;
       vis.push(a);
       let m = this.mem.get(a.id);
@@ -273,6 +309,7 @@ export class BotFarmer {
         const food = map.food.some((f) => (f.mask & bit) && dist(f.x, f.z, a.x, a.z) < f.r + 0.4) || this.rumors.some((r) => (r.kind === 'spill' || r.kind === 'grain') && dist(r.x, r.z, a.x, a.z) < 2.2);
         m.sus += food ? -2.5 : 3; if (food) m.fed = t;
       }
+      if (h && !this.judged.has(a.id)) { const v = verdict(h, a, t); if (v) { this.judged.add(a.id); m.sus += v; } }
       if (t - m.fed > T(40) * (SPEC[a.sp].full ?? 1) && gap < T(1)) m.sus += 0.12;
       m.sus *= 0.9975;
       m.sp = a.sp; m.x = a.x; m.z = a.z; m.act = a.act; m.seen = t;
@@ -288,6 +325,9 @@ export class BotFarmer {
         // In plain view and nobody glittered: someone is throwing their voice.
         if (seesSpot && !near.some((a) => a.act === Act.Morph || a.act === Act.Emerge) && age > T(0.9)) { r.done = true; continue; }
         if (near.length) { for (const a of near) this.mem.get(a.id)!.sus += 26 / near.length + (a.sp === r.b ? 14 : 0); r.done = true; }
+      } else if (r.kind === 'bow') {
+        const near = vis.filter((a) => dist(a.x, a.z, r.x, r.z) < 2.5);
+        if (near.length && age > T(0.9)) { for (const a of near) this.mem.get(a.id)!.sus += 60 / near.length; r.done = true; }
       } else if (r.kind === 'growl') {
         const near = vis.filter((a) => dist(a.x, a.z, r.x, r.z) < 1.2);
         for (const a of near) this.mem.get(a.id)!.sus += 13 / near.length;

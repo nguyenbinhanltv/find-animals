@@ -2,20 +2,24 @@
 import { Rng } from '../../shared/math.ts';
 import { ALL_SPECIES } from '../../shared/species.ts';
 import type { Species } from '../../shared/species.ts';
-import type { Sfx } from '../contracts.ts';
+import type { AudioApi, Sfx } from '../contracts.ts';
 import * as acts from './acts.ts';
 import * as animals from './animals.ts';
 import * as band from './band.ts';
 import * as beds from './beds.ts';
 import * as chores from './chores.ts';
+import { country } from './country.ts';
 import { finish, level } from './dsp.ts';
 import type { Buf } from './dsp.ts';
+import * as events from './events.ts';
 import * as foley from './foley.ts';
 import { hybrid } from './hybrid.ts';
 import * as cam from './machines.ts';
 
-export type LoopName = 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'wind' | 'insects' | 'darkroom';
-export type Extra = 'banjo' | 'banjoSoft' | 'tuba' | 'jawHarp' | 'block' | 'bird' | 'cow' | 'vane' | 'drip';
+export type LoopName = 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'gale' | 'trot' | 'wind' | 'insects' | 'darkroom';
+/** What the game calls its loops. Two of its names were taken: by the breeze that always blows, and by a dog. */
+export const TAPE: Record<Parameters<AudioApi['loop']>[1], LoopName> = { cart: 'cart', jamWhirr: 'jamWhirr', water: 'water', bike: 'bike', wagon: 'wagon', saucer: 'saucer', spray: 'spray', wind: 'gale', pant: 'trot' };
+export type Extra = 'radio' | 'banjo' | 'banjoSoft' | 'tuba' | 'jawHarp' | 'block' | 'bird' | 'cow' | 'vane' | 'drip';
 export type SoundName = Sfx | LoopName | Extra;
 
 interface Recipe {
@@ -63,6 +67,13 @@ export const BANK: Record<SoundName, Recipe> = {
 
   grain: one(3, -21, foley.grain), spill: one(2, -20, foley.spill), burst: one(2, -16, foley.burst),
 
+  speaker: one(1, -19, events.speaker, 0.2), stroke: one(1, -15, events.stroke, 0.5), exposure: one(1, -17, events.exposure, 0.1), powerOff: one(1, -18, events.powerOff, 0.1), powerOn: one(1, -19, events.powerOn, 0.1),
+  saucerIn: one(1, -17, events.saucerIn, 0.05), saucerLift: one(1, -17, events.saucerLift, 0.05), saucerDrop: one(1, -16, events.saucerDrop, 0.05), saucerOut: one(1, -17, events.saucerOut, 0.1),
+  yap: one(3, -15, events.yap), feathers: one(3, -19, events.feathers, 0.05), hissOn: one(3, -20, events.hissOn, 0.05), hissOff: one(3, -21, events.hissOff, 0.05),
+  lid: one(1, -18, events.lid, 0.05), rumble: one(1, -15, events.rumble, 0.1), crash: one(1, -14, events.crash, 0.05), whoosh: one(1, -19, events.whoosh, 0.1),
+  prank: one(1, -21, events.prank), onBeat: one(1, -21, events.onBeat), offBeat: one(1, -22, events.offBeat), bow: one(2, -22, events.bow), groupShot: one(1, -14, events.groupShot, 0.1),
+  radio: one(1, -18, (_, r) => country(r), 0.1),
+
   uiTick: one(3, -28, band.uiTick), uiOpen: one(2, -28, band.uiOpen), uiGood: one(1, -24, band.uiGood), uiBad: one(1, -23, band.uiBad), countdown: one(1, -21, band.countdown), stamp: one(2, -18, band.stamp),
   choreStep: one(1, -26, band.choreStep, 0.05), choreDone: one(1, -22, band.choreDone, 0.1), barUp: one(1, -28, band.barUp, 0.05),
   win: one(1, -17, band.win, 0.15), lose: one(1, -17, band.lose, 0.1), caught: one(1, -14, band.caught, 0.1),
@@ -74,6 +85,7 @@ export const BANK: Record<SoundName, Recipe> = {
 
   bird: one(animals.BIRDS, -32, (v) => animals.bird(v), 0.05), cow: one(2, -32, animals.cow, 0.1), vane: one(3, -33, beds.vane, 0.05), drip: one(3, -31, beds.drip, 0.05),
   wind: loop(-31, beds.wind), insects: loop(-43, beds.insects), darkroom: loop(-32, beds.darkroom),
+  saucer: loop(-20, events.saucer), spray: loop(-22, events.spray), gale: loop(-21, beds.gale), trot: loop(-22, events.trot),
   cart: loop(-22, beds.cart), bike: loop(-19, beds.bike), wagon: loop(-19, beds.wagon), water: loop(-30, beds.water), jamWhirr: loop(-22, cam.jamWhirr),
 };
 export const NAMES = Object.keys(BANK) as SoundName[];

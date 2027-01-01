@@ -2,12 +2,13 @@
 // It knows who owns which animal; nothing in here leaves the server except through
 // snapshotFor / eventsFor / meFor.
 import {
-  BELL_TICKS, CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
-  ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FLOCK_NEED, FLOCK_RANGE, FLOCK_TICKS, FOCUS_TICKS, BAR_SHARE, GHOST_SLOW, INNOCENT_SHARE, MUD_TICKS, STICK_TICKS, TRAP_EVERY, TRAP_FIRST, TRAP_RANGE, USE_REACH, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
+  BELL_TICKS, BOW_RANGE, BOW_TICKS, CART_FIRST, GROUP_EVERY, GROUP_MIN, GROUP_RANGE, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
+  ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FLOCK_NEED, FLOCK_RANGE, FLOCK_TICKS, FOCUS_TICKS, GHOST_SLOW, INNOCENT_SHARE, MUD_TICKS, STICK_TICKS, TRAP_EVERY, TRAP_FIRST, TRAP_RANGE, USE_REACH, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
   GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, CHAT_EVERY, CHAT_MAX, JAM_TICKS, MAX_REWIND,
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
+import { Director, PRANK_TICKS, type HapKind } from './happenings.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
 import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
@@ -15,7 +16,7 @@ import { cartTime, Props, type Trace, type TraceKind } from './props.ts';
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass } from './nav.ts';
 import { HERDS, Mind, type Stimulus } from './npc.ts';
-import { B, pullOf, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
+import { B, pullOf, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type PrizeKind, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
 import { aimDir, inPicture, pickTarget, type Scene, type Target } from './sight.ts';
 import { Act, ALL_SPECIES, CHICKEN, COATS, SHEEP, eatActId, hushTicks, SPEC, type Species } from './species.ts';
 
@@ -35,6 +36,8 @@ export interface Actor {
   role: 'hider' | 'farmer';
   animal: Animal | null;
   card: CardId | null; cardUsed: boolean;
+  /** Two to choose from, as long as there is a choice. */
+  hand: [CardId, CardId] | null;
   caughtAt: number; gone: boolean;
   queue: InputMsg[]; last: InputMsg; ack: number; seen: number;
   /** Ticks since anything arrived. */
@@ -50,9 +53,14 @@ export interface Actor {
   ghost: GhostBody | null;
   /** When a bot's ghost gets its next thing done. */
   haunt: number;
+  /** Two things that could happen to everybody, and until when there is a say in it. */
+  prank: { a: HapKind; b: HapKind; until: number } | null;
   /** One-off notes for the owner. */
-  notes: ('cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood')[];
+  notes: ('cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'noBow' | 'fewSitters' | 'lastFrame')[];
+  /** For the prizes. */
+  stats: Record<PrizeKind, number>; still: number;
 }
+const NO_STATS: Record<PrizeKind, number> = { extra: 0, busy: 0, quick: 0, loud: 0, runner: 0, statue: 0, hungry: 0 };
 
 export interface FarmerState {
   actor: Actor; b: FarmerBody;
@@ -63,9 +71,13 @@ export interface FarmerState {
   jamLen: number;
   /** Frames left for mistakes. */
   film: number;
+  groupAt: number;
 }
 /** A photograph that a camera on a post took all by itself; null = it looks at the sky. */
 export interface TrapShot { i: number; photo: PhotoRecord | null }
+export interface GroupShot { of: number; n: number; photo: PhotoRecord }
+/** So many pictures fit on the strip, and so many of them from the boxes on the posts. */
+const STRIP = 6, STRIP_TRAPS = 2;
 interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; until: number; food: FoodSpot }
 interface Frame { tick: number; list: Target[] }
 interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x: number; z: number }
@@ -89,11 +101,23 @@ export class World {
   readonly props: Props;
   /** For the Farmer's eyes; the room takes them out. */
   trapShots: TrapShot[] = [];
+  groupShots: GroupShot[] = [];
+  /** What the boxes on the posts have caught by accident. Nobody hears of it before the round is over. */
+  private readonly lucky: PhotoRecord[] = [];
+  /** Who wears the ribbon. */
+  bow: { id: number; x: number; z: number; until: number } | null = null;
+  /** Talking is calling. */
+  calling = true;
+  /** How much of all the lists together is enough. */
+  share = 1;
   events: Ev[] = [];
   /** Set by the room. */
   onCaught: (a: Actor) => void = () => {};
   onMiss: () => void = () => {};
   onChore: () => void = () => {};
+  /** What the day has in store. */
+  readonly show: Director;
+  private pranks = 0;
   hungerOn = false;
   hunting = false;
   /** The farmer has left the darkroom; stays true behind the results. */
@@ -116,7 +140,7 @@ export class World {
   constructor(readonly map: FarmMap, seed: Seed) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
-    this.props = new Props(map); this.past = this.props.spare();
+    this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed));
     this.env = { map, tick: 0, props: this.props, solids: this.props.solids(0, -1), others: this.near, selfId: 0, freeMorph: false, work: false };
   }
 
@@ -168,11 +192,11 @@ export class World {
   }
 
   addActor(pid: string, name: string, role: 'hider' | 'farmer', bot: boolean, film = Infinity): Actor {
-    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, away: false, alone: AWAY_TICKS, entourage: 0, jobs: [], news: [], flock: [], flockUntil: 0, ghost: null, haunt: 0, notes: [] };
+    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, away: false, alone: AWAY_TICKS, entourage: 0, jobs: [], news: [], flock: [], flockUntil: 0, ghost: null, haunt: 0, prank: null, notes: [], hand: null, stats: { ...NO_STATS }, still: 0 };
     this.actors.set(pid, a);
     if (role === 'farmer') {
       const s = this.map.farmerStart;
-      this.farmer = { actor: a, b: makeFarmer(s.x, s.z, s.yaw), focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, jamLen: 0, film };
+      this.farmer = { actor: a, b: makeFarmer(s.x, s.z, s.yaw), focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, jamLen: 0, film, groupAt: 0 };
       a.last = { ...EMPTY_INPUT, y: s.yaw };
     }
     return a;
@@ -216,13 +240,14 @@ export class World {
   bar(): { done: number; total: number } {
     let done = 0, total = 0;
     for (const a of this.actors.values()) for (const j of a.jobs) if (j.done) { done++; total++; } else if (!a.gone) total++;
-    total = Math.ceil(total * BAR_SHARE - 1e-6);
+    total = Math.ceil(total * this.share - 1e-6);
     return { done: Math.min(done, total), total };
   }
 
-  startHunt(ticks = Infinity): void {
+  startHunt(ticks = Infinity, haps: readonly HapKind[] = []): void {
     this.errandEvery = this.idle.length ? ticks / (this.idle.length * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
-    this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick;
+    for (const a of this.actors.values()) a.hand = null;
+    this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick; this.pranks = 0; this.show.begin(ticks, haps);
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
   }
@@ -262,11 +287,11 @@ export class World {
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
 
   /** Somebody is talking. To everybody around it looks and sounds like an animal muttering to itself, which they all do. */
-  talk(pid: string): void { const a = this.actors.get(pid)?.animal; if (a && a.caughtAt < 0) a.chat = Math.max(a.chat, this.tick + TALK_TAIL); }
+  talk(pid: string): void { const a = this.actors.get(pid)?.animal; if (this.calling && a && a.caughtAt < 0) a.chat = Math.max(a.chat, this.tick + TALK_TAIL); }
 
   // ------------------------------------------------------------ simulation
-  private emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r }); }
-  private stir(what: Stimulus, x: number, z: number, radius: number, except = 0): void {
+  emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r }); }
+  stir(what: Stimulus, x: number, z: number, radius: number, except = 0): void {
     for (const a of this.animals) {
       if (!a.mind || a.caughtAt >= 0 || a.id === except) continue;
       const d = dist(a.b.x, a.b.z, x, z);
@@ -288,6 +313,8 @@ export class World {
     if (t >= this.errandAt) { this.errands.push(this.rng.pick(this.idle)); this.errandAt = t + this.errandEvery * this.rng.range(0.5, 1.5); }
 
     for (const a of [...this.animals]) this.stepOne(a, t);
+    if (this.hunting) { this.show.step(t); this.stepPranks(t); } else this.show.stop();
+    if (this.bow && (t >= this.bow.until || (this.ids.get(this.bow.id)?.caughtAt ?? 0) >= 0)) this.tie(0, 0, 0, 0);
     this.frames.push({ tick: t, list: this.animals.filter((a) => a.caughtAt < 0 && !buried(a.b.act, a.b.actT)).map((a) => ({ id: a.id, sp: a.b.sp, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw })) });
     if (this.frames.length > HISTORY_TICKS) this.frames.shift();
     this.stepFarmer(t);
@@ -316,6 +343,26 @@ export class World {
     return p;
   }
 
+  /** A whole cartload. */
+  heap(x: number, z: number, until: number): void { const p = this.pile('spill', x, z, until); p.food.r = 3; this.emit({ e: 'spill', id: p.id, x, z, until }); }
+
+  // ------------------------------------------------------------ pranks
+  /** At a third and at two thirds of the bar, whoever got it there decides what happens next. */
+  private earn(who: Actor): void {
+    const b = this.bar();
+    if (!this.hunting || this.pranks >= 2 || who.gone || b.done * 3 < b.total * (this.pranks + 1)) return;
+    const two = this.show.offer();
+    if (!two) return;
+    this.pranks++; if (who.prank) this.prank(who.pid, 0);
+    who.prank = { a: two[0], b: two[1], until: this.tick + PRANK_TICKS };
+  }
+  prank(pid: string, i: number): void {
+    const a = this.actors.get(pid), p = a?.prank;
+    if (!a || !p || !this.hunting) return;
+    a.prank = null; if (i === 1) this.show.wish(p.b, p.a); else this.show.wish(p.a, p.b);
+  }
+  private stepPranks(t: number): void { for (const a of this.actors.values()) if (a.prank && t >= a.prank.until - (a.bot ? T(9) : 0)) this.prank(a.pid, this.rng.int(2)); }
+
   private readonly aIn: AnimalInput = { ...NO_INPUT };
   private stepOne(a: Animal, t: number): void {
     if (a.caughtAt >= 0) { a.b.actT++; if (t - a.caughtAt > CAUGHT_LINGER) this.drop(a); return; }
@@ -333,14 +380,25 @@ export class World {
     const from = a.b.sp;
     this.env.selfId = a.id;
     const out = stepAnimal(a.b, inp, this.env);
-    if (out.morphStart) this.emit({ e: 'morph', x: a.b.x, z: a.b.z, a: from, b: a.b.morphTo }, a.b.x, a.b.z, MORPH_HEAR + 3);
+    if (out.morphStart) {
+      this.emit({ e: 'morph', x: a.b.x, z: a.b.z, a: from, b: a.b.morphTo }, a.b.x, a.b.z, MORPH_HEAR + 3);
+      // No ribbon is tied that well.
+      if (this.bow?.id === a.id) this.tie(0, a.b.x, a.b.z, 0);
+    }
+    if (a.owner && this.hunting) {
+      const s = a.owner.stats;
+      if (out.morphStart) s.quick++;
+      if (out.called) s.loud++;
+      s.runner += a.b.speed / 20;
+      if (a.b.speed < 0.05) s.statue = Math.max(s.statue, ++a.owner.still); else a.owner.still = 0;
+    }
     if (out.worked) this.worked(a, out.worked, t);
     if (out.finished && out.finished === SPEC[a.b.sp].eat) this.eat(a, t);
     this.murmur(a, t);
     if (this.hungerOn) {
       const h = (t - a.ate) / (SPEC[a.b.sp].full ?? 1);
       if (h < HUNGER_GROWL) a.growl = 0;
-      else if (h >= HUNGER_GROWL + a.growl * HUNGER_EVERY) { a.growl = Math.floor((h - HUNGER_GROWL) / HUNGER_EVERY) + 1; this.emit({ e: 'growl', x: a.b.x, z: a.b.z }, a.b.x, a.b.z, 16); }
+      else if (h >= HUNGER_GROWL + a.growl * HUNGER_EVERY) { a.growl = Math.floor((h - HUNGER_GROWL) / HUNGER_EVERY) + 1; if (a.owner) a.owner.stats.hungry++; this.emit({ e: 'growl', x: a.b.x, z: a.b.z }, a.b.x, a.b.z, 16); }
     }
   }
 
@@ -401,7 +459,9 @@ export class World {
     }
     if (job && good) this.tick_(own!, job, s.id);
   }
-  private tick_(who: Actor, j: Job, id: number): void { tickOff(j, id); who.news.push({ k: j.k, done: j.done }); if (j.done) this.onChore(); }
+  private tick_(who: Actor, j: Job, id: number): void { if (this.cross(who, j, id)) { this.onChore(); this.earn(who); } }
+  /** Off the list, if that was the last of it. The bar hears about it from the caller. */
+  private cross(who: Actor, j: Job, id: number): boolean { tickOff(j, id); who.news.push({ k: j.k, done: j.done }); if (j.done) who.stats.busy++; return j.done; }
 
   /** Up to four real sheep fall in behind this one. */
   private gather(a: Animal, t: number): boolean {
@@ -423,7 +483,9 @@ export class World {
     // The second pair of hands has gone home: then one has to do.
     const alone = ![...this.actors.values()].some((a) => a !== me && a.role === 'hider' && !a.gone);
     if (!other && !alone) return;
-    for (const a of [me, other && this.actors.get(other.pid)]) { const j = has(a); if (a && j) this.tick_(a, j, j.at[0]); }
+    // Both lists first: the round may be over with this, and then it counts for both.
+    const both = [me, other && this.actors.get(other.pid)].filter((a): a is Actor => { const j = has(a); return !!a && !!j && this.cross(a, j, j.at[0]); });
+    if (both.length) this.onChore(); for (const a of both) this.earn(a);
   }
 
   /** Is it worth ringing now? Somebody on the other end is ready, or has just rung. Friends would say so. */
@@ -497,8 +559,32 @@ export class World {
       this.emit({ e: 'flash', i }, p.x, p.z, 34);
       const cam: CamPose = { x: p.x, y: 1.15, z: p.z, yaw: p.yaw, pitch: -0.05, fov: 62 }, now = this.frames[this.frames.length - 1]?.list ?? [];
       const scene = { map: this.map, solids: this.env.solids, clouds: this.clouds };
-      this.trapShots.push({ i, photo: this.props.askew[i] ? null : { kind: 'trap', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(now.filter((a) => inPicture(scene, now, cam, a, TRAP_RANGE))), labels: [], sp: 0, c: 0 } });
+      if (this.props.askew[i]) { this.trapShots.push({ i, photo: null }); return; }
+      const photo: PhotoRecord = { kind: 'trap', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(now.filter((a) => inPicture(scene, now, cam, a, TRAP_RANGE))), labels: [], sp: 0, c: this.rng.int(1000) };
+      this.trapShots.push({ i, photo });
+      const names = this.unnoticed(photo.animals);
+      if (names.length) { this.lucky.push({ ...photo, labels: names }); if (this.lucky.length > 8) this.lucky.splice(this.lucky.reduce((m, p, k, l) => (p.labels.length < l[m].labels.length ? k : m), 0), 1); }
     });
+  }
+  /** People among these, still at large. Never leaves the server before the round is over. */
+  private unnoticed(list: readonly { id: number }[], except = 0): PhotoRecord['labels'] {
+    const out: PhotoRecord['labels'] = [];
+    for (const p of this.actors.values()) if (p.role === 'hider' && p.animal && p.caughtAt < 0 && p.animal.id !== except && list.some((a) => a.id === p.animal!.id)) out.push({ id: p.animal.id, name: p.name });
+    return out;
+  }
+  private tie(id: number, x: number, z: number, until: number): void { this.bow = id ? { id, x, z, until } : null; this.emit({ e: 'bow', id, x, z, until }); }
+  /** Everybody into the frame, please. Says how many of them are people, and nothing else. */
+  private portraitOf(f: FarmerState, seen: Target[], scene: Scene, t: number): void {
+    if (t < f.groupAt || t < f.shotAt) return;
+    f.groupAt = t + T(1);
+    const cam: CamPose = { x: f.b.x, y: EYE, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, fov: FOV_AIM }, list = seen.filter((a) => inPicture(scene, seen, cam, a, GROUP_RANGE));
+    if (list.length < GROUP_MIN) { f.actor.notes.push('fewSitters'); return; }
+    // The last frame is for somebody in particular.
+    if (f.film <= 1) { f.actor.notes.push('lastFrame'); return; }
+    const photo: PhotoRecord = { kind: 'group', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(list), labels: [], sp: list[0].sp, c: this.rng.int(1000) }, labels = this.unnoticed(list);
+    f.film--; f.groupAt = t + GROUP_EVERY; f.shotAt = t + SHOT_COOLDOWN; f.focusId = f.focusT = 0;
+    this.photos.push({ ...photo, labels }); this.groupShots.push({ of: list.length, n: labels.length, photo });
+    this.emit({ e: 'group', x: f.b.x, z: f.b.z }); this.onMiss();
   }
   /** Animals as the farmer saw them at a (slightly) past moment. */
   private seenAt(v: number): Target[] {
@@ -539,6 +625,7 @@ export class World {
     if (!f.b.aim || f.b.up > 0 || jammed || t < f.shotAt) { f.focusId = 0; f.focusT = 0; return; }
     const seen = this.seenAt(m.v);
     const scene = { map: this.map, solids: this.props.solids(clamp(m.v, t - MAX_REWIND, t), this.epoch, this.past), clouds: this.clouds };
+    if (m.b & B.call) { this.portraitOf(f, seen, scene, t); return; }
     const id = pickTarget(scene, seen, f.b.x, EYE, f.b.z, aimDir(f.b.yaw, f.b.pitch), f.focusId);
     if (id && id === f.focusId) f.focusT = Math.min(FOCUS_TICKS, f.focusT + 1);
     else { f.focusId = id; f.focusT = id ? 1 : 0; }
@@ -555,7 +642,7 @@ export class World {
       if (p.role !== 'hider' || !p.animal || p.caughtAt >= 0) continue;
       if (ok && p.animal.id === id) { labels.push({ id, name: p.name }); continue; }
       const s = seen.find((q) => q.id === p.animal!.id);
-      if (!ok && s && inPicture(scene, seen, cam, s)) labels.push({ id: s.id, name: p.name });
+      if (!ok && s && inPicture(scene, seen, cam, s)) { labels.push({ id: s.id, name: p.name }); p.stats.extra++; }
     }
     f.shots++; f.focusId = 0; f.focusT = 0;
     this.photos.push({ kind: ok ? 'caught' : 'wrong', cam, tick: t, epoch: this.epoch, subject: id, animals: this.posed(seen), labels, sp: a.b.sp, c });
@@ -646,8 +733,10 @@ export class World {
       }
       case 'entourage': {
         if (!a) return false;
-        const pals = this.animals.filter((o) => o.mind && !o.owner && o.caughtAt < 0 && o.b.sp === a.b.sp && o.b.act !== Act.Stare && dist(o.b.x, o.b.z, a.b.x, a.b.z) <= ENTOURAGE_RANGE)
-          .sort((m, n) => dist(m.b.x, m.b.z, a.b.x, a.b.z) - dist(n.b.x, n.b.z, a.b.x, a.b.z)).slice(0, ENTOURAGE_MAX);
+        // Their own kind first. If there is hardly any, whoever is nearby and no bigger comes along.
+        const size = SPEC[a.b.sp].radius * 1.15, own = (o: Animal): number => (o.b.sp === a.b.sp ? 0 : 100);
+        const pals = this.animals.filter((o) => o.mind && !o.owner && o.caughtAt < 0 && o.b.act !== Act.Stare && o.b.y < 0.3 && !o.b.swim && (o.b.sp === a.b.sp || SPEC[o.b.sp].radius <= size) && dist(o.b.x, o.b.z, a.b.x, a.b.z) <= ENTOURAGE_RANGE)
+          .sort((m, n) => own(m) + dist(m.b.x, m.b.z, a.b.x, a.b.z) - own(n) - dist(n.b.x, n.b.z, a.b.x, a.b.z)).slice(0, ENTOURAGE_MAX);
         if (!pals.length) return fail('noFriends');
         pals.forEach((o, i) => o.mind!.tail(a.id, ENTOURAGE_TICKS, i));
         p.entourage = t + ENTOURAGE_TICKS;
@@ -664,6 +753,16 @@ export class World {
         f.jamUntil = f.shotAt = t; f.focusId = f.focusT = 0;
         this.emit({ e: 'fixed' });
         break;
+      case 'bow': {
+        if (!f || f.actor !== p || f.b.ride || f.b.up > 0) return fail('noBow');
+        const d = aimDir(f.b.yaw, f.b.pitch), seen = this.seenAt(t), wall = { map: this.map, solids: this.env.solids, clouds: this.clouds };
+        // Whoever is in front of the nose, or next to where it points.
+        const id = pickTarget(wall, seen, f.b.x, EYE, f.b.z, d, 0) || (seen.filter((o) => { const r = dist(o.x, o.z, f.b.x, f.b.z); return r < BOW_RANGE && Math.abs(wrap(yawTo(f.b.x, f.b.z, o.x, o.z) - f.b.yaw)) * r < 0.9 && clearLine(this.map, this.env.solids, this.clouds, DUST_RADIUS, f.b.x, EYE, f.b.z, o.x, o.y + 0.4, o.z); }).sort((m, n) => dist(m.x, m.z, f.b.x, f.b.z) - dist(n.x, n.z, f.b.x, f.b.z))[0]?.id ?? 0);
+        const a2 = id ? this.ids.get(id) : undefined;
+        if (!a2) return fail('noBow');
+        this.tie(id, a2.b.x, a2.b.z, t + BOW_TICKS);
+        break;
+      }
       case 'quitting':
         if (!f || f.actor !== p) return false;
         this.emit({ e: 'quit', x: f.b.x, z: f.b.z });
@@ -718,8 +817,9 @@ export class World {
     }
     return {
       t: 'me', role, animal: a && p!.caughtAt < 0 ? a.id : 0, picked: !!a, card: p?.card ?? null, cardUsed: p?.cardUsed ?? false, hunger, food,
-      jamUntil: mine?.jamUntil ?? 0, jamLen: mine?.jamLen ?? 0, shotAt: mine?.shotAt ?? 0, grainAt: mine?.grainAt ?? 0, entourage: p?.entourage ?? 0,
+      jamUntil: mine?.jamUntil ?? 0, jamLen: mine?.jamLen ?? 0, shotAt: mine?.shotAt ?? 0, grainAt: mine?.grainAt ?? 0, groupAt: mine?.groupAt ?? 0, hand: p?.hand ?? null, entourage: p?.entourage ?? 0,
       jobs: role === 'hider' || role === 'spectator' ? (p?.jobs ?? []).map((j) => ({ k: j.k, at: nextAt(j), left: j.at.length, of: j.all.length, done: j.done })) : [],
+      prank: p?.prank ?? null,
     };
   }
 
@@ -728,7 +828,19 @@ export class World {
   /** Is the bite this species takes the one that fills it? Exposed for bots and tests. */
   static eats(sp: Species, act: number): boolean { return act === eatActId(sp); }
 
+  // ------------------------------------------------------------ cards, before the hunt
+  /** Two from the pile. One of them goes back. */
+  dealCards(pid: string, from: readonly CardId[]): void { const a = this.actors.get(pid); if (a) { const [x, y] = this.rng.shuffle([...from]); a.hand = [x, y]; a.card = a.bot ? this.rng.pick([x, y]) : x; if (a.bot) a.hand = null; } }
+  keep(pid: string, i: number): void { const a = this.actors.get(pid); if (a?.hand && !this.hunting && (i === 0 || i === 1)) { a.card = a.hand[i]; } }
+
   // ------------------------------------------------------------ the last picture
+  /** The evening on one strip: where somebody was in the picture unnoticed first, then the rest, in the order in which they were taken. */
+  strip(): PhotoRecord[] {
+    const worth = (p: PhotoRecord): number => p.labels.length * (p.kind === 'caught' ? 1 : 3) + (p.kind === 'caught' ? 2 : p.kind === 'trap' ? -1 : 0);
+    const own = [...this.photos].sort((a, b) => worth(b) - worth(a)), box = [...this.lucky].sort((a, b) => worth(b) - worth(a)).slice(0, Math.max(STRIP_TRAPS, STRIP - own.length));
+    const near = (p: PhotoRecord): PhotoRecord => ({ ...p, animals: p.animals.filter((a) => { const d = dist(a.x, a.z, p.cam.x, p.cam.z); return d < 3 || (d < 34 && Math.abs(wrap(yawTo(p.cam.x, p.cam.z, a.x, a.z) - p.cam.yaw)) < 0.9); }) });
+    return [...own.slice(0, STRIP - Math.min(box.length, STRIP_TRAPS)), ...box].slice(0, STRIP).sort((a, b) => a.tick - b.tick).map(near);
+  }
   finalPhoto(): PhotoRecord | null {
     let best: PhotoRecord | null = null;
     for (const p of this.photos) if (p.kind === 'wrong' && p.labels.length && (!best || p.labels.length >= best.labels.length)) best = p;
