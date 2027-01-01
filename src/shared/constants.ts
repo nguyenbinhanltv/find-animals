@@ -18,6 +18,7 @@ export const PHOTO_TICKS = T(8);
 export const RECONNECT_MS = 15_000;
 /** Once every guest is ready, an idle host no longer blocks the rematch. */
 export const REMATCH_AUTO_TICKS = T(10);
+export const LOBBY_NPCS = 14;
 
 export interface SizeRule { npcs: number; huntTicks: number; small: boolean }
 export function sizeRule(players: number): SizeRule {
@@ -50,6 +51,9 @@ export const FOCUS_RANGE = 10;
 export const FOCUS_TICKS = T(0.45);
 export const SHOT_COOLDOWN = T(1.2);
 export const JAM_TICKS = T(8);
+/** Each further miss in a row jams longer. Without this, photographing everything wins half of all duels. */
+export const JAM_STEP = T(3);
+export const JAM_MAX = T(17);
 export const SCATTER_RADIUS = 8;
 export const GRAIN_RANGE = 8;
 export const GRAIN_COOLDOWN = T(15);

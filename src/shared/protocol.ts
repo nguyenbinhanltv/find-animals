@@ -30,7 +30,7 @@ export type ClientMsg =
   | { t: 'join'; code: string; name: string; v: number }
   | { t: 'resume'; code: string; token: string; v: number }
   | InputMsg
-  | { t: 'start' } | { t: 'loaded' } | { t: 'rematch' } | { t: 'lobby' } | { t: 'leave' }
+  | { t: 'start' } | { t: 'loaded' } | { t: 'rematch' } | { t: 'swap' } | { t: 'lobby' } | { t: 'leave' }
   | { t: 'pick'; sp: Species }
   | { t: 'card'; x?: number; z?: number }
   | { t: 'grain'; x: number; z: number }
@@ -62,7 +62,7 @@ export interface MeMsg {
   hunger: 0 | 1 | 2;
   /** Food here: 0 none, 1 edible, 2 same spot as last time. */
   food: 0 | 1 | 2;
-  jamUntil: number; shotAt: number; grainAt: number;
+  jamUntil: number; /** full length of the current jam */ jamLen: number; shotAt: number; grainAt: number;
   entourage: number;
 }
 export interface CamPose { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
@@ -136,7 +136,7 @@ const MAX = 4096;
 const buf = new ArrayBuffer(MAX);
 const dv = new DataView(buf);
 const ANIMAL_F: readonly (keyof AnimalBody)[] = ['x', 'y', 'z', 'yaw', 'speed', 'vx', 'vz', 'vy', 'hx', 'hy', 'hz', 'tx', 'ty', 'tz'];
-const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'morphCd', 'morphTo', 'mud'];
+const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'then', 'morphCd', 'morphTo', 'mud'];
 
 const angle = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU * 65535) & 65535;
 const unangle = (u: number): number => { const a = (u / 65535) * TAU; return a > Math.PI ? a - TAU : a; };

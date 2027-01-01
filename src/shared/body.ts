@@ -17,6 +17,8 @@ export interface AnimalBody {
   /** Ticks left in the current call (0 = silent). */
   call: number;
   idle: number; lock: number;
+  /** Performance (1 or 2) asked for while lying down; starts once it is back on its feet. */
+  then: number;
   /** Ticks until the next morph is allowed. */
   morphCd: number;
   morphTo: Species;
@@ -51,7 +53,7 @@ const out: StepOut = { morphStart: false, morphDone: false, finished: 0, peak: 0
 
 export function makeBody(sp: Species, x: number, z: number, yaw: number): AnimalBody {
   return {
-    sp, x, y: 0, z, yaw, speed: 0, vx: 0, vz: 0, vy: 0, act: Act.None, actT: 0, call: 0, idle: 0, lock: 0,
+    sp, x, y: 0, z, yaw, speed: 0, vx: 0, vz: 0, vy: 0, act: Act.None, actT: 0, call: 0, idle: 0, lock: 0, then: 0,
     morphCd: 0, morphTo: sp, mud: 0, swim: false, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0,
   };
 }
@@ -82,8 +84,13 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
   const want = inp.mx !== 0 || inp.mz !== 0;
   let held = b.lock > 0;
 
+  // Changing interrupts whatever the wheel did not call busy, lying down included.
+  const morphs = inp.morph >= 0 && morphBlock(b, inp.morph as Species, env) === '';
+  if (morphs) {
+    b.morphTo = inp.morph as Species; b.morphCd = MORPH_COOLDOWN; b.then = b.lock = 0;
+    begin(b, Act.Morph); held = true; out.morphStart = true;
+  } else if (b.act !== Act.None) {
   // --- Current performance ---
-  if (b.act !== Act.None) {
     b.actT++;
     switch (b.act) {
       case Act.Morph:
@@ -94,7 +101,7 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
       case Act.Startle: held = true; if (b.actT >= STARTLE_TICKS) { begin(b, Act.None); held = false; } break;
       case Act.Stare: held = true; if (b.actT >= STARE_TICKS) begin(b, Act.None); break;
       case Act.Rest:
-        if (want || inp.act1 || inp.act2) { begin(b, Act.None); b.lock = 5; held = true; }
+        if (want || inp.act1 || inp.act2) { begin(b, Act.None); b.lock = 5; held = true; b.then = want ? 0 : inp.act1 ? 1 : 2; }
         break;
       case Act.Hop: {
         held = true;
@@ -123,14 +130,13 @@ export function stepAnimal(b: AnimalBody, inp: AnimalInput, env: StepEnv): StepO
 
   // --- New intentions ---
   if (b.act === Act.None && !held) {
-    if (inp.morph >= 0 && morphBlock(b, inp.morph as Species, env) === '') {
-      b.morphTo = inp.morph as Species; b.morphCd = MORPH_COOLDOWN;
-      begin(b, Act.Morph); held = true; out.morphStart = true;
-    } else if (want && inp.run && b.speed < 0.3 && b.idle > 12) {
+    const act = inp.act1 ? 1 : inp.act2 ? 2 : want ? 0 : b.then;
+    b.then = 0;
+    if (want && inp.run && b.speed < 0.3 && b.idle > 12) {
       // Nobody goes from statue to sprint without flinching first.
       begin(b, Act.Startle); held = true;
-    } else if (inp.act1) { begin(b, Act.Act1); held = true; }
-    else if (inp.act2) {
+    } else if (act === 1) { begin(b, Act.Act1); held = true; }
+    else if (act === 2) {
       const p = b.sp === GOAT ? perchAhead(env.map, b.x, b.z, b.yaw, b.y, HOP_REACH) : null;
       if (p) { begin(b, Act.Hop); b.hx = b.x; b.hy = b.y; b.hz = b.z; b.tx = p.x; b.ty = p.h; b.tz = p.z; b.speed = b.vx = b.vz = 0; }
       else begin(b, Act.Act2);

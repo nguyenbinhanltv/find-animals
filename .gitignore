@@ -4,3 +4,6 @@ dist/
 .DS_Store
 tests/e2e/out/
 .vite/
+__pycache__/
+*.blend1
+tests/e2e/out/

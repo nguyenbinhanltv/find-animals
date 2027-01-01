@@ -1,0 +1,164 @@
+// Grid navigation for everything that is not a human.
+import { fits } from './collide.ts';
+import { inPond, type FarmMap } from './map.ts';
+import { clamp } from './math.ts';
+import { DUCK, CHICKEN, type Species } from './species.ts';
+
+export type NavClass = 'small' | 'duck' | 'big' | 'farmer';
+export const navClass = (sp: Species): NavClass => (sp === CHICKEN ? 'small' : sp === DUCK ? 'duck' : 'big');
+const RADIUS: Record<NavClass, number> = { small: 0.2, duck: 0.25, big: 0.43, farmer: 0.38 };
+const CELL = 0.5;
+
+export interface P2 { x: number; z: number }
+
+export class Nav {
+  readonly w: number; readonly h: number;
+  private readonly x0: number; private readonly z0: number;
+  private readonly cost: Float32Array;            // 0 = blocked
+  private readonly comp: Int16Array;
+  private readonly g: Float64Array; private readonly from: Int32Array; private readonly mark: Int32Array;
+  private stamp = 0;
+  private main = 1;
+
+  constructor(readonly map: FarmMap, readonly cls: NavClass) {
+    const b = map.bounds;
+    this.x0 = b.x0; this.z0 = b.z0;
+    this.w = Math.ceil((b.x1 - b.x0) / CELL); this.h = Math.ceil((b.z1 - b.z0) / CELL);
+    const n = this.w * this.h, r = RADIUS[cls];
+    this.cost = new Float32Array(n); this.comp = new Int16Array(n);
+    this.g = new Float64Array(n); this.from = new Int32Array(n); this.mark = new Int32Array(n);
+    for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
+      const x = this.cx(i), z = this.cz(j);
+      if (!fits(map, x, z, r, 0, cls === 'duck', cls === 'farmer', null)) continue;
+      // Ducks like water; the farmer hates wet boots; nobody hugs walls by choice.
+      let c = fits(map, x, z, r + 0.3, 0, cls === 'duck', cls === 'farmer', null) ? 1 : 1.7;
+      if (inPond(x, z)) c *= cls === 'duck' ? 0.7 : 2.4;
+      this.cost[j * this.w + i] = c;
+    }
+    this.label();
+  }
+
+  private cx(i: number): number { return this.x0 + (i + 0.5) * CELL; }
+  private cz(j: number): number { return this.z0 + (j + 0.5) * CELL; }
+  private cell(x: number, z: number): number {
+    return clamp(Math.floor((z - this.z0) / CELL), 0, this.h - 1) * this.w + clamp(Math.floor((x - this.x0) / CELL), 0, this.w - 1);
+  }
+
+  /** Flood-fill so unreachable pockets are never chosen as destinations. */
+  private label(): void {
+    let id = 0, best = 0;
+    const stack: number[] = [];
+    for (let s = 0; s < this.cost.length; s++) {
+      if (!this.cost[s] || this.comp[s]) continue;
+      id++; let n = 0;
+      stack.push(s); this.comp[s] = id;
+      while (stack.length) {
+        const c = stack.pop()!; n++;
+        const i = c % this.w, j = (c / this.w) | 0;
+        if (i > 0) this.visit(c - 1, id, stack); if (i < this.w - 1) this.visit(c + 1, id, stack);
+        if (j > 0) this.visit(c - this.w, id, stack); if (j < this.h - 1) this.visit(c + this.w, id, stack);
+      }
+      if (n > best) { best = n; this.main = id; }
+    }
+  }
+  private visit(c: number, id: number, stack: number[]): void { if (this.cost[c] && !this.comp[c]) { this.comp[c] = id; stack.push(c); } }
+
+  /** Walkable and connected to the rest of the farm. */
+  open(x: number, z: number): boolean { return this.comp[this.cell(x, z)] === this.main; }
+
+  private nearest(x: number, z: number): number {
+    const c = this.cell(x, z);
+    if (this.comp[c] === this.main) return c;
+    const ci = c % this.w, cj = (c / this.w) | 0;
+    for (let r = 1; r < 8; r++) {
+      let best = -1, bd = Infinity;
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (i < 0 || j < 0 || i >= this.w || j >= this.h || Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+        const k = j * this.w + i;
+        if (this.comp[k] !== this.main) continue;
+        const d = (this.cx(i) - x) ** 2 + (this.cz(j) - z) ** 2;
+        if (d < bd) { bd = d; best = k; }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  }
+
+  /** Straight walk without touching a blocked cell. */
+  private straight(ax: number, az: number, bx: number, bz: number): boolean {
+    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.2);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (!this.cost[this.cell(ax + (bx - ax) * t, az + (bz - az) * t)]) return false;
+    }
+    return true;
+  }
+
+  /** Waypoints from a to b (excluding a), or null. */
+  path(ax: number, az: number, bx: number, bz: number): P2[] | null {
+    const s = this.nearest(ax, az), e = this.nearest(bx, bz);
+    if (s < 0 || e < 0) return null;
+    const end = this.comp[this.cell(bx, bz)] === this.main ? { x: bx, z: bz } : { x: this.cx(e % this.w), z: this.cz((e / this.w) | 0) };
+    if (this.straight(ax, az, end.x, end.z)) return [end];
+    const w = this.w, ei = e % w, ej = (e / w) | 0;
+    const st = ++this.stamp;
+    const heapK: number[] = [], heapF: number[] = [];
+    const push = (k: number, f: number): void => {
+      let i = heapK.length; heapK.push(k); heapF.push(f);
+      while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapK[i] = heapK[p]; heapF[i] = heapF[p]; i = p; }
+      heapK[i] = k; heapF[i] = f;
+    };
+    const pop = (): number => {
+      const top = heapK[0], k = heapK.pop()!, f = heapF.pop()!;
+      const n = heapK.length;
+      if (n) {
+        let i = 0;
+        for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= f) break; heapK[i] = heapK[c]; heapF[i] = heapF[c]; i = c; }
+        heapK[i] = k; heapF[i] = f;
+      }
+      return top;
+    };
+    this.g[s] = 0; this.from[s] = -1; this.mark[s] = st;
+    push(s, 0);
+    let found = false;
+    while (heapK.length) {
+      const c = pop();
+      if (c === e) { found = true; break; }
+      const i = c % w, j = (c / w) | 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= w || nj >= this.h) continue;
+        const k = nj * w + ni;
+        if (!this.cost[k]) continue;
+        if (di && dj && (!this.cost[j * w + ni] || !this.cost[nj * w + i])) continue;
+        const ng = this.g[c] + (di && dj ? 1.414 : 1) * this.cost[k];
+        if (this.mark[k] === st && ng >= this.g[k] - 1e-9) continue;
+        this.mark[k] = st; this.g[k] = ng; this.from[k] = c;
+        const hx = Math.abs(ni - ei), hz = Math.abs(nj - ej);
+        push(k, ng + 0.7 * (Math.max(hx, hz) + 0.414 * Math.min(hx, hz)));
+      }
+    }
+    if (!found) return null;
+    const raw: P2[] = [end];
+    for (let c = this.from[e]; c >= 0 && c !== s; c = this.from[c]) raw.push({ x: this.cx(c % w), z: this.cz((c / w) | 0) });
+    raw.reverse();
+    // String pulling.
+    const out: P2[] = [];
+    let px = ax, pz = az, i = 0;
+    while (i < raw.length) {
+      let j = Math.min(raw.length - 1, i + 24);
+      while (j > i && !this.straight(px, pz, raw[j].x, raw[j].z)) j--;
+      out.push(raw[j]); px = raw[j].x; pz = raw[j].z; i = j + 1;
+    }
+    return out;
+  }
+}
+
+const cache = new Map<string, Nav>();
+export function getNav(map: FarmMap, cls: NavClass): Nav {
+  const k = cls + (map.small ? 1 : 0);
+  let n = cache.get(k);
+  if (!n) cache.set(k, (n = new Nav(map, cls)));
+  return n;
+}

@@ -149,10 +149,10 @@ function buildObjects(small: boolean): MapObject[] {
 
   // Yard.
   put('trough', -3, 4.4, 0.12); put('trough', 1.4, -5.6, -0.1);
-  put('well', 1.6, 9.6); put('bucket', 2.9, 10.1);
+  put('well', 4.3, 10.4); put('bucket', 5.7, 10.9);
   put('bale', -8.2, 7.6, 0.35); put('bale', -6.7, 8.6, -0.5); put('baleStack', -9.6, 9.6, 0.1);
   put('barrel', -11.9, -5.0); put('barrel', -11.4, -5.8); put('crates', -11.6, 5.4, 0.2);
-  put('bale', 5.6, -3.0, 1.1); put('bush', 7.8, 10.3);
+  put('bale', 5.6, -3.0, 1.1); put('bush', 8.6, 10.6);
 
   // Haystack row: the shortcut runs behind it.
   put('haystack', -8.2, -9.2); put('haystack', -4.3, -10.1); put('haystack', 0.7, -9.5); put('haystack', 4.9, -10.3); put('haystack', 8.9, -9.3);
@@ -222,7 +222,7 @@ const FOOD: FoodSpot[] = [
   { id: 32, kind: 'water', x: 19.4, z: 6.2, r: 1.8, mask: D },
   { id: 33, kind: 'water', x: 21, z: -0.6, r: 1.8, mask: D },
   { id: 34, kind: 'water', x: 15, z: -3, r: 1.8, mask: D },
-  { id: 35, kind: 'water', x: 2.9, z: 10.1, r: 1.1, mask: D },
+  { id: 35, kind: 'water', x: 5.7, z: 10.9, r: 1.1, mask: D },
   { id: 36, kind: 'water', x: -15.1, z: -5.6, r: 1.1, mask: D },
   { id: 37, kind: 'water', x: 17.6, z: 17.2, r: 1.1, mask: D },
   { id: 38, kind: 'water', x: -26.4, z: 18.1, r: 1.1, mask: D },

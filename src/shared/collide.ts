@@ -59,6 +59,30 @@ function pushOut(p: Pt, r: number, c: Collider): boolean {
   return true;
 }
 
+// --- Broad phase: colliders bucketed by 3 m cell, with room for the widest body. ---
+const CELL = 3, MARGIN = 0.75;
+interface Buckets { x0: number; z0: number; w: number; h: number; cells: Collider[][]; /** only what blocks the eye */ opaque: Collider[] }
+const index = new WeakMap<FarmMap, Buckets>();
+function buckets(map: FarmMap): Buckets {
+  let b = index.get(map);
+  if (b) return b;
+  const r = map.bounds, x0 = r.x0 - CELL, z0 = r.z0 - CELL;
+  const w = Math.ceil((r.x1 - x0) / CELL) + 1, h = Math.ceil((r.z1 - z0) / CELL) + 1;
+  const cells: Collider[][] = Array.from({ length: w * h }, () => []);
+  for (const c of map.colliders) {
+    const ex = (c.box ? Math.abs(c.hw * c.cos) + Math.abs(c.hd * c.sin) : c.r) + MARGIN, ez = (c.box ? Math.abs(c.hw * c.sin) + Math.abs(c.hd * c.cos) : c.r) + MARGIN;
+    for (let j = Math.max(0, Math.floor((c.z - ez - z0) / CELL)); j <= Math.min(h - 1, Math.floor((c.z + ez - z0) / CELL)); j++)
+      for (let i = Math.max(0, Math.floor((c.x - ex - x0) / CELL)); i <= Math.min(w - 1, Math.floor((c.x + ex - x0) / CELL)); i++) cells[j * w + i].push(c);
+  }
+  index.set(map, (b = { x0, z0, w, h, cells, opaque: map.colliders.filter((c) => c.sight) }));
+  return b;
+}
+const NONE: Collider[] = [];
+function nearby(map: FarmMap, x: number, z: number): readonly Collider[] {
+  const b = buckets(map), i = Math.floor((x - b.x0) / CELL), j = Math.floor((z - b.z0) / CELL);
+  return i < 0 || j < 0 || i >= b.w || j >= b.h ? NONE : b.cells[j * b.w + i];
+}
+
 const skip = (c: Collider, r: number, y: number): boolean => r <= c.passR || y >= c.h - 0.06;
 
 /** Resolve a body against walls, water and bounds. Returns true on any contact. */
@@ -66,7 +90,7 @@ export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: bo
   let hit = false;
   for (let it = 0; it < 3; it++) {
     let any = false;
-    for (const c of map.colliders) if (!skip(c, r, y) && pushOut(p, r, c)) any = true;
+    for (const c of nearby(map, p.x, p.z)) if (!skip(c, r, y) && pushOut(p, r, c)) any = true;
     if (extra && pushOut(p, r, extra)) any = true;
     if (!swims && !wades) {
       const gx = POND.rx + r * 0.6, gz = POND.rz + r * 0.6;
@@ -99,7 +123,7 @@ function localInside(c: Collider, x: number, z: number): boolean {
 /** Top of whatever perch is under a body that is already at height y. */
 export function groundAt(map: FarmMap, x: number, z: number, y: number): number {
   let g = 0;
-  for (const c of map.colliders) if (c.perch && c.h > g && y >= c.h - 0.06 && localInside(c, x, z)) g = c.h;
+  for (const c of nearby(map, x, z)) if (c.perch && c.h > g && y >= c.h - 0.06 && localInside(c, x, z)) g = c.h;
   return g;
 }
 
@@ -164,8 +188,7 @@ export interface Cloud { x: number; z: number; until: number }
 /** First sight-blocking hit along a unit ray. `solid` also counts see-through fences (for the camera boom). */
 export function raycast(map: FarmMap, cart: Collider | null, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
   let best = max;
-  for (const c of map.colliders) {
-    if (!c.sight && !solid) continue;
+  for (const c of solid ? map.colliders : buckets(map).opaque) {
     const rx = c.x - ox, rz = c.z - oz, reach = best + c.br;
     if (rx * rx + rz * rz > reach * reach) continue;
     const t = rayCollider(c, ox, oy, oz, dx, dy, dz);
