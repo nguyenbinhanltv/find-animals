@@ -8,7 +8,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 
 | Wave | Content | Size | State |
 |---|---|---|---|
-| **A** | Ping, dropped connections, limited film, load test with 107 animals | M | In progress on `upgrade/foundation` |
+| **A** | Ping, dropped connections, limited film, load test with 107 animals | M | Done |
 | **B** | Voice chat, self-hosted | M | Designed |
 | **C** | Bigger farm, bigger herd, ten species | L | Models in progress, code designed |
 | **D** | Tasks, new win rules, ghosts | L | Designed. Ships together with C |

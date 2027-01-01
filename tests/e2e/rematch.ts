@@ -1,5 +1,5 @@
 // Three rematches in one room, in two separate browsers. Looks for anything that piles up from round to round:
-// bodies, scene objects, GPU memory, page elements, listeners, game loops, clocks.
+// bodies (seen or not), scene objects, GPU memory, page elements, listeners, game loops, clocks.
 // Usage: npm run test:rematch -- [rounds, default 4]   (needs `npm run build`, about 40 seconds a round)
 import assert from 'node:assert/strict';
 import { act, bodyOf, dbg, launch, seat, serve, sleep, snapAt, until, walk, type Seat } from './lib.ts';
@@ -16,7 +16,7 @@ async function count(s: Seat): Promise<Count> {
   const m = Object.fromEntries((await cdp.get(s)!.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   const r = await s.page.evaluate(`(async () => {
     const g = window.game, d = g.debug, o = g.frame; let objects = 0, bodies = 0, frames = 0, rafs = 0, on = true;
-    g.p.scene.traverse((x) => { objects++; if (x.isSkinnedMesh && x.visible) { let p = x, v = true; while (p) { v = v && p.visible; p = p.parent; } if (v) bodies++; } });
+    g.p.scene.traverse((x) => { objects++; if (x.isSkinnedMesh) bodies++; });
     g.frame = function (t) { frames++; return o.call(this, t); }; const tick = () => { rafs++; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
     const t0 = performance.now(), s0 = d.server; await new Promise((r) => setTimeout(r, 2000)); on = false; g.frame = o;
     return { role: d.phase.role, animals: d.animals.length, ids: new Set(d.animals.map((x) => x.id)).size, bodies, objects, geometries: g.p.renderer.info.memory.geometries, textures: g.p.renderer.info.memory.textures,
