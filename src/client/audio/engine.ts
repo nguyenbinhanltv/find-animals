@@ -1,19 +1,22 @@
 // The mixing desk: voices, buses, scenes, and everything a browser can do to an AudioContext.
 //
 //   source → air → gain → panner ─ world ─┐
-//   source → gain ───────────────── flat ─┴ sfx ─┐
-//   yard, darkroom ───────────────── ambience ───┼ master → limiter → ceiling → out
-//   music → duck ─────────────────────── music ──┘
+//   source → gain ───────────────── flat ─┤
+//   radio ────────────────────────────────┴ sfx ──────┐
+//   yard, darkroom ───────────────── ambience ─┐      ├ master → limiter → ceiling → out
+//   music → duck ─────────────────────── music ┴ bed ─┘
 import { clamp, smooth } from '../../shared/math.ts';
 import { SPECIES_KEYS } from '../../shared/species.ts';
 import type { AudioApi, AudioScene, Sfx, SfxOpts } from '../contracts.ts';
 import { createAmbience } from './ambience.ts';
 import type { Ambience } from './ambience.ts';
-import { hybridTake } from './bank.ts';
+import { hybridTake, TAPE } from './bank.ts';
+import type { LoopName } from './bank.ts';
 import { Loader, Shuffle } from './loader.ts';
 import { Music } from './music.ts';
 import { edge, heard, RANGE } from './ranges.ts';
 import type { Range } from './ranges.ts';
+import { Station } from './station.ts';
 
 const VOICES = 32;
 /** Stolen voices fade out on their own slot while the thief already speaks on another. */
@@ -33,7 +36,7 @@ interface Slot {
 }
 interface Flat { src: AudioBufferSourceNode; gain: GainNode; name: Sfx; score: number; t0: number }
 type LoopKind = Parameters<AudioApi['loop']>[1];
-interface Loop { name: LoopKind; x: number; y: number; z: number; level: number; quiet: number; node: { src: AudioBufferSourceNode; air: BiquadFilterNode; gain: GainNode; pan: PannerNode } | null }
+interface Loop { name: LoopName; x: number; y: number; z: number; level: number; quiet: number; node: { src: AudioBufferSourceNode; gain: GainNode; /** None, if it comes from everywhere. */ via: { air: BiquadFilterNode; pan: PannerNode } | null } | null }
 
 interface Mix { world: number; yard: number; dark: number; music: number }
 const SCENES: Record<AudioScene, Mix> = {
@@ -54,7 +57,7 @@ export class Engine implements AudioApi {
   private ctx: AudioContext | null = null;
   private master!: GainNode; private tap!: AudioNode; private sfx!: GainNode; private amb!: GainNode; private mus!: GainNode;
   private world!: GainNode; private flat!: GainNode; private musicFade!: GainNode; private duck!: GainNode;
-  private places!: Ambience; private music!: Music;
+  private places!: Ambience; private music!: Music; private station!: Station;
   private slots: Slot[] = []; private flats = new Set<Flat>(); private loops = new Map<string, Loop>();
   private vol = { master: 0.8, sfx: 1, ambience: 0.8, music: 0.6 };
   private where: AudioScene = 'off';
@@ -87,7 +90,8 @@ export class Engine implements AudioApi {
     lim.connect(gain(ceiling, 0.5 * 10 ** (-makeup / 20)));
     this.tap = ceiling;
     this.master = gain(lim, 0);
-    this.sfx = gain(this.master, 0); this.amb = gain(this.master, 0); this.mus = gain(this.master, 0);
+    const bed = gain(this.master, 1);
+    this.sfx = gain(this.master, 0); this.amb = gain(bed, 0); this.mus = gain(bed, 0);
     this.world = gain(this.sfx, 0); this.flat = gain(this.sfx, 1);
     this.duck = gain(this.mus, 1); this.musicFade = gain(this.duck, 0);
     for (let i = 0; i < VOICES + SPARE; i++) {
@@ -98,12 +102,15 @@ export class Engine implements AudioApi {
     }
     this.places = createAmbience(ctx, this.amb, this.bank, this.deck);
     this.music = new Music(ctx, this.musicFade, this.bank);
+    // The tune is part of the game, so it listens to the slider for effects, not to the one for music.
+    this.station = new Station(ctx, this.sfx, bed, this.bank);
     this.volumes(this.vol);
     this.scene(this.where, true);
     this.place();
 
     ctx.addEventListener('statechange', () => {
-      if (ctx.state !== 'running') return;
+      // A record that has been standing still is never where it should be.
+      if (ctx.state !== 'running') { this.station.hush(); return; }
       const list = this.early; this.early = [];
       if (performance.now() - this.unlockedAt < 1200) for (const [n, o] of list) this.play(n, o);
     });
@@ -276,23 +283,36 @@ export class Engine implements AudioApi {
   // ---------------------------------------------------------------- loops
   loop(key: string, name: LoopKind, x: number, y: number, z: number, gain: number): void {
     let l = this.loops.get(key);
-    if (!l) { l = { name, x, y, z, level: gain, quiet: 0, node: null }; this.loops.set(key, l); }
+    if (!l) { l = { name: TAPE[name], x, y, z, level: gain, quiet: 0, node: null }; this.loops.set(key, l); }
     l.x = x; l.y = y; l.z = z; l.level = clamp(gain, 0, 4);
     if (this.ctx?.state !== 'running') return;
     if (l.node) this.aimLoop(l); else if (l.level > 0) this.spin(l);
   }
-  private aimLoop(l: Loop): void { if (l.node) this.aim({ ...l.node, x: l.x, y: l.y, z: l.z, level: l.level }, RANGE[l.name], false); }
+  private aimLoop(l: Loop, now = false): void {
+    const n = l.node;
+    if (n?.via) this.aim({ gain: n.gain, ...n.via, x: l.x, y: l.y, z: l.z, level: now ? 0 : l.level }, RANGE[l.name], now);
+    else n?.gain.gain.setTargetAtTime(l.level, (this.ctx as AudioContext).currentTime, 0.08);
+  }
   private spin(l: Loop): void {
     const ctx = this.ctx as AudioContext, b = this.bank.get(l.name);
     if (!b) { this.bank.want(l.name, 0, () => { /* the next tick picks it up */ }); return; }
-    const src = ctx.createBufferSource(), air = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = this.panner();
-    src.buffer = b; src.loop = true; air.type = 'lowpass'; air.Q.value = 0.3;
-    src.connect(air).connect(gain).connect(pan).connect(this.world);
-    l.node = { src, air, gain, pan }; l.quiet = 0;
-    this.aim({ ...l.node, x: l.x, y: l.y, z: l.z, level: 0 }, RANGE[l.name], true);
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = b; src.loop = true; gain.gain.value = 0;
+    l.node = { src, gain, via: null }; l.quiet = 0;
+    if (RANGE[l.name].flat) src.connect(gain).connect(this.world);
+    else {
+      const air = ctx.createBiquadFilter(), pan = this.panner();
+      air.type = 'lowpass'; air.Q.value = 0.3;
+      src.connect(air).connect(gain).connect(pan).connect(this.world);
+      l.node.via = { air, pan };
+      this.aimLoop(l, true);
+    }
     this.aimLoop(l);
     src.start(ctx.currentTime, Math.random() * b.duration);
   }
+
+  // ---------------------------------------------------------------- the country station
+  radio(at: number | null): void { if (this.ctx?.state === 'running') this.station.tune(at); }
 
   /** Five times a second: everything that need not happen every frame. */
   private tick(): void {
@@ -302,7 +322,7 @@ export class Engine implements AudioApi {
     this.music.tick();
     for (const l of this.loops.values()) {
       if (l.level > 0) { l.quiet = 0; if (!l.node) this.spin(l); continue; }
-      if (l.node && ++l.quiet > 4) { l.node.src.stop(); l.node.pan.disconnect(); l.node = null; }
+      if (l.node && ++l.quiet > 4) { l.node.src.stop(); (l.node.via?.pan ?? l.node.gain).disconnect(); l.node = null; }
     }
   }
 

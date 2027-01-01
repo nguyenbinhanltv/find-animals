@@ -233,6 +233,7 @@ const PRINTS: readonly (readonly [number, number])[] = [[3.4, -3], [8.8, 2.6], [
 const DEEPS: readonly (readonly [number, number])[] = [[15.6, 1.2], [24.6, 5], [20.4, 6.4], [21.4, -0.6]];
 /** Under trees there is always something to carry about. */
 const STICKS: readonly (readonly [number, number])[] = [[28.2, -16.6], [13.2, 19.8], [5, 20.4], [-16.4, -17.4], [-29, -5.2], [-32, 20.4], [25.6, 17.6], [32.4, 22], [-44.2, 16], [44.4, -17.4], [-6.4, 19], [13.6, -16.2]];
+const SPRINKLERS: readonly (readonly [number, number])[] = [[-21.4, 18.6], [-5.6, -4.4], [8.6, -6.4], [10.4, 15.6], [34, 7.2], [28, 26.4], [-31, -8.6], [39, -12.4], [-38.8, -16.6], [-38.6, 24.6]];
 const BOWLS: readonly Post[] = [{ x: 3.4, z: 13.4, yaw: 0 }, { x: 10.8, z: -7.6, yaw: 0 }, { x: 31.8, z: 1, yaw: 0 }, { x: -33.2, z: 5.6, yaw: 0 }, { x: -41.6, z: 9.6, yaw: 0 }, { x: -7.4, z: -1.6, yaw: 0 }, { x: -37.4, z: -23.6, yaw: 0 }, { x: 39.6, z: 7, yaw: 0 }, { x: -24, z: -7.8, yaw: 0 }];
 const CUSHIONS: readonly Post[] = [{ x: 7.4, z: 9.6, yaw: 0.4 }, { x: 29.8, z: 7.6, yaw: 1 }, { x: -13.2, z: 2.9, yaw: 0 }, { x: -28.4, z: 8.4, yaw: 2 }, { x: 39.2, z: -6.4, yaw: 0.7 }, { x: -38.8, z: 13.4, yaw: 1.4 }];
 
@@ -316,7 +317,7 @@ function buildObjects(yard: Yard): MapObject[] {
   // Kitchen garden, south-west.
   put('sunflowers', -22.5, 10.6); put('sunflowers', -16.8, 10.6); put('sunflowers', -22.5, 15); put('sunflowers', -16.8, 15);
   put('scarecrow', -19.6, 12.8); put('pumpkin', -25.4, 12.4); put('pumpkin', -24.9, 13.2); put('pumpkin', -14.1, 12.6); put('pumpkin', -19.2, 18); put('pumpkin', -18.3, 18.5);
-  put('bucket', -27.2, 19.6); put('crates', -12.6, 19.2, -0.3); put('tree', -33, 21.4); put('bale', -21.4, 25, 0.2); put('bush', -28.4, 24.6); put('sprinkler', -21.4, 18.6);
+  put('bucket', -27.2, 19.6); put('crates', -12.6, 19.2, -0.3); put('tree', -33, 21.4); put('bale', -21.4, 25, 0.2); put('bush', -28.4, 24.6);
   put('hedge', -30, 27.4, 0.05); put('hedge', -18, 28.4, -0.04); put('haystack', -25.2, 30.6); put('tree', -17, 33.6);
   fence(-13, 13.4, -13, 17.4, [1]);
 
@@ -341,6 +342,7 @@ function buildObjects(yard: Yard): MapObject[] {
   // Things with a purpose.
   all('nest', NESTS); all('carrotBed', BEDS); all('loosePost', POSTS); all('sideGate', SIDE_GATES); all('bellPost', BELLS); all('meetSign', MEETS); all('bowl', BOWLS); all('cushion', CUSHIONS);
   all('trapcam', TRAPS.filter((p) => inside(BOUNDS[yard], p.x, p.z)).slice(0, 2));
+  for (const [x, z] of SPRINKLERS) put('sprinkler', x, z);
   for (const pair of HOLES) if (pair.every((p) => inside(BOUNDS[yard], p.x, p.z))) all('burrow', pair);
 
   // Hurdles close what is not in play. No chicken holes here: a hole has to lead somewhere.

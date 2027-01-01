@@ -24,7 +24,7 @@ class Pipe { private free = 0; private nextStall: number; constructor(private l:
 
 class Fake {
   ws: WebSocket; tl = new Timeline(); props = new Props(getMap(1)); me$ = new Predictor(this.props); rng: Rng; code = ''; ph: PhaseMsg | null = null; me: MeMsg | null = null; list: RenderAnimal[] = [];
-  up: Pipe; down: Pipe; bytes = 0; text = 0; gaps: number[] = []; errs: number[] = []; jumps = 0; frames = 0; queue: number[] = []; private lastAt = 0; private heading = 0; private gait = 1; private until = 0; private act = 0; private old = new Map<number, { x: number; z: number; act: number }>();
+  up: Pipe; down: Pipe; bytes = 0; text = 0; haps: string[] = []; gaps: number[] = []; errs: number[] = []; jumps = 0; frames = 0; queue: number[] = []; private lastAt = 0; private heading = 0; private gait = 1; private until = 0; private act = 0; private old = new Map<number, { x: number; z: number; act: number }>();
   constructor(hello: object, readonly line: Line, private readonly n: number) {
     this.rng = new Rng(n * 977 + 5); this.up = new Pipe(line, this.rng); this.down = new Pipe(line, this.rng);
     this.ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`); this.ws.binaryType = 'arraybuffer'; this.ws.on('open', () => this.ws.send(JSON.stringify({ v: PROTOCOL, ...hello })));
@@ -36,7 +36,7 @@ class Fake {
   msg(m: ServerMsg): void {
     if (m.t === 'welcome') { this.code = m.code; if (TALKERS) this.voice(m.code, m.token); } if (m.t === 'me') this.me = m;
     if (m.t === 'phase') { if (m.phase === 'loading' && this.ph?.phase !== 'loading') { this.tl.reset(); this.me$.reset((this.props = new Props(getMap(m.yard)))); this.send({ t: 'loaded' }); } if (m.phase === 'prep' && m.role === 'hider') this.send({ t: 'pick', sp: this.rng.pick(ALL_SPECIES) }); this.ph = m; this.me$.epoch = m.epoch; this.me$.stepEnv.work = m.phase === 'hunt' || m.phase === 'lobby'; }
-    if (m.t === 'ev') for (const e of m.list) if (e.e === 'trace') this.props.apply(e as Trace);
+    if (m.t === 'ev') for (const e of m.list) if (e.e === 'trace') this.props.apply(e as Trace); else if (e.e === 'hap') this.haps.push(e.h.k);
   }
   snap(s: Snapshot): void { const now = performance.now(); if (this.lastAt) this.gaps.push(now - this.lastAt); this.lastAt = now; this.tl.push(s, now); const b = this.me$.error; this.me$.error = 0; this.me$.reconcile(s, this.tl.server(now)); if (this.ph?.phase === 'hunt') { if (this.me$.animal) this.errs.push(this.me$.error); this.queue.push(s.queue); } this.me$.error = Math.max(b, this.me$.error); }
   frame(dt: number): void {
@@ -52,7 +52,7 @@ class Fake {
 const pct = (a: number[], q: number): number => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))] ?? 0; };
 const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 
-const srv = spawn(process.execPath, ['dist/server.mjs'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', HERD: process.argv[3] ?? '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn(process.execPath, [`${process.env.DIST ?? 'dist'}/server.mjs`], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', HERD: process.argv[3] ?? '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise<void>((ok) => srv.stdout!.on('data', (d) => String(d).includes('http') && ok()));
 const host = new Fake({ t: 'create', name: 'P1' }, GOOD, 1); while (!host.code) await sleep(20);
 const all = [host]; for (let i = 2; i <= 8; i++) all.push(new Fake({ t: 'join', code: host.code, name: `P${i}` }, i % 2 ? GOOD : BAD, i));
@@ -71,7 +71,7 @@ const secs = (performance.now() - t0) / 1000;
 const owners = new Map(all.filter((f) => f.me?.animal).map((f) => [f.me!.animal, f.line] as const)), group = (id: number): string => owners.get(id)?.name ?? 'NPC', hes = new Map<string, number>(), walk = new Map<string, number>();
 for (let i = 5; i < truth.length; i++) for (const a of truth[i].animals) { const s = [0, 1, 2, 3, 4, 5].map((k) => truth[i - k].animals.find((o) => o.id === a.id)?.speed ?? -1), g = group(a.id); if (s.some((v) => v < 0)) continue; if (s[0] > 0.3) walk.set(g, (walk.get(g) ?? 0) + 0.05); if (s[5] > 0.5 && s[0] > s[5] * 0.8 && Math.min(...s.slice(1, 5)) < s[5] * 0.5) hes.set(g, (hes.get(g) ?? 0) + 1); }
 
-console.log(`# Load test: ${all.length} players, ${(truth.at(-1)?.animals.length ?? 0) - owners.size} NPCs, ${secs.toFixed(0)} s\nCPU ${cpus()[0].model.trim()}, Node ${process.version}\n\nserver tick load ${(peak * 100).toFixed(1)} % of one core's 50 ms budget (peak)\n`);
+console.log(`# Load test: ${all.length} players, ${(truth.at(-1)?.animals.length ?? 0) - owners.size} NPCs, ${secs.toFixed(0)} s\nCPU ${cpus()[0].model.trim()}, Node ${process.version}\n\nserver tick load ${(peak * 100).toFixed(1)} % of one core's 50 ms budget (peak)\nmeanwhile: ${host.haps.join(', ') || 'nothing, the first event comes after about 25 s'}\n`);
 console.log('| line | down KB/s | snapshot gap p50/p95/max ms | correction p50/p95/max cm | server queue mean | visible jumps/min |\n|---|---|---|---|---|---|');
 for (const l of [GOOD, BAD]) { const g = all.filter((f) => f.line === l), gaps = g.flatMap((f) => f.gaps), errs = g.flatMap((f) => f.errs).map((e) => e * 100); console.log(`| ${l.name} | ${(mean(g.map((f) => f.bytes + f.text)) / secs / 1024).toFixed(1)} | ${[pct(gaps, 0.5), pct(gaps, 0.95), Math.max(...gaps)].map((v) => v.toFixed(0)).join(' / ')} | ${[pct(errs, 0.5), pct(errs, 0.95), Math.max(...errs)].map((v) => v.toFixed(1)).join(' / ')} | ${mean(g.flatMap((f) => f.queue)).toFixed(2)} | ${(g.reduce((n, f) => n + f.jumps, 0) / g.length / secs * 60).toFixed(1)} |`); }
 console.log('\n| who | hesitations per minute of walking |\n|---|---|'); for (const [g, w] of walk) console.log(`| ${g} | ${((hes.get(g) ?? 0) / w * 60).toFixed(2)} |`);

@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TICK_RATE, TRAP_EVERY, TRAP_FIRST, WAGON_TICKS } from '../../shared/constants.ts';
 import { GATE, rotX, rotZ, type FarmMap, type Kind, type MapObject, type Spot } from '../../shared/map.ts';
-import { clamp, Rng, smooth, TAU } from '../../shared/math.ts';
+import { clamp, lerpAngle, Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Props, Trace, TraceKind } from '../../shared/props.ts';
 import { Carver } from './farm-kit.ts';
-import { paintMaterial } from './paint.ts';
+import { PAINT, paintMaterial } from './paint.ts';
 import { WATER_Y } from './water.ts';
 
 /** Objects of the map that are drawn here, whole. Whoever builds the static yard leaves them out. */
@@ -18,6 +18,18 @@ export const BIKE_SIZE = 0.86;
 /** The bottom bracket, in the bicycle's own metres: what the cranks turn about. */
 export const BIKE_HUB = { y: 0.31, z: -0.06 } as const;
 export const BIKE_AXLE = { y: 0.33, z: 0.56, r: 0.33 } as const;
+
+/** What the weather and the clock do to the things that turn. Written once a frame by scene/happenings.ts. */
+export const AIR = {
+  /** Where the wind comes from, and how far the pinwheels have turned to face it, 0..1. */
+  from: 0, heed: 0,
+  /** How far it has pushed them round so far, on top of the usual. */
+  spun: 0,
+  /** Seconds since the bells last struck the hour. */
+  toll: Infinity,
+};
+/** Visitors that come in the same box as the small things. Unpacked here, sent for by scene/happenings.ts. */
+export const GUESTS: { ufo: THREE.BufferGeometry | null; redBow: THREE.BufferGeometry | null } = { ufo: null, redBow: null };
 
 // ------------------------------------------------------------------ shapes
 interface Lump { idx: number[]; box: THREE.Box3 }
@@ -180,6 +192,7 @@ void main() {
 }`;
 const MARK_FRAG = /* glsl */`
 varying vec2 vQ; varying vec3 vLook;
+uniform float uNight;
 void main() {
   float r = length( vQ ), a; vec3 c = vec3( 0.93, 0.88, 0.72 ); float add = 0.0;
   if ( r > 1.0 ) discard;
@@ -195,6 +208,8 @@ void main() {
     c = mix( vec3( 0.95, 0.03, 0.015 ), vec3( 1.0, 0.42, 0.28 ), core ); a = max( core, halo * 0.9 );
   }
   a *= vLook.y;
+  // Only the little red lamp shines by itself.
+  if ( vLook.x < 1.5 ) c *= 1.0 - 0.9 * uNight;
   gl_FragColor = vec4( c, 1.0 );
   #include <colorspace_fragment>
   gl_FragColor = vec4( gl_FragColor.rgb * a, a * ( 1.0 - add ) );
@@ -210,7 +225,7 @@ class Marks {
     const quad = new THREE.PlaneGeometry(1, 1);
     this.geo.index = quad.index; this.geo.setAttribute('position', quad.attributes.position);
     this.geo.setAttribute('iAt', this.a.setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('iLook', this.b.setUsage(THREE.DynamicDrawUsage)); this.geo.instanceCount = 0;
-    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ vertexShader: MARK_VERT, fragmentShader: MARK_FRAG, transparent: true, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({ uniforms: { uNight: PAINT.uNight }, vertexShader: MARK_VERT, fragmentShader: MARK_FRAG, transparent: true, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
     this.mesh.name = 'marks'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
   }
   begin(): void { this.n = 0; }
@@ -231,6 +246,8 @@ class Marks {
 const STIR: Record<TraceKind, number> = { egg: 0.3, hole: 0.3, rope: 1, post: 2.2, key: 0, latch: 3, bubbles: 9, heap: 0.6, wagon: WAGON_TICKS / TICK_RATE + 0.6, bell: 3, trap: 1.2, bike: 0 };
 /** The spare key is back on its hook after this long. */
 const KEY_GONE = 400;
+/** A bell that has been pushed, so many seconds later. */
+const swing = (t: number): number => (t > 0 && t < 3 ? 0.95 * Math.exp(-0.9 * t) * Math.sin(7.4 * t) * (1 - smooth((t - 2.3) / 0.7)) : 0);
 const LEAN = [0, 0.61, 1.16] as const;
 /** Gives, falls, and then cannot decide where exactly to stay. */
 const topple = (t: number): number => (t <= 0 ? 0 : t < 0.5 ? (t / 0.5) ** 2 : 1 + 0.16 * Math.exp(-3 * (t - 0.5)) * Math.sin(13 * (t - 0.5)));
@@ -254,7 +271,7 @@ export class PropsView {
   private readonly marks = new Marks();
   private map: FarmMap | null = null; private props: Props | null = null;
   private posts: PostV[] = []; private ropes: RopeV[] = []; private nests: NestV[] = []; private beds: BedV[] = []; private digs: DigV[] = []; private cams: CamV[] = [];
-  private bells: { spot: number; m: THREE.Matrix4; t: Thing }[] = []; private mills: { m: THREE.Matrix4; t: Thing }[] = []; private vanes: { m: THREE.Matrix4; t: Thing }[] = [];
+  private bells: { spot: number; m: THREE.Matrix4; t: Thing; a: number }[] = []; private mills: { m: THREE.Matrix4; t: Thing }[] = []; private vanes: { x: number; z: number; rot: number; t: Thing }[] = []; private tolled = false;
   private wagon: { bed: Thing; wheels: Thing } | null = null;
   private bike: { frame: Thing; cranks: Thing; stand: Thing; front: Thing; rear: Thing } | null = null;
   private key: { spot: number; t: Thing; x: number; y: number; z: number } | null = null;
@@ -263,7 +280,7 @@ export class PropsView {
   /** What the book looked like last time, until when something moves, and when the key comes back. */
   private sum = NaN; private busy = -Infinity; private keyAt = Infinity; private last = -Infinity; private riding = false;
 
-  constructor(kit2: THREE.Object3D | null, kit3: THREE.Object3D | null) { this.group.name = 'props'; this.set2 = shapes(kit2, kit3); this.group.add(this.marks.mesh); }
+  constructor(kit2: THREE.Object3D | null, kit3: THREE.Object3D | null) { this.group.name = 'props'; this.set2 = shapes(kit2, kit3); GUESTS.ufo = piece(kit3, 'ufo'); GUESTS.redBow = piece(kit3, 'redBow'); this.group.add(this.marks.mesh); }
 
   setMap(map: FarmMap): void {
     if (map === this.map) return;
@@ -288,9 +305,9 @@ export class PropsView {
     for (const s of spots('dig')) this.digs.push({ spot: s.id, x: s.x, z: s.z, heap: big.add('heap'), hole: big.add('burrow') });
     for (const s of spots('stick')) { const r = new Rng(s.id * 31), a = r.range(0, TAU); small.add('stick').at(s.x, 0.03, s.z, a, 0, 0, 1.15); small.add('stick').at(s.x + r.range(0.2, 0.32), 0.028, s.z + r.range(-0.3, 0.3), a + r.range(0.6, 2), 0.3, 0, 0.85); }
     map.traps.forEach((t) => { big.add('camPost').at(t.x, 0, t.z, t.yaw); this.cams.push({ x: t.x, z: t.z, yaw: t.yaw, head: big.add('camHead'), lamp: new THREE.Vector3(), m: new THREE.Matrix4() }); });
-    for (const o of of('bellPost')) this.bells.push({ spot: idAt('bell', o.x, o.z), m: place(new THREE.Matrix4(), o.x + rotX(0, 0.3, o.rot), 1.72, o.z + rotZ(0, 0.3, o.rot), o.rot), t: big.add('bell') });
+    for (const o of of('bellPost')) this.bells.push({ spot: idAt('bell', o.x, o.z), m: place(new THREE.Matrix4(), o.x + rotX(0, 0.3, o.rot), 1.72, o.z + rotZ(0, 0.3, o.rot), o.rot), t: big.add('bell'), a: 0 });
     for (const o of of('windmill')) this.mills.push({ m: place(new THREE.Matrix4(), o.x + rotX(0, 2.05, o.rot), 7.3, o.z + rotZ(0, 2.05, o.rot), o.rot), t: big.add('sails') });
-    for (const o of of('pinwheel')) this.vanes.push({ m: place(new THREE.Matrix4(), o.x + rotX(0, 0.1, o.rot), 1.62, o.z + rotZ(0, 0.1, o.rot), o.rot), t: big.add('vanes') });
+    for (const o of of('pinwheel')) this.vanes.push({ x: o.x, z: o.z, rot: o.rot, t: big.add('vanes') });
     if (map.wagon) this.wagon = { bed: big.add('wagon'), wheels: big.add('wagonWheels') };
     this.bike = { frame: big.add('bike'), cranks: big.add('cranks'), stand: small.add('stand'), front: big.add('bikeWheel'), rear: big.add('bikeWheel') };
     const shed = of('shed')[0], porch = spots('porch')[0];
@@ -347,7 +364,7 @@ export class PropsView {
       v.heap.at(v.x - Math.cos(e.yaw) * d + Math.sin(e.yaw) * d * 0.25, -0.01, v.z + Math.sin(e.yaw) * d + Math.cos(e.yaw) * d * 0.25, e.yaw + 1, 0, 0, s);
       if (hole) v.hole.at(v.x, 0, v.z, hole.yaw, 0, 0, e.n === 2 ? 0.35 + 0.65 * k : 1);
     }
-    for (const v of this.bells) { const e = p.at('bell', v.spot), t = age(e); v.t.on(v.m, 0, 0, 0, 0, e && t < 3 ? 0.95 * Math.exp(-0.9 * t) * Math.sin(7.4 * t) * (1 - smooth((t - 2.3) / 0.7)) : 0); }
+    for (const v of this.bells) { const e = p.at('bell', v.spot); v.a = e ? swing(age(e)) : 0; v.t.on(v.m, 0, 0, 0, 0, v.a); }
     this.cams.forEach((v, i) => {
       // Somebody has shown it something more interesting: the ground behind it.
       const e = p.at('trap', i), t = age(e), k = e ? (e.n > 0 ? topple(t * 1.2) : 1 - smooth(t / 0.4)) : 0, s = i % 2 ? -1 : 1;
@@ -405,8 +422,12 @@ export class PropsView {
   /** The wind. */
   update(_dt: number, time: number): void {
     const gust = Math.sin(time * 0.31) * 1.6 + Math.sin(time * 0.83) * 0.4;
-    for (const v of this.mills) v.t.on(v.m, 0, 0, 0, 0, 0, -time * 0.55 - gust * 0.12);
-    for (const v of this.vanes) v.t.on(v.m, 0, 0, 0, 0, 0, -time * 3.4 - gust * 2.4);
+    for (const v of this.mills) v.t.on(v.m, 0, 0, 0, 0, 0, -time * 0.55 - gust * 0.12 - AIR.spun * 0.09);
+    for (const v of this.vanes) v.t.on(place(L, v.x, 1.62, v.z, lerpAngle(v.rot, AIR.from, AIR.heed)), 0, 0, 0.1, 0, 0, -time * 3.4 - gust * 2.4 - AIR.spun);
+    // Three o'clock is struck by nobody in particular.
+    const toll = AIR.toll < 3;
+    if (toll || this.tolled) for (const v of this.bells) v.t.on(v.m, 0, 0, 0, 0, v.a + swing(AIR.toll));
+    this.tolled = toll;
     for (const v of this.ropes) for (let i = 0; i < v.n; i++) v.ends[i].on(v.m, [0, 0.16, -0.1][i], [-0.01, 0.03, -0.06][i], [0.03, -0.01, 0.035][i], i * 2.2, 0.1 + Math.sin(time * (2.1 + i * 0.3) + v.seed + i) * 0.13, Math.sin(time * 1.7 + v.seed * 2 + i) * 0.16, 1 + i * 0.12);
   }
 

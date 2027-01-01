@@ -17,10 +17,14 @@ export interface Range {
   jitter: number;
   /** The same animal cannot start this again for so many seconds (wings are asked for on every footstep). */
   gap?: number;
+  /** Loops: from everywhere at once, so no panner and no distance. */
+  flat?: true;
 }
 const r = (ref: number, carry: number, gone: number, cap: number, prio: Range['prio'], jitter = 0.04): Range => ({ ref, carry, gone, cap, prio, jitter });
 
 const call = r(3.2, 22, 28, 7, 2, 0.02), step = (ref: number, far: number): Range => r(ref, far * 0.72, far, 7, 0, 0.07), work = r(2, 7.5, 9.5, 4, 1, 0.06), small = r(2.2, 11, 14, 3, 2), big = r(2.5, 12.5, 16.5, 2, 2);
+/** Meant to be played flat. If somebody does give them a place, they reach all of it. */
+const all = (cap: number, prio: Range['prio'] = 3): Range => r(30, 125, 170, cap, prio, 0), sky = r(20, 120, 165, 1, 3, 0);
 export const RANGE: Record<Sfx | LoopName, Range> = {
   chicken: call, duck: call, pig: call, goat: call, goose: call, sheep: call, dog: call, cat: call, rabbit: call,
   // A chest like a barrel carries a little further.
@@ -42,10 +46,16 @@ export const RANGE: Record<Sfx | LoopName, Range> = {
   flash: r(5, 26, 34, 2, 3, 0), knock: r(2.4, 12, 16, 2, 2), mend: r(2, 9.5, 13, 2, 1),
   burrow: r(2, 10, 14, 4, 1), mount: r(2.2, 13, 18, 2, 1), ladder: r(2.4, 14, 19, 2, 1), bikeBell: r(6, 30, 40, 2, 2, 0),
   grain: r(2.5, 14, 19, 3, 2), spill: r(3, 20, 27, 2, 2), burst: r(4, 14, 18, 3, 2), caught: r(5, 30, 40, 2, 3, 0),
+  // Three strokes ring into each other. Everything else of this kind is said once.
+  speaker: all(1), stroke: all(3), exposure: all(1), powerOff: all(1), powerOn: all(1), lid: all(1), rumble: all(1), whoosh: all(1, 2),
+  saucerIn: sky, saucerLift: sky, saucerDrop: sky, saucerOut: sky, crash: r(16, 90, 120, 1, 3, 0),
+  yap: r(5, 19, 26, 2, 3, 0.03), feathers: r(2.8, 14, 19, 3, 2), hissOn: r(4, 22, 30, 3, 2, 0.05), hissOff: r(4, 22, 30, 3, 2, 0.05),
+  prank: r(2, 9, 12, 1, 2, 0), onBeat: r(2, 9, 12, 2, 3, 0), offBeat: r(2, 9, 12, 2, 3, 0), bow: r(2.5, 12, 16, 2, 2, 0.02), groupShot: r(7, 34, 46, 1, 3, 0),
   uiTick: r(2, 9, 12, 3, 1, 0.02), uiOpen: r(2, 9, 12, 2, 1), uiGood: r(2, 9, 12, 2, 1, 0), uiBad: r(2, 9, 12, 2, 1, 0), countdown: r(4, 20, 28, 2, 3, 0), stamp: r(2, 9, 12, 2, 1, 0.02),
   choreStep: r(2, 9, 12, 1, 1, 0), choreDone: r(2, 9, 12, 1, 2, 0), barUp: r(2, 9, 12, 1, 1, 0),
   win: r(20, 90, 120, 1, 3, 0), lose: r(20, 90, 120, 1, 3, 0),
   cart: r(3, 20, 28, 2, 2, 0), bike: r(7, 28, 36, 1, 3, 0), wagon: r(3.4, 18, 25, 2, 2, 0), jamWhirr: r(2, 12, 17, 2, 2, 0), water: r(4, 12, 17, 3, 0, 0),
+  saucer: sky, spray: r(3.5, 22, 30, 3, 2, 0), trot: r(3, 18, 26, 1, 2, 0), gale: { ...r(99, 99, 99, 1, 2, 0), flat: true },
   wind: r(99, 99, 99, 1, 0, 0), insects: r(99, 99, 99, 1, 0, 0), darkroom: r(99, 99, 99, 1, 0, 0),
 };
 

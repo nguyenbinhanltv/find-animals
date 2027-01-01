@@ -25,11 +25,12 @@ const CHORDS = [
 const VOICING: Record<(typeof CHORDS)[number], readonly [number, number, readonly number[]]> = {
   Dm: [38, 33, [62, 65, 69]], A7: [33, 40, [61, 64, 67]], Gm: [43, 38, [62, 67, 70]], F: [41, 36, [60, 65, 69]], C7: [36, 43, [60, 64, 70]], E7: [40, 35, [59, 62, 68]],
 };
-const PC: Record<string, number> = { C: 0, 'C#': 1, D: 2, E: 4, F: 5, G: 7, 'G#': 8, A: 9, Bb: 10, B: 11 };
+const PC: Record<string, number> = { C: 0, 'C#': 1, D: 2, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, Bb: 10, B: 11 };
 /** The results screen plays it in the major, as if nothing had happened. */
 const brighten = (m: number): number => (m % 12 === 5 || m % 12 === 10 || m % 12 === 0 ? m + 1 : m);
 
-function parse(bar: string): { t: number; midi: number; len: number }[] {
+/** t in beats, len in eighths. */
+export function parse(bar: string, size = 6): { t: number; midi: number; len: number }[] {
   const out: { t: number; midi: number; len: number }[] = [];
   let e = 0;
   for (const tok of bar.split(' ')) {
@@ -37,7 +38,7 @@ function parse(bar: string): { t: number; midi: number; len: number }[] {
     if (n !== 'r') out.push({ t: e / 2, midi: PC[n.slice(0, -1)] + 12 * (Number(n.slice(-1)) + 1), len });
     e += len;
   }
-  if (e !== 6) throw new Error(`bar of ${e} eighths: ${bar}`);
+  if (e !== size) throw new Error(`bar of ${e} eighths: ${bar}`);
   return out;
 }
 

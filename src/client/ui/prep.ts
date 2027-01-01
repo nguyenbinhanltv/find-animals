@@ -6,6 +6,7 @@ import { ALL_SPECIES, type Species } from '../../shared/species.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setText } from './dom.ts';
 import { whoCan } from './errands.ts';
+import { createHand, samePair, type Pair } from './hand.ts';
 import { CARD, CHORE, LIST, PIN, SPECIES_HEAD } from './icons.ts';
 import type { Key } from './i18n.ts';
 import { BATH, FAILED_PRINTS, LAMP } from './darkart.ts';
@@ -97,51 +98,65 @@ export function createPicker(ctx: Ctx): Picker {
 }
 
 // ---------------------------------------------------------------- note for hiders
-export interface BriefOpts { card: CardId | null; farmerName: string; need: number; film: number; total: number; chores: readonly ChoreKind[] }
+type Lap = { n: number; of: number } | null;
+const sameLap = (a: Lap | undefined, b: Lap | undefined): boolean => a?.n === b?.n && a?.of === b?.of;
+export interface BriefOpts { card: CardId | null; farmerName: string; need: number; film: number; total: number; chores: readonly ChoreKind[]; hand: Pair | null; match: Lap }
 export interface Brief extends View { set(o: BriefOpts | null): void }
 export function createBrief(ctx: Ctx): Brief {
   const el = h('aside', { class: 'brief', attrs: { hidden: true, 'aria-live': 'polite' } });
+  const hand = createHand(ctx);
   let o: BriefOpts | null = null;
   function draw(): void {
     el.hidden = !o;
     if (!o) return;
-    el.replaceChildren(h('i', { class: 'tape' }), h('p', { text: ctx.t('brief', { n: o.farmerName }) }), h('p', { class: 'goal', text: ctx.t('briefGoal', { n: o.need, t: o.total }) }),
+    el.classList.toggle('choosing', !!o.hand);
+    if (o.hand) hand.set(o.hand, o.card);
+    el.replaceChildren(h('i', { class: 'tape' }), o.match ? h('span', { class: 'lap', text: ctx.t('round', o.match) }) : '', h('p', { text: ctx.t('brief', { n: o.farmerName }) }), h('p', { class: 'goal', text: ctx.t('briefGoal', { n: o.need, t: o.total }) }),
       // Only while the costume is being chosen: afterwards the same list hangs at the edge, with arrows.
       ...(o.chores.length ? [h('ul', { class: 'jobs' }, ...o.chores.map((k) => h('li', {}, icon(CHORE[k]), h('div', {}, h('b', { text: ctx.t(`job.${k}` as Key) }), whoCan(ctx, k)))))] : []),
-      ...(o.card ? [h('div', { class: 'perk' }, icon(CARD[o.card]), h('p', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), ' ', ctx.t(`cardx.${o.card}` as Key)), key('F'))] : []));
+      ...(o.hand ? [hand.el] : o.card ? [h('div', { class: 'perk' }, icon(CARD[o.card]), h('p', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), ' ', ctx.t(`cardx.${o.card}` as Key)), key('F'))] : []));
   }
-  return { el, set(next) { if (next?.card === o?.card && next?.farmerName === o?.farmerName && next?.need === o?.need && next?.total === o?.total && next?.chores.join() === o?.chores.join() && !next === !o) return; o = next; draw(); }, relang: draw };
+  return { el, set(next) {
+    // Only another card: the pair stays where it is, so that a click never lands on a button that has just been replaced.
+    const rest = next?.farmerName === o?.farmerName && next?.need === o?.need && next?.total === o?.total && next?.chores.join() === o?.chores.join() && samePair(next?.hand, o?.hand) && sameLap(next?.match, o?.match) && !next === !o;
+    if (rest && next?.card === o?.card) return;
+    o = next;
+    if (rest && o?.hand) hand.set(o.hand, o.card); else draw();
+  }, relang() { hand.relang(); draw(); } };
 }
 
 // ---------------------------------------------------------------- darkroom
-export interface DarkOpts { seconds: number; card: CardId | null; hiders: number; need: number; film: number; total: number }
+export interface DarkOpts { seconds: number; card: CardId | null; hiders: number; need: number; film: number; total: number; hand: Pair | null; match: Lap }
 export interface Darkroom extends View { set(o: DarkOpts | null): void }
 export function createDarkroom(ctx: Ctx): Darkroom {
-  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), goal = h('p', { class: 'goal' }), race = h('p', { class: 'goal' }), card = h('div', { class: 'perk' }), cardHead = h('h3'), joke = h('p', { class: 'joke' });
+  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), goal = h('p', { class: 'goal' }), race = h('p', { class: 'goal' }), card = h('div', { class: 'perk' }), cardHead = h('h3'), lap = h('span', { class: 'lap' }), hand = createHand(ctx), joke = h('p', { class: 'joke' });
+  const clip = h('div', { class: 'clip' }, cardHead, card);
   const el = h('section', { class: 'dark', attrs: { hidden: true } },
     h('div', { class: 'lamp', html: LAMP }),
     h('div', { class: 'wire' }, h('i', { class: 'line' }), ...FAILED_PRINTS.map((art) => h('div', { class: 'hung' }, h('i', { class: 'peg', html: PIN }), h('div', { class: 'neg', html: art })))),
     h('div', { class: 'bench', html: BATH }),
-    h('header', {}, title, sub, goal, race),
+    h('header', {}, h('div', { class: 'row' }, title, lap), sub, goal, race),
     h('div', { class: 'egg' }, secs, door),
-    h('div', { class: 'clip' }, cardHead, card),
+    clip, hand.el,
     joke);
   let o: DarkOpts | null = null, j = 0;
   function text(): void {
     if (!o) return;
     setText(title, ctx.t('dark')); setText(sub, ctx.t('darkSub', { n: o.hiders })); setText(goal, ctx.t('darkGoal', { n: o.need, m: o.film })); race.hidden = !o.total; setText(race, ctx.t('darkChores', { t: o.total })); setText(door, ctx.t('darkDoor')); setText(cardHead, ctx.t('darkCard')); setText(joke, ctx.t(`joke.${j}` as Key));
+    lap.hidden = !o.match; if (o.match) setText(lap, ctx.t('round', o.match));
+    clip.hidden = !!o.hand; hand.el.hidden = !o.hand; if (o.hand) hand.set(o.hand, o.card);
     card.replaceChildren(...(o.card ? [icon(CARD[o.card]), h('div', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), h('p', { text: ctx.t(`cardx.${o.card}` as Key) })), key('F')] : [h('p', { text: ctx.t('darkNoCard') })]));
   }
   return {
     el,
     set(next) {
       if (!next) { if (o) { o = null; el.classList.add('open'); setTimeout(() => { if (!o) el.hidden = true; }, 420); } return; }
-      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders || next.need !== o?.need || next.total !== o?.total, tick = next.seconds !== o?.seconds;
+      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders || next.need !== o?.need || next.total !== o?.total || !samePair(next.hand, o?.hand) || !sameLap(next.match, o?.match), tick = next.seconds !== o?.seconds;
       if (fresh) { j = Math.floor(Math.random() * JOKES); el.classList.remove('open'); el.hidden = false; }
       o = { ...next };
       if (changed) text();
       if (tick) { setText(secs, String(next.seconds)); secs.parentElement?.classList.toggle('late', next.seconds <= 3); }
     },
-    relang: text,
+    relang() { hand.relang(); text(); },
   };
 }

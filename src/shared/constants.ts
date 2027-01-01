@@ -33,18 +33,22 @@ export interface SizeRule {
   npcs: number; huntTicks: number;
   /** How much of the farm is open. */
   yard: 0 | 1 | 2;
-  /** Jobs on every hider's list. All of them done = the hiders have won; time up = the Farmer has. */
+  /** Jobs on every hider's list. Enough of them done = the hiders have won; time up = the Farmer has. */
   chores: number;
+  /** What is enough, as a share of all jobs on all lists. Less is asked for on a day when something happens every half minute. */
+  calm: number; busy: number;
   /** Photos of hiders that win the round for the Farmer. */
   need: number;
   /** Frames for photos of the wrong animal. With the last one the hiders have won. */
   film: number;
 }
-/** One column per table size, two players to eight. */
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 240, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
+/** One column per table size, two players to eight. Enough means this many of all chores: one unlucky list must not lose the evening for everybody. */
+const CALM = [3, 4, 6, 10, 12, 15, 17], BUSY = [3, 4, 6, 9, 11, 13, 15];
+const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;
-  return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], need: NEED[i], film: FILM[i] };
+  const all = CHORES[i] * (i + 1);
+  return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], calm: CALM[i] / all, busy: BUSY[i] / all, need: NEED[i], film: FILM[i] };
 }
 
 // --- Chores -----------------------------------------------------------------
@@ -55,13 +59,11 @@ export const BELL_TICKS = T(3);
 /** How long a flock remembers whom it follows. */
 export const FLOCK_TICKS = T(45);
 export const FLOCK_NEED = 3, FLOCK_RANGE = 9;
-/** The bar is full at this share of all chores: one unlucky list must not lose the evening for everybody. */
-export const BAR_SHARE = 0.75;
 /** A ghost takes this many times as long. */
 export const GHOST_SLOW = 2;
 /** The Farmer's copy of the chore bar is brought up to date this often: the moment it moves would be a pointing finger. */
 export const BAR_EVERY = T(10);
-/** Real animals set out to do this share of all work, traces or not. Some are called away: a good third remains. */
+/** Real animals set out to do this share of all work, traces or not. Some are called away, and a good player is quicker than they are: a fifth to a quarter of all traces in the end. */
 export const INNOCENT_SHARE = 0.48;
 export const STICK_TICKS = T(30);
 /** The hay wagon takes this long to roll to its other place. */
@@ -109,12 +111,16 @@ export const PHOTO_ASPECT = 4 / 3;
 
 // --- Cards ------------------------------------------------------------------
 export const ECHO_RANGE = 12;
-export const ENTOURAGE_RANGE = 12;
-export const ENTOURAGE_TICKS = T(4);
-export const ENTOURAGE_MAX = 3;
+export const ENTOURAGE_RANGE = 18;
+export const ENTOURAGE_TICKS = T(14);
+export const ENTOURAGE_MAX = 4;
 export const DUST_TICKS = T(2);
 export const DUST_RADIUS = 2.1;
 export const QUIT_RANGE = 12;
+/** A ribbon stays on for so long, or until its wearer is somebody else. */
+export const BOW_TICKS = T(60), BOW_RANGE = 12;
+/** A group portrait needs at least so many sitters, no farther away than this, and some time to arrange. */
+export const GROUP_MIN = 4, GROUP_RANGE = 15, GROUP_EVERY = T(20);
 
 // --- Body -------------------------------------------------------------------
 /** Anyone (human or not) who stands still this long sits down. */

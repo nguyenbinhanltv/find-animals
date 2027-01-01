@@ -12,10 +12,13 @@ import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, mmss, setText, wiggle } from './dom.ts';
 import { createErrands } from './errands.ts';
 import { createGear } from './gear.ts';
-import { callOf, CAMERA, CAMERA_JAM, CARD, GRAIN, HUNGER, LIST, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
+import { createHappen, type Happen } from './happen.ts';
+import { createLesson } from './lesson.ts';
+import { pictureOf } from './photo.ts';
+import { callOf, CAMERA, CAMERA_JAM, CARD, GRAIN, GROUP, HUNGER, LIST, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
 import type { Key } from './i18n.ts';
 
-export interface Hud extends View { update(s: HudState | null): void; chore(k: ChoreKind, done: boolean): void; trap(i: number, image: HTMLCanvasElement | null): void }
+export interface Hud extends View { update(s: HudState | null): void; chore(k: ChoreKind, done: boolean): void; trap(i: number, image: HTMLCanvasElement | null): void; readonly happen: Happen; group(of: number, n: number, image: HTMLCanvasElement): void }
 
 interface Tool { el: HTMLElement; ic: HTMLElement; label: HTMLElement; sweep: HTMLElement }
 function tool(cap: string, cls = ''): Tool {
@@ -25,11 +28,13 @@ function tool(cap: string, cls = ''): Tool {
 const JAM_FRAMES = 8;
 /** How long the hunt keeps reminding you what your card does. */
 const CARD_NOTE_MS = 15_000;
+/** A family photo stays on the wall for so long. */
+const GROUP_MS = 9000;
 const pct = (v: number, steps: number): number => Math.round(Math.min(1, Math.max(0, v)) * steps) / steps;
 
 export function createHud(ctx: Ctx): Hud {
   // --- top: clock and head count ---
-  const clock = h('b', { class: 'num' }), clockTag = h('div', { class: 'hang clock' }, h('i', { class: 'string' }), clock);
+  const clock = h('b', { class: 'num' }), roundNo = h('span', { class: 'lap', attrs: { hidden: true } }), clockTag = h('div', { class: 'hang clock' }, h('i', { class: 'string' }), clock, roundNo);
   const count = h('b', { class: 'num' }), countWord = h('span'), pips = h('div', { class: 'pips' });
   const countTag = h('div', { class: 'hang count' }, h('i', { class: 'string' }), h('div', { class: 'row' }, count, countWord), pips);
   // Frames for mistakes. Everybody sees them run out, which is the point.
@@ -37,9 +42,8 @@ export function createHud(ctx: Ctx): Hud {
   // One notch per chore, all hiders together.
   const barWord = h('span'), barLate = h('em'), notches = h('div', { class: 'notches' }), barNum = h('b', { class: 'num' });
   const barTag = h('div', { class: 'chorebar' }, h('i', { class: 'string' }), h('i', { class: 'string' }), icon(LIST), h('div', {}, h('div', { class: 'row' }, barWord, barLate), notches), barNum);
-  const top = h('div', { class: 'top' }, countTag, clockTag, reelTag, barTag);
-
-  const errands = createErrands(ctx), gear = createGear(ctx);
+  const errands = createErrands(ctx), gear = createGear(ctx), happen = createHappen(ctx), lesson = createLesson(ctx);
+  const top = h('div', { class: 'top' }, countTag, clockTag, reelTag, barTag, happen.strip);
 
   // --- hider ---
   const verbs = [tool('1'), tool('2'), tool('3')], morph = tool('Q', 'morph'), hCard = tool('F', 'card');
@@ -52,9 +56,9 @@ export function createHud(ctx: Ctx): Hud {
   const camIcon = icon(CAMERA), camState = h('b'), aimWord = h('span'), shootWord = h('span');
   const aimIc = icon(mouse('r')), shootIc = icon(mouse('l')), camWhy = h('span', { class: 'reason', attrs: { hidden: true } });
   const cam = h('div', { class: 'tool camera' }, h('div', { class: 'face' }, camIcon), h('div', { class: 'keys' }, camState, h('div', { class: 'row' }, aimIc, aimWord, shootIc, shootWord, camWhy)));
-  const grain = tool('E'), fCard = tool('F', 'card'), fStamp = h('span', { class: 'stamp small' });
+  const grain = tool('E'), family = tool('G', 'family'), fCard = tool('F', 'card'), fStamp = h('span', { class: 'stamp small' });
   fCard.el.append(fStamp);
-  const farmer = h('div', { class: 'tools farmer' }, cam, grain.el, fCard.el);
+  const farmer = h('div', { class: 'tools farmer' }, cam, grain.el, family.el, fCard.el), wall = h('div', { class: 'wall', attrs: { role: 'status' } });
   const lens = h('div', { class: 'lens', attrs: { 'aria-hidden': 'true' } }, h('div', { class: 'finder' }, h('i'), h('i'), h('i'), h('i')), gear.glasses, h('div', { class: 'reticle' }, h('i', { class: 'dot' }), h('i', { class: 'br a' }), h('i', { class: 'br b' }), h('i', { class: 'br c' }), h('i', { class: 'br d' })));
   const jamTitle = h('strong'), jamLine = h('span'), film = h('div', { class: 'film' }, ...Array.from({ length: JAM_FRAMES }, () => h('i')));
   const jam = h('div', { class: 'jam', attrs: { role: 'status', hidden: true } }, icon(CAMERA_JAM), h('div', {}, jamTitle, jamLine, film));
@@ -80,12 +84,14 @@ export function createHud(ctx: Ctx): Hud {
     if (cardNote.hidden !== off) cardNote.hidden = off;
   }
 
-  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, errands.edges, top, errands.list, gear.box, jam, hider, farmer, spect, stack, errands.job);
+  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, errands.edges, top, errands.list, lesson.el, gear.box, wall, happen.tickets, jam, hider, farmer, spect, stack, errands.job);
 
   // Keys 1-6 heckle, but only for those who have nothing else to do with their paws.
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || el.hidden || p?.role !== 'spectator' || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
     const i = Number(e.code.replace('Digit', '').replace('Numpad', '')) - 1;
+    // A ghost may have earned the next prank, and those two keys are for that.
+    if (p.prank && (i === 3 || i === 4)) return;
     if (Number.isInteger(i) && i >= 0 && i < REACTIONS.length) { ctx.actions.react(i); wiggle(reactWords[i].parentElement, [{ transform: 'translateY(-.4rem)' }, { transform: 'none' }], { duration: 180 }); }
   });
 
@@ -129,7 +135,7 @@ export function createHud(ctx: Ctx): Hud {
 
   function drawFarmer(s: HudState): void {
     const t = ctx.t, jammed = s.jam > 0, was = p ? p.jam > 0 : false, away = s.ride || s.tower;
-    if (!p) { grain.ic.innerHTML = GRAIN; setText(grain.label, t('grain')); setText(shootWord, t('shoot')); setText(jamTitle, t('jam')); setText(camWhy, t('camx.ride')); }
+    if (!p) { grain.ic.innerHTML = GRAIN; setText(grain.label, t('grain')); family.ic.innerHTML = GROUP; setText(family.label, t('group')); setText(shootWord, t('shoot')); setText(jamTitle, t('jam')); setText(camWhy, t('camx.ride')); }
     if (!p || s.ready !== p.ready || jammed !== was || s.ride !== p.ride || s.tower !== p.tower) {
       setText(camState, t(s.ride ? 'cam.ride' : s.tower ? 'cam.tower' : jammed ? 'cam.jam' : s.ready ? 'cam.ready' : 'cam.wind'));
       cam.classList.toggle('jammed', jammed && !away);
@@ -146,6 +152,8 @@ export function createHud(ctx: Ctx): Hud {
     }
     const cd = pct(s.grain, 120);
     if (!p || cd !== pct(p.grain, 120)) { grain.sweep.style.setProperty('--cd', String(cd)); grain.el.classList.toggle('cool', cd > 0); }
+    const again = pct(s.group, 120);
+    if (!p || again !== pct(p.group, 120)) { family.sweep.style.setProperty('--cd', String(again)); family.el.classList.toggle('cool', again > 0); }
     if (!p || s.card !== p.card || s.cardUsed !== p.cardUsed) setCard(fCard, fStamp, s);
     if (!p || s.aim !== p.aim) { lens.classList.toggle('aim', s.aim); el.classList.toggle('aiming', s.aim); }
     const f = pct(s.focus, 60);
@@ -159,6 +167,7 @@ export function createHud(ctx: Ctx): Hud {
       if (s.seconds !== null) setText(clock, mmss(s.seconds));
       clockTag.classList.toggle('late', s.phase === 'hunt' && s.seconds !== null && s.seconds <= 15);
     }
+    if (!p || s.match?.n !== p.match?.n || s.match?.of !== p.match?.of) { roundNo.hidden = !s.match; if (s.match) setText(roundNo, t('round', s.match)); }
     if (!p || s.film !== p.film || s.filmMax !== p.filmMax || s.phase !== p.phase) {
       reelTag.hidden = s.phase !== 'hunt' || s.filmMax === 0;
       setText(reelWord, t(s.film === 1 ? 'film1' : 'film', { n: s.film }));
@@ -187,7 +196,7 @@ export function createHud(ctx: Ctx): Hud {
 
   function update(s: HudState | null): void {
     const on = !!s && s.phase !== 'results' && s.phase !== 'loading';
-    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); p = null; noteFor = ''; } return; }
+    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); happen.clear(); wall.replaceChildren(); p = null; noteFor = ''; } return; }
     if (!p || s.role !== p.role) {
       p = null;
       el.hidden = false;
@@ -197,9 +206,9 @@ export function createHud(ctx: Ctx): Hud {
       spect.hidden = s.role !== 'spectator';
       errands.list.hidden = errands.offer.hidden = errands.job.hidden = gear.box.hidden = gear.offer.hidden = true; errands.edges.classList.remove('in');
       if (s.role !== 'hider') belly.hidden = true;
-      if (s.role !== 'farmer') { jam.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); }
+      if (s.role !== 'farmer') { jam.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); wall.replaceChildren(); }
     }
-    drawTop(s); drawNote(s);
+    drawTop(s); drawNote(s); happen.update(s, p); lesson.update(s, p);
     if (s.role === 'hider') { drawHider(s); errands.update(s, p); }
     else if (s.role === 'farmer') { drawFarmer(s); gear.update(s, p); }
     else if (s.role === 'spectator') {
@@ -211,5 +220,13 @@ export function createHud(ctx: Ctx): Hud {
     p = Object.assign(p ?? {} as HudState, s);
   }
 
-  return { el, update, chore: (k, done) => { if (!el.hidden) errands.hit(k, done); }, trap: (i, image) => { if (!el.hidden && p?.role === 'farmer') gear.trap(i, image); }, relang: () => { const s = p; p = null; if (s) update({ ...s }); } };
+  /** How many, and never which. */
+  function group(of: number, n: number, image: HTMLCanvasElement): void {
+    if (el.hidden || p?.role !== 'farmer') return;
+    const print = h('figure', { class: 'snap family' }, h('i', { class: 'tape' }), pictureOf(image), h('figcaption', { text: ctx.t(n ? 'groupn' : 'group0', { of, n }) }));
+    wall.replaceChildren(print);
+    setTimeout(() => print.classList.add('out'), GROUP_MS); setTimeout(() => print.remove(), GROUP_MS + 450);
+  }
+
+  return { el, update, happen, group, chore: (k, done) => { if (!el.hidden) errands.hit(k, done); }, trap: (i, image) => { if (!el.hidden && p?.role === 'farmer') gear.trap(i, image); }, relang: () => { const s = p; p = null; if (s) update({ ...s }); } };
 }

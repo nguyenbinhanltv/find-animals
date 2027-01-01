@@ -145,6 +145,20 @@ export const mix = (out: Buf, src: Buf, t: number, g = 1): void => {
   for (let i = 0; i < n; i++) out[i0 + i] += src[i] * g;
 };
 
+/** The same thing from a larger or smaller throat. */
+export function repitch(x: Buf, rate: number): Buf {
+  const out = new Float32Array(Math.floor((x.length - 1) / rate));
+  for (let i = 0; i < out.length; i++) { const p = i * rate, k = p | 0; out[i] = x[k] + (x[k + 1] - x[k]) * (p - k); }
+  return out;
+}
+
+/** What a small loudspeaker leaves of anything: no cellar, no attic, and a biscuit tin in between. In place. */
+export function tinny(x: Buf, lo: number, hi: number, drive: number): Buf {
+  const a = new Svf(lo, 0.75), tin = new Svf(1150, 1.1), b = new Svf(hi, 0.6), c = new Svf(hi, 0.9), g = drive / Math.max(1e-9, peakOf(x));
+  for (let i = 0; i < x.length; i++) { const y = a.hp(x[i] * g); x[i] = c.lp(b.lp(Math.tanh(y + 0.6 * tin.bp(y)))); }
+  return x;
+}
+
 /** Small Schroeder room, for the darkroom drip and the far-away sounds. */
 export function room(x: Buf, tail: number, wet: number, damp: number): Buf {
   const out = new Float32Array(x.length + Math.round(tail * SR));

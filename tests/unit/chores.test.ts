@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { workAt, type StepEnv } from '../../src/shared/body.ts';
 import { assign, CHORE_KINDS, CHORE_WHO, HERD_SPOT, hitch, hitchAt, hitchWay, WORK, type ChoreKind, type Job } from '../../src/shared/chores.ts';
-import { BAR_SHARE, BELL_TICKS, FLOCK_TICKS, MORPH_TICKS, MUD_TICKS, PULL_TICKS, sizeRule, T } from '../../src/shared/constants.ts';
+import { BELL_TICKS, FLOCK_TICKS, MORPH_TICKS, MUD_TICKS, PULL_TICKS, sizeRule, T } from '../../src/shared/constants.ts';
 import { getMap, YARDS, type Spot, type SpotKind } from '../../src/shared/map.ts';
 import { dist, Rng } from '../../src/shared/math.ts';
 import { getNav } from '../../src/shared/nav.ts';
@@ -114,6 +114,11 @@ describe('each of the twelve, from the first key to the tick on the list', () =>
     const both = (gap: number): void => { const w = WORK.bell!.ticks + 12; /* somebody who has lain down gets up first */ s.tick(w, () => s.send('a', { b: B.use })); s.tick(gap, () => s.send('a', {})); s.tick(w, () => { s.send('a', {}); s.send('b', { b: B.use }); }); s.tick(12, () => { s.send('a', {}); s.send('b', {}); }); };
     both(BELL_TICKS + 5); expect([x.done, y.done]).toEqual([false, false]); expect(s.traces('bell')).toHaveLength(2); s.tick(BELL_TICKS); both(4); expect([x.done, y.done]).toEqual([true, true]); expect(s.traces('bell').map((e) => e.n)).toEqual([1, 1, 2, 2]);
   });
+  it('bells: both lists are done before anybody asks whether that was all', () => {
+    const [p, q] = s.spots('bell'), a = s.hider('a', GOAT, 0, 0), b = s.hider('b', CHICKEN, 0, 0), x = s.list('a', 'bells', [p.id]), y = s.list('b', 'bells', [q.id]), seen: boolean[][] = []; s.w.onChore = () => seen.push([x.done, y.done]); s.w.startHunt(T(240), []); s.stand(a, p, 0.8); s.stand(b, q, 0.8); s.tick(3);
+    for (let i = 0; i < 200 && !seen.length; i++) { s.send('a', { b: B.use }); s.send('b', { b: B.use }); s.tick(); }
+    expect(seen).toEqual([[true, true]]); for (const n of ['a', 'b']) expect(s.w.actors.get(n)!.news).toEqual([{ k: 'bells', done: true }]);
+  });
   it('bells: one alone is enough once nobody else is there to ring', () => {
     const [p, q] = s.spots('bell'), a = s.hider('a', GOAT, 0, 0), x = s.list('a', 'bells', [p.id]); s.hider('b', CHICKEN, 0, 0); s.list('b', 'bells', [q.id]); s.w.startHunt(); s.stand(a, p, 0.8); s.tick(3);
     expect(s.work('a', () => x.done, 60)).toBe(-1); s.send('a', {}); s.tick(9); s.w.forfeit('b'); expect(s.work('a', () => x.done, 60)).toBeGreaterThan(0);
@@ -186,7 +191,7 @@ describe('who can do what, when', () => {
 describe('the bar', () => {
   it('is full at three quarters, and what somebody took home does not count', () => {
     for (const p of ['a', 'b', 'c', 'd']) { s.hider(p, GOAT, 0, 2); s.w.actors.get(p)!.jobs = [0, 1, 2].map(() => ({ k: 'egg', at: [1], all: [1], done: false })); }
-    const all = (p: string): Job[] => s.w.actors.get(p)!.jobs; expect(BAR_SHARE).toBe(0.75); expect(s.w.bar()).toEqual({ done: 0, total: 9 }); all('a')[0].done = all('b')[0].done = true; expect(s.w.bar()).toEqual({ done: 2, total: 9 });
+    const all = (p: string): Job[] => s.w.actors.get(p)!.jobs; s.w.share = 0.75; expect(s.w.bar()).toEqual({ done: 0, total: 9 }); all('a')[0].done = all('b')[0].done = true; expect(s.w.bar()).toEqual({ done: 2, total: 9 });
     // Of b's three only the finished one still counts: 10 jobs, 8 of them are enough.
     s.w.forfeit('b'); expect(s.w.bar()).toEqual({ done: 2, total: 8 }); for (const p of ['a', 'c', 'd']) for (const j of all(p)) j.done = true; expect(s.w.bar()).toEqual({ done: 8, total: 8 });
   });

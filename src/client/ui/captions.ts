@@ -3,7 +3,7 @@
 import type { Lang } from '../../shared/protocol.ts';
 import type { Species } from '../../shared/species.ts';
 
-export type CaptionKind = 'wrong' | 'caught' | 'survivor';
+export type CaptionKind = 'wrong' | 'caught' | 'survivor' | 'trap' | 'group';
 
 const WRONG: Record<Lang, readonly (readonly string[])[]> = {
   vi: [
@@ -230,15 +230,28 @@ const SURVIVOR: Record<Lang, readonly string[]> = {
   ],
 };
 
+/** From the boxes on the posts: nobody composed these, and nobody knows what is in them. */
+const TRAP: Record<Lang, readonly string[]> = {
+  vi: ['Máy tự chụp. Máy không bình luận.', 'Chụp lúc không ai kịp chuẩn bị.', 'Nhân vật chính: cái hàng rào.', 'Hai mươi giây một tấm. Nghệ thuật cần kỷ luật.', 'Không ai tạo dáng. Vậy mới là nghệ thuật.', 'Hơi lệch. Cái cột nói tại gió.'],
+  en: ['Taken by a box. The box has no comment.', 'Nobody was ready.', 'Starring: the fence.', 'One every twenty seconds. Art takes discipline.', 'Nobody posed. That is the charm of it.', 'Slightly crooked. The post blames the wind.'],
+};
+const GROUP: Record<Lang, readonly string[]> = {
+  vi: ['Cả nhà đông đủ. Có đứa không phải người nhà.', 'Một, hai, ba, cười. Không ai cười.', 'Ảnh gia đình. Ai cũng nhắm mắt, như mọi năm.', 'Đứng sát vô. Sát nữa. Thôi, đủ rồi.', 'Treo phòng khách được. Phòng khách của người khác.', 'Họ hàng xa. Có đứa xa lắm.'],
+  en: ['The whole family. Some of it is not family.', 'One, two, three, smile. Nobody smiled.', 'Family photo. Eyes shut, like every year.', 'Closer together. Closer. That will do.', 'Fit for the living room. Somebody else’s.', 'Distant relatives. Some very distant.'],
+};
+
 const SP: Record<Lang, readonly string[]> = { vi: ['gà', 'vịt', 'heo', 'dê', 'ngỗng', 'cừu', 'trâu', 'chó', 'mèo', 'thỏ'], en: ['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit'] };
 /** English plurals, for those that go their own way. */
 const MANY: Record<string, string> = { goose: 'geese', sheep: 'sheep', buffalo: 'buffalo' };
+const many = (one: string): string => MANY[one] ?? `${one}s`;
+/** One of them, and lots of them, as they stand in the middle of a sentence. Vietnamese does not make a difference. */
+export const spWords = (sp: Species, lang: Lang): { sp: string; sps: string } => ({ sp: SP[lang][sp], sps: lang === 'en' ? many(SP[lang][sp]) : SP[lang][sp] });
 const NOBODY: Record<Lang, string> = { vi: 'Bạn gì đó', en: 'Somebody' };
 
 export function caption(kind: CaptionKind, sp: Species, index: number, lang: Lang, name?: string): string {
-  const list = kind === 'wrong' ? WRONG[lang][sp] : (kind === 'caught' ? CAUGHT : SURVIVOR)[lang];
+  const list = kind === 'wrong' ? WRONG[lang][sp] : { caught: CAUGHT, survivor: SURVIVOR, trap: TRAP, group: GROUP }[kind][lang];
   const one = SP[lang][sp], n = list.length;
   return list[((Math.trunc(index) % n) + n) % n]
-    .replace('{sp^}', () => one[0].toUpperCase() + one.slice(1)).replace('{sps}', () => MANY[one] ?? `${one}s`).replace('{sp}', () => one)
+    .replace('{sp^}', () => one[0].toUpperCase() + one.slice(1)).replace('{sps}', () => many(one)).replace('{sp}', () => one)
     .replace('{n}', () => name?.trim() || NOBODY[lang]);
 }

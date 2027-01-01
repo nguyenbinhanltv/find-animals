@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dice } from '../../src/server/dice.ts';
 import { HERD_SPOT, WORK, type ChoreKind, type Job } from '../../src/shared/chores.ts';
-import { BAR_EVERY, T } from '../../src/shared/constants.ts';
+import { BAR_EVERY, EYE, T } from '../../src/shared/constants.ts';
 import { getMap, type Spot, type SpotKind } from '../../src/shared/map.ts';
 import { Rng } from '../../src/shared/math.ts';
 import { B, decodeSnapshot, encodeSnapshot, pullOf, type InputMsg, type ServerMsg, type WorldEvent } from '../../src/shared/protocol.ts';
 import { Room, type Player } from '../../src/shared/room.ts';
-import { Act, ALL_SPECIES, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOAT, isWork, PIG, RABBIT, SHEEP, SPECIES_KEYS, type Species } from '../../src/shared/species.ts';
+import { Act, ALL_SPECIES, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOAT, isWork, PIG, RABBIT, SHEEP, SPEC, SPECIES_KEYS, type Species } from '../../src/shared/species.ts';
 import { World } from '../../src/shared/world.ts';
-import { busy, Guest, NAMES, settle, Table } from './kit.ts';
+import { busy, Guest, NAMES, settle, SHAPES, Table } from './kit.ts';
 
 /** One errand of the script: who, as what, at which kind of place, and what it is on the list as. */
 type Turn = [who: number, sp: Species, k: ChoreKind, kind: SpotKind, at: number];
@@ -23,6 +23,8 @@ class Evening extends Table {
   f: Guest; hs: Guest[]; w: World; from: number; late!: Guest; done: { clock: number; who: number; k: ChoreKind }[] = [];
   constructor(secret: Secrets = {}) {
     super(NAMES.slice(0, 7), 31, { yard: 2, npcs: 60 });
+    // A third of the bar wins its author a say in what comes next, and the two worlds part. What the day brings has its own secrets: happenings-leaks.test.ts.
+    this.r.handle(this.gs[0].p, { t: 'board', b: { events: false } });
     for (const g of this.gs) g.full = true;
     const { f, hs } = this.hunt(() => PIG); this.f = f; this.hs = hs; this.w = this.r.world; this.from = this.r.clock - (this.w.tick - this.w.epoch);
     const spots = (k: SpotKind): Spot[] => this.w.map.spots.filter((s) => s.kind === k && (k !== 'high' || s.lvl === 1)), rng = new Rng(77), used = new Map<SpotKind, number>();
@@ -42,7 +44,9 @@ class Evening extends Table {
         if (t && i < t.at + 175 && !(i > t.at + 20 && !isWork(me.animal!.b.act))) this.press(h, busy(this.w, h.id)); else { busyWith[n] = null; this.press(h, w); }
       });
       // The Farmer has a look round, and a photograph of somebody who really is a pig.
-      const fb = this.w.farmer!.b; if (i === 300) Object.assign(fb, { x: target.b.x + 3, z: target.b.z }); if (i > 300 && i < 345 && target.caughtAt < 0) this.press(f, { b: B.aim | (i > 335 ? B.shoot : 0), y: Math.atan2(target.b.x - fb.x, target.b.z - fb.z), p: -0.35, v: this.w.tick + 1 }); else this.press(f, { b: i % 90 < 50 ? B.move : 0, m: i / 60, y: i / 60 });
+      // Both are put where nothing stands between them: what the herd has been up to must not decide whether there is a picture.
+      const fb = this.w.farmer!.b; if (i >= 300 && i < 345) { Object.assign(fb, { x: 0, z: 13.4, vx: 0, vz: 0 }); if (target.b.act !== Act.Stare) Object.assign(target.b, { x: 0, z: 10.9, y: 0 }); }
+      if (i > 300 && i < 345) this.press(f, { b: B.aim | (i > 335 ? B.shoot : 0), y: Math.PI, p: Math.atan2(SPEC[target.b.sp].hit[1][1] - EYE, 2.5), v: this.w.tick + 1 }); else this.press(f, { b: i % 90 < 50 ? B.move : 0, m: i / 60, y: i / 60 });
       const open = hs.map((h) => this.actor(h).jobs.map((j) => j.done)); this.r.tick();
       hs.forEach((h, n) => this.actor(h)?.jobs.forEach((j, q) => { if (j.done && !open[n][q]) this.done.push({ clock: this.r.clock, who: n, k: j.k }); }));
     }
@@ -72,10 +76,9 @@ describe('a whole hunt with seven people and one who waits', () => {
     expect(e.f.msgs.flatMap((m, i) => (m.t === 'toast' && e.f.at[i] > e.from ? [m.key] : []))).toEqual(['joined']); expect(e.hs[1].get('toast').map((m) => m.key)).toEqual(expect.arrayContaining(['dropped', 'back'])); expect(e.f.get('players').at(-1)!.list.every((p) => p.connected)).toBe(true);
   });
   it('puts nothing into an event but what, where and when', () => {
-    const KEYS: Record<string, string> = { trace: 'e,id,k,n,t,x,yaw,z', flash: 'e,i', morph: 'a,b,e,x,z', growl: 'e,x,z', sneeze: 'e,x,z', dust: 'e,until,x,z', grain: 'e,fx,fz,id,until,x,z', spill: 'e,id,until,x,z', eaten: 'e,id', bell: 'e,i', shot: 'c,cam,e,id,left,name,ok,sp' };
     const places = new Set(e.w.map.spots.map((s) => s.id)); let n = 0;
     for (const g of [...e.gs, e.late]) for (const m of g.get('ev')) for (const v of m.list) {
-      n++; expect(Object.keys(v).sort().join(), v.e).toBe(KEYS[v.e]); if (v.e === 'trace') expect(v.k === 'trap' || v.k === 'bike' || places.has(v.id)).toBe(true);
+      n++; expect(Object.keys(v).sort().join(), v.e).toBe(SHAPES[v.e]); if (v.e === 'trace') expect(v.k === 'trap' || v.k === 'bike' || places.has(v.id)).toBe(true);
       // A photograph of a real pig with people behind it: nobody hears about them before the end.
       if (v.e === 'shot' && !v.ok) expect(v.name).toBe('');
     }

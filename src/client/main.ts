@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './main.css';
 import { createAudio } from './audio.ts';
-import { loadAssets } from './assets.ts';
+import { loadAssets, loadFox } from './assets.ts';
 import type { UiActions } from './contracts.ts';
 import { Game } from './game.ts';
 import { LOOK } from './scene/farm.ts';
@@ -13,7 +13,7 @@ const query = new URLSearchParams(location.search);
 // The UI exists before the game does; its buttons reach the game once it is there.
 let game: Game | null = null;
 const late = <K extends keyof UiActions>(k: K) => ((...a: unknown[]) => (game?.actions[k] as ((...x: unknown[]) => void) | undefined)?.(...a)) as UiActions[K];
-const actions: UiActions = { host: late('host'), join: late('join'), practice: late('practice'), start: late('start'), rematch: late('rematch'), swapRole: late('swapRole'), toLobby: late('toLobby'), leave: late('leave'), pick: late('pick'), react: late('react'), settings: late('settings'), resume: late('resume'), click: late('click'), mic: late('mic'), hearLevel: late('hearLevel'), hearLevelOf: (n) => game?.actions.hearLevelOf(n) ?? 1, allowVoice: late('allowVoice') };
+const actions: UiActions = { host: late('host'), join: late('join'), practice: late('practice'), start: late('start'), rematch: late('rematch'), swapRole: late('swapRole'), toLobby: late('toLobby'), leave: late('leave'), pick: late('pick'), react: late('react'), settings: late('settings'), resume: late('resume'), click: late('click'), mic: late('mic'), hearLevel: late('hearLevel'), hearLevelOf: (n) => game?.actions.hearLevelOf(n) ?? 1, board: late('board'), keep: late('keep'), prank: late('prank') };
 const ui = createUi(hud, actions);
 ui.loading(0);
 
@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   const loop = (now: number): void => { requestAnimationFrame(loop); game!.frame(now); };
   // Compile shaders behind the curtain so the first step does not hitch.
   game.frame(performance.now());
-  requestAnimationFrame((t) => { loop(t); ui.loading(null); });
+  requestAnimationFrame((t) => { loop(t); ui.loading(null); void loadFox().then((f) => { if (f) game!.fox(f); }); });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 }
 void main();

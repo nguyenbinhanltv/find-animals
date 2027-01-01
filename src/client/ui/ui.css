@@ -2,10 +2,13 @@
    interface scales as one printed sheet from 900×600 to 2560×1440. */
 @import './css/base.css';
 @import './css/menu.css';
+@import './css/board.css';
 @import './css/hud.css';
 @import './css/errands.css';
+@import './css/happen.css';
 @import './css/net.css';
 @import './css/talk.css';
 @import './css/prep.css';
 @import './css/photo.css';
+@import './css/album.css';
 @import './css/modal.css';

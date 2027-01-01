@@ -9,10 +9,11 @@ import { Gate } from './gate.ts';
 import { getMap, LOBBY_SPAWN, type Yard } from './map.ts';
 import { clamp, Rng, type Seed } from './math.ts';
 import {
-  encodeSnapshot, FARMER_CARDS, HIDER_CARDS, INPUT_BITS, type ClientMsg, type DuelState, type ErrKey, type InputMsg, type Phase, type PhaseMsg,
+  BOARD, encodeSnapshot, FARMER_CARDS, FILLS, HIDER_CARDS, INPUT_BITS, type Board, type ClientMsg, type Prize, type PrizeKind, type Score, type DuelState, type ErrKey, type InputMsg, type Phase, type PhaseMsg,
   type PlayerInfo, type ResultMsg, type Role, type ServerMsg, type ToastKey,
 } from './protocol.ts';
-import { CHORE_WHO } from './chores.ts';
+import { CHORE_WHO, lesson } from './chores.ts';
+import { EASY_HAPS, HAPS, type HapKind } from './happenings.ts';
 import { ALL_SPECIES, type Species } from './species.ts';
 import { CH, channel, type Channel } from './voice.ts';
 import { World, type Actor } from './world.ts';
@@ -51,7 +52,7 @@ export interface Player {
   n: number;
 }
 
-const BOT_NAMES = ['Bác Tư', 'Cô Ba', 'Chú Sáu', 'Dì Út', 'Cậu Năm', 'Thím Bảy'];
+const BOT_NAMES = ['Bác Tư', 'Cô Ba', 'Chú Sáu', 'Dì Út', 'Cậu Năm', 'Thím Bảy', 'Anh Hai', 'Ông Tám', 'Bà Chín'];
 const RECONNECT_TICKS = T(RECONNECT_MS / 1000);
 
 export function cleanName(raw: unknown): string {
@@ -79,8 +80,16 @@ export class Room {
   private seq = 0;
   private idleReady = 0;
   private rule: SizeRule = sizeRule(2);
-  /** The host lets people talk. */
-  voice = true;
+  /** What the host allows. */
+  readonly board: Board = { ...BOARD };
+  get voice(): boolean { return this.board.voice; }
+  /** Once around the farm: which round, of how many, who has had the camera, and who has how many points. It is over when somebody has won it. */
+  private match: { n: number; of: number } | null = null;
+  private readonly turns = new Set<string>(); private over = false;
+  /** Bots who have points in a match that goes on after a round was called off. They get their chairs back. */
+  private spare: Player[] = [];
+  private readonly points = new Map<string, number>();
+  private readonly most = new Map<string, { name: string; stats: Record<PrizeKind, number> }>();
   /** The Farmer's line is down and the yard waits. */
   paused = false;
   private pauseLeft = 0; private resumeAt = 0; private pausedFor = 0;
@@ -115,7 +124,7 @@ export class Room {
     const p = this.seat(nick, link, false);
     p.waiting = this.phase !== 'lobby';
     // A newcomer does not jump the farmer queue, nor wait behind a long history.
-    p.farmed = Math.min(...this.players.filter((o) => o !== p).map((o) => o.farmed), Infinity);
+    p.farmed = Math.min(...this.players.filter((o) => o !== p && !o.bot).map((o) => o.farmed), Infinity);
     if (!Number.isFinite(p.farmed)) p.farmed = 0;
     link.send({ t: 'welcome', id: p.id, code: this.code, token: p.token, practice: !!this.practice });
     if (this.phase === 'lobby') this.enterLobby(p);
@@ -183,7 +192,10 @@ export class Room {
   private voidRound(why: ToastKey): void {
     const f = this.players.find((p) => p.id === this.farmerId);
     if (f) f.farmed--;
-    this.toLobby(); this.toast(why);
+    // It did not count, so it is played again. What the others have collected stays theirs.
+    const m = this.match && this.match.n > 1 ? { ...this.match, n: this.match.n - 1 } : null;
+    this.round--;
+    this.toLobby(m); this.toast(why);
   }
 
   // ------------------------------------------------------------ messages
@@ -204,6 +216,7 @@ export class Room {
         break;
       }
       case 'card': this.world.useCard(p.id, m.x, m.z); break;
+      case 'prank': if (m.i === 0 || m.i === 1) this.world.prank(p.id, m.i); break;
       case 'grain': if (Number.isFinite(m.x) && Number.isFinite(m.z)) this.world.grain(p.id, m.x, m.z); break;
       case 'react': {
         // Only the audience sees the audience.
@@ -213,9 +226,16 @@ export class Room {
         break;
       }
       case 'name': { const n = cleanName(m.name); if (n && this.phase === 'lobby') { p.name = n; const a = this.world.actors.get(p.id); if (a) a.name = n; this.roster(); this.tags(); } break; }
-      case 'voice': if (p === this.host && (this.phase === 'lobby' || this.phase === 'results')) { this.voice = m.on === true; this.roster(); } break;
+      case 'board': if (p === this.host && !this.running && m.b && typeof m.b === 'object') { this.chalk(m.b); this.roster(); } break;
+      case 'keep': if (this.phase === 'prep' || this.phase === 'loading') this.world.keep(p.id, m.i); break;
       case 'ping': if (Number.isFinite(m.c)) p.link?.send({ t: 'pong', c: m.c }); if (Number.isFinite(m.ms)) this.latency(p, clamp(m.ms!, 1, 9999)); break;
     }
+  }
+
+  private chalk(b: Partial<Board>): void {
+    for (const k of ['cards', 'events', 'voice', 'calling', 'match'] as const) if (typeof b[k] === 'boolean') this.board[k] = b[k];
+    if (FILLS.includes(b.fill as 0)) this.board.fill = b.fill!;
+    this.world.calling = this.board.calling;
   }
 
   role(p: Player): Role {
@@ -234,44 +254,53 @@ export class Room {
   // ------------------------------------------------------------ phases
   private lobbyWorld(): World {
     const w = new World(getMap(1), this.rng.fork());
-    w.freeMorph = true; w.epoch = 0; w.populate(LOBBY_NPCS);
+    w.freeMorph = true; w.epoch = 0; w.calling = this.board.calling; w.populate(LOBBY_NPCS);
     return w;
   }
   private enterLobby(p: Player): void {
     const a = this.world.addActor(p.id, p.name, 'hider', p.bot);
     this.world.spawn(a, this.rng.pick(ALL_SPECIES), LOBBY_SPAWN);
+    a.jobs = lesson(this.world.map, this.rng, a.animal!.b.x, a.animal!.b.z);
     this.tags();
   }
-  toLobby(): void {
-    this.phase = 'lobby'; this.ends = 0; this.result = null; this.botFarmer = null; this.farmerId = ''; this.paused = false;
+  toLobby(keep: { n: number; of: number } | null = null): void {
+    this.phase = 'lobby'; this.ends = 0; this.result = null; this.match = keep; if (!keep) { this.turns.clear(); this.points.clear(); this.most.clear(); } this.botFarmer = null; this.farmerId = ''; this.paused = false;
     this.world = this.lobbyWorld();
-    for (let i = this.players.length - 1; i >= 0; i--) if (this.players[i].bot) this.players.splice(i, 1);
+    this.spare = [];
+    for (let i = this.players.length - 1; i >= 0; i--) if (this.players[i].bot) { const [b] = this.players.splice(i, 1); if (keep) this.spare.push(b); }
     for (const p of this.players) { p.waiting = false; p.ready = false; p.lastMe = ''; this.enterLobby(p); }
     this.phaseAll(); this.tags(); this.roster();
   }
 
   start(): boolean {
     if (this.running) return false;
-    if (this.practice) this.fillBots();
+    if (this.practice) this.fillBots(4); else this.seatBots();
     const here = this.players.filter((p) => p.bot || p.link);
-    if (here.length < MIN_PLAYERS) { if (this.phase === 'results') this.toLobby(); this.toast('needPlayers'); return false; }
+    if (here.length < MIN_PLAYERS || !here.some((p) => !p.bot)) { if (this.phase === 'results') this.toLobby(this.over ? null : this.match); this.toast('needPlayers'); return false; }
     this.round++; this.result = null; this.idleReady = 0; this.paused = false; this.pausedFor = this.drops = 0; this.pauseLeft = RECONNECT_TICKS;
     for (const p of this.players) { p.waiting = !here.includes(p); p.ready = false; p.loaded = p.bot; p.lastMe = ''; }
 
-    if (here.length === 2 && !this.practice) {
+    // As many rounds as it takes until everybody here has farmed. Nobody is sent home without the prizes because others have left.
+    // A dropped line is no reason to forget all that, nor to leave somebody out who was on the way back when the prizes came.
+    const people = here.filter((p) => !p.bot), owed = people.some((p) => this.points.has(p.id) && !this.turns.has(p.id));
+    const walking = this.board.match && !this.practice && !!this.match && (!this.over || owed) && this.humans.length > 1;
+    if (!walking && here.length === 2 && !this.practice && !here.some((p) => p.bot)) {
       const pair = here.map((p) => p.id).sort().join('|');
       if (!this.duel || this.duelPair !== pair || this.duel.done >= 2) { this.duel = { done: 0, runs: [], winner: null, draw: false }; this.duelPair = pair; }
     } else this.duel = null;
+    if (!walking) { this.turns.clear(); this.points.clear(); this.most.clear(); this.over = false; this.match = this.board.match && !this.practice && !this.duel && people.length > 1 ? { n: 0, of: 0 } : null; }
     const farmer = this.chooseFarmer(here);
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
+    if (this.match) { const n = this.match.n + 1; this.match = { n, of: n + this.humans.filter((p) => p !== farmer && !this.turns.has(p.id)).length }; this.over = false; }
     const rule = (this.rule = sizeRule(here.length));
     const w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard), this.rng.fork()));
     w.populate(this.forced?.npcs ?? rule.npcs);
     for (const p of here) {
-      const a = w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);
-      a.card = this.rng.pick(p === farmer ? FARMER_CARDS : HIDER_CARDS);
+      w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);
+      if (this.board.cards) w.dealCards(p.id, p === farmer ? FARMER_CARDS : HIDER_CARDS);
     }
-    w.deal(rule.chores); this.slate = w.bar();
+    w.calling = this.board.calling;
+    w.share = this.haps.length ? rule.busy : rule.calm; w.deal(rule.chores); this.slate = w.bar();
     w.onCaught = w.onMiss = () => { this.phaseAll(); this.judge(); };
     // Whoever has the late copy of the bar must not even get a letter now: its postmark would say when.
     w.onChore = () => { for (const p of this.players) if (!this.late(p)) p.link?.send(this.phaseFor(p)); this.judge(); };
@@ -288,15 +317,26 @@ export class Room {
     // The second half of a duel always belongs to the other one.
     const first = this.duel?.runs[0]?.farmer, other = first && here.find((p) => p.id !== first);
     if (other) return other;
-    const min = Math.min(...here.map((p) => p.farmed));
-    const due = here.filter((p) => p.farmed === min);
+    // Bots hide. Only somebody who is alone with them gets one as the Farmer, every other time.
+    const people = here.filter((p) => !p.bot);
+    if (people.length === 1 && this.lastFarmer === people[0].id) return this.rng.pick(here.filter((p) => p.bot));
+    const left = this.match ? people.filter((p) => !this.turns.has(p.id)) : [], all = left.length ? left : people;
+    const min = Math.min(...all.map((p) => p.farmed));
+    const due = all.filter((p) => p.farmed === min);
     const fresh = due.filter((p) => p.id !== this.lastFarmer);
     return this.rng.pick(fresh.length ? fresh : due);
   }
 
-  private fillBots(): void {
-    const names = this.rng.shuffle([...BOT_NAMES]);
-    while (this.players.length < 4) this.seat(names.pop()!, null, true);
+  private fillBots(to: number): void {
+    const taken = new Set(this.players.map((p) => p.name)), names = this.rng.shuffle(BOT_NAMES.filter((n) => !taken.has(n)));
+    while (this.players.length < to && this.spare.length) { const b = this.spare.pop()!; if (taken.has(b.name)) continue; taken.add(b.name); names.splice(names.indexOf(b.name), 1); b.n = 0; while (this.players.some((q) => q.n === b.n)) b.n++; this.players.push(b); }
+    while (this.players.length < to && names.length) this.seat(names.pop()!, null, true);
+  }
+  /** As many bots as there are empty chairs, no more. People come first. */
+  private seatBots(): void {
+    const people = this.players.filter((p) => !p.bot && p.link).length, want = Math.max(0, this.board.fill - people);
+    for (let i = this.players.length - 1, n = this.players.filter((p) => p.bot).length; i >= 0 && n > want; i--) if (this.players[i].bot) { this.players.splice(i, 1); n--; }
+    if (want) this.fillBots(this.players.filter((p) => !p.bot && !p.link).length + people + want);
   }
 
   private place(a: Actor, sp: Species): void {
@@ -319,7 +359,7 @@ export class Room {
         }
         if (w.tick >= this.ends) {
           for (const a of w.actors.values()) if (a.role === 'hider' && !a.animal && a.caughtAt < 0) this.place(a, this.costume(a));
-          w.startHunt(this.rule.huntTicks);
+          w.startHunt(this.rule.huntTicks, this.haps);
           this.phase = 'hunt'; this.huntFrom = w.tick; this.ends = w.tick + this.rule.huntTicks;
           this.phaseAll();
           this.judge();
@@ -339,6 +379,8 @@ export class Room {
         break;
     }
   }
+  /** The first round of an evening is complicated enough. */
+  private get haps(): readonly HapKind[] { return !this.board.events ? [] : this.round <= 1 && !this.practice ? EASY_HAPS : HAPS; }
   /** Something that the first job on the list needs. */
   private costume(a: Actor): Species { const j = a.jobs.find((q) => q.k !== 'bells'), fit = j ? ALL_SPECIES.filter((s) => CHORE_WHO[j.k] & (1 << s)) : ALL_SPECIES; return this.rng.pick(fit); }
   /** Whose chore bar lags behind: the Farmer, and those who might tell. */
@@ -379,7 +421,7 @@ export class Room {
       t: 'result', winner, why, need: this.need, got: w.got(), farmer: this.farmerId, farmerName: f?.name ?? fa.actor.name,
       caught: hiders.filter((a) => a.caughtAt >= 0).sort((a, b) => a.caughtAt - b.caughtAt).map((a) => ({ name: a.name, ms: ms(a.caughtAt), sp: a.animal?.b.sp ?? 0, gone: a.gone })),
       free: hiders.filter((a) => a.caughtAt < 0).map((a) => ({ name: a.name, sp: a.animal!.b.sp })),
-      shots: fa.shots, misses: fa.misses, ...w.bar(), photo: w.finalPhoto(), duel: this.duel ? structuredClone(this.duel) : null,
+      shots: fa.shots, misses: fa.misses, ...w.bar(), photo: w.finalPhoto(), strip: w.strip(), ...this.tally(winner, why), duel: this.duel ? structuredClone(this.duel) : null,
     };
     this.phase = 'results'; this.ends = w.tick + T(8);
     w.hunting = false; w.hungerOn = false; this.botFarmer = null;
@@ -394,6 +436,33 @@ export class Room {
         cards: this.rng.shuffle([...w.actors.values()].map((a) => ({ card: a.card ?? '', used: a.cardUsed }))), drops: this.drops, pausedSeconds: Math.round(this.pausedFor / TICK_RATE),
       });
     }
+  }
+
+  /** Points for this round, and who was the most of something. */
+  private tally(winner: 'farmer' | 'hiders', why: ResultMsg['why']): { scores: Score[]; prizes: Prize[]; final: boolean } {
+    const w = this.world, scores: Score[] = [];
+    this.turns.add(this.farmerId); const final = this.over = !!this.match && this.humans.every((p) => !p.link || this.turns.has(p.id));
+    for (const a of w.actors.values()) {
+      const add = a.gone ? 0 : a.role === 'farmer' ? w.got() * 2 + (winner !== 'farmer' ? 0 : why === 'photos' ? 4 : 2) : a.jobs.filter((j) => j.done).length + (a.caughtAt < 0 ? 2 : 0) + (winner === 'hiders' ? 3 : 0);
+      const total = (this.points.get(a.pid) ?? 0) + add;
+      this.points.set(a.pid, total);
+      if (!a.gone) scores.push({ id: a.pid, name: a.name, bot: a.bot, add, total });
+      const m = this.most.get(a.pid) ?? { name: a.name, stats: { extra: 0, busy: 0, quick: 0, loud: 0, runner: 0, statue: 0, hungry: 0 } };
+      for (const k of Object.keys(m.stats) as PrizeKind[]) m.stats[k] = k === 'statue' ? Math.max(m.stats[k], a.stats[k]) : m.stats[k] + a.stats[k];
+      this.most.set(a.pid, m);
+    }
+    // At the end of the walk around the farm everything counts, before that only today.
+    // Whoever sat this one out has not lost anything, and whoever went home does not win anything.
+    if (final) for (const p of this.players) { const total = this.points.get(p.id); if (total !== undefined && !scores.some((s) => s.id === p.id)) scores.push({ id: p.id, name: p.name, bot: p.bot, add: 0, total }); }
+    const of = final ? [...this.most].filter(([id]) => this.players.some((p) => p.id === id)).map(([, m]) => m) : [...w.actors.values()].filter((a) => a.role === 'hider' && !a.gone).map((a) => ({ name: a.name, stats: a.stats }));
+    const least: Record<PrizeKind, number> = { extra: 1, busy: 2, quick: 3, loud: 5, runner: 150, statue: T(15), hungry: 2 }, prizes: Prize[] = [];
+    for (const k of this.rng.shuffle(Object.keys(least) as PrizeKind[])) {
+      const s = [...of].sort((x, y) => y.stats[k] - x.stats[k]);
+      // Nobody gets two, and a tie is no record.
+      if (!s[0] || s[0].stats[k] < least[k] || s[0].stats[k] === s[1]?.stats[k] || prizes.some((p) => p.name === s[0].name) || prizes.length >= 3) continue;
+      prizes.push({ k, name: s[0].name, n: Math.round(k === 'statue' ? s[0].stats[k] / TICK_RATE : s[0].stats[k]) });
+    }
+    return { scores: scores.sort((a, b) => b.total - a.total || b.add - a.add), prizes, final };
   }
 
   /** The Farmer's seat is empty in the middle of the hunt. */
@@ -430,12 +499,13 @@ export class Room {
       if (a?.notes.length) { for (const n of a.notes) p.link.send({ t: 'toast', key: n }); a.notes.length = 0; }
       if (a?.news.length) { for (const n of a.news) p.link.send({ t: 'chore', ...n }); a.news.length = 0; }
       if (role === 'farmer' && w.trapShots.length) for (const s of w.trapShots) p.link.send({ t: 'trap', ...s });
+      if (role === 'farmer') for (const s of w.groupShots) p.link.send({ t: 'group', ...s });
       const s = w.snapshotFor(p.id, blind, herd);
       if (blind) p.gate.clear(); else s.animals = p.gate.pick(herd, w.tick, w.ears(p.id));
       // What did not get through has to be said again.
       if (p.link.snap(encodeSnapshot(s)) === false) p.gate.clear();
     }
-    w.trapShots.length = 0;
+    w.trapShots.length = w.groupShots.length = 0;
     // The world this tick belongs to may be replaced below.
     if (this.world === w) this.stepPhase();
   }
@@ -459,6 +529,7 @@ export class Room {
       t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, yard: w.map.yard, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
       hiders, left: w.left(), need: this.need, got: w.got(), film: f && w.farmer ? Math.max(0, w.farmer.film) : 0, filmMax: this.rule.film, ...bar,
       pause: this.paused ? Math.max(1, Math.ceil(((f?.dropAt || this.resumeAt) - this.clock) / TICK_RATE)) : 0, role: this.role(p), farmer: this.farmerId, farmerName: f?.name ?? '', practice: !!this.practice,
+      match: this.phase === 'lobby' || !this.match ? null : { ...this.match },
     };
   }
   private phaseAll(except?: Player): void { for (const p of this.players) if (p !== except) p.link?.send(this.phaseFor(p)); }
@@ -474,6 +545,8 @@ export class Room {
       const list: Extract<ServerMsg, { t: 'ev' }>['list'] = [];
       for (const q of w.piles) list.push(q.kind === 'spill' ? { e: 'spill', id: q.id, x: q.x, z: q.z, until: q.until } : { e: 'grain', id: q.id, x: q.x, z: q.z, fx: q.x, fz: q.z, until: q.until });
       for (const e of w.props.all()) if (e.k !== 'bubbles' && e.k !== 'bell') list.push({ e: 'trace', ...e });
+      if (w.bow) list.push({ e: 'bow', ...w.bow });
+      if (w.show.now) list.push({ e: 'hap', h: w.show.now });
       for (const c of w.clouds) list.push({ e: 'dust', x: c.x, z: c.z, until: c.until });
       if (list.length) l.send({ t: 'ev', k: w.tick, list });
     }
@@ -493,7 +566,7 @@ export class Room {
       const mine = this.hushed(p) ? list.map((q) => ({ ...q, connected: true, host: q.id === this.shownHost })) : list, key = JSON.stringify(mine);
       // Even a message that says nothing new would give the moment away.
       if (this.hushed(p) && key === p.lastRoster) continue;
-      p.lastRoster = key; p.link?.send({ t: 'players', list: mine, voice: this.voice });
+      p.lastRoster = key; p.link?.send({ t: 'players', list: mine, board: this.board });
     }
   }
   /** An animal that freezes the moment a name drops off the list would be a gift to the farmer. */

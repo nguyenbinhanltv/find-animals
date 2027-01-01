@@ -1,16 +1,29 @@
 // Wire format. Control messages are JSON; world snapshots are compact binary.
 import type { AnimalBody, FarmerBody, GhostBody } from './body.ts';
 import type { ChoreKind } from './chores.ts';
+import type { Hap, HapKind } from './happenings.ts';
 import type { Trace } from './props.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
-export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting';
+export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting' | 'bow';
 export const HIDER_CARDS: readonly CardId[] = ['echo', 'entourage', 'hayfever'];
-export const FARMER_CARDS: readonly CardId[] = ['quickfix', 'quitting'];
+export const FARMER_CARDS: readonly CardId[] = ['quickfix', 'quitting', 'bow'];
+/** What the host has chalked up by the gate. */
+export interface Board {
+  cards: boolean; events: boolean; voice: boolean;
+  /** Whoever talks makes their animal mutter. */
+  calling: boolean;
+  /** Everybody farms once, then the points are added up. */
+  match: boolean;
+  /** Empty seats are taken by bots until there are so many at the table. 0 = no bots. */
+  fill: number;
+}
+export const BOARD: Board = { cards: true, events: true, voice: true, calling: true, match: true, fill: 0 };
+export const FILLS = [0, 4, 6, 8] as const;
 export type Lang = 'vi' | 'en';
 
 export interface PlayerInfo { id: string; name: string; host: boolean; connected: boolean; bot: boolean; ready: boolean; wins: number; /** In the yard this round, or waiting for the next. */ waiting: boolean; /** Seat number, by which voices are told apart. */ n: number }
@@ -39,9 +52,13 @@ export type ClientMsg =
   | { t: 'card'; x?: number; z?: number }
   | { t: 'grain'; x: number; z: number }
   | { t: 'react'; r: number }
+  /** One of two pranks. */
+  | { t: 'prank'; i: number }
   | { t: 'name'; name: string }
-  /** The host: may people talk in this room? */
-  | { t: 'voice'; on: boolean }
+  /** The host changes one line on the board. */
+  | { t: 'board'; b: Partial<Board> }
+  /** Which of the two cards to keep. */
+  | { t: 'keep'; i: number }
   | { t: 'ping'; c: number; /** the previous round trip, as the client measured it */ ms?: number };
 
 /** Which way the keys pull, seen from behind: -1 left, 1 right. */
@@ -68,6 +85,8 @@ export interface PhaseMsg {
   role: Role;
   farmer: string; farmerName: string;
   practice: boolean;
+  /** Which round of once around the farm this is. null = just a round. */
+  match: { n: number; of: number } | null;
 }
 export interface JobView { k: ChoreKind; /** ids of the places where it goes on */ at: number[]; left: number; of: number; done: boolean }
 /** Only ever sent to its owner. */
@@ -78,13 +97,19 @@ export interface MeMsg {
   animal: number;
   picked: boolean;
   card: CardId | null; cardUsed: boolean;
+  /** Two cards of which one may be kept, until the hunt begins. */
+  hand: [CardId, CardId] | null;
   hunger: 0 | 1 | 2;
   /** Food here: 0 none, 1 edible, 2 same spot as last time. */
   food: 0 | 1 | 2;
   jamUntil: number; /** full length of the current jam */ jamLen: number; shotAt: number; grainAt: number;
+  /** When the next group portrait may be taken. */
+  groupAt: number;
   entourage: number;
   /** A hider's own list. */
   jobs: JobView[];
+  /** Two pranks to choose from, and until when. */
+  prank: { a: HapKind; b: HapKind; until: number } | null;
 }
 export interface CamPose { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
 export type WorldEvent =
@@ -102,11 +127,19 @@ export type WorldEvent =
   | ({ e: 'trace' } & Trace)
   /** A trap camera goes off. */
   | { e: 'flash'; i: number }
+  /** The day takes a turn. */
+  | { e: 'hap'; h: Hap }
+  /** Somebody gets a red ribbon. id 0: it has come off, and lies there. */
+  | { e: 'bow'; id: number; x: number; z: number; until: number }
+  /** A click that is not about anybody in particular. */
+  | { e: 'group'; x: number; z: number }
+  /** What came of it. three: who is a blur in the picture. roll: n of them did not turn up. ufo: whom it has got. fox: whose feathers fly. */
+  | { e: 'upshot'; k: HapKind; ids: number[]; n: number; of: number }
   | { e: 'shot'; ok: boolean; id: number; sp: Species; cam: CamPose; /** caption index */ c: number; name: string; left: number };
 
 export interface PhotoAnimal { id: number; sp: Species; coat: number; size: number; x: number; y: number; z: number; yaw: number; act: number; actT: number; speed: number; mud: boolean; swim: boolean; mouth: number }
 export interface PhotoRecord {
-  kind: 'wrong' | 'caught' | 'survivor' | 'trap';
+  kind: 'wrong' | 'caught' | 'survivor' | 'trap' | 'group';
   cam: CamPose; tick: number; epoch: number;
   subject: number; animals: PhotoAnimal[];
   /** Released only after the round. */
@@ -114,6 +147,10 @@ export interface PhotoRecord {
   sp: Species; c: number;
 }
 export interface DuelState { done: number; runs: { farmer: string; name: string; /** ms from hunt start, or null for an escape */ ms: number | null }[]; winner: string | null; draw: boolean }
+/** Somebody was the most of something. */
+export type PrizeKind = 'extra' | 'busy' | 'quick' | 'loud' | 'runner' | 'statue' | 'hungry';
+export interface Prize { k: PrizeKind; name: string; n: number }
+export interface Score { id: string; name: string; bot: boolean; /** this round */ add: number; /** so far */ total: number }
 export interface ResultMsg {
   t: 'result'; winner: 'farmer' | 'hiders';
   /** What ended it: enough photos, the clock, the last frame, all chores done, or nobody left to look for. */
@@ -125,11 +162,16 @@ export interface ResultMsg {
   shots: number; misses: number;
   done: number; total: number;
   photo: PhotoRecord | null;
+  /** The evening's pictures in order, with the names of those who were in them unnoticed. */
+  strip: PhotoRecord[];
+  scores: Score[]; prizes: Prize[];
+  /** The last round of once around the farm has just been played. */
+  final: boolean;
   duel: DuelState | null;
 }
 export type ServerMsg =
   | { t: 'welcome'; id: string; code: string; token: string; practice: boolean }
-  | { t: 'players'; list: PlayerInfo[]; voice: boolean }
+  | { t: 'players'; list: PlayerInfo[]; board: Board }
   /** Round-trip times in ms, in the lobby only: a slow line next to an animal that hesitates would be a confession. */
   | { t: 'pings'; list: [id: string, ms: number][] }
   /** This server is being replaced. Reload, and meet again under the same code. */
@@ -142,11 +184,13 @@ export type ServerMsg =
   | { t: 'tags'; list: { id: number; name: string }[] }
   /** To the Farmer: what trap camera i saw. null = nothing but sky, somebody has turned it. */
   | { t: 'trap'; i: number; photo: PhotoRecord | null }
+  /** To the Farmer: so many in this picture, and so many of them are people. */
+  | { t: 'group'; of: number; n: number; photo: PhotoRecord }
   /** To a hider: a job, or a part of it, is done. */
   | { t: 'chore'; k: ChoreKind; done: boolean }
   | { t: 'pong'; c: number }
   | { t: 'err'; key: ErrKey };
-export type ToastKey = 'moving' | 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'newHost' | 'needPlayers' | 'autoPick';
+export type ToastKey = 'moving' | 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'noBow' | 'fewSitters' | 'lastFrame' | 'newHost' | 'needPlayers' | 'autoPick';
 export type ErrKey = 'noRoom' | 'full' | 'badName' | 'version' | 'expired' | 'busy' | 'kicked';
 
 // --- Snapshots ----------------------------------------------------------------
@@ -205,7 +249,7 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   for (const a of s.animals) {
     u8(a.id); u8(a.sp | (a.coat << 4) | (a.mud ? 64 : 0) | (a.swim ? 128 : 0)); u8((a.size - 0.8) * 500);
     i16(a.x * XZ); i16(a.z * XZ); u8((a.y + 1) * 60); u16(angle(a.yaw)); u8(a.speed * 40);
-    u8(a.act | (a.mouth << 4)); u8(a.actT); u8(a.call || (a.hush && (128 | a.hush)));
+    u8(a.act | (a.mouth << 5)); u8(a.actT); u8(a.call || (a.hush && (128 | a.hush)));
   }
   if (s.selfAnimal) {
     for (const k of ANIMAL_F) f64(s.selfAnimal[k] as number);
@@ -241,7 +285,7 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
       id, sp: (k & 15) as Species, coat: (k >> 4) & 3, mud: !!(k & 64), swim: !!(k & 128), size,
       x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(), hush: 0, mouth: 0,
     };
-    a.mouth = a.act >> 4; a.act &= 15;
+    a.mouth = a.act >> 5; a.act &= 31;
     if (a.call & 128) { a.hush = a.call & 127; a.call = 0; }
     s.animals.push(a);
   }

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { BotFarmer, HiderMind, type FarmerStyle, type HiderStyle } from '../src/shared/bots.ts';
 import { PREP_TICKS, sizeRule, TICK_RATE } from '../src/shared/constants.ts';
 import { getMap } from '../src/shared/map.ts';
+import { HAPS } from '../src/shared/happenings.ts';
 import { Rng } from '../src/shared/math.ts';
 import { FARMER_CARDS, HIDER_CARDS } from '../src/shared/protocol.ts';
 import { CHORE_WHO } from '../src/shared/chores.ts';
@@ -23,11 +24,12 @@ function round(c: Cell, seed: number, s: Stat): void {
   w.populate(rule.npcs);
   const f = w.addActor('f', 'F', 'farmer', true, rule.film); f.card = rng.pick(FARMER_CARDS);
   const hs = Array.from({ length: c.players - 1 }, (_, i) => { const a = w.addActor('h' + i, 'H' + i, 'hider', true); a.card = rng.pick(HIDER_CARDS); return a; });
-  w.deal(rule.chores);
+  const haps = process.env.HAPS === '0' ? [] : HAPS;
+  w.share = haps.length ? rule.busy : rule.calm; w.deal(rule.chores);
   const suits = (k: keyof typeof CHORE_WHO): Species => rng.pick(ALL_SPECIES.filter((sp) => CHORE_WHO[k] & (1 << sp)));
   for (const a of hs) { const m = new HiderMind(rng.int(1e9), c.hider); m.useCard = (x, z) => w.useCard(a.pid, x, z); w.spawn(a, suits((a.jobs.find((j) => j.k !== 'bells') ?? a.jobs[0]).k), undefined, m); }
   for (let i = 0; i < PREP_TICKS; i++) { w.step(); w.drain(); }
-  w.startHunt(rule.huntTicks);
+  w.startHunt(rule.huntTicks, haps);
   const bot = new BotFarmer(rng.int(1e9), c.farmer, rule.huntTicks, rule.film);
   const from = w.tick; let evs: ReturnType<World['drain']> = [];
   const need = Math.min(rule.need, hs.length);

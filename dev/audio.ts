@@ -1,10 +1,11 @@
 // Bench for the audio engine: every sound on a button, all ninety changes of costume in a table,
-// a source that can be dragged or sent walking, scene switching, and a spectrogram of whatever
-// was played last.
+// a source that can be dragged or sent walking, scene switching, the country station with a clock
+// that can be knocked, and a spectrogram of whatever was played last.
 import { createAudio } from '../src/client/audio.ts';
 import { Engine } from '../src/client/audio/engine.ts';
-import { BANK, hybridTake, NAMES } from '../src/client/audio/bank.ts';
+import { BANK, hybridTake, NAMES, TAPE } from '../src/client/audio/bank.ts';
 import type { SoundName } from '../src/client/audio/bank.ts';
+import { BAR, BARS, BEAT, TUNE } from '../src/client/audio/country.ts';
 import { loudness, peakOf } from '../src/client/audio/dsp.ts';
 import { Music } from '../src/client/audio/music.ts';
 import { RANGE } from '../src/client/audio/ranges.ts';
@@ -33,7 +34,7 @@ for (const s of ['menu', 'yard', 'darkroom', 'results', 'off'] as AudioScene[]) 
   audio.scene(s);
   for (const k of $('scenes').children) k.setAttribute('aria-pressed', String(k === b));
 });
-const loops = ['cart', 'bike', 'wagon', 'jamWhirr', 'water'] as const, on = new Set<(typeof loops)[number]>();
+const loops = ['cart', 'bike', 'wagon', 'jamWhirr', 'water', 'saucer', 'spray', 'wind', 'pant'] as const, on = new Set<(typeof loops)[number]>();
 const GROUPS: readonly (readonly [string, readonly Sfx[]])[] = [
   ['Calls', SPECIES_KEYS],
   ['Acts', ['peck', 'scratch', 'preen', 'dip', 'root', 'roll', 'chew', 'thump', 'hiss', 'shake', 'cud', 'gulp', 'pant', 'lap', 'lick', 'nibble', 'sniff', 'startle', 'growl', 'sneeze', 'burrow']],
@@ -42,15 +43,17 @@ const GROUPS: readonly (readonly [string, readonly Sfx[]])[] = [
   ['Jobs done', ['egg', 'pluck', 'snap', 'topple', 'jingle', 'latch', 'bubbles', 'heap', 'groan']],
   ['About the farm', ['ring', 'bell', 'whistle', 'flash', 'knock', 'mend', 'mount', 'ladder', 'bikeBell', 'grain', 'spill', 'burst', 'hay']],
   ['The camera', ['shutter', 'printOk', 'printBad', 'jam', 'fixed', 'focusTick', 'focusLock', 'dry', 'caught']],
+  ['The whole yard, flat', ['speaker', 'stroke', 'exposure', 'powerOff', 'powerOn', 'lid', 'rumble', 'whoosh', 'prank', 'onBeat', 'offBeat']],
+  ['The whole yard, somewhere', ['saucerIn', 'saucerLift', 'saucerDrop', 'saucerOut', 'yap', 'feathers', 'hissOn', 'hissOff', 'crash', 'bow', 'groupShot']],
   ['Flat', ['choreStep', 'choreDone', 'barUp', 'uiTick', 'uiOpen', 'uiGood', 'uiBad', 'countdown', 'stamp', 'win', 'lose']],
 ];
 /** What the place makes by itself: not on the game's list of sounds, so straight to the loudspeaker. */
 const internal = ['wind', 'insects', 'darkroom', 'banjo', 'banjoSoft', 'tuba', 'jawHarp', 'block', 'bird', 'cow', 'vane', 'drip'] as const;
 const group = (title: string): HTMLElement => { const h = document.createElement('h2'), d = document.createElement('div'); h.textContent = title; $('shots').append(h, d); return d; };
-const known = new Set<string>(['hybrid', ...loops, ...internal, ...GROUPS.flatMap(([, l]) => l)]), rest = NAMES.filter((n) => !known.has(n)) as Sfx[], turn = new Map<string, number>();
+const known = new Set<string>(['hybrid', 'radio', ...Object.values(TAPE), ...internal, ...GROUPS.flatMap(([, l]) => l)]), rest = NAMES.filter((n) => !known.has(n)) as Sfx[], turn = new Map<string, number>();
 for (const [title, list] of [...GROUPS, ...(rest.length ? [['Not sorted yet', rest] as const] : [])]) {
   const d = group(title);
-  for (const n of list) button(d, n, () => { audio.play(n, { ...(title === 'Flat' ? {} : at()), voice: param.voice, gain: param.gain }); draw(n, 0); }, `${BANK[n].takes} takes, ${BANK[n].lufs} LUFS, gone at ${RANGE[n].gone} m`);
+  for (const n of list) button(d, n, () => { audio.play(n, { ...(/flat/i.test(title) ? {} : at()), voice: param.voice, gain: param.gain }); draw(n, 0); }, `${BANK[n].takes} takes, ${BANK[n].lufs} LUFS, gone at ${RANGE[n].gone} m`);
 }
 const raw = group('The place itself, one take after another');
 for (const n of internal) button(raw, n, () => {
@@ -69,7 +72,18 @@ for (const a of ALL_SPECIES) {
   }
   $('hybrids').append(row);
 }
-for (const l of loops) button($('loops'), l, (b) => { if (on.has(l)) on.delete(l); else { on.add(l); draw(l, 0); } b.setAttribute('aria-pressed', String(on.has(l))); });
+for (const l of loops) button($('loops'), l, (b) => { if (on.has(l)) on.delete(l); else { on.add(l); draw(TAPE[l], 0); } b.setAttribute('aria-pressed', String(on.has(l))); });
+
+// ---------------------------------------------------------------- the country station
+/** When its first beat was, by the clock on the wall; what has been done to that clock, and since when it stands. */
+const show = { from: 0, stood: 0 };
+const radioAt = (now: number): number | null => { const t = show.from ? ((show.stood || now) - show.from) / 1000 : null; return t !== null && t > TUNE ? null : t; };
+const since = (s: number) => (): void => { Object.assign(show, { from: performance.now() - s * 1000, stood: 0 }); draw('radio', 0); };
+button($('radio'), 'play', since(0)); button($('radio'), 'late, from bar 4', since(3 * BAR + 0.4)); button($('radio'), 'off', () => { show.from = 0; });
+for (const ms of [40, 120, -400]) button($('radio'), `${ms > 0 ? '+' : ''}${ms} ms`, () => { show.from -= ms; }, 'Knocks the clock. Below 60 ms nothing should happen.');
+button($('radio'), 'stand still', (b) => { const now = performance.now(); if (show.stood) { show.from += now - show.stood; show.stood = 0; } else show.stood = now; b.setAttribute('aria-pressed', String(!!show.stood)); });
+/** Press on the "one" and find out. */
+addEventListener('keydown', (e) => { const t = radioAt(performance.now()); if (e.code !== 'Space' || t === null) return; e.preventDefault(); const off = ((t + BAR / 2) % BAR) - BAR / 2; audio.play(Math.abs(off) < 0.15 ? 'onBeat' : 'offBeat'); $('beat').dataset.off = `${off > 0 ? 'late' : 'early'} by ${Math.abs(off * 1000).toFixed(0)} ms`; });
 
 const vol = { master: 0.8, sfx: 1, ambience: 0.8, music: 0.6 };
 const slider = (name: string, min: number, max: number, v: number, fn: (v: number) => void): void => {
@@ -133,6 +147,9 @@ function frame(t: number): void {
   if ($<HTMLInputElement>('walk').checked) { const a = t / 1600, d = 9 + 7 * Math.sin(t / 5200); src.x = Math.sin(a) * d; src.z = Math.cos(a) * d; }
   audio.listener(0, 1.5, 0, param.yaw);
   for (const l of loops) if (on.has(l) || audio.probe.ctx) audio.loop(l, l, src.x, 0.5, src.z, on.has(l) ? param.gain : 0);
+  const tune = radioAt(performance.now());
+  audio.radio(tune);
+  $('beat').textContent = tune === null ? 'Space bar: nod on the one.' : `bar ${Math.floor(tune / BAR) + 1} of ${BARS}   ${[0, 1, 2, 3].map((q) => (Math.floor(tune / BEAT) % 4 === q ? (q ? '●' : '◆') : '·')).join(' ')}   ${$('beat').dataset.off ?? ''}`;
   paintMap();
   const p = audio.probe;
   if (p.ctx && p.out && !meter) { meter = p.ctx.createAnalyser(); meter.fftSize = 2048; p.out.connect(meter); }

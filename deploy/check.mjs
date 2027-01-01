@@ -12,8 +12,8 @@ const get = async (path) => { const r = await fetch(base + path, { headers: { 'a
 const health = await get('/health'); need(health.r.ok && JSON.parse(health.body).ok, `/health: ${health.body}`);
 const page = await get('/'), html = page.body.toString(); need(page.r.ok && html.includes('type="module"'), 'the page');
 const files = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => '/' + m[1]); need(files.length > 0, `${files.length} scripts and styles named in the page`);
-for (const f of [...files, ...['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit', 'farmer', 'camera', 'cart', 'kit', 'kit2', 'kit3'].map((n) => `/models/${n}.glb`), '/models/anim.json']) { const { r, body } = await get(f); if (!r.ok || !body.length) need(false, `${f}: ${r.status}`); }
-need(true, 'scripts, styles and all nine model files');
+for (const f of [...files, ...['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit', 'farmer', 'camera', 'cart', 'kit', 'kit2', 'kit3', 'fox'].map((n) => `/models/${n}.glb`), '/models/anim.json']) { const { r, body } = await get(f); if (!r.ok || !body.length) need(false, `${f}: ${r.status}`); }
+need(true, 'scripts, styles and all model files');
 
 class Player {
   msgs = []; frames = 0; wake = [];

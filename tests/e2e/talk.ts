@@ -17,19 +17,19 @@ const a = await seat(talkers, srv.url, 'An'); await act(a, 'host', 'An'); await 
 const join = async (n: string, b = talkers): Promise<Seat> => { const s = await seat(b, srv.url, n); await act(s, 'join', n, code); await until(s, "d.mode==='room' && d.talk.up"); return s; };
 const all = [a, ...(await Promise.all([join('Bình'), join('Chi'), join('Dũng', deaf)]))], [, b, , d] = all;
 const played = (s: Seat): Promise<number> => dbg(s, (q) => q.talk.played), mouths = (s: Seat): Promise<string[]> => dbg(s, (q) => q.talk.state.speaking.map((x: any) => x.name + ':' + x.ch));
-/** How many frames somebody heard in the next `ms`. */
-const hears = async (ms: number): Promise<number[]> => { const x = await Promise.all(all.map(played)); await sleep(ms); return (await Promise.all(all.map(played))).map((v, i) => v - x[i]); };
+/** How many frames somebody heard in the next `ms`, and how long that really was: a busy machine takes its time. */
+let took = 0; const hears = async (ms: number): Promise<number[]> => { const t = Date.now(), x = await Promise.all(all.map(played)); await sleep(ms); const y = await Promise.all(all.map(played)); took = Date.now() - t; return y.map((v, i) => v - x[i]); };
 for (const s of all) s.page.setDefaultTimeout(6000);
 await until(a, 'd.players.length===4');
 
 // ------------------------------------------------ the lobby
 assert.deepEqual(await hears(1500), [0, 0, 0, 0]); log('nobody is heard before they ask for it');
 await a.page.locator('.talkbox label', { hasText: /Mở luôn/ }).click(); await until(a, "d.talk.state.live", 8000); let n = await hears(3000); assert.equal(n[0], 0); assert.ok(n[1] > 60 && n[2] > 60 && n[3] > 60, `heard ${n}`); log(`An opens the mic by mouse, everybody hears An: ${n} frames in 3 s`);
-assert.ok(n[1] < 140, 'pauses are not sent'); await until(b, "d.talk.state.speaking.some((s) => s.name==='An' && s.ch===1)", 4000); await shot(b, 't1-lobby');
+assert.ok(n[1] < (took / 20) * 0.93, `pauses are not sent: ${n[1]} frames in ${took} ms`); await until(b, "d.talk.state.speaking.some((s) => s.name==='An' && s.ch===1)", 4000); await shot(b, 't1-lobby');
 await d.page.locator('.talkbox label', { hasText: /Giữ V/ }).click(); await until(d, "d.talk.state.trouble==='denied'", 5000); await shot(d, 't2-denied'); log('a refused microphone says so, and one still hears');
 // Turned down by one person, for that person only.
 await b.page.locator('.talkbox summary').click(); await b.page.locator('.talkbox input[type=range]').first().focus(); await b.page.keyboard.press('Home'); await sleep(300); assert.equal(await dbg(b, () => (window as any).game.actions.hearLevelOf('An')), 0); assert.ok(!(await mouths(b)).length); await shot(b, 't3-faders'); await b.page.keyboard.press('End'); await act(b, 'hearLevel', 'An', 1);
-await a.page.locator('#ld-allow').click({ force: true }); await until(b, '!d.talk.state.allowed', 3000); n = await hears(1000); assert.deepEqual(n, [0, 0, 0, 0]); await shot(b, 't4-closed'); await a.page.locator('#ld-allow').click({ force: true }); await until(b, 'd.talk.up', 5000); await until(a, 'd.talk.up', 5000); log('the host closes and opens the room for voices');
+await a.page.locator('#ld-b-voice').click({ force: true }); await until(b, '!d.talk.state.allowed', 3000); n = await hears(1000); assert.deepEqual(n, [0, 0, 0, 0]); await shot(b, 't4-closed'); await a.page.locator('#ld-b-voice').click({ force: true }); await until(b, 'd.talk.up', 5000); await until(a, 'd.talk.up', 5000); log('the host closes and opens the room for voices');
 
 // ------------------------------------------------ the round
 await act(a, 'mic', 'open'); await act(b, 'mic', 'open'); await act(all[2], 'mic', 'open'); await act(a, 'start'); for (const s of all) await until(s, "d.phase.phase==='prep'");

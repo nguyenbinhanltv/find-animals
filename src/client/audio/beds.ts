@@ -28,6 +28,26 @@ export function wind(r: Rng): Buf[] {
   });
 }
 
+/** The same with its sleeves rolled up, 6 s: a gap under the barn door, and a cloth somebody forgot on the line. */
+export function gale(r: Rng): Buf[] {
+  const L = 6, X = 0.8;
+  return [0, 1].map((side) => {
+    const o = secs(L + X), b = brown(r), low = new Svf(500, 0.6), floor = new Svf(120, 0.7), gap = new Svf(820, 9), leaf = new Svf(2900, 0.5);
+    let g = 0, flap = 0;
+    for (let i = 0; i < o.length; i++) {
+      if (i % 64 === 0) {
+        const t = i / SR + side * 0.22, w = TAU * t / L;
+        g = clamp(0.66 + 0.2 * Math.sin(2 * w) + 0.16 * Math.sin(5 * w + 1) + 0.1 * Math.sin(9 * w + 2), 0.1, 1.15);
+        low.set(380 + 620 * g, 0.6); gap.set(560 + 420 * g + side * 70, 9); leaf.set(2300 + 1300 * g, 0.5);
+        flap = Math.max(0, Math.sin(38 * w)) ** 6 * clamp(2.4 * g - 1.6, 0, 1);
+      }
+      const w = r.next() * 2 - 1;
+      o[i] = floor.hp(low.lp(b())) * (0.3 + 0.7 * g) * 0.7 + gap.bp(w) * g * g * 2.4 + leaf.bp(w) * (0.09 * g + 0.22 * flap);
+    }
+    return loopify(o, L);
+  });
+}
+
 /** Crickets with a work ethic, 7 s. */
 export function insects(r: Rng): Buf[] {
   const L = 7;

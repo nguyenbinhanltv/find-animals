@@ -23,7 +23,7 @@
 /* Hand-cut surfaces. The border-image draws only the irregular edge and its shadow; the sheet
    itself is a background in the same colour, which also hides the hairline seams that
    stretched border slices leave at fractional pixel sizes. */
-.ld :where(.tool, .talkbox, .hang, .chorebar, .errands, .offer, .job, .lampbox, .peek, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
+.ld :where(.tool, .happen, .ask2, .prank, .lesson, .kard, .talkbox, .hang, .chorebar, .errands, .offer, .job, .lampbox, .peek, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
   --bg: #F4E7C9; --edge: var(--p-paper); --cut: 1.5rem; --out: .62rem; --rep: stretch; --tex: var(--t-grain);
   border: 1px solid transparent; border-radius: .34rem;
   border-image: var(--edge) 48 / var(--cut) / var(--out) var(--rep);
@@ -31,7 +31,7 @@
   /* Own layer: drawn straight, then tilted as one picture, so the nine slices never show. */
   will-change: transform;
 }
-.ld :where(.tool, .slip, .talkbox, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
+.ld :where(.tool, .ask2, .prank, .kard, .slip, .talkbox, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
 
 /* painted boards */
 .ld .plank { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; padding: .35rem 1.9rem .2rem; color: var(--pale); font: 800 1.35rem/1.15 var(--disp); text-shadow: 0 .11rem 0 rgba(47, 20, 14, .75); white-space: nowrap; transition: transform .12s, filter .12s; border-image-slice: 48 fill; }
@@ -88,7 +88,7 @@
 
 /* bearings of sounds */
 .ld .ring { position: absolute; left: 50%; top: 53.5%; z-index: 12; --r: min(33vh, 30vw); }
-.ld .cue { position: absolute; display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .4rem; font: 700 .86rem/1.1 var(--txt); white-space: nowrap; translate: calc(-50% + var(--x) * var(--r) * 1.15) calc(-50% + var(--y) * var(--r) * .8 + var(--row) * 2.6rem); --cut: 1.1rem; --out: .46rem; animation: ld-pop .18s ease-out backwards; }
+.ld .cue { position: absolute; display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .4rem; font: 700 .86rem/1.1 var(--txt); white-space: nowrap; translate: calc(-50% + var(--x) * var(--r) * 1.15) calc(-50% + max(var(--y) * var(--r) * .8, var(--lid, -100vh)) + var(--row) * 2.6rem); --cut: 1.1rem; --out: .46rem; animation: ld-pop .18s ease-out backwards; }
 .ld .cue .ic { width: 1.5rem; }
 .ld .cue[data-loud='1'] { opacity: .78; scale: .86; }
 .ld .cue[data-loud='3'] { scale: 1.14; --edge: var(--p-yellow); --bg: #F2C14E; }

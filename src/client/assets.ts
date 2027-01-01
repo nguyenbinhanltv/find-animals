@@ -12,6 +12,9 @@ export interface Assets {
   gait: Record<string, Gait>;
 }
 
+/** A visitor, not a suspect. Nobody waits for it: it comes after the title page, and until then a cousin stands in. */
+export const loadFox = (): Promise<GLTF | null> => new GLTFLoader().loadAsync(new URL('models/fox.glb', document.baseURI).href).catch(() => null);
+
 export async function loadAssets(progress: (p: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
   const names = [...SPECIES_KEYS, 'farmer', 'camera', 'cart', 'kit', 'kit2', 'kit3'], n = SPECIES_KEYS.length;

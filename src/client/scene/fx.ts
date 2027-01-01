@@ -1,5 +1,6 @@
 // Every short-lived thing: morph gold, dust, feathers, splashes, wakes, hoof prints, flying earth, a flash on a post, the hay cloud and the fading ghost.
 // All sprites share one painted atlas and one instanced draw call; nothing is allocated per frame.
+// Two ways in: particles that live by themselves (put), and dabs that somebody places anew every frame (dab).
 import * as THREE from 'three';
 import { DUST_RADIUS } from '../../shared/constants.ts';
 import { inPond } from '../../shared/map.ts';
@@ -9,17 +10,17 @@ import { brushTexture, PAINT } from './paint.ts';
 import { LOOK, SUN_DIR } from './sky.ts';
 import { WATER_Y } from './water.ts';
 
-/** 'earth': thrown by paws that mean it. 'chip': off a post or a gate. 'straw': somebody is making herself comfortable. */
-export type PuffKind = 'dust' | 'dirt' | 'feather' | 'grass' | 'hay' | 'mud' | 'steam' | 'earth' | 'chip' | 'straw';
+/** 'smoke': black, out of a pot that was forgotten. 'earth': thrown by paws that mean it. 'chip': off a post or a gate. 'straw': somebody is making herself comfortable. */
+export type PuffKind = 'dust' | 'dirt' | 'feather' | 'grass' | 'hay' | 'mud' | 'steam' | 'earth' | 'chip' | 'straw' | 'smoke' | 'corn';
 
 // ------------------------------------------------------------------ atlas
-const S = { puff: 0, puff2: 1, mote: 2, spark: 3, feather: 4, blade: 5, clod: 6, drop: 7, straw: 8, ring: 9, streak: 10, hoof: 11, glow: 12, crown: 13, chip: 14, bubble: 15 } as const;
-const CELL = 128, COLS = 4;
+export const S = { puff: 0, puff2: 1, mote: 2, spark: 3, feather: 4, blade: 5, clod: 6, drop: 7, straw: 8, ring: 9, streak: 10, hoof: 11, glow: 12, crown: 13, chip: 14, bubble: 15, note: 16, notes: 17, leaf: 18, jet: 19, smear: 20, arc: 21, haze: 22, corn: 23 } as const;
+const CELL = 128, COLS = 4, ROWS = 6;
 
 /** White-to-grey shapes on transparency; the particle colour tints them. */
 function paintAtlas(): HTMLCanvasElement {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = CELL * COLS;
+  cv.width = CELL * COLS; cv.height = CELL * ROWS;
   const ctx = cv.getContext('2d')!, rng = new Rng(88);
   const cell = (i: number, draw: () => void): void => {
     ctx.save();
@@ -72,6 +73,26 @@ function paintAtlas(): HTMLCanvasElement {
   // A sliver with one torn end, lighter where it broke.
   cell(S.chip, () => { ctx.fillStyle = grey(185); ctx.beginPath(); for (const [x, y] of [[-12, 50], [-17, 4], [-8, -52], [1, -36], [6, -48], [15, -8], [11, 42]]) ctx.lineTo(x, y); ctx.fill(); ctx.fillStyle = grey(255); ctx.beginPath(); for (const [x, y] of [[-6, 44], [-11, 2], [-7, -42], [0, -30], [5, -38], [6, 0], [3, 36]]) ctx.lineTo(x, y); ctx.fill(); });
   cell(S.bubble, () => { disc(0, 0, 50, grey(190, 0.28)); ctx.strokeStyle = grey(250, 0.95); ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, 47, 0, TAU); ctx.stroke(); ctx.strokeStyle = grey(255, 0.8); ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, 32, 2.0, 3.1); ctx.stroke(); disc(-17, -21, 8.5, grey(255)); });
+  // Cut out of cardboard: dark, with a light edge where the scissors went.
+  const note = (x: number, flag: boolean): void => { ctx.save(); ctx.translate(x, 30); ctx.rotate(-0.42); ctx.beginPath(); ctx.ellipse(0, 0, 19, 13.5, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore(); ctx.beginPath(); ctx.rect(x + 11, -44, 7, 70); ctx.fill(); ctx.stroke(); if (flag) { ctx.beginPath(); ctx.moveTo(x + 12, -46); ctx.bezierCurveTo(x + 20, -24, x + 46, -22, x + 34, 8); ctx.bezierCurveTo(x + 36, -12, x + 22, -14, x + 14, -20); ctx.closePath(); ctx.fill(); ctx.stroke(); } };
+  for (const [i, two] of [[S.note, false], [S.notes, true]] as const) cell(i, () => {
+    for (const [line, fill, w] of [[255, 255, 9], [176, 176, 0.5]] as const) {
+      ctx.strokeStyle = grey(line); ctx.fillStyle = grey(fill); ctx.lineWidth = w;
+      if (two) { note(-34, false); note(12, false); ctx.beginPath(); for (const [x, y] of [[-23, -48], [30, -54], [30, -38], [-23, -32]]) ctx.lineTo(x, y); ctx.closePath(); ctx.fill(); ctx.stroke(); } else note(-12, true);
+    }
+  });
+  cell(S.leaf, () => { ctx.fillStyle = grey(200); ctx.beginPath(); ctx.moveTo(0, -50); ctx.bezierCurveTo(34, -26, 30, 20, 2, 40); ctx.bezierCurveTo(-30, 20, -32, -24, 0, -50); ctx.fill(); ctx.fillStyle = grey(250); ctx.beginPath(); ctx.moveTo(0, -48); ctx.bezierCurveTo(-28, -22, -26, 18, 1, 38); ctx.quadraticCurveTo(-6, 0, 0, -48); ctx.fill(); ctx.strokeStyle = grey(160); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -40); ctx.quadraticCurveTo(-3, 6, 3, 56); ctx.stroke(); });
+  // Water in a hurry: blunt head up, and what trails behind it.
+  cell(S.jet, () => { ctx.fillStyle = grey(228); ctx.beginPath(); ctx.moveTo(0, 60); ctx.bezierCurveTo(-7, 20, -16, -22, -13, -44); ctx.arc(0, -44, 13, Math.PI, 0); ctx.bezierCurveTo(16, -22, 7, 20, 0, 60); ctx.fill(); ctx.fillStyle = grey(255); ctx.beginPath(); ctx.ellipse(-2, -38, 6.5, 14, 0, 0, TAU); ctx.fill(); });
+  // A finger drawn sideways through wet paint.
+  cell(S.smear, () => {
+    for (let k = 0; k < 30; k++) { const y = (k / 29 - 0.5) * 92, half = 56 * Math.sqrt(Math.max(0, 1 - (y / 50) ** 2)) * rng.range(0.72, 1); ctx.globalAlpha = rng.range(0.5, 1) * (1 - 0.5 * (y / 50) ** 2); ctx.strokeStyle = grey(rng.range(206, 255)); ctx.lineWidth = rng.range(3, 7); const g = ctx.createLinearGradient(-half, 0, half, 0); g.addColorStop(0, grey(240, 0)); g.addColorStop(0.3, grey(244, 1)); g.addColorStop(0.7, grey(244, 1)); g.addColorStop(1, grey(240, 0)); ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(-half, y); ctx.quadraticCurveTo(0, y + rng.range(-3, 3), half, y); ctx.stroke(); }
+  });
+  // Half a hoop, standing on the lower edge of its cell.
+  cell(S.arc, () => { ctx.strokeStyle = grey(255); for (const [w, a] of [[9, 0.25], [6, 0.4], [3, 0.6]] as const) { ctx.lineWidth = w; ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(0, 60, 54, Math.PI, 0); ctx.stroke(); } });
+  // Dust or mist by the yard: no outline, only a middle.
+  cell(S.haze, () => { for (let k = 0; k < 26; k++) { const a = rng.next() * TAU, d = rng.range(0, 30), r = rng.range(14, 30), x = Math.cos(a) * d * 1.1, y = Math.sin(a) * d * 0.8, g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, grey(rng.range(222, 255), 0.3)); g.addColorStop(1, grey(240, 0)); ctx.fillStyle = g; ctx.fillRect(-64, -64, 128, 128); } });
+  cell(S.corn, () => { ctx.fillStyle = grey(190); ctx.beginPath(); ctx.moveTo(0, -40); ctx.bezierCurveTo(34, -30, 36, 24, 0, 38); ctx.bezierCurveTo(-36, 24, -34, -30, 0, -40); ctx.fill(); ctx.fillStyle = grey(255); ctx.beginPath(); ctx.ellipse(-7, -6, 14, 22, 0.2, 0, TAU); ctx.fill(); });
   return cv;
 }
 
@@ -79,6 +100,11 @@ const VERT = /* glsl */`
 attribute vec4 iPos;    // xyz, rotation
 attribute vec4 iShape;  // width, height, sprite (+32 additive), flat (0.25: afloat, below ground level and not ashamed of it; 0.4: a light, in front of whatever makes it)
 attribute vec4 iColor;
+uniform float uNight;
+uniform vec4 uTorch;    // where the lamp is, and how bright
+uniform vec3 uBeam;     // where it points
+uniform float uMoon;
+varying float vLit;
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vAdd;
@@ -87,9 +113,15 @@ varying float vFog;
 void main() {
   float s = iShape.z, add = step( 31.5, s );
   s -= add * 32.0;
-  vAdd = add; vCol = iColor;
-  vec2 cell = vec2( mod( s, 4.0 ), floor( s / 4.0 ) );
-  vUv = vec2( cell.x + uv.x, cell.y + 1.0 - uv.y ) / 4.0;
+  vAdd = add; vCol = iColor; vLit = 0.0;
+  if ( uNight > 0.0 && add < 0.5 ) {
+    // Nothing in here shines by itself, so in the dark it is as dark as the rest, unless somebody points a lamp at it.
+    vec3 off = iPos.xyz - uTorch.xyz; float far = length( off );
+    vLit = uTorch.w * smoothstep( 0.9636, 0.9985, dot( off, uBeam ) / max( 0.01, far ) ) * min( 1.0, 2.4 * pow( max( far, 1.0 ), -0.55 ) ) * ( 1.0 - smoothstep( 17.0, 27.0, far ) );
+    vCol.rgb *= mix( vec3( 1.0 ), vec3( 0.02, 0.03, 0.055 ) * uMoon + vec3( 1.0, 0.76, 0.44 ) * vLit, uNight );
+  }
+  vec2 cell = vec2( mod( s, ${COLS}.0 ), floor( s / ${COLS}.0 ) );
+  vUv = vec2( cell.x + uv.x, cell.y + 1.0 - uv.y ) / vec2( ${COLS}.0, ${ROWS}.0 );
   float c = cos( iPos.w ), n = sin( iPos.w );
   vec2 q = position.xy * iShape.xy;
   vec4 mv;
@@ -116,6 +148,7 @@ varying vec2 vUv;
 varying vec4 vCol;
 varying float vAdd;
 varying float vY;
+varying float vLit;
 varying float vFog;
 void main() {
   vec4 t = texture2D( uAtlas, vUv );
@@ -123,23 +156,24 @@ void main() {
   float a = t.a * vCol.a * smoothstep( -0.1, 1.0, vY );
   if ( a < 0.004 ) discard;
   vec3 shade = mix( vec3( 0.62, 0.57, 0.6 ), vec3( 1.0 ), smoothstep( 0.55, 1.0, t.r ) );
-  vec3 col = mix( vCol.rgb * mix( shade, t.rgb, vAdd ), uFogColor, smoothstep( uFogRange.x, uFogRange.y, vFog ) * ( 1.0 - vAdd ) );
+  vec3 col = mix( vCol.rgb * mix( shade, t.rgb, vAdd ), uFogColor, smoothstep( uFogRange.x, uFogRange.y, vFog ) * ( 1.0 - vAdd ) * ( 1.0 - smoothstep( 0.0, 0.5, vLit ) ) );
   gl_FragColor = vec4( col, 1.0 );
   #include <colorspace_fragment>
   gl_FragColor = vec4( gl_FragColor.rgb * a, a * ( 1.0 - vAdd ) );
 }`;
 
 // ------------------------------------------------------------------ pool
-const MAX = 720, TRACKS = 180, STRIDE = 24;
+const MAX = 720, TRACKS = 180, DABS = 1300, STRIDE = 24, DAB = 12;
 /** Field offsets in the particle record. */
 const X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, W0 = 8, W1 = 9, ASP = 10, ROT = 11, SPIN = 12, SPR = 13, R = 14, G = 15, B = 16, A = 17, DRAG = 18, GRAV = 19, MODE = 20, FADE = 21, FLOOR = 22;
 /** MODE: 0 billboard, 1 flat, 2 billboard spiralling in to (VX, VY, VZ), 3 fluttering feather, 4 billboard on the water, 5 light in front of its lamp. */
 const TRACK_LIFE = 20;
 
-const lin = (h: string): readonly [number, number, number] => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+export const lin = (h: string): readonly [number, number, number] => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const GOLD = lin('#ffb52a'), GOLD_DEEP = lin('#f0931a'), GOLD_PALE = lin('#ffe38a');
 const DUST = lin('#e2c596'), DUST_LIGHT = lin('#f2dfb6'), SOIL = lin('#8a6242'), MUD = lin('#6a4730'), FOAM = lin('#f7f0dc'), WATER = lin('#9cc9bd');
 const EARTH = lin('#7d5638'), EARTH_DARK = lin('#5f4029'), EARTH_DUST = lin('#b08a63'), CHIP = lin('#dcae74'), CHIP_PALE = lin('#f0d3a0'), FLASH = lin('#fff3d2'), SMOKE = lin('#d9d2c6');
+const SOOT = lin('#3b332e'), SOOT_PALE = lin('#6d625a');
 const GREEN = lin('#93ab57'), HAY = lin('#e6c36c'), STEAM = lin('#f8f1e2'), FEATHER = lin('#f6eedd');
 
 interface Ghost { root: THREE.Object3D | null; t: number; mat: THREE.ShaderMaterial }
@@ -170,6 +204,7 @@ void main() {
 const GHOST_FRAG = /* glsl */`
 uniform sampler2D uBrush;
 uniform float uK;
+uniform float uNight;
 varying vec3 vN; varying vec3 vV; varying vec3 vO;
 void main() {
   float n = texture2D( uBrush, vO.xy * 1.3 + vO.z * 0.7 ).r * 0.7 + texture2D( uBrush, vO.zy * 1.1 ).g * 0.3;
@@ -178,7 +213,7 @@ void main() {
   float rim = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) );
   float burn = smoothstep( cut + 0.14, cut, n );
   vec3 col = mix( vec3( 1.0, 0.4, 0.02 ), vec3( 1.0, 0.8, 0.25 ), clamp( rim * 1.1 + burn, 0.0, 1.0 ) );
-  gl_FragColor = vec4( col, min( 1.0, 0.58 + 0.45 * rim + 0.5 * burn ) * ( 1.0 - uK * uK ) );
+  gl_FragColor = vec4( col * ( 1.0 - 0.92 * uNight ), min( 1.0, 0.58 + 0.45 * rim + 0.5 * burn ) * ( 1.0 - uK * uK ) );
   #include <colorspace_fragment>
 }`;
 
@@ -196,6 +231,7 @@ void main() {
 const BLOB_FRAG = /* glsl */`
 uniform sampler2D uBrush;
 uniform vec3 uSunDir;
+uniform float uNight;
 varying vec3 vN; varying vec3 vO; varying vec3 vV; varying float vH;
 void main() {
   vec3 n = normalize( vN );
@@ -206,7 +242,7 @@ void main() {
   col = mix( col, vec3( 0.86, 0.69, 0.42 ), smoothstep( 0.82, 0.93, l ) );
   float rim = 1.0 - max( 0.0, dot( n, normalize( vV ) ) );
   col = mix( col, vec3( 0.74, 0.57, 0.34 ), smoothstep( 0.45, 0.95, rim ) * 0.6 );
-  col *= 0.86 + 0.14 * smoothstep( 0.0, 1.2, vH );
+  col *= ( 0.86 + 0.14 * smoothstep( 0.0, 1.2, vH ) ) * ( 1.0 - 0.95 * uNight );
   gl_FragColor = vec4( col, 1.0 );
   #include <colorspace_fragment>
 }`;
@@ -218,9 +254,11 @@ export class Fx {
   private next = 0;
   private readonly tracks = new Float32Array(TRACKS * 4);
   private trackHead = 0; private trackCount = 0;
-  private readonly bPos = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS) * 4), 4);
-  private readonly bShape = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS) * 4), 4);
-  private readonly bColor = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS) * 4), 4);
+  private readonly dabs = new Float32Array(DABS * DAB);
+  private dabCount = 0;
+  private readonly bPos = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS + DABS) * 4), 4);
+  private readonly bShape = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS + DABS) * 4), 4);
+  private readonly bColor = new THREE.InstancedBufferAttribute(new Float32Array((MAX + TRACKS + DABS) * 4), 4);
   private readonly buffers = [this.bPos, this.bShape, this.bColor];
   /** Write position in the instance buffers while packing. */
   private j = 0;
@@ -251,14 +289,14 @@ export class Fx {
     this.geo.setAttribute('iPos', this.bPos); this.geo.setAttribute('iShape', this.bShape); this.geo.setAttribute('iColor', this.bColor);
     this.geo.instanceCount = 0;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uAtlas: { value: this.atlas }, uFogColor: { value: new THREE.Color(LOOK.fogColor) }, uFogRange: { value: new THREE.Vector2(LOOK.fogNear, LOOK.fogFar) } },
+      uniforms: { uAtlas: { value: this.atlas }, uFogColor: { value: (scene.fog as THREE.Fog | null)?.color ?? new THREE.Color(LOOK.fogColor) }, uFogRange: { value: new THREE.Vector2(LOOK.fogNear, LOOK.fogFar) }, uNight: PAINT.uNight, uTorch: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector3(0, 0, 1) }, uMoon: { value: 1 } },
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, premultipliedAlpha: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(this.geo, this.mat);
     this.mesh.name = 'fx'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 8; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
 
     this.blobMat = new THREE.ShaderMaterial({
-      uniforms: { uBrush: PAINT.uBrush, uSunDir: { value: SUN_DIR } }, vertexShader: BLOB_VERT, fragmentShader: BLOB_FRAG, toneMapped: false, fog: false,
+      uniforms: { uBrush: PAINT.uBrush, uNight: PAINT.uNight, uSunDir: { value: SUN_DIR } }, vertexShader: BLOB_VERT, fragmentShader: BLOB_FRAG, toneMapped: false, fog: false,
     });
     this.blobs = new THREE.InstancedMesh(lump(), this.blobMat, BLOBS * CLOUDS);
     this.blobs.name = 'hay cloud'; this.blobs.frustumCulled = false; this.blobs.count = 0; this.blobs.visible = false; this.blobs.castShadow = true;
@@ -267,9 +305,17 @@ export class Fx {
     brushTexture();
     for (let i = 0; i < GHOSTS; i++) this.ghosts.push({
       root: null, t: 0,
-      mat: new THREE.ShaderMaterial({ uniforms: { uBrush: PAINT.uBrush, uK: { value: 0 } }, vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, transparent: true, depthWrite: false, toneMapped: false, fog: false }),
+      mat: new THREE.ShaderMaterial({ uniforms: { uBrush: PAINT.uBrush, uNight: PAINT.uNight, uK: { value: 0 } }, vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, transparent: true, depthWrite: false, toneMapped: false, fog: false }),
     });
     this.setQuality(quality);
+  }
+
+  /** The only light there is when there is none. null: it is off, or it is day. `farmer`: eyes that are used to electric light. */
+  torch(t: { x: number; y: number; z: number; yaw: number; pitch: number } | null, farmer: boolean): void {
+    const u = this.mat.uniforms, fog = this.scene.fog as THREE.Fog | null; u.uMoon.value = farmer ? 0.3 : 1;
+    (u.uTorch.value as THREE.Vector4).set(t?.x ?? 0, t?.y ?? 0, t?.z ?? 0, t ? 1 : 0);
+    if (t) (u.uBeam.value as THREE.Vector3).set(Math.sin(t.yaw) * Math.cos(t.pitch), Math.sin(t.pitch), Math.cos(t.yaw) * Math.cos(t.pitch));
+    if (fog) (u.uFogRange.value as THREE.Vector2).set(fog.near, fog.far);
   }
 
   setQuality(q: Quality): void { this.density = q === 'low' ? 0.55 : q === 'medium' ? 0.8 : 1; }
@@ -290,6 +336,13 @@ export class Fx {
     return o;
   }
 
+  /** One touch of the brush, for this frame only. `kind`: 0 billboard, 1 flat on the ground, 0.4 a light in front of its lamp. */
+  dab(x: number, y: number, z: number, rot: number, w: number, h: number, sprite: number, c: readonly [number, number, number], alpha: number, kind = 0): void {
+    if (this.dabCount >= DABS || alpha < 0.004) return;
+    const d = this.dabs, o = this.dabCount++ * DAB;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = rot; d[o + 4] = w; d[o + 5] = h; d[o + 6] = sprite; d[o + 7] = kind; d[o + 8] = c[0]; d[o + 9] = c[1]; d[o + 10] = c[2]; d[o + 11] = alpha;
+  }
+
   gather(x: number, y: number, z: number, scale: number): void {
     const { p, rng } = this;
     // A ring of light closing on the spot, then motes spiralling in, later ones bigger and faster.
@@ -297,7 +350,9 @@ export class Fx {
     p[o + MODE] = 1; p[o + SPIN] = 2.4; p[o + FADE] = 0.2;
     o = this.put(x, 0.028, z, S.glow, GOLD, 0.75, 0.6 * scale, 3.0 * scale, 0.84); p[o + MODE] = 1; p[o + FADE] = 0.1;
     o = this.put(x, y, z, S.glow, GOLD, 0.8, 0.25 * scale, 2.0 * scale, 0.84); p[o + FADE] = 0.1;
-    o = this.put(x, y, z, S.glow + 32, GOLD_PALE, 0.5, 0.1, 1.2 * scale, 0.84); p[o + FADE] = 0.1;
+    // Gold does not shine in the dark either. Whoever changes while the lights are out is seen in the beam of the lamp or not at all.
+    const day = 1 - 0.95 * PAINT.uNight.value;
+    o = this.put(x, y, z, S.glow + 32, GOLD_PALE, 0.5 * day, 0.1, 1.2 * scale, 0.84); p[o + FADE] = 0.1;
     for (let i = 0; i < 34; i++) {
       const k = i / 34, star = i % 4 === 3;
       o = this.put(x, y, z, star ? S.spark : S.mote, star ? GOLD_PALE : i % 3 ? GOLD : GOLD_DEEP, 1, (star ? 0.34 : 0.2) * (0.75 + k * 0.6) * scale, 0.07 * scale, 0.5);
@@ -312,7 +367,7 @@ export class Fx {
     const { p, rng } = this;
     let o = this.put(x, 0.035, z, S.ring, GOLD, 1, 0.5 * scale, 3.5 * scale, 0.6); p[o + MODE] = 1; p[o + SPIN] = 1; p[o + FADE] = 0.75;
     o = this.put(x, 0.03, z, S.ring, GOLD_PALE, 0.85, 0.3 * scale, 2.3 * scale, 0.75); p[o + MODE] = 1; p[o + SPIN] = -1.4; p[o + FADE] = 0.8;
-    o = this.put(x, y, z, S.glow + 32, GOLD_PALE, 1, 2.2 * scale, 3.0 * scale, 0.22); p[o + FADE] = 1;
+    o = this.put(x, y, z, S.glow + 32, GOLD_PALE, 1 - 0.95 * PAINT.uNight.value, 2.2 * scale, 3.0 * scale, 0.22); p[o + FADE] = 1;
     for (let i = 0; i < 20; i++) {
       const a = i / 20 * TAU + rng.range(-0.12, 0.12), v = rng.range(2.1, 3.1) * scale;
       o = this.put(x + Math.cos(a) * 0.2 * scale, 0.14 + rng.next() * 0.16, z + Math.sin(a) * 0.2 * scale, i % 2 ? S.puff : S.puff2, i % 3 ? GOLD : GOLD_PALE, 0.92, 0.2 * scale, rng.range(0.5, 0.72) * scale, rng.range(0.5, 0.8));
@@ -429,7 +484,7 @@ export class Fx {
   }
 
   puff(x: number, y: number, z: number, kind: PuffKind, count: number, dirYaw?: number): void {
-    const { p, rng } = this, soft = kind === 'dust' || kind === 'steam';
+    const { p, rng } = this, soft = kind === 'dust' || kind === 'steam' || kind === 'smoke';
     const n = soft ? Math.max(1, Math.round(count * this.density)) : count;
     for (let i = 0; i < n; i++) {
       // A direction narrows the spray to a cone; without one it goes everywhere.
@@ -444,6 +499,10 @@ export class Fx {
           v = rng.range(0.02, 0.14);
           o = this.put(x + sx * 0.03, y, z + sz * 0.03, i % 2 ? S.puff : S.puff2, STEAM, 0.8, rng.range(0.09, 0.15), rng.range(0.32, 0.55), rng.range(0.8, 1.3));
           p[o + VY] = rng.range(0.35, 0.7); p[o + DRAG] = 0.9; p[o + SPIN] = rng.range(-1, 1); p[o + FADE] = 0.8; break;
+        case 'smoke':
+          v = rng.range(0.04, 0.22);
+          o = this.put(x + sx * 0.06, y, z + sz * 0.06, i % 2 ? S.puff : S.puff2, rng.chance(0.3) ? SOOT_PALE : SOOT, 0.8, rng.range(0.18, 0.3), rng.range(1.1, 1.9), rng.range(2.2, 3.4));
+          p[o + VY] = rng.range(1.2, 1.8); p[o + DRAG] = 0.2; p[o + SPIN] = rng.range(-0.7, 0.7); p[o + FADE] = 0.85; break;
         case 'dirt': case 'mud':
           v = rng.range(0.5, 1.7);
           o = this.put(x, y + 0.03, z, S.clod, kind === 'mud' ? MUD : SOIL, 1, rng.range(0.07, 0.16), rng.range(0.05, 0.1), rng.range(0.5, 0.9));
@@ -456,6 +515,10 @@ export class Fx {
           v = rng.range(0.4, 1.5);
           o = this.put(x, y + 0.04, z, S.straw, i % 3 ? HAY : DUST_LIGHT, 1, rng.range(0.17, 0.32), 0.2, rng.range(0.7, 1.4));
           p[o + VY] = rng.range(0.9, 2.3); p[o + GRAV] = -3.6; p[o + DRAG] = 1.6; p[o + SPIN] = rng.range(-5, 5); p[o + FADE] = 0.2; p[o + FLOOR] = 0.03; break;
+        case 'corn':
+          v = rng.range(0.6, 3.4);
+          o = this.put(x + sx * 0.1, y, z + sz * 0.1, S.corn, i % 3 ? HAY : GOLD, 1, rng.range(0.045, 0.085), 0.05, rng.range(0.8, 1.5));
+          p[o + VY] = rng.range(0.6, 2.6); p[o + GRAV] = -8.5; p[o + DRAG] = 0.5; p[o + SPIN] = rng.range(-9, 9); p[o + FADE] = 0.2; p[o + FLOOR] = 0.02; break;
         case 'earth':
           // Mostly clods, and now and then the dust that was between them.
           if (i % 4 === 3) {
@@ -543,6 +606,9 @@ export class Fx {
       }
       this.emit(x, y, z, p[o + ROT], w, w * p[o + ASP], p[o + SPR], mode === 4 ? 0.25 : mode === 5 ? 0.4 : flat, p[o + R], p[o + G], p[o + B], a);
     }
+    const d = this.dabs;
+    for (let i = 0, o = 0; i < this.dabCount; i++, o += DAB) this.emit(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9], d[o + 10], d[o + 11]);
+    this.dabCount = 0;
     const count = this.j / 4;
     this.geo.instanceCount = count; this.mesh.visible = count > 0;
     if (!count) return;
@@ -577,7 +643,7 @@ export class Fx {
   }
 
   clear(): void {
-    this.n = this.next = this.trackHead = this.trackCount = 0;
+    this.n = this.next = this.trackHead = this.trackCount = this.dabCount = 0;
     this.geo.instanceCount = 0; this.mesh.visible = false;
     for (const c of this.clouds) c.t = c.life = 0;
     this.blobs.count = 0; this.blobs.visible = false;

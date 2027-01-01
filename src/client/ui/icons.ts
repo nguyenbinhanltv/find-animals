@@ -2,7 +2,8 @@
 // icon works in ink on paper and in cream on paint; fills come from the farm palette.
 import type { CueKind } from '../contracts.ts';
 import type { ChoreKind } from '../../shared/chores.ts';
-import type { CardId } from '../../shared/protocol.ts';
+import type { HapKind } from '../../shared/happenings.ts';
+import type { CardId, PrizeKind } from '../../shared/protocol.ts';
 
 const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC', BRASS = '#D9A636', WOOL = '#F2E8D2', SLATE = '#918983', TAN = '#D29A5B', HARE = '#B79A7C';
 const INK = '#2F2118';
@@ -152,6 +153,7 @@ export const TAIL = s48(p('M6 32C14 33 21 31 26 26C33 19 29 9 22 11S18 25 27 29 
 export const CARD: Record<CardId, string> = {
   echo: s48(p('M4 31C4 24 9 20 16 20S28 24 28 31 23 42 16 42C14 42 12 42 11 41L5 45L6 38C5 36 4 34 4 31Z', CREAM) + p('M11 31h10', 'none', `stroke="${BARN}"`) + p('M29 17C29 9 33 4 38 4S46 9 46 15 42 25 38 25', 'none', 'stroke-dasharray="1 5.6"') + p('M22 15C24 11 27 9 31 9M27 4L32 9L27 14')),
   entourage: s48([[9, 1], [22, 0.86], [34, 0.74]].map(([x, k]) => p(`M${x - 6 * k} 38C${x - 8 * k} 30 ${x - 7 * k} 22 ${x} 21S${x + 8 * k} 30 ${x + 6 * k} 38Z`, YEL) + dot(x + 2.4, 27.5, 1.7) + p(`M${x + 5 * k} 29l5 1.6-5 2`, ORG, 'stroke-width="2.2"')).join('') + p('M5 42H43') + p('M9 14c0-4 5-4 5 0M22 12c0-4 5-4 5 0', 'none', 'stroke-width="2.4"')),
+  bow: s48(p('M19 27L9 45L18 41L23 46L26 30M29 27L39 45L30 41L26 46L23 30', BARN) + p('M21 19C14 8 3 7 3 14V29C3 36 14 34 21 25Z', RED) + p('M27 19C34 8 45 7 45 14V29C45 36 34 34 27 25Z', RED) + p('M10 16L16 21M10 27L16 23M38 16L32 21M38 27L32 23', 'none', 'stroke-width="2.2"') + p('M19 16H29V28H19Z', '#DE6A55')),
   hayfever: s48(p('M12 38C4 38 3 28 10 26C8 17 19 13 23 19C27 11 40 14 38 23C46 24 46 37 37 38Z', '#E9D6A4') + p('M14 27l9 4M25 22l8-3M29 32l8-1M18 34l4-4', 'none', `stroke="${HAY}" stroke-width="4"`) + p('M14 27l9 4M25 22l8-3M29 32l8-1', 'none', 'stroke-width="2"') + p('M10 10l-4-5M24 9V3M38 10l4-5', 'none')),
   quickfix: s48(p('M4 24H30V43H4Z', METAL) + `<circle cx="17" cy="33.5" r="6" fill="${CREAM}"/>` + dot(17, 33.5, 2.2) + p('M8 24V20H15V24', METAL) + p('M26 20C22 15 25 12 28 14L35 19L29 9C27 5 31 4 33 7L40 15C45 20 45 26 41 29C37 31 32 27 26 20Z', '#DDA27C') + p('M18 14L14 9M21 9L20 3', 'none')),
   quitting: s48(p('M7 20H29C38 20 42 25 42 31S37 41 30 41 19 36 19 30H7Z', YEL) + `<circle cx="30.5" cy="30.5" r="4.6" fill="${CREAM}"/>` + p('M21 20V15H27V20', YEL) + p('M10 12L7 7M17 10L17 4M34 14L37 8M41 18L45 15', 'none')),
@@ -206,8 +208,34 @@ export const REACTIONS: readonly string[] = [
   s48(p('M16 27L10 45L18 41L23 46L26 30M32 27L38 45L30 41L25 46L22 30', TEAL) + p('M24 3L28.6 6.4L34.3 6.2L35.9 11.6L40.6 14.9L38.7 20.3L40.6 25.6L35.9 28.9L34.3 34.3L28.6 34L24 37.4L19.4 34L13.7 34.3L12.1 28.9L7.4 25.6L9.3 20.3L7.4 14.9L12.1 11.6L13.7 6.2L19.4 6.4Z', BARN) + `<circle cx="24" cy="20.2" r="9" fill="${CREAM}"/>` + p('M21.4 17.4L24.8 15V26', 'none')),
 ];
 
+export const HORN = s48(p('M5 19L14 17L38 6L40 37L15 30L6 29Z', CREAM) + p('M14 17L15 30M13 30L17 43L23 42L20 31M44 16C46 20 46 24 44 28', 'none', 'stroke-width="3.6"'));
+
+// ---------------------------------------------------------------- what the day brings
+export const HAP: Record<HapKind, string> = {
+  three: s48(`<circle cx="24" cy="26" r="17" fill="${CREAM}"/>` + p('M24 26V14.5M24 26H34', 'none', `stroke="${BARN}" stroke-width="4"`) + p('M24 12V10.5M38 26H39.5M24 40V41.5M10 26H8.5M10 9L5 14M38 9L43 14', 'none', 'stroke-width="2.6"')),
+  roll: s48(p('M21 29H27V46H21Z', '#B98A5A') + p('M5 5H43V30H5Z', '#D2A169') + p('M12 11V24M18 11V24M24 11V24M30 11V24M9 22L34 13', 'none', 'stroke-width="2.8"') + dot(38, 17.5, 1.8)),
+  dark: s48(p('M17 34C17 28 10 26 10 17C10 8 17 3 24 3S38 8 38 17C38 26 31 28 31 34Z', '#5D5148') + p('M17 34H31V40H17ZM20 40H28V45H20Z', METAL) + p('M20 26L17 17L24 21L31 17L28 26', 'none', `stroke="${CREAM}" stroke-width="2.2"`) + p('M5 6L43 42', 'none', `stroke="${RED}" stroke-width="4.4"`)),
+  ufo: s48(p('M17 24L8 46H40L31 24Z', '#F6E3A0') + p('M15 16C15 2 33 2 33 16Z', '#8CCBC4') + p('M3 20C3 14 12 13 24 13S45 14 45 20 36 28 24 28 3 26 3 20Z', METAL) + dot(12, 20.5, 2.2, RED) + dot(24, 22.5, 2.2, YEL) + dot(36, 20.5, 2.2, RED)),
+  fox: s48(p('M6 4L18 14H30L42 4L41 25C39 33 31 37 24 46C17 37 9 33 7 25Z', ORG) + p('M7 25C13 24 17 28 19 34L24 46C17 37 9 33 7 25ZM41 25C35 24 31 28 29 34L24 46C31 37 39 33 41 25Z', CREAM, 'stroke-width="2"') + dot(17, 23, 2.1) + dot(31, 23, 2.1) + dot(24, 43, 2.9)),
+  radio: s48(p('M14 16L36 3', 'none') + p('M4 16H44V43H4Z', BARN) + `<circle cx="16" cy="29.5" r="8" fill="${CREAM}"/>` + dot(16, 29.5, 2.4) + p('M28 22H40V28H28Z', CREAM) + p('M34 22V28', 'none', 'stroke-width="2.2"') + dot(30.5, 36, 2.6, YEL) + dot(38, 36, 2.6, YEL)),
+  gust: s48(p('M24 24V46', 'none', `stroke="${INK}" stroke-width="5"`) + p('M24 22V2L36 8C38 15 31 21 24 22Z', RED) + p('M25 23H45L39 35C32 37 26 30 25 23Z', YEL) + p('M24 24V43L12 38C10 31 17 25 24 24Z', TEAL) + p('M23 22H3L9 10C16 8 22 15 23 22Z', CREAM) + `<circle cx="24" cy="22.6" r="3" fill="${INK}"/>`),
+  sprinkler: s48(p('M20 28H28V46H20Z', METAL) + p('M15 24H33V29H15Z', METAL) + p('M22 21C18 11 11 9 5 12M26 21C30 11 37 9 43 12M24 20V5', 'none', `stroke="${TEAL}" stroke-width="3.4" stroke-dasharray="2 5.6"`) + p('M7 20C4 25 4 29 7 29S10 25 7 20ZM41 20C38 25 38 29 41 29S44 25 41 20Z', '#8CCBC4', 'stroke-width="2.2"')),
+  burnt: s48(p('M8 24H40V38C40 44 35 46 24 46S8 44 8 38Z', '#6A6460') + p('M4 29H8M40 29H44', 'none', 'stroke-width="4"') + p('M8 24C10 19 17 20 20 21C24 17 30 18 31 21C36 19 39 21 40 24Z', INK) + p('M16 14C12 10 19 8 15 3M25 13C21 9 28 7 24 2M34 14C30 10 37 8 33 3', 'none', 'stroke-width="2.6"')),
+  heap: s48(p('M2 45C6 32 14 24 21 24S35 32 39 45Z', HAY) + grains(15, 39) + grains(20, 31) + p('M22 20L41 8L46 17L28 29Z', BARN) + `<circle cx="38" cy="26" r="7.4" fill="${YEL}"/>` + p('M38 18.6V33.4M30.6 26H45.4', 'none', 'stroke-width="2.2"')),
+};
+/** The whole family in one frame. */
+export const GROUP = s48(p('M3 7H45V42H3Z', '#B98A5A') + p('M8 12H40V37H8Z', CREAM) + [[15, 30, 4.6], [24, 26, 5.4], [33, 30, 4.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${YEL}" stroke-width="2.2"/>` + dot(x - 1.5, y, 0.95) + dot(x + 1.5, y, 0.95)).join('') + p('M8 37C10 33 20 33 24 33S38 33 40 37', GRASS, 'stroke-width="2.2"') + p('M17 7L24 2L31 7', 'none', 'stroke-width="2.4"'));
+/** Somebody was the most of something. */
+export const PRIZE: Record<PrizeKind, string> = {
+  extra: GROUP, busy: LIST, quick: MORPH, loud: HORN,
+  runner: s48(p('M10 8L22 6C23 16 29 20 41 24C46 26 45 35 42 36H8C6 26 12 20 10 8Z', TEAL) + p('M8 36H42V42H8Z', CREAM) + p('M25 17L29 12M30 20L34 15', 'none', 'stroke-width="2.6"') + p('M4 14H1M5 22H1M4 30H0', 'none')),
+  statue: s48(p('M10 37H38V46H10Z', METAL) + p('M15 31H33V37H15Z', METAL) + p('M19 31C15 24 17 18 23 17C23 10 33 9 34 15L38 17L34 19C35 25 33 31 29 31Z', '#C9CEC8') + dot(29.6, 14.6, 1.6) + p('M25 9C21 5 23 2 26 3C29 1 32 4 29 8', CREAM, 'stroke-width="2.2"')),
+  hungry: HUNGER,
+};
+
 // ---------------------------------------------------------------- sound cues
 export const CUE: Record<CueKind, string> = {
+  saucer: HAP.ufo, fox: HAP.fox, spray: HAP.sprinkler, crash: HAP.heap, group: GROUP,
   ring: CHORE.bells,
   flash: s48(p('M26 2L9 27H21L17 46L39 18H27Z', YEL) + p('M5 10l-3-3M42 33l4 2M40 6l3-4', 'none')),
   bike: BIKE,
@@ -232,7 +260,6 @@ export const WHEEL = s48(`<circle cx="24" cy="24" r="18.5" stroke-width="6.4"/><
 const WAVES = p('M8 23C8 33 14 38 24 38S40 33 40 23M24 38V45M16 45H32', 'none', 'stroke-width="4"');
 export const MIC = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + WAVES);
 export const MIC_OFF = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + WAVES + p('M6 5L42 43', 'none', `stroke="${BARN}" stroke-width="5"`));
-export const HORN = s48(p('M5 19L14 17L38 6L40 37L15 30L6 29Z', CREAM) + p('M14 17L15 30M13 30L17 43L23 42L20 31M44 16C46 20 46 24 44 28', 'none', 'stroke-width="3.6"'));
 export const GHOST = s48(p('M9 43V19C9 2 39 2 39 19V43L34 38L29 43L24 38L19 43L14 38Z', CREAM) + dot(18.5, 20, 2.8) + dot(29.5, 20, 2.8) + p('M20 28C22 31 26 31 28 28', 'none'));
 /** Points ahead; the hand that turns it is in errands.ts. */
 export const ARROW = s48(p('M24 3L41 41L24 32L7 41Z', BARN));
