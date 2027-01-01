@@ -1,5 +1,6 @@
 // npm run loadtest: one full room (8 people, 32 NPCs) over real sockets with simulated lag.
 // Half the table has a good line, half has bad Wi-Fi. Takes about a minute.
+//   npm run loadtest -- [seconds] [NPCs instead of the usual 32]
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
@@ -46,14 +47,16 @@ class Fake {
 const pct = (a: number[], q: number): number => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))] ?? 0; };
 const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 
-const srv = spawn(process.execPath, ['dist/server.mjs'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn(process.execPath, ['dist/server.mjs'], { env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', HERD: process.argv[3] ?? '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise<void>((ok) => srv.stdout!.on('data', (d) => String(d).includes('http') && ok()));
 const host = new Fake({ t: 'create', name: 'P1' }, GOOD, 1); while (!host.code) await sleep(20);
 const all = [host]; for (let i = 2; i <= 8; i++) all.push(new Fake({ t: 'join', code: host.code, name: `P${i}` }, i % 2 ? GOOD : BAD, i));
 // A bystander on loopback records what the server itself says every tick.
 const truth: Snapshot[] = []; await sleep(600); host.send({ t: 'start' });
 let last = performance.now(), stop = false; (function spin() { const n = performance.now(), dt = (n - last) / 1000; last = n; for (const f of all) f.frame(dt); if (!stop) setTimeout(spin, 14); })();
-const seer = all.find((f) => f.line === GOOD)!; const orig = seer.snap.bind(seer); seer.snap = (s) => { if (seer.ph?.phase === 'hunt') truth.push(s); orig(s); };
+const seer = all.find((f) => f.line === GOOD)!; const orig = seer.snap.bind(seer), known = new Map<number, Snapshot['animals'][number]>();
+// A snapshot only mentions news, so put it on top of what was known.
+seer.snap = (s) => { if (seer.ph?.phase === 'hunt') { for (const a of s.animals) known.set(a.id, a); truth.push({ ...s, animals: [...known.values()] }); } orig(s); };
 while (host.ph?.phase !== 'hunt') await sleep(50);
 for (const f of all) { f.bytes = f.text = 0; f.gaps = []; f.errs = []; } const t0 = performance.now(); let peak = 0;
 for (let i = 0; i < SECONDS; i++) { await sleep(1000); const h = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json() as { load: number }; peak = Math.max(peak, h.load); }

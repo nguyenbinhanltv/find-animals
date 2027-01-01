@@ -3,7 +3,7 @@ import type { AnimalBody, FarmerBody } from './body.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting';
@@ -27,7 +27,8 @@ export interface InputMsg {
 }
 export type ClientMsg =
   | { t: 'create'; name: string; v: number }
-  | { t: 'join'; code: string; name: string; v: number }
+  /** `make`: this table existed a moment ago, on a server that has been replaced. Open it again if nobody has yet. */
+  | { t: 'join'; code: string; name: string; v: number; make?: boolean }
   | { t: 'resume'; code: string; token: string; v: number }
   | InputMsg
   | { t: 'start' } | { t: 'loaded' } | { t: 'rematch' } | { t: 'swap' } | { t: 'lobby' } | { t: 'leave' }
@@ -36,7 +37,7 @@ export type ClientMsg =
   | { t: 'grain'; x: number; z: number }
   | { t: 'react'; r: number }
   | { t: 'name'; name: string }
-  | { t: 'ping'; c: number };
+  | { t: 'ping'; c: number; /** the previous round trip, as the client measured it */ ms?: number };
 
 // --- Server → client ---------------------------------------------------------
 export interface PhaseMsg {
@@ -47,6 +48,12 @@ export interface PhaseMsg {
   /** Tick from which the cart clock counts. */
   epoch: number;
   hiders: number; left: number;
+  /** Photos that win the round, and how many have been taken. */
+  need: number; got: number;
+  /** Frames left for mistakes, and at the start. */
+  film: number; filmMax: number;
+  /** The yard stands still because its Farmer is gone: seconds until it goes on or is given up. 0 = running. */
+  pause: number;
   role: Role;
   farmer: string; farmerName: string;
   practice: boolean;
@@ -91,6 +98,9 @@ export interface PhotoRecord {
 export interface DuelState { done: number; runs: { farmer: string; name: string; /** ms from hunt start, or null for an escape */ ms: number | null }[]; winner: string | null; draw: boolean }
 export interface ResultMsg {
   t: 'result'; winner: 'farmer' | 'hiders';
+  /** What ended it: enough photos, the clock, the last frame, or nobody left to look for. */
+  why: 'photos' | 'time' | 'film' | 'empty';
+  need: number; got: number;
   farmer: string; farmerName: string;
   caught: { name: string; ms: number; sp: Species; gone: boolean }[];
   free: { name: string; sp: Species }[];
@@ -101,6 +111,10 @@ export interface ResultMsg {
 export type ServerMsg =
   | { t: 'welcome'; id: string; code: string; token: string; practice: boolean }
   | { t: 'players'; list: PlayerInfo[] }
+  /** Round-trip times in ms, in the lobby only: a slow line next to an animal that hesitates would be a confession. */
+  | { t: 'pings'; list: [id: string, ms: number][] }
+  /** This server is being replaced. Reload, and meet again under the same code. */
+  | { t: 'move' }
   | PhaseMsg | MeMsg | ResultMsg
   | { t: 'ev'; k: number; list: WorldEvent[] }
   | { t: 'picked'; n: number }
@@ -109,7 +123,7 @@ export type ServerMsg =
   | { t: 'tags'; list: { id: number; name: string }[] }
   | { t: 'pong'; c: number }
   | { t: 'err'; key: ErrKey };
-export type ToastKey = 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'newHost' | 'needPlayers' | 'autoPick';
+export type ToastKey = 'moving' | 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'newHost' | 'needPlayers' | 'autoPick';
 export type ErrKey = 'noRoom' | 'full' | 'badName' | 'version' | 'expired' | 'busy' | 'kicked';
 
 // --- Snapshots ----------------------------------------------------------------
@@ -125,6 +139,7 @@ export interface Snapshot {
   /** Last input consumed for the recipient, and how many wait in its queue. */
   ack: number; queue: number;
   farmer: SnapFarmer | null;
+  /** Over the wire: only those with news for this recipient (see gate.ts). */
   animals: SnapAnimal[];
   selfAnimal: AnimalBody | null;
   selfFarmer: FarmerBody | null;
@@ -137,6 +152,9 @@ const buf = new ArrayBuffer(MAX);
 const dv = new DataView(buf);
 const ANIMAL_F: readonly (keyof AnimalBody)[] = ['x', 'y', 'z', 'yaw', 'speed', 'vx', 'vz', 'vy', 'hx', 'hy', 'hz', 'tx', 'ty', 'tz'];
 const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'then', 'morphCd', 'morphTo', 'mud'];
+
+/** Steps per metre: 1.7 mm, and room for a yard 109 m wide. */
+const XZ = 600;
 
 const angle = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU * 65535) & 65535;
 const unangle = (u: number): number => { const a = (u / 65535) * TAU; return a > Math.PI ? a - TAU : a; };
@@ -152,13 +170,13 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   u8((s.farmer ? 1 : 0) | (s.selfAnimal ? 2 : 0) | (s.selfFarmer ? 4 : 0));
   if (s.farmer) {
     const f = s.farmer;
-    i16(f.x * 1000); i16(f.z * 1000); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 40);
+    i16(f.x * XZ); i16(f.z * XZ); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 40);
     u8((f.aim ? 1 : 0) | (f.jam ? 2 : 0)); u8(f.throwT);
   }
   u8(s.animals.length);
   for (const a of s.animals) {
-    u8(a.id); u8(a.sp | (a.coat << 2) | (a.mud ? 16 : 0) | (a.swim ? 32 : 0)); u8((a.size - 0.8) * 500);
-    i16(a.x * 1000); i16(a.z * 1000); u8((a.y + 0.5) * 80); u16(angle(a.yaw)); u8(a.speed * 40);
+    u8(a.id); u8(a.sp | (a.coat << 4) | (a.mud ? 64 : 0) | (a.swim ? 128 : 0)); u8((a.size - 0.8) * 500);
+    i16(a.x * XZ); i16(a.z * XZ); u8((a.y + 1) * 60); u16(angle(a.yaw)); u8(a.speed * 40);
     u8(a.act); u8(a.actT); u8(a.call);
   }
   if (s.selfAnimal) {
@@ -186,14 +204,14 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
   const s: Snapshot = { tick: u32(), ack: u32(), queue: u8(), farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
   const flags = u8();
   if (flags & 1) {
-    const x = i16() / 1000, z = i16() / 1000, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 40, b = u8();
+    const x = i16() / XZ, z = i16() / XZ, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 40, b = u8();
     s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), throwT: u8() };
   }
   for (let n = u8(); n > 0; n--) {
     const id = u8(), k = u8(), size = 0.8 + u8() / 500;
     s.animals.push({
-      id, sp: (k & 3) as Species, coat: (k >> 2) & 3, mud: !!(k & 16), swim: !!(k & 32), size,
-      x: i16() / 1000, z: i16() / 1000, y: u8() / 80 - 0.5, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
+      id, sp: (k & 15) as Species, coat: (k >> 4) & 3, mud: !!(k & 64), swim: !!(k & 128), size,
+      x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(),
     });
   }
   if (flags & 2) {

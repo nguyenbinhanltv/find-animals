@@ -26,11 +26,17 @@ const ADDRESS_HEADER = TRUST_PROXY ? (process.env.ADDRESS_HEADER ?? '').trim().t
 const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 32;
 /** Rooms one address may have open at once, so that nobody can take them all. */
 const ROOMS_PER_IP = Math.max(3, Math.ceil(MAX_ROOMS / 10));
+/** Nothing at all from a client for this long: its animal is on its own, and after the second figure so is its seat. */
+const SILENT_MS = 2500, DEAD_MS = 9000, BEAT_MS = 1000;
+/** A server that is being replaced lets the rounds on it finish, but not forever. Kubernetes waits a little longer than this (k8s/deployment.yaml). */
+const DRAIN_MS = Number(process.env.DRAIN_MS ?? 300_000);
 /** A table at which one person has sat alone in the lobby for this long is given away. */
 const LONELY_MS = 30 * 60_000;
 /** A socket this far behind is dead weight. */
 const SEND_LIMIT = 256 * 1024;
 const TICK_MS = 50;
+/** For load tests: this many animals in every round, whatever the rules say. */
+const HERD = Number(process.env.HERD ?? 0);
 
 // ------------------------------------------------------------ static files
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +64,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   let path = '/';
   try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
-  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100, frozenMs: Math.round(frozen) })); return; }
+  if (path === '/health') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.humans.length, 0), load: Math.round(load1 * 100) / 100, frozenMs: Math.round(frozen), draining: !!draining })); return; }
   const f = files.get(path === '/' ? '/index.html' : path);
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end(root ? 'Not found' : 'Client is not built yet. Run: npm run build'); return; }
   res.setHeader('Content-Type', f.type);
@@ -78,6 +84,7 @@ const ALPHABET = 'BCDGHKLMNPRTVX';                    // no vowels, no look-alik
 function freshCode(): string {
   for (;;) { let c = ''; for (let i = 0; i < 4; i++) c += ALPHABET[randomInt(ALPHABET.length)]; if (!rooms.has(c)) return c; }
 }
+const CODE = new RegExp(`^[${ALPHABET}]{4}$`);
 const token = (): string => randomBytes(18).toString('base64url');
 
 // Per-address counters, wiped every minute.
@@ -107,7 +114,7 @@ function originOk(req: IncomingMessage): boolean {
 wss.on('connection', (ws: WebSocket, req) => {
   ws.on('error', () => ws.terminate());
   const ip = address(req); bump(sockets, ip);
-  let room: Room | null = null, me: Player | null = null, alive = true, budget = MSG_PER_SECOND * 2;
+  let room: Room | null = null, me: Player | null = null, heard = performance.now(), silent = false, budget = MSG_PER_SECOND * 2;
   const link: Link = {
     send: (m: ServerMsg) => {
       if (ws.readyState !== ws.OPEN) return;
@@ -115,14 +122,22 @@ wss.on('connection', (ws: WebSocket, req) => {
       ws.send(JSON.stringify(m));
     },
     // A client that cannot keep up skips frames instead of falling behind.
-    snap: (b) => { if (ws.readyState === ws.OPEN && ws.bufferedAmount < 48_000) ws.send(b); },
+    snap: (b) => { const ok = ws.readyState === ws.OPEN && ws.bufferedAmount < 48_000; if (ok) ws.send(b); return ok; },
   };
   const fail = (key: ErrKey): void => link.send({ t: 'err', key });
   const refill = setInterval(() => { budget = Math.min(MSG_PER_SECOND * 2, budget + MSG_PER_SECOND); }, 1000);
-  const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 5000);
-  ws.on('pong', () => { alive = true; });
+  // Browsers answer pings by themselves, hidden tabs included, so silence really is a dead line.
+  const hear = (): void => { heard = performance.now(); if (silent) { silent = false; if (room && me?.link === link) room.silent(me, false); } };
+  const beat = setInterval(() => {
+    const quiet = performance.now() - heard;
+    if (quiet > DEAD_MS) { ws.terminate(); return; }
+    if (quiet > SILENT_MS && !silent && room && me?.link === link) { silent = true; room.silent(me, true); }
+    if (ws.readyState === ws.OPEN) ws.ping();
+  }, BEAT_MS);
+  ws.on('pong', hear);
   ws.on('close', () => { clearInterval(refill); clearInterval(beat); bump(sockets, ip, -1); if (room && me) room.detach(me, link); });
   ws.on('message', (data, binary) => {
+    hear();
     if (--budget < 0) { ws.terminate(); return; }
     if (binary) return;
     // Whatever one socket sends, only that socket can pay for it.
@@ -142,9 +157,14 @@ wss.on('connection', (ws: WebSocket, req) => {
     }
     if (m.t !== 'create' && m.t !== 'join' && m.t !== 'resume') return;
     if (m.v !== PROTOCOL) { fail('version'); return; }
-    if (m.t === 'create') {
+    // The first one of a moved table to arrive sets it up again under the code everybody knows.
+    const again = m.t === 'join' && m.make === true && typeof m.code === 'string' && CODE.test(m.code) && !rooms.has(m.code) ? m.code : '';
+    // It is still a code nobody had: it counts as a guess, or this would be the way to try them all.
+    if (again && ((misses.get(ip) ?? 0) >= MISSES_PER_MINUTE || bump(misses, ip) > MISSES_PER_MINUTE)) { miss('noRoom'); return; }
+    if (m.t === 'create' || (again && m.t === 'join')) {
       if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE || [...owners.values()].filter((o) => o.ip === ip).length >= ROOMS_PER_IP) { fail('busy'); return; }
-      const r = new Room(freshCode(), randomInt(2 ** 31), null, token);
+      const r = new Room(again || freshCode(), randomInt(2 ** 31), null, token, HERD ? { npcs: HERD } : undefined);
+      r.report = (x) => console.log(JSON.stringify({ log: 'round', at: new Date().toISOString(), ...x }));
       const p = r.join(m.name, link);
       if (typeof p === 'string') { fail(p); return; }
       rooms.set(r.code, r); owners.set(r, { ip, lonelySince: Date.now() }); room = r; me = p;
@@ -193,4 +213,24 @@ function loop(): void {
 loop();
 
 http.listen(PORT, HOST, () => console.log(`Lộ Đuôi! → http://localhost:${PORT}${root ? '' : '  (client not built; use npm run dev)'}`));
-for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { for (const c of wss.clients) c.close(1001); http.close(); setTimeout(() => process.exit(0), 200); });
+
+// ------------------------------------------------------------ goodbye
+/** When this process was told to go; 0 = it stays. */
+let draining = 0;
+function exit(): void { for (const c of wss.clients) c.close(1001); http.close(); setTimeout(() => process.exit(0), 200); }
+/** Tables between rounds move at once, the others when their round is over and the photo has been admired. */
+function drain(): void {
+  if (draining) return;
+  draining = performance.now();
+  for (const r of rooms.values()) r.announce('moving');
+  const step = (): void => {
+    const late = performance.now() - draining > DRAIN_MS;
+    for (const [code, r] of rooms) if (late || r.movable) { for (const p of r.humans) p.link?.send({ t: 'move' }); rooms.delete(code); owners.delete(r); }
+    if (!rooms.size) exit(); else setTimeout(step, 250);
+  };
+  step();
+}
+process.on('SIGTERM', drain);
+process.on('SIGINT', exit);
+// Windows has no SIGTERM; tests ask over the pipe.
+process.on('message', (m) => { if (m === 'drain') drain(); });

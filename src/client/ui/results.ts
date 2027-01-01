@@ -112,7 +112,7 @@ export function createResults(ctx: Ctx): Results {
     const free = v.free.map((c) => h('li', {}, icon(SPECIES_HEAD[c.sp]), h('b', { text: c.name }), h('small', { text: t('claimed', { sp: t(`sp.${c.sp}` as Key).toLowerCase() }) })));
     return h('article', { class: 'sheet', attrs: { tabindex: -1 } },
       h('header', {}, h('p', { text: t('farm') }), h('h2', { text: t('report') })),
-      h('div', { class: 'verdict' }, h('strong', { text: w.head }), mine === null || v.duel ? null : h('span', { text: t(mine ? 'youWon' : 'youLost') })),
+      h('div', { class: 'verdict' }, h('strong', { text: w.head }), h('span', { text: [t(`why.${v.why}`, { n: v.got, m: v.need }), mine === null || v.duel ? '' : t(mine ? 'youWon' : 'youLost')].filter(Boolean).join(' ') })),
       h('span', { class: `stamp ${w.farmerRed ? '' : 'green'}`, text: w.stamp }),
       duel(v), roll('caughtH', 'nobodyCaught', caught), roll('freeH', 'nobodyFree', free),
       h('p', { class: 'sums' }, h('span', {}, icon(HAT), t('lensMan', { n: v.farmerName })), h('span', { text: v.shots === 0 ? t('shotsNone') : t(v.misses ? 'shots' : 'shotsClean', { s: v.shots, m: v.misses }) })));

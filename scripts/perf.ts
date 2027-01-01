@@ -1,11 +1,11 @@
 // Frame cost of the busiest scene: 8 players, 32 NPCs, whole yard in view, 1920x1080. About a minute.
-// Usage: node --import tsx scripts/perf.ts   (needs `npm run build`)
+// Usage: node --import tsx scripts/perf.ts [NPCs instead of the usual 32]   (needs `npm run build`)
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
 import { PROTOCOL } from '../src/shared/protocol.ts';
 import { act, dbg, launch, look, seat, serve, shot, sleep, until } from '../tests/e2e/lib.ts';
 
-const srv = await serve(8921), b = await launch();
+const srv = await serve(8921, { HERD: process.argv[2] ?? '0' }), b = await launch();
 const s = await seat(b, srv.url, 'Perf', { width: 1920, height: 1080 });
 const cdp = await s.ctx.newCDPSession(s.page);
 // tsx names the arrow functions it ships into the page with a helper the page does not have.

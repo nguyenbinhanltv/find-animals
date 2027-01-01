@@ -7,9 +7,10 @@ import type { Key } from './i18n.ts';
 
 export type ToastArg = Parameters<UiApi['toast']>[0];
 /** About people and the room; everything else is about something you just tried to do. */
-const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied']);
+const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied', 'moving', 'moved', 'lastFilm']);
 
-export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; offline(on: boolean): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
+export interface HoldOpts { seconds: number; farmerName: string; mine: boolean }
+export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; offline(on: boolean): void; hold(o: HoldOpts | null): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
 
 const DIRS = 8, CUE_MS = 1500;
 
@@ -45,6 +46,14 @@ export function createNotes(ctx: Ctx): Notes {
     offline.hidden = !on;
   }
 
+  const holdHead = h('b'), holdLine = h('span'), holding = h('div', { class: 'hold', attrs: { role: 'status', hidden: true } }, holdHead, holdLine);
+  let held: HoldOpts | null = null;
+  function hold(o: HoldOpts | null): void {
+    if (o?.seconds === held?.seconds && o?.mine === held?.mine) return;
+    held = o; holding.hidden = !o;
+    if (o) { setText(holdHead, ctx.t(o.mine ? 'holdMine' : 'hold')); setText(holdLine, ctx.t(o.mine ? 'holdMinex' : 'holdx', { n: o.farmerName, s: o.seconds })); }
+  }
+
   function reaction(from: string, index: number): void {
     const svg = REACTIONS[index];
     if (!svg) return;
@@ -78,6 +87,6 @@ export function createNotes(ctx: Ctx): Notes {
     entry.timer = window.setTimeout(() => { cues.delete(id); leave(entry.el); }, CUE_MS);
   }
 
-  const relang = (): void => { const b = offline.querySelector('b'); if (b) setText(b, ctx.t('connLost')); };
-  return { els: [ring, heckles, news, tried, offline], toast, offline: setOffline, reaction, cue, relang };
+  const relang = (): void => { const b = offline.querySelector('b'); if (b) setText(b, ctx.t('connLost')); const o = held; held = null; hold(o); };
+  return { els: [ring, heckles, news, tried, holding, offline], toast, offline: setOffline, hold, reaction, cue, relang };
 }

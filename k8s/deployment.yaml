@@ -9,7 +9,7 @@ spec:
   revisionHistoryLimit: 5
   selector:
     matchLabels: { app: find-animals }
-  # The new pod has to answer before the old one goes. Rounds on the old one end.
+  # The new pod has to answer before the old one goes. Rounds on the old one are played to their end.
   strategy:
     type: RollingUpdate
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
@@ -20,7 +20,8 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       nodeSelector: { kubernetes.io/arch: amd64 }
-      terminationGracePeriodSeconds: 15
+      # A little more than DRAIN_MS in src/server/index.ts. An empty server leaves at once.
+      terminationGracePeriodSeconds: 320
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

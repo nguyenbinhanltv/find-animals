@@ -23,7 +23,7 @@
 /* Hand-cut surfaces. The border-image draws only the irregular edge and its shadow; the sheet
    itself is a background in the same colour, which also hides the hairline seams that
    stretched border slices leave at fractional pixel sizes. */
-.ld :where(.tool, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
+.ld :where(.tool, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
   --bg: #F4E7C9; --edge: var(--p-paper); --cut: 1.5rem; --out: .62rem; --rep: stretch; --tex: var(--t-grain);
   border: 1px solid transparent; border-radius: .34rem;
   border-image: var(--edge) 48 / var(--cut) / var(--out) var(--rep);

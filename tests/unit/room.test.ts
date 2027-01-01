@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PREP_TICKS, RECONNECT_MS, sizeRule, T } from '../../src/shared/constants.ts';
+import { AWAY_TICKS, JAM_TICKS, PREP_TICKS, RECONNECT_MS, RESUME_TICKS, sizeRule, T } from '../../src/shared/constants.ts';
 import { B, decodeSnapshot, type ServerMsg, type Snapshot } from '../../src/shared/protocol.ts';
-import { cleanName, Room, type Link, type Player } from '../../src/shared/room.ts';
+import { cleanName, Room, type Link, type Player, type RoundReport } from '../../src/shared/room.ts';
 import { Act, GOAT, PIG } from '../../src/shared/species.ts';
 
 class Guest implements Link {
-  msgs: ServerMsg[] = []; last: Snapshot | null = null; p!: Player; id = ''; token = ''; bytes = 0; snaps = 0;
+  msgs: ServerMsg[] = []; last: Snapshot | null = null; p!: Player; id = ''; token = ''; bytes = 0; snaps = 0; herd = new Set<number>();
   send(m: ServerMsg): void { this.msgs.push(structuredClone(m)); if (m.t === 'welcome') { this.id = m.id; this.token = m.token; } }
-  snap(b: Uint8Array): void { this.bytes += b.length; this.snaps++; this.last = decodeSnapshot(b.slice()); }
+  snap(b: Uint8Array): void { this.bytes += b.length; this.snaps++; this.last = decodeSnapshot(b.slice()); for (const a of this.last.animals) this.herd.add(a.id); }
   get<K extends ServerMsg['t']>(t: K): Extract<ServerMsg, { t: K }>[] { return this.msgs.filter((m) => m.t === t) as never; }
   now<K extends ServerMsg['t']>(t: K): Extract<ServerMsg, { t: K }> { return this.get(t).at(-1)!; }
 }
@@ -21,7 +21,9 @@ const hunt = (gs: Guest[]): { f: Guest; hs: Guest[] } => {
   return { f: gs.find((g) => r.role(g.p) === 'farmer')!, hs: gs.filter((g) => r.role(g.p) === 'hider') };
 };
 const nab = (pid: string): void => { const w = r.world as unknown as { capture(a: unknown, t: number): void }, a = r.world.actors.get(pid)!; w.capture(a, r.world.tick); r.world.onCaught(a); };
-const catchAll = (): void => { for (const a of [...r.world.actors.values()]) if (a.role === 'hider' && a.caughtAt < 0) nab(a.pid); };
+/** As many as it takes. */
+const catchAll = (): void => { for (const a of [...r.world.actors.values()]) if (r.phase === 'hunt' && a.role === 'hider' && a.caughtAt < 0) nab(a.pid); };
+const miss = (): void => { const f = r.world.farmer!; f.misses++; f.film--; r.world.onMiss(); };
 let seed = 1;
 beforeEach(() => { r = new Room('TEST', seed++, null, (() => { let n = 0; return () => `tok${seed}-${++n}`; })()); });
 
@@ -35,7 +37,7 @@ describe('rounds', () => {
   it('the farmer sees and hears nothing during prep', () => {
     const gs = ['An', 'Bình', 'Chi'].map(sit); r.start(); gs.forEach((g) => r.handle(g.p, { t: 'loaded' })); run(3);
     const f = gs.find((g) => r.role(g.p) === 'farmer')!, h = gs.find((g) => r.role(g.p) === 'hider')!, from = f.msgs.length;
-    r.handle(h.p, { t: 'pick', sp: PIG }); run(100); expect(f.last).toMatchObject({ animals: [], farmer: null }); expect(f.msgs.slice(from).some((m) => m.t === 'ev')).toBe(false); expect(h.last!.animals.length).toBeGreaterThan(20);
+    r.handle(h.p, { t: 'pick', sp: PIG }); run(100); expect(f.last).toMatchObject({ animals: [], farmer: null }); expect(f.msgs.slice(from).some((m) => m.t === 'ev')).toBe(false); expect(h.herd.size).toBeGreaterThan(20);
   });
   it('assigns an animal to whoever misses the deadline', () => {
     const gs = ['An', 'Bình'].map(sit); r.start(); gs.forEach((g) => r.handle(g.p, { t: 'loaded' })); run(T(15) + 5);
@@ -59,6 +61,28 @@ describe('rounds', () => {
   });
 });
 
+describe('what it takes to win', () => {
+  const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];
+  it('asks for more photos the more people hide, and leaves room for mistakes', () => {
+    expect([2, 3, 4, 5, 6, 7, 8].map((n) => [sizeRule(n).need, sizeRule(n).film])).toEqual([[1, 3], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7], [3, 8]]);
+  });
+  it('enough photos end the round, whoever is still out there', () => {
+    const gs = names.slice(0, 6).map(sit), { f, hs } = hunt(gs); expect(f.now('phase')).toMatchObject({ need: 2, got: 0, film: 6, filmMax: 6 });
+    nab(hs[0].id); expect(r.phase).toBe('hunt'); expect(hs[1].now('phase').got).toBe(1); nab(hs[1].id); expect(r.phase).toBe('results'); expect(f.now('result')).toMatchObject({ winner: 'farmer', why: 'photos', got: 2, need: 2 }); expect(f.now('result').free).toHaveLength(3);
+  });
+  it('the last frame spent on a goat ends it for the farmer', () => {
+    const gs = names.slice(0, 3).map(sit), { f } = hunt(gs); miss(); miss(); expect(r.phase).toBe('hunt'); expect(f.now('phase').film).toBe(1); miss(); expect(f.now('result')).toMatchObject({ winner: 'hiders', why: 'film' }); expect(JAM_TICKS).toBe(T(6));
+  });
+  it('never asks for more people than are left, and a deserted yard is no photo', () => {
+    const gs = names.slice(0, 5).map(sit), { f, hs } = hunt(gs); nab(hs[0].id); r.leave(hs[1].p); expect(r.phase).toBe('hunt'); expect(f.now('phase').need).toBe(2); r.leave(hs[2].p); r.leave(hs[3].p); expect(f.now('result')).toMatchObject({ winner: 'farmer', why: 'photos', got: 1, need: 1 });
+    r = new Room('T', 3); const two = ['A', 'B'].map(sit), x = hunt(two); r.leave(x.hs[0].p); expect(x.f.now('result')).toMatchObject({ why: 'empty', got: 0 });
+  });
+  it('writes down how a round went, but not who was in it', () => {
+    const notes: RoundReport[] = []; r.report = (x) => notes.push(x); const gs = names.slice(0, 5).map(sit), { hs } = hunt(gs); run(40); miss(); nab(hs[0].id); run(40); nab(hs[1].id);
+    expect(notes).toHaveLength(1); expect(notes[0]).toMatchObject({ players: 5, farmer: 'won', why: 'photos', got: 2, need: 2, misses: 1, drops: 0 }); const [x, y] = notes[0].caughtAt; expect(y - x).toBeCloseTo(2, 1); expect(JSON.stringify(notes)).not.toMatch(/Alpha|Bravo|Charlie|Delta|Echo"|TEST|tok|"p\d/);
+  });
+});
+
 describe('two friends', () => {
   const play = (gs: Guest[], after: number | null): Guest => { const { f } = hunt(gs); if (after === null) run(T(90) + 1); else { run(after); catchAll(); } expect(r.phase).toBe('results'); run(T(8) + 1); return f; };
   it('one capture wins the pair', () => { const gs = ['A', 'B'].map(sit); const f1 = play(gs, 200); expect(gs[0].now('result').duel).toMatchObject({ done: 1, winner: null }); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 2, winner: f1.id, draw: false }); });
@@ -67,17 +91,45 @@ describe('two friends', () => {
 });
 
 describe('people coming and going', () => {
-  it('a reload inside 15 s keeps the same body, card and hunger', () => {
+  it('a reload in time keeps the same body, card and hunger', () => {
     const gs = ['A', 'B', 'C'].map(sit), { hs: [h] } = hunt(gs), a = r.world.actors.get(h.id)!; a.card = 'hayfever'; r.handle(h.p, { t: 'card' }); run(1); expect(h.now('me').cardUsed).toBe(true);
     const body = a.animal!.id, ate = a.animal!.ate, n = r.world.animals.length; r.detach(h.p, h); run(T(10)); expect(r.role(h.p)).toBe('hider'); expect(a.animal!.caughtAt).toBe(-1);
     const again = new Guest(); expect(r.resume(h.token, again)).toBe(h.p); run(2);
-    expect(again.now('me')).toMatchObject({ animal: body, cardUsed: true }); expect(a.animal!.ate).toBe(ate); expect(r.world.animals.length).toBe(n); expect(r.players.length).toBe(3); r.handle(h.p, { t: 'card' }); run(1); expect(r.world.clouds.length).toBe(0);
+    expect(again.now('me')).toMatchObject({ animal: body, cardUsed: true }); expect(a.animal!.ate).toBeGreaterThanOrEqual(ate); expect(r.world.animals.length).toBe(n); expect(r.players.length).toBe(3); r.handle(h.p, { t: 'card' }); run(1); expect(r.world.clouds.length).toBe(0);
   });
-  it('a disconnected body stands still, stays photographable, then counts as caught', () => {
+  it('an animal without its owner lives on, and the farmer learns nothing', () => {
+    const gs = ['A', 'B', 'C', 'D'].map(sit), { hs: [h], f } = hunt(gs), a = r.world.actors.get(h.id)!.animal!; run(3); const from = f.msgs.length; r.detach(h.p, h);
+    let moved = 0, x = a.b.x, z = a.b.z, acts = 0; run(T(25), () => { if (a.b.act) acts++; moved += Math.hypot(a.b.x - x, a.b.z - z); x = a.b.x; z = a.b.z; });
+    expect(moved).toBeGreaterThan(1); expect(acts).toBeGreaterThan(20); expect(a.caughtAt).toBe(-1);
+    expect(f.msgs.slice(from).filter((m) => m.t === 'players' || m.t === 'toast' || m.t === 'phase')).toHaveLength(0);
+    const g = new Guest(); expect(r.resume(h.token, g)).toBe(h.p); expect(a.mind).toBeNull(); expect(f.msgs.slice(from).filter((m) => m.t === 'players' || m.t === 'toast' || m.t === 'phase')).toHaveLength(0);
+  });
+  it('nobody can let the farm play for them: thirty seconds a round, then it stands', () => {
+    const gs = ['A', 'B', 'C', 'D'].map(sit), { hs: [h] } = hunt(gs), act = r.world.actors.get(h.id)!; let link: Guest = h;
+    for (let i = 0; i < 3; i++) { r.detach(h.p, link); run(T(12)); link = new Guest(); r.resume(h.token, link); run(5); }
+    expect(AWAY_TICKS).toBe(T(30)); expect(act.alone).toBe(0); r.detach(h.p, link); run(30); expect(act.animal!.mind).toBeNull(); expect(act.animal!.b.speed).toBe(0);
+  });
+  it('a line that has gone quiet counts as gone until it speaks again', () => {
+    const gs = ['A', 'B', 'C'].map(sit), { hs: [h] } = hunt(gs), a = r.world.actors.get(h.id)!.animal!; r.silent(h.p, true); expect(a.mind).not.toBeNull(); r.silent(h.p, false); expect(a.mind).toBeNull();
+  });
+  it('a disconnected body stays photographable, then counts as caught but not as a photo', () => {
     const gs = ['A', 'B', 'C'].map(sit), { hs: [h], f } = hunt(gs); r.world.input(h.id, { t: 'i', s: 1, b: B.move, m: 0, y: 0, p: 0, v: 0, k: -1 }); r.detach(h.p, h); run(20);
-    const a = r.world.actors.get(h.id)!.animal!; expect(a.b.speed).toBe(0); expect(a.b.act).not.toBe(Act.Caught); expect(r.world.left()).toBe(2); run(T(RECONNECT_MS / 1000)); expect(r.world.left()).toBe(1); expect(f.now('phase').left).toBe(1); expect(r.phase).toBe('hunt'); expect(r.resume(h.token, new Guest())).toBeNull();
+    const a = r.world.actors.get(h.id)!.animal!; expect(a.b.act).not.toBe(Act.Caught); expect(r.world.left()).toBe(2); run(T(RECONNECT_MS / 1000)); expect(r.world.left()).toBe(1); expect(f.now('phase')).toMatchObject({ left: 1, got: 0, need: 1 }); expect(r.phase).toBe('hunt'); expect(r.resume(h.token, new Guest())).toBeNull();
   });
-  it('losing the farmer voids the round and returns everybody to the lobby', () => {
+  it('the yard waits for its farmer, and goes on where it stopped', () => {
+    const gs = ['A', 'B', 'C'].map(sit), { f, hs } = hunt(gs), ends = r.ends, tick = r.world.tick, h = hs[0]; r.detach(f.p, f); run(T(10));
+    expect(r.world.tick).toBe(tick); expect(h.now('phase').pause).toBeGreaterThan(20); expect(h.now('phase').pause).toBeLessThanOrEqual(30);
+    r.handle(h.p, { t: 'i', s: 99, b: B.move, m: 0, y: 0, p: 0, v: 0, k: -1 }); expect(r.world.actors.get(h.id)!.queue).toHaveLength(0);
+    const again = new Guest(); r.resume(f.token, again); expect(again.now('phase').pause).toBeGreaterThan(0); run(RESUME_TICKS + 2); expect(h.now('phase').pause).toBe(0); expect(r.world.tick).toBeGreaterThan(tick); expect(r.ends).toBe(ends);
+    // The second time there is only what the first one left.
+    f.p.link = again; r.detach(f.p, again); run(T(21)); expect(r.phase).toBe('lobby'); expect(h.get('toast').at(-1)!.key).toBe('voidFarmer');
+  });
+  it('a farmer who keeps dropping out cannot keep the yard standing', () => {
+    const gs = ['A', 'B', 'C'].map(sit), { f } = hunt(gs), from = r.world.tick, t0 = r.clock; let link: Guest = f;
+    for (let i = 0; i < 60 && r.phase === 'hunt'; i++) { r.detach(f.p, link); run(10); link = new Guest(); if (!r.resume(f.token, link)) break; r.resume(f.token, (link = new Guest())); run(20); }
+    expect(r.phase).toBe('hunt'); expect(r.clock - t0 - (r.world.tick - from)).toBeLessThanOrEqual(T(30) + 1); expect(r.clock - t0).toBe(1800);
+  });
+  it('losing the farmer for good voids the round and returns everybody to the lobby', () => {
     const gs = ['A', 'B', 'C'].map(sit), { f, hs } = hunt(gs); r.detach(f.p, f); run(T(RECONNECT_MS / 1000) + 1); expect(r.phase).toBe('lobby'); expect(hs[0].get('result')).toHaveLength(0); expect(hs[0].get('toast').at(-1)!.key).toBe('voidFarmer'); expect(r.players.length).toBe(2); run(1); expect(hs[0].now('me').animal).toBeGreaterThan(0);
   });
   it('late arrivals wait without seeing the yard and join the next round', () => {
@@ -87,6 +139,13 @@ describe('people coming and going', () => {
   it('a second tab with the same seat takes over instead of doubling', () => { const gs = ['A', 'B'].map(sit), n = r.world.animals.length, g = new Guest(); r.resume(gs[0].token, g); run(2); expect(r.world.animals.length).toBe(n); expect(gs[0].now('err').key).toBe('kicked'); });
   it('names are cleaned, kept apart, and capped at eight seats', () => {
     expect(cleanName('  Út\u202e  Rơm\u200b\n ')).toBe('Út Rơm'); expect(cleanName('<b>x</b>')).toBe('<b>x</b>'); const a = sit('An'), b = sit('an'); expect(a.p.name).not.toBe(b.p.name); for (let i = 0; i < 6; i++) sit(`x${i}`); expect(r.join('no', new Guest())).toBe('full'); expect(cleanName(4)).toBe('');
+  });
+});
+
+describe('ping', () => {
+  it('everybody sees everybody in the lobby, nobody in a round', () => {
+    const gs = ['A', 'B'].map(sit); r.handle(gs[0].p, { t: 'ping', c: 5, ms: 40 }); expect(gs[0].now('pong').c).toBe(5); run(T(2)); expect(gs[1].now('pings').list).toEqual([[gs[0].id, 40]]);
+    hunt(gs); const n = gs[1].get('pings').length; r.handle(gs[0].p, { t: 'ping', c: 6, ms: 900 }); run(T(5)); expect(gs[1].get('pings')).toHaveLength(n); r.handle(gs[0].p, { t: 'ping', c: NaN, ms: 'x' } as never);
   });
 });
 

@@ -29,7 +29,9 @@ export function createHud(ctx: Ctx): Hud {
   const clock = h('b', { class: 'num' }), clockTag = h('div', { class: 'hang clock' }, h('i', { class: 'string' }), clock);
   const count = h('b', { class: 'num' }), countWord = h('span'), pips = h('div', { class: 'pips' });
   const countTag = h('div', { class: 'hang count' }, h('i', { class: 'string' }), h('div', { class: 'row' }, count, countWord), pips);
-  const top = h('div', { class: 'top' }, clockTag, countTag);
+  // Frames for mistakes. Everybody sees them run out, which is the point.
+  const reelWord = h('span'), reel = h('div', { class: 'film reel' }), reelTag = h('div', { class: 'hang reeltag' }, h('i', { class: 'string' }), h('div', { class: 'row' }, reelWord), reel);
+  const top = h('div', { class: 'top' }, countTag, clockTag, reelTag);
 
   // --- hider ---
   const verbs = [tool('1'), tool('2'), tool('3')], morph = tool('Q', 'morph'), hCard = tool('F', 'card');
@@ -150,10 +152,18 @@ export function createHud(ctx: Ctx): Hud {
       if (s.seconds !== null) setText(clock, mmss(s.seconds));
       clockTag.classList.toggle('late', s.phase === 'hunt' && s.seconds !== null && s.seconds <= 15);
     }
-    if (!p || s.left !== p.left || s.hiders !== p.hiders || s.phase !== p.phase) {
+    if (!p || s.film !== p.film || s.filmMax !== p.filmMax || s.phase !== p.phase) {
+      reelTag.hidden = s.phase !== 'hunt' || s.filmMax === 0;
+      setText(reelWord, t(s.film === 1 ? 'film1' : 'film', { n: s.film }));
+      if (reel.childElementCount !== s.filmMax) reel.replaceChildren(...Array.from({ length: s.filmMax }, () => h('i')));
+      [...reel.children].forEach((c, i) => c.classList.toggle('gone', i >= s.film));
+      reelTag.classList.toggle('late', s.film <= 1);
+      if (p && s.film < p.film) wiggle(reelTag, [{ transform: 'rotate(-5deg) scale(1.14)' }, { transform: 'rotate(3deg)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+    }
+    if (!p || s.left !== p.left || s.hiders !== p.hiders || s.need !== p.need || s.phase !== p.phase) {
       countTag.hidden = !round || s.hiders === 0;
-      setText(count, String(s.left));
-      setText(countWord, t('left'));
+      setText(count, String(s.need));
+      setText(countWord, t(s.need === 1 ? 'need1' : 'need'));
       if (pips.childElementCount !== s.hiders) pips.replaceChildren(...Array.from({ length: s.hiders }, () => icon(TAIL)));
       [...pips.children].forEach((c, i) => c.classList.toggle('got', i >= s.left));
       if (p && s.left < p.left) wiggle(countTag, [{ transform: 'rotate(5deg) scale(1.12)' }, { transform: 'rotate(-3deg)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });

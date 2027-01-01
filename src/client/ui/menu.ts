@@ -10,7 +10,7 @@ import { loadName, saveName } from './settings.ts';
 
 export interface TitleOpts { code: string; error?: TitleError }
 export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }
-export interface Menu extends View { title(o: TitleOpts): void; lobby(o: LobbyOpts): void; hide(): void; readonly showing: 'title' | 'lobby' | null }
+export interface Menu extends View { title(o: TitleOpts): void; lobby(o: LobbyOpts): void; pings(ms: ReadonlyMap<string, number>): void; hide(): void; readonly showing: 'title' | 'lobby' | null }
 
 const CODE_MAX = 8;
 const nail = (): HTMLElement => h('i', { class: 'nail', attrs: { 'aria-hidden': 'true' } });
@@ -18,7 +18,7 @@ const nail = (): HTMLElement => h('i', { class: 'nail', attrs: { 'aria-hidden': 
 export function createMenu(ctx: Ctx): Menu {
   const el = h('div', { class: 'menu', attrs: { hidden: true } });
   let showing: Menu['showing'] = null, titleOpts: TitleOpts = { code: '' }, lobbyOpts: LobbyOpts | null = null;
-  let name = loadName(), code = '', nameField: HTMLInputElement | null = null;
+  let name = loadName(), code = '', nameField: HTMLInputElement | null = null, pings: ReadonlyMap<string, number> = new Map();
 
   const randomName = (): string => { const list = NAMES[ctx.settings.lang], pool = list.filter((n) => n !== name); return pool[Math.floor(Math.random() * pool.length)]; };
   /** An empty field still gets you into the game, just not with dignity. */
@@ -81,7 +81,7 @@ export function createMenu(ctx: Ctx): Menu {
     const t = ctx.t, notes = [p.host && t('isHost'), p.id === meId && t('you'), p.bot && t('bot'), !p.connected && t('offline'), p.waiting && t('nextRound')].filter((s): s is string => !!s);
     return h('li', { class: p.connected || p.bot ? '' : 'off' },
       icon(p.host ? HAT : p.bot ? WIND_UP : TAIL, p.host ? 'hat' : ''), h('b', { text: p.name }), notes.length > 0 && h('small', { text: notes.join(', ') }),
-      p.wins > 0 && h('em', { text: t('wins', { n: p.wins }) }));
+      h('span', { class: 'ms num', text: p.connected && pings.has(p.id) ? `${pings.get(p.id)} ms` : '', attrs: { 'data-p': p.id } }), p.wins > 0 && h('em', { text: t('wins', { n: p.wins }) }));
   }
 
   function drawLobby(): void {
@@ -119,6 +119,7 @@ export function createMenu(ctx: Ctx): Menu {
     get showing() { return showing; },
     title(o) { titleOpts = o; if (o.code) code = o.code.toUpperCase(); show('title'); el.toggleAttribute('data-invited', !!o.code); drawTitle(); },
     lobby(o) { lobbyOpts = o; nameField = null; show('lobby'); drawLobby(); },
+    pings(ms) { pings = ms; if (showing === 'lobby') for (const s of el.querySelectorAll<HTMLElement>('.ms')) { const v = ms.get(s.dataset.p ?? ''); s.textContent = v === undefined ? '' : `${v} ms`; } },
     hide() { if (!showing) return; showing = null; setAttrs(el, { hidden: true }); el.replaceChildren(); nameField = null; },
     relang() { if (showing === 'title') drawTitle(); else if (showing === 'lobby') drawLobby(); },
   };

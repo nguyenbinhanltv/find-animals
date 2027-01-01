@@ -2,7 +2,8 @@
 # which Argo CD follows, at it. The checks that need a graphics card (tests/e2e) stay on a developer's machine.
 name: release
 on:
-  push: { branches: [main] }
+  # Words and pictures of how it was made do not restart the game.
+  push: { branches: [main], paths-ignore: ["**.md", "docs/**", "blender/**", "tests/**"] }
   pull_request:
   workflow_dispatch:
 # A release that has begun goes on to its end, and the next one waits for it.

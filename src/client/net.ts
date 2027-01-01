@@ -56,4 +56,4 @@ export class SocketConn implements Conn {
   pump(): void {}
   close(): void { this.done = true; this.ws.close(); }
 }
-export const hello = { create: (name: string): ClientMsg => ({ t: 'create', name, v: PROTOCOL }), join: (code: string, name: string): ClientMsg => ({ t: 'join', code, name, v: PROTOCOL }), resume: (code: string, token: string): ClientMsg => ({ t: 'resume', code, token, v: PROTOCOL }) };
+export const hello = { create: (name: string): ClientMsg => ({ t: 'create', name, v: PROTOCOL }), join: (code: string, name: string, make?: boolean): ClientMsg => ({ t: 'join', code, name, v: PROTOCOL, ...(make ? { make } : {}) }), resume: (code: string, token: string): ClientMsg => ({ t: 'resume', code, token, v: PROTOCOL }) };

@@ -25,7 +25,8 @@ export class PhotoLab {
     const was = hide.map((o) => o?.visible ?? false);
     for (const o of hide) if (o) o.visible = false;
     r.setViewport(0, size.y - vh, vw, vh); r.setScissor(0, size.y - vh, vw, vh); r.setScissorTest(true);
-    r.render(this.scene, this.cam);
+    // Shadows are drawn on demand (game.ts): once for this camera, and again for the next frame.
+    r.shadowMap.needsUpdate = true; r.render(this.scene, this.cam); r.shadowMap.needsUpdate = true;
     const out = document.createElement('canvas'); out.width = w; out.height = h;
     const g = out.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
