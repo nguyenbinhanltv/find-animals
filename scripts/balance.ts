@@ -2,7 +2,7 @@
 //   hiders: still (freeze in place) vs perform (work the herd)
 //   farmer: spray (photograph whatever is nearest) vs observe (wait for evidence)
 // Bots are not people: this catches degenerate strategies, it does not prove the game is fun.
-//   npm run balance -- [rounds per cell]
+//   npm run balance -- [rounds per cell] [seconds per cell] [players, e.g. 4,7]
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -47,11 +47,11 @@ if (arg[0] === '--cell') {
   console.log(JSON.stringify(s));
 } else {
   const rounds = Number(arg[0] ?? 24), cells: Cell[] = [];
-  for (const players of [2, 4, 7]) for (const hider of ['still', 'perform'] as const) for (const farmer of ['spray', 'observe'] as const) cells.push({ players, hider, farmer });
+  for (const players of (arg[2] ?? '2,4,7').split(',').map(Number)) for (const hider of ['still', 'perform'] as const) for (const farmer of ['spray', 'observe'] as const) cells.push({ players, hider, farmer });
   const self = fileURLToPath(import.meta.url), jobs = cells.map((c, i) => ({ c, i })), rows: string[][] = [];
   const isBundle = self.endsWith('.mjs');
   const one = (c: Cell, i: number): Promise<void> => new Promise((done, bad) => {
-    const p = spawn(process.execPath, [...(isBundle ? [] : ['--import', 'tsx']), self, '--cell', JSON.stringify(c), String(rounds), String(1000 + i * 100003)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const p = spawn(process.execPath, [...(isBundle ? [] : ['--import', 'tsx']), self, '--cell', JSON.stringify(c), String(rounds), String(1000 + i * 100003), arg[1] ?? '20'], { stdio: ['ignore', 'pipe', 'inherit'] });
     let out = ''; p.stdout.on('data', (d) => { out += d; });
     p.on('close', (code) => {
       if (code) { bad(new Error(`cell ${i} failed`)); return; }

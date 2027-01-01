@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zc } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL, type ClientMsg, type ErrKey, type ServerMsg } from '../shared/protocol.ts';
+import { getMap } from '../shared/map.ts';
+import { getNav } from '../shared/nav.ts';
 import { Room, type Link, type Player } from '../shared/room.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -18,6 +20,8 @@ const ORIGINS = (process.env.ORIGINS ?? '').split(',').map((s) => s.trim()).filt
 const MSG_PER_SECOND = 90;
 /** Behind a reverse proxy, set TRUST_PROXY=1 so limits apply per visitor and not to the proxy. */
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+/** With several proxies in a row, the header in which the outermost one names the visitor, e.g. CF-Connecting-IP. */
+const ADDRESS_HEADER = (process.env.ADDRESS_HEADER ?? '').trim().toLowerCase();
 /** Wrong codes one address may try per minute. Codes are short because people read them aloud. */
 const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 32;
 /** A socket this far behind is dead weight. */
@@ -76,7 +80,8 @@ const misses = new Map<string, number>(), births = new Map<string, number>(), so
 const bump = (m: Map<string, number>, ip: string, by = 1): number => { const n = (m.get(ip) ?? 0) + by; if (n > 0) m.set(ip, n); else m.delete(ip); return n; };
 setInterval(() => { misses.clear(); births.clear(); }, 60_000).unref();
 function address(req: IncomingMessage): string {
-  const via = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '';
+  const named = ADDRESS_HEADER ? String(req.headers[ADDRESS_HEADER] ?? '').trim() : '';
+  const via = isIP(named) ? named : TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '';
   const ip = (via || req.socket.remoteAddress || '?').replace(/^::ffff:(?=\d+\.)/i, '').replace(/%.*$/, '');
   if (isIP(ip) !== 6) return ip;
   // One household owns a whole IPv6 /64, so that is what gets counted.
@@ -150,6 +155,11 @@ wss.on('connection', (ws: WebSocket, req) => {
     room = r; me = p;
   }
 });
+
+// ------------------------------------------------------------ warm-up
+// Walking maps take a few hundred milliseconds to build. Done on demand, the first table would freeze everybody else's.
+for (const small of [false, true]) for (const cls of ['small', 'duck', 'big', 'farmer'] as const) getNav(getMap(small), cls);
+{ const r = new Room('WARM', 1, null); r.join('warm', { send: () => {}, snap: () => {} }); for (let i = 0; i < 100; i++) r.tick(); }
 
 // ------------------------------------------------------------ clock
 let next = performance.now(), load1 = 0;

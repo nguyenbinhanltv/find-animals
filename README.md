@@ -4,7 +4,12 @@ Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một 
 
 *A 3D hide-and-seek party game for 2–8 friends in the browser. One of you has a camera. Everybody else is poultry.*
 
-![Nông dân](docs/img/farmer.png)
+| Nông dân | Kẻ trốn |
+|---|---|
+| ![Nông dân cầm máy ảnh](docs/img/farmer.jpg) | ![Kẻ trốn đang làm dê](docs/img/hider.jpg) |
+| ![Chụp nhầm, kẹt phim](docs/img/wrong.jpg) | ![Chọn loài để đổi lốt](docs/img/wheel.jpg) |
+
+Clip: [Nông dân](docs/img/clip-farmer.mp4) · [Kẻ trốn](docs/img/clip-hider.mp4)
 
 ## Chạy / Run
 
@@ -15,7 +20,7 @@ npm install
 npm start
 ```
 
-Mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn bè. Chơi một mình thì bấm **Tập một mình**. Đưa lên mạng có HTTPS: xem [docs/DEPLOY.md](docs/DEPLOY.md).
+Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình thì mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn bè. Chơi một mình thì bấm **Tập một mình**. Đưa lên mạng có HTTPS: xem [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Cách chơi
 
@@ -39,6 +44,7 @@ Mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn b�
 | `npm run dev` | Server with reload + Vite on <http://localhost:5290> |
 | `npm test` | Rules, rooms, prediction, and the real server over real sockets |
 | `npm run test:e2e` | Two separate browsers play whole rounds (needs `npm run build` and `npx playwright install chromium`) |
+| `npm run test:rematch` | Three rematches in one room, counting anything that piles up |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run loadtest` | 8 players + 32 NPCs with simulated lag |
 | `npm run balance` | Strategy tournament between bots |
@@ -51,6 +57,7 @@ Mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn b�
 src/shared/    rules, map, movement, sight, herd AI, rooms. Runs on the server AND in the browser
 src/server/    HTTP + WebSocket around the rooms
 src/client/    prediction, interpolation, camera, photos, UI, audio, scene
+k8s/, deploy/  Kubernetes manifests, the Argo CD application, a check from outside
 blender/       model sources: one script and one .blend per asset, plus lib.py and hard.py
 public/models/ exported .glb
 tests/         unit, net (real server), e2e (real browsers)

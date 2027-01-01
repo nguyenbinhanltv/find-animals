@@ -1,0 +1,27 @@
+# cert-manager fetches the certificate and renews it. The host name itself lives in the Cloudflare Tunnel.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: find-animals
+  labels: { app: find-animals }
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Rooms talk over one long connection. The server pings every 5 seconds.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "75"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [find-animals.alandev.io.vn]
+      secretName: find-animals-tls
+  rules:
+    - host: find-animals.alandev.io.vn
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: find-animals
+                port: { name: http }

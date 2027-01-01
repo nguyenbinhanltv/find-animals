@@ -1,0 +1,18 @@
+# Tells Argo CD about the game, once: kubectl apply -f deploy/argocd-application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: find-animals
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nguyenbinhanltv/find-animals.git
+    targetRevision: deploy
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: indie-game-libraries
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node --import tsx tests/e2e/run.ts",
+    "test:rematch": "node --import tsx tests/e2e/rematch.ts",
     "balance": "node --import tsx scripts/balance.ts",
     "loadtest": "node --import tsx scripts/loadtest.ts",
     "perf": "node --import tsx scripts/perf.ts",

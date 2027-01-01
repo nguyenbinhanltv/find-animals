@@ -88,11 +88,17 @@ export class AnimalView {
     this.build(sp);
   }
   private build(sp: Species): void {
-    if (this.model) { this.squash.remove(this.model); this.rig?.dispose(); }
+    if (this.model) { this.squash.remove(this.model); this.release(); }
     this.sp = sp;
     const k = this.kits.make(sp, this.coat);
     this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.muddy = false;
     this.squash.add(this.model);
+  }
+
+  /** Every body has its own bones, and three.js keeps those in a texture of their own until told otherwise. */
+  private release(): void {
+    this.rig?.dispose();
+    for (const m of this.meshes) (m as THREE.SkinnedMesh).skeleton?.dispose();
   }
 
   private tint(muddy: boolean): void {
@@ -247,7 +253,7 @@ export class AnimalView {
     this.tint(p.mud && p.sp === PIG);
     this.place({ ...p, actF: p.actT });
   }
-  dispose(): void { this.rig?.dispose(); (this.frame?.material as THREE.Material | undefined)?.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.release(); (this.frame?.material as THREE.Material | undefined)?.dispose(); this.root.removeFromParent(); }
 }
 
 const MAX = 64;

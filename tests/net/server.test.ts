@@ -9,8 +9,8 @@ const PORT = 8931; let proc: ChildProcess;
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 class Peer {
   ws: WebSocket; msgs: ServerMsg[] = []; snaps: Snapshot[] = []; at: number[] = []; closed = false;
-  constructor(hello: object, opts?: object) {
-    this.ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, opts); this.ws.binaryType = 'arraybuffer';
+  constructor(hello: object, opts?: object, port = PORT) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, opts); this.ws.binaryType = 'arraybuffer';
     this.ws.on('open', () => this.send({ v: PROTOCOL, ...hello })); this.ws.on('close', () => { this.closed = true; }); this.ws.on('error', () => {});
     this.ws.on('message', (d, bin) => { if (bin) { this.snaps.push(decodeSnapshot(new Uint8Array(d as ArrayBuffer))); this.at.push(performance.now()); } else this.msgs.push(JSON.parse(Buffer.from(d as ArrayBuffer).toString())); });
   }
@@ -68,4 +68,19 @@ describe('guessing codes', () => {
     for (let i = 0; i < 24 && !cut; i++) { const p = new Peer({ t: 'join', code: 'ZZZZ', name: 'x' }); await p.until('err'); await sleep(30); cut = p.closed; p.ws.close(); }
     expect(cut).toBe(true); const late = new Peer({ t: 'join', code, name: 'x' }); expect((await late.until('err')).key).toBe('noRoom'); expect(own.closed).toBe(false); own.ws.close(); late.ws.close();
   });
+});
+
+describe('behind a tunnel', () => {
+  it('counts visitors by the header the outermost proxy writes', async () => {
+    const port = PORT + 1, p = spawn(process.execPath, ['--import', 'tsx', 'src/server/index.ts'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TRUST_PROXY: '1', ADDRESS_HEADER: 'CF-Connecting-IP' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    try {
+      await new Promise<void>((ok) => p.stdout!.on('data', (d) => String(d).includes('http') && ok()));
+      const from = (ip: string): object => ({ headers: { 'cf-connecting-ip': ip, 'x-forwarded-for': '10.0.0.1' } });
+      const host = new Peer({ t: 'create', name: 'An' }, from('203.0.113.9'), port), { code } = await host.until('welcome');
+      for (let i = 0; i < 11; i++) { const g = new Peer({ t: 'join', code: 'ZZZZ', name: 'x' }, from('203.0.113.7'), port); await g.until('err'); g.ws.close(); }
+      const guesser = new Peer({ t: 'join', code, name: 'x' }, from('203.0.113.7'), port); expect((await guesser.until('err')).key).toBe('noRoom');
+      const friend = new Peer({ t: 'join', code, name: 'Bình' }, from('203.0.113.8'), port); await friend.until('welcome');
+      for (const q of [host, guesser, friend]) q.ws.close();
+    } finally { p.kill(); }
+  }, 30_000);
 });

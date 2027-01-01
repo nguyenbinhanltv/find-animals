@@ -19,6 +19,7 @@ PORT=8787 node dist/server.mjs
 | `PORT` | `8787` | HTTP and WebSocket port |
 | `HOST` | `0.0.0.0` | Interface to listen on; use `127.0.0.1` behind a proxy on the same machine |
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so limits count visitors instead of the proxy. Never set it when the port is open to the internet: anyone could fake the header |
+| `ADDRESS_HEADER` | none | For several proxies in a row: the header in which the outermost one names the visitor, e.g. `CF-Connecting-IP` behind Cloudflare. Without it everybody behind the tunnel counts as one address and shares one limit of 32 connections |
 | `ORIGINS` | same host | Comma-separated extra page origins allowed to open a socket, e.g. `https://play.example.com` |
 | `MAX_ROOMS` | `200` | Rooms at once |
 
@@ -59,6 +60,20 @@ server {
 
 `Host` must reach the game unchanged, otherwise the same-origin check refuses the socket. If you cannot do that, list the public address in `ORIGINS`.
 
+## Kubernetes and Argo CD (how the public game runs)
+
+`.github/workflows/release.yml` checks the code, builds the image, runs it with the cluster's restrictions, lets two players start a round in it (`deploy/check.mjs`), publishes `ghcr.io/nguyenbinhanltv/find-animals:<commit>`, and writes the manifest rendered from `k8s/` to the branch `deploy`. Argo CD follows that branch.
+
+```bash
+kubectl apply -f deploy/argocd-application.yaml      # once: tell Argo CD about the game
+node deploy/check.mjs https://find-animals.alandev.io.vn   # files, sockets and a round, from outside
+```
+
+- **Going back:** revert the last commit on `deploy`.
+- **One pod only.** Rooms live in its memory. A release ends running rounds, and players land on the title screen.
+- **Address:** traffic comes through a Cloudflare Tunnel. The host name has to exist there; the certificate comes from cert-manager over DNS and needs nothing else.
+- **`MAX_ROOMS` is 20 in the cluster.** A full room of eight cost up to 4 % of the tick budget in the load test, and all rooms share one thread. Watch `load` in `/health` before raising it.
+
 ## Keeping it running (systemd)
 
 ```ini
@@ -80,21 +95,10 @@ WantedBy=multi-user.target
 
 ## Container
 
-```dockerfile
-FROM node:24-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build && npm prune --omit=dev
+The [Dockerfile](../Dockerfile) builds client and server and runs as an ordinary user with a read-only disk.
 
-FROM node:24-alpine
-WORKDIR /app
-COPY --from=build /app/dist dist
-COPY --from=build /app/node_modules node_modules
-USER node
-EXPOSE 8787
-CMD ["node", "dist/server.mjs"]
+```bash
+docker build -t lo-duoi . && docker run --rm --read-only -p 8787:8787 lo-duoi
 ```
 
 Platforms that terminate TLS for you work as they are, provided they support WebSockets and keep **one** instance: a room exists in one process only. With several instances, route by room code or stay at one. Set `TRUST_PROXY=1` there as well.

@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: find-animals
+  labels: { app: find-animals }
+spec:
+  # Exactly one: a room exists in the memory of one process.
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: find-animals }
+  # The new pod has to answer before the old one goes. Rounds on the old one end.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: find-animals }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: { kubernetes.io/arch: amd64 }
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: game
+          # CI puts the commit here.
+          image: ghcr.io/nguyenbinhanltv/find-animals:RELEASE
+          ports:
+            - { name: http, containerPort: 8787 }
+          env:
+            - { name: TRUST_PROXY, value: "1" }
+            # Cloudflare always overwrites this header. The ingress itself only sees the tunnel.
+            - { name: ADDRESS_HEADER, value: CF-Connecting-IP }
+            # All rooms share one thread; a full one took up to 4 % of it in the load test.
+            - { name: MAX_ROOMS, value: "20" }
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+          lifecycle:
+            # Lets the ingress stop sending people here before the game goes away.
+            preStop:
+              exec: { command: [sleep, "3"] }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
