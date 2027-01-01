@@ -8,6 +8,8 @@ import { act, dbg, launch, look, seat, serve, shot, sleep, until } from '../test
 const srv = await serve(8921), b = await launch();
 const s = await seat(b, srv.url, 'Perf', { width: 1920, height: 1080 });
 const cdp = await s.ctx.newCDPSession(s.page);
+// tsx names the arrow functions it ships into the page with a helper the page does not have.
+await s.page.evaluate('globalThis.__name = (f) => f');
 const load = await s.page.evaluate(() => { const r = performance.getEntriesByType('resource') as PerformanceResourceTiming[], n = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming; return { kb: (r.reduce((x, e) => x + e.encodedBodySize, 0) + n.encodedBodySize) / 1024, n: r.length + 1, top: r.sort((x, y) => y.encodedBodySize - x.encodedBodySize).slice(0, 6).map((e) => `${e.name.split('/').pop()} ${(e.encodedBodySize / 1024).toFixed(0)}`) }; });
 const gpu = await s.page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2')!, e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) as string : '?'; });
 await act(s, 'host', 'Perf'); await until(s, "d.mode==='room' && d.me?.animal"); const code = new URL(s.page.url()).searchParams.get('room');

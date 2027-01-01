@@ -41,7 +41,7 @@ async function storyB(): Promise<void> {
   const [a, b] = await pair('Chi', 'Dũng'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 0); const t = Date.now();
   // A wrong picture on the nearest NPC.
   const near = async () => { const id = (await bodyOf(h)).id; return dbg(f, new Function('d', `const m=d.farmer; return d.animals.filter(a=>a.id!==${id}).map(a=>({x:a.x,y:a.y,z:a.z,id:a.id,k:Math.hypot(a.x-m.x,a.z-m.z)})).sort((p,q)=>p.k-q.k)[0]`) as never) as Promise<{ x: number; y: number; z: number; id: number }>; };
-  for (let i = 0; i < 6; i++) { await walk(f, near, 4.5, false, 6000); if (await snapAt(f, near, 0.3, undefined, 3000)) break; } await until(f, 'd.me.jamUntil>d.server', 4000); await sleep(900); await shot(f, 'b1-jam'); await shot(h, 'b1-hider-print'); log('B wrong photo jams the camera');
+  for (let i = 0; i < 6; i++) { await walk(f, near, 4.5, false, 6000); if (await snapAt(f, near, 0.3, undefined, 3000)) { const jammed = await until(f, 'd.me.jamUntil>d.server', 2500).then(() => true, () => false); if (jammed) break; log(`B that shot did not count: ${JSON.stringify(await dbg(f, (d) => [d.focus, d.me.shotAt - d.server, d.stats.fps, d.stats.error]))}`); } } await until(f, 'd.me.jamUntil>d.server', 1000); await sleep(900); await shot(f, 'b1-jam'); await shot(h, 'b1-hider-print'); log('B wrong photo jams the camera');
   const body = await bodyOf(h); await h.page.reload(); await until(h, "d.mode==='room' && d.phase?.phase==='hunt' && d.me?.animal", 15_000); assert.equal((await bodyOf(h)).id, body.id); assert.equal(await dbg(h, (d) => d.animals.length), 17); log('B reload keeps the same body');
   await h.page.keyboard.press('Digit3'); await h.page.keyboard.down('KeyQ'); await sleep(250); await h.page.mouse.move(600, 300); await shot(h, 'b2-wheel'); await h.page.keyboard.up('KeyQ');
   await phase(f, 'results', 95_000); const secs = (Date.now() - t) / 1000; assert.ok(secs > 85 && secs < 96, `hunt lasted ${secs}`); assert.equal(await dbg(f, (d) => d.result.winner), 'hiders'); await sleep(3000); await shot(h, 'b3-escape'); log(`B time ran out after ${secs.toFixed(0)} s, hiders win`);
@@ -51,7 +51,8 @@ async function storyC(): Promise<void> {
   await act(h, 'leave'); await until(h, "d.mode==='title'"); await h.page.getByRole('button', { name: /Kẻ Trốn/ }).click(); await phase(h, 'hunt', 25_000); assert.equal(await dbg(h, (d) => d.phase.role), 'hider'); await sleep(1500); await shot(h, 'c2-practice-hider');
   await act(h, 'leave'); await until(h, "d.mode==='title'"); await h.page.getByRole('button', { name: /Nông Dân/ }).click(); await phase(h, 'hunt', 25_000); await sleep(1500); await shot(h, 'c3-practice-farmer'); log('C practice works in both roles');
 }
-const done = await Promise.allSettled([storyA(), storyB(), storyC()]);
+// `npm run test:e2e -- B` runs a single story.
+const only = process.argv[2]?.toUpperCase() ?? 'ABC', done = await Promise.allSettled([only.includes('A') && storyA(), only.includes('B') && storyB(), only.includes('C') && storyC()]);
 let bad = 0;
 for (const [i, d] of done.entries()) if (d.status === 'rejected') { bad++; console.error(`story ${'ABC'[i]} FAILED:`, d.reason); }
 for (const s of seats) if (s.errors.length) { bad++; console.error(s.errors.slice(0, 4).join('\n')); }

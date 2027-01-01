@@ -27,7 +27,7 @@ export function createPrints(ctx: Ctx): { els: HTMLElement[]; print(p: Print): v
       for (const old of tray.children) old.classList.add('out');
       const lean = (n++ % 2 ? -1 : 1) * (p.ok ? 2.2 : 7 + (n % 3) * 2);
       const el = h('figure', { class: `snap ${p.ok ? 'ok' : 'wrong'}` }, pictureOf(p.image),
-        p.ok && h('b', { class: 'who', text: p.name }),
+        p.ok && h('b', { class: 'named', text: p.name }),
         h('figcaption', { text: captionOf(ctx, p.ok ? 'caught' : 'wrong', p) }),
         h('span', { class: 'stamp', text: ctx.t(p.ok ? 'busted' : 'wrongTag') }));
       el.style.setProperty('--lean', `${lean}deg`);

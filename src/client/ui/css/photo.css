@@ -9,8 +9,8 @@
 @keyframes ld-eject { from { transform: translateX(125%); } 55% { transform: translateX(14%) rotate(-2deg); } }
 .ld .prints .stamp { position: absolute; right: -.5rem; top: 7.4rem; font-size: 1.15rem; background: #F4E7C9D9; animation: ld-thud .22s .7s cubic-bezier(.3, 0, .3, 1) backwards; }
 @keyframes ld-thud { from { opacity: 0; scale: 2.4; } }
-.ld .snap .who { display: block; padding-top: .7rem; margin-top: -.25rem; font: 400 1.65rem/1.05 var(--hand); color: var(--red2); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: auto; position: static; translate: none; transform: none; }
-.ld .snap .who + figcaption { padding-top: .15rem; font-size: 1.08rem; }
+.ld .snap .named { display: block; padding-top: .7rem; margin-top: -.25rem; font: 400 1.65rem/1.05 var(--hand); color: var(--red2); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld .snap .named + figcaption { padding-top: .15rem; font-size: 1.08rem; }
 
 /* you have been photographed */
 .ld .exposed { position: absolute; inset: 0; z-index: 70; display: grid; place-content: center; justify-items: center; background: rgba(30, 19, 12, .58); animation: ld-fade .2s backwards; }
