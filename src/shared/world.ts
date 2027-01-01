@@ -4,7 +4,7 @@
 import {
   CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
   ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FOCUS_TICKS, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
-  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, JAM_MAX, JAM_STEP, JAM_TICKS, MAX_REWIND,
+  GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, JAM_MAX, JAM_STEP, JAM_TICKS, MAX_REWIND,
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { makeBody, morphBlock, NO_INPUT, stepAnimal, stepFarmer, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type Neighbor, type StepEnv } from './body.ts';
@@ -33,6 +33,8 @@ export interface Actor {
   card: CardId | null; cardUsed: boolean;
   caughtAt: number; gone: boolean;
   queue: InputMsg[]; last: InputMsg; ack: number; seen: number;
+  /** Ticks since anything arrived. */
+  dry: number;
   entourage: number;
   /** One-off notes for the owner. */
   notes: ('cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood')[];
@@ -130,7 +132,7 @@ export class World {
   }
 
   addActor(pid: string, name: string, role: 'hider' | 'farmer', bot: boolean): Actor {
-    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, entourage: 0, notes: [] };
+    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, entourage: 0, notes: [] };
     this.actors.set(pid, a);
     if (role === 'farmer') {
       const s = this.map.farmerStart;
@@ -180,7 +182,9 @@ export class World {
   /** One input per tick, always. Missing packets repeat the last one, so lag never looks like lag. */
   private next(a: Actor): InputMsg {
     const m = a.queue.shift();
-    if (m) { a.ack = m.s; a.last = m; return m; }
+    if (m) { a.ack = m.s; a.last = m; a.dry = 0; return m; }
+    // A second of silence is a hidden tab or a dead line, not lag: stop walking.
+    if (++a.dry === SILENCE_TICKS) a.last = { ...a.last, b: 0, k: -1 };
     if (a.last.b & B.shoot || a.last.k >= 0) a.last = { ...a.last, b: a.last.b & ~B.shoot, k: -1 };
     return a.last;
   }

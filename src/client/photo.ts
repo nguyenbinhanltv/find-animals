@@ -4,7 +4,7 @@ import { PHOTO_ASPECT } from '../shared/constants.ts';
 import { cartPose } from '../shared/collide.ts';
 import { clamp } from '../shared/math.ts';
 import type { CamPose, PhotoRecord } from '../shared/protocol.ts';
-import { SPEC } from '../shared/species.ts';
+import { Act, PIG, SPEC } from '../shared/species.ts';
 import { AnimalView, type AnimalKits, type AnimalSet } from './animals.ts';
 import { LOOK, type FarmView } from './scene/farm.ts';
 
@@ -49,8 +49,10 @@ export class PhotoLab {
   /** Where an animal lands on the print, 0..1 from the top left. */
   private frameOf(a: PhotoRecord['animals'][number]): { x0: number; x1: number; y0: number; y1: number } {
     const b = { x0: 9, x1: -9, y0: 9, y1: -9 }, v = new THREE.Vector3(), t = Math.tan((this.cam.fov * Math.PI) / 360);
+    // Lying animals are about half as tall.
+    const low = a.act === Act.Rest || (a.sp === PIG && a.act === Act.Act2) ? 0.55 : 1;
     for (const [f, h, r] of SPEC[a.sp].hit) {
-      v.set(a.x + Math.sin(a.yaw) * f * a.size, a.y + h * a.size, a.z + Math.cos(a.yaw) * f * a.size);
+      v.set(a.x + Math.sin(a.yaw) * f * a.size, a.y + h * low * a.size, a.z + Math.cos(a.yaw) * f * a.size);
       const d = Math.max(0.3, v.distanceTo(this.cam.position)), ry = (r * a.size) / (2 * d * t), rx = ry / PHOTO_ASPECT; v.project(this.cam);
       const x = v.x * 0.5 + 0.5, y = 0.5 - v.y * 0.5;
       b.x0 = Math.min(b.x0, x - rx); b.x1 = Math.max(b.x1, x + rx); b.y0 = Math.min(b.y0, y - ry); b.y1 = Math.max(b.y1, y + ry);

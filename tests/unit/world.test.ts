@@ -154,5 +154,6 @@ describe('fairness', () => {
   it('keeps moving smoothly when packets go missing', () => {
     const h = s.hider('a', GOAT, 0, 8, Math.PI); s.w.startHunt(); s.tick(30, () => s.send('a', { b: B.move, m: Math.PI })); const v = h.b.speed; s.tick(4); expect(h.b.speed).toBeCloseTo(v, 5);
   });
+  it('but a hidden tab does not walk forever', () => { const h = s.hider('a', GOAT, 0, 8, Math.PI); s.w.startHunt(); s.tick(10, () => s.send('a', { b: B.move, m: Math.PI })); s.tick(T(1) + 25); expect(h.b.speed).toBe(0); });
   it('grain has range and cooldown', () => { s.place(0, 0); s.w.startHunt(); s.tick(); expect(s.w.grain('f', 0, 30)).toBe(true); expect(s.w.piles[0].z).toBeLessThanOrEqual(8.01); expect(s.w.grain('f', 0, 3)).toBe(false); s.tick(GRAIN_COOLDOWN); expect(s.w.grain('f', 0, 3)).toBe(true); });
 });

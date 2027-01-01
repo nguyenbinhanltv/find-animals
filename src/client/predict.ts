@@ -37,6 +37,9 @@ export class Predictor {
     this.env.others = o; this.env.selfId = selfId;
   }
 
+  /** One input with every key released, for when no more frames will come. */
+  letGo(v: number, yaw: number, pitch: number): InputMsg { const m: InputMsg = { t: 'i', s: ++this.seq, b: 0, m: 0, y: yaw, p: pitch, v, k: -1 }; this.pending.push(m); return m; }
+
   /** Runs due 20 Hz steps. `sample` produces an input, `view` the animals at a given tick for focus. */
   update(dt: number, serverTick: number, viewTick: number, sample: (s: number, v: number) => InputMsg, send: (m: InputMsg) => void, scene: { animals: readonly Target[]; clouds: readonly Cloud[] }): void {
     this.acc = Math.min(this.acc + dt * this.rate, DT * 4);

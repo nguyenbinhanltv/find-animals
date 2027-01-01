@@ -73,6 +73,8 @@ export class Game {
     this.input.onGesture = () => audio.unlock();
     this.input.onKey = (c, d) => this.key(c, d);
     this.input.onCanvas = () => { if (this.mode === 'room' && this.wantsLock(true)) this.input.lock(); };
+    // No frames run in a hidden tab, so say goodbye to the keys right away.
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && !this.conn?.local) this.conn?.send(this.me$.letGo(this.tl.view, this.yaw, this.pitch)); });
     this.farm.setMap(this.map); this.applySettings(p.ui.settings); this.applyQuality(this.q);
   }
 
@@ -375,7 +377,7 @@ export class Game {
     else if (ph?.role === 'farmer' && ph.phase === 'prep') this.input.stepped();
     this.overrideSelf();
 
-    while (this.evq.length && this.evq[0].k <= view + 0.5) this.happen(this.evq.shift()!.ev);
+    while (this.evq.length && this.evq[0].k <= view + 0.5) { const q = this.evq.shift()!; if (view - q.k < 30 || q.ev.e === 'grain' || q.ev.e === 'spill' || q.ev.e === 'eaten') this.happen(q.ev); }
 
     this.moveCamera(dt, farmerNow);
     const firstPerson = ph?.role === 'farmer' || ph?.role === 'spectator';

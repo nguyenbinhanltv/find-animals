@@ -1,0 +1,67 @@
+# Lộ Đuôi! (Barnyard Alibis)
+
+Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một người cầm máy ảnh. Những người còn lại là gà, vịt, heo, dê, và phải sống sao cho giống thú thật.
+
+*A 3D hide-and-seek party game for 2–8 friends in the browser. One of you has a camera. Everybody else is poultry.*
+
+![Nông dân](docs/img/farmer.png)
+
+## Chạy / Run
+
+Cần Node 20 trở lên.
+
+```bash
+npm install
+npm start
+```
+
+Mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn bè. Chơi một mình thì bấm **Tập một mình**. Đưa lên mạng có HTTPS: xem [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Cách chơi
+
+| | Kẻ trốn | Nông dân |
+|---|---|---|
+| Đi, chạy | `WASD`, `Shift` | `WASD`, `Shift` |
+| Việc chính | `1` `2` diễn, `3` kêu | giữ chuột phải để ngắm, chuột trái để chụp |
+| Mẹo | giữ `Q` để đổi loài | `E` rải thóc |
+| Thẻ dùng một lần | `F` | `F` |
+
+- Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
+- Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.
+- Chụp nhầm thú thật thì máy kẹt phim 8 giây. Chụp nhầm liên tiếp thì kẹt lâu hơn.
+- Hết giờ mà còn ít nhất một kẻ trốn thì phe trốn thắng.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm start` | Build and serve everything on one port (`PORT`, default 8787) |
+| `npm run dev` | Server with reload + Vite on <http://localhost:5290> |
+| `npm test` | Rules, rooms, prediction, and the real server over real sockets |
+| `npm run test:e2e` | Two separate browsers play whole rounds (needs `npm run build` and `npx playwright install chromium`) |
+| `npm run typecheck` | TypeScript, strict |
+| `npm run loadtest` | 8 players + 32 NPCs with simulated lag |
+| `npm run balance` | Strategy tournament between bots |
+| `npm run perf` | Frame cost of the busiest scene |
+| `npm run assets` | Rebuild all models from the Blender scripts (Blender 5.x) |
+
+## Where things are
+
+```
+src/shared/    rules, map, movement, sight, herd AI, rooms. Runs on the server AND in the browser
+src/server/    HTTP + WebSocket around the rooms
+src/client/    prediction, interpolation, camera, photos, UI, audio, scene
+blender/       model sources: one script and one .blend per asset, plus lib.py and hard.py
+public/models/ exported .glb
+tests/         unit, net (real server), e2e (real browsers)
+docs/          ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
+```
+
+How it fits together:
+
+- **The server decides everything.** It runs at 20 Hz and consumes exactly one input per player per tick. Browsers send intentions, never positions.
+- **People and animals go through the same function.** `stepAnimal` in `src/shared/body.ts` moves humans, NPCs, bots and the local prediction. NPC "minds" can only press the keys a player has.
+- **Snapshots do not say who is human.** IDs are shuffled, the list is sorted by ID, and your own body is only marked in the copy sent to you.
+- **Practice is the same game.** The `Room` class runs inside the page with bots. The bot farmer receives the same messages a person would and nothing else.
+
+Every tunable number is in [src/shared/constants.ts](src/shared/constants.ts) and [src/shared/species.ts](src/shared/species.ts). What was measured, and what still needs real friends, is in [docs/PLAYTEST.md](docs/PLAYTEST.md).

@@ -86,3 +86,5 @@ export const HISTORY_TICKS = 12;
 export const MAX_REWIND = T(0.4);
 export const INTERP_TICKS = 2.2;
 export const INPUT_BUFFER_MAX = 6;
+/** After this long without any input a body stops repeating the last one. */
+export const SILENCE_TICKS = T(1);
