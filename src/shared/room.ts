@@ -165,7 +165,7 @@ export class Room {
         break;
       }
       case 'name': { const n = cleanName(m.name); if (n && this.phase === 'lobby') { p.name = n; const a = this.world.actors.get(p.id); if (a) a.name = n; this.roster(); this.tags(); } break; }
-      case 'ping': p.link?.send({ t: 'pong', c: m.c }); break;
+      case 'ping': if (Number.isFinite(m.c)) p.link?.send({ t: 'pong', c: m.c }); break;
     }
   }
 

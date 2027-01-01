@@ -15,6 +15,12 @@ const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 200);
 /** Comma-separated list of allowed page origins; empty = same host only. */
 const ORIGINS = (process.env.ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const MSG_PER_SECOND = 90;
+/** Behind a reverse proxy, set TRUST_PROXY=1 so limits apply per visitor and not to the proxy. */
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+/** Wrong codes one address may try per minute. Codes are short because people read them aloud. */
+const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 32;
+/** A socket this far behind is dead weight. */
+const SEND_LIMIT = 256 * 1024;
 const TICK_MS = 50;
 
 // ------------------------------------------------------------ static files
@@ -64,8 +70,17 @@ function freshCode(): string {
 }
 const token = (): string => randomBytes(18).toString('base64url');
 
+// Per-address counters, wiped every minute.
+const misses = new Map<string, number>(), births = new Map<string, number>(), sockets = new Map<string, number>();
+const bump = (m: Map<string, number>, ip: string, by = 1): number => { const n = (m.get(ip) ?? 0) + by; if (n > 0) m.set(ip, n); else m.delete(ip); return n; };
+setInterval(() => { misses.clear(); births.clear(); }, 60_000).unref();
+function address(req: IncomingMessage): string {
+  const via = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '';
+  return via || req.socket.remoteAddress || '?';
+}
+
 const http = createServer(serve);
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048, perMessageDeflate: false });
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 2048, perMessageDeflate: false, verifyClient: ({ req }: { req: IncomingMessage }) => originOk(req) && (sockets.get(address(req)) ?? 0) < SOCKETS_PER_IP });
 
 function originOk(req: IncomingMessage): boolean {
   const o = req.headers.origin;
@@ -74,10 +89,15 @@ function originOk(req: IncomingMessage): boolean {
 }
 
 wss.on('connection', (ws: WebSocket, req) => {
-  if (!originOk(req)) { ws.close(1008, 'origin'); return; }
+  ws.on('error', () => ws.terminate());
+  const ip = address(req); bump(sockets, ip);
   let room: Room | null = null, me: Player | null = null, alive = true, budget = MSG_PER_SECOND * 2;
   const link: Link = {
-    send: (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
+    send: (m: ServerMsg) => {
+      if (ws.readyState !== ws.OPEN) return;
+      if (ws.bufferedAmount > SEND_LIMIT) { ws.terminate(); return; }
+      ws.send(JSON.stringify(m));
+    },
     // A client that cannot keep up skips frames instead of falling behind.
     snap: (b) => { if (ws.readyState === ws.OPEN && ws.bufferedAmount < 48_000) ws.send(b); },
   };
@@ -85,14 +105,17 @@ wss.on('connection', (ws: WebSocket, req) => {
   const refill = setInterval(() => { budget = Math.min(MSG_PER_SECOND * 2, budget + MSG_PER_SECOND); }, 1000);
   const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 5000);
   ws.on('pong', () => { alive = true; });
-  ws.on('error', () => ws.terminate());
-  ws.on('close', () => { clearInterval(refill); clearInterval(beat); if (room && me) room.detach(me, link); });
+  ws.on('close', () => { clearInterval(refill); clearInterval(beat); bump(sockets, ip, -1); if (room && me) room.detach(me, link); });
   ws.on('message', (data, binary) => {
-    alive = true;
-    if (--budget < 0) { ws.close(1008, 'rate'); return; }
+    if (--budget < 0) { ws.terminate(); return; }
     if (binary) return;
+    // Whatever one socket sends, only that socket can pay for it.
+    try { receive(String(data)); } catch (e) { console.error('bad message', e); ws.terminate(); }
+  });
+  const miss = (key: ErrKey): void => { fail(key); if (bump(misses, ip) > MISSES_PER_MINUTE) ws.close(1008, 'slow down'); };
+  function receive(text: string): void {
     let m: ClientMsg;
-    try { m = JSON.parse(String(data)) as ClientMsg; } catch { return; }
+    try { m = JSON.parse(text) as ClientMsg; } catch { return; }
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (room && me) {
       // A seat that was given away or resumed elsewhere no longer speaks.
@@ -104,20 +127,22 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (m.t !== 'create' && m.t !== 'join' && m.t !== 'resume') return;
     if (m.v !== PROTOCOL) { fail('version'); return; }
     if (m.t === 'create') {
-      if (rooms.size >= MAX_ROOMS) { fail('busy'); return; }
+      if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE) { fail('busy'); return; }
       const r = new Room(freshCode(), randomInt(2 ** 31), null, token);
       const p = r.join(m.name, link);
       if (typeof p === 'string') { fail(p); return; }
       rooms.set(r.code, r); room = r; me = p;
       return;
     }
-    const r = rooms.get(String(m.code ?? '').toUpperCase().trim());
-    if (!r) { fail(m.t === 'resume' ? 'expired' : 'noRoom'); return; }
-    const p = m.t === 'resume' ? r.resume(String(m.token ?? ''), link) : r.join(m.name, link);
-    if (!p) { fail('expired'); return; }
+    const lost: ErrKey = m.t === 'resume' ? 'expired' : 'noRoom';
+    if (typeof m.code !== 'string' || (m.t === 'resume' && typeof m.token !== 'string') || (misses.get(ip) ?? 0) > MISSES_PER_MINUTE) { miss(lost); return; }
+    const r = rooms.get(m.code.toUpperCase().trim());
+    if (!r) { miss(lost); return; }
+    const p = m.t === 'resume' ? r.resume(m.token, link) : r.join(m.name, link);
+    if (!p) { miss('expired'); return; }
     if (typeof p === 'string') { fail(p); return; }
     room = r; me = p;
-  });
+  }
 });
 
 // ------------------------------------------------------------ clock

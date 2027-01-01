@@ -161,7 +161,8 @@ export class World {
   private drop(a: Animal): void {
     const i = this.animals.indexOf(a);
     if (i >= 0) this.animals.splice(i, 1);
-    this.ids.delete(a.id);
+    // Back into the far half of the pool: numbers come round again late and in no order.
+    if (this.ids.delete(a.id)) this.pool.splice(this.rng.int(this.pool.length >> 1), 0, a.id);
   }
 
   startHunt(): void {
