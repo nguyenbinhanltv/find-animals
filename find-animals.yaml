@@ -1,0 +1,137 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: find-animals
+  name: find-animals
+  namespace: indie-game-libraries
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+  selector:
+    app: find-animals
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: find-animals
+  name: find-animals
+  namespace: indie-game-libraries
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: find-animals
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: find-animals
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: TRUST_PROXY
+          value: "1"
+        - name: ADDRESS_HEADER
+          value: CF-Connecting-IP
+        - name: MAX_ROOMS
+          value: "20"
+        image: ghcr.io/nguyenbinhanltv/find-animals:1d3478752cf8b4e4cfc14957953b822e1eced25e
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sleep
+              - "3"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 15
+          timeoutSeconds: 3
+        name: game
+        ports:
+        - containerPort: 8787
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 3
+        resources:
+          limits:
+            memory: 384Mi
+          requests:
+            cpu: 100m
+            memory: 96Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 15
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "75"
+  labels:
+    app: find-animals
+  name: find-animals
+  namespace: indie-game-libraries
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: find-animals.alandev.io.vn
+    http:
+      paths:
+      - backend:
+          service:
+            name: find-animals
+            port:
+              name: http
+        path: /
+        pathType: Prefix
+  tls:
+  - hosts:
+    - find-animals.alandev.io.vn
+    secretName: find-animals-tls
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  labels:
+    app: find-animals
+  name: find-animals
+  namespace: indie-game-libraries
+spec:
+  podSelector:
+    matchLabels:
+      app: find-animals
+  policyTypes:
+  - Ingress
+  - Egress
