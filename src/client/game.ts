@@ -19,6 +19,7 @@ import { aimCamera, PhotoLab } from './photo.ts';
 import { Predictor } from './predict.ts';
 import { FarmView } from './scene/farm.ts';
 import { Fx } from './scene/fx.ts';
+import { Talk } from './talk/talk.ts';
 import { Timeline, type RenderAnimal } from './timeline.ts';
 
 const SESSION = 'lo-duoi.seat', MOVE = 'lo-duoi.move';
@@ -49,6 +50,7 @@ export class Game {
   /** The yard stands still until about then. */
   private holdUntil = 0;
   private movedUntil = 0;
+  private readonly talk = new Talk(() => { /* the next frame shows it */ });
   private shade = 1;
   /** The one socket that is still knocking on the door. */
   private pending: { c: SocketConn; id: string; at: number } | null = null;
@@ -84,7 +86,7 @@ export class Game {
     this.input = new Input(renderer.domElement);
     this.input.muted = () => p.ui.busy;
     this.input.onGesture = () => audio.unlock();
-    this.input.onKey = (c, d, lost) => { if (c === 'Tab') p.ui.netOpen(d && this.mode === 'room'); if (lost) this.stow(); else this.key(c, d); };
+    this.input.onKey = (c, d, lost) => { if (c === 'Tab') p.ui.netOpen(d && this.mode === 'room'); if (c === 'KeyV') this.talk.press(d); if (lost) this.stow(); else this.key(c, d); };
     this.input.onCanvas = () => { if (this.mode === 'room' && this.wantsLock(true)) this.input.lock(); };
     // No frames run in a hidden tab, so say goodbye to the keys right away.
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && !this.conn?.local) this.conn?.send(this.me$.letGo(this.tl.view, this.yaw, this.pitch)); });
@@ -107,10 +109,13 @@ export class Game {
     settings: (s) => this.applySettings(s),
     resume: () => this.input.lock(),
     click: () => { this.p.audio.unlock(); this.p.audio.play('uiTick'); },
+    mic: (m) => this.talk.setMode(m),
+    hearLevel: (n, v) => this.talk.setLevel(n, v), hearLevelOf: (n) => this.talk.levelOf(n),
+    allowVoice: (on) => this.conn?.send({ t: 'voice', on }),
   };
 
   private applySettings(s: Settings): void {
-    this.p.audio.volumes(s);
+    this.p.audio.volumes(s); this.talk.settings(s.master * s.voice);
     if (s.quality !== 'auto' && s.quality !== this.q) this.applyQuality(s.quality);
     if (this.mode === 'title') this.setTitle();
   }
@@ -140,7 +145,7 @@ export class Game {
     try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { sessionStorage.removeItem(SESSION); }
   }
   toTitle(code = '', error?: TitleError): void {
-    this.drop(); this.conn?.close(); this.reset(); this.me = null; this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
+    this.drop(); this.conn?.close(); this.talk.leave(); this.reset(); this.me = null; this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
     this.conn = new LocalConn(this.p.ui.lang === 'vi' ? 'Bạn' : 'You', null, this.events);
     this.yaw = Math.PI; this.pitch = -0.1; this.input.unlock();
     this.setTitle(); this.p.ui.title({ code, error }); this.p.audio.scene('menu');
@@ -206,6 +211,7 @@ export class Game {
   /** Asks how long the line is, and notices when it is dead although nobody said so. */
   private listen(now: number): void {
     if (now > this.metered) { this.metered = now + 500; this.p.ui.net(this.mode === 'title' ? null : this.meter.read(now, !!this.conn?.local, this.q === 'low')); }
+    this.talk.pump(now); this.p.ui.voice(this.mode === 'room' && this.conn && !this.conn.local ? this.talk.state : null);
     if (this.mode !== 'room' || !this.conn || this.conn.local || this.lostAt) return;
     if (this.meter.due(now)) { const ms = this.meter.ping; this.conn.send({ t: 'ping', c: Math.round(now), ...(ms === null ? {} : { ms }) }); }
     if (this.meter.silence(now) > DEAD_LINE_MS) { this.conn.close(); this.onLost(); }
@@ -238,9 +244,10 @@ export class Game {
         if (!this.conn?.local) {
           this.mode = 'room'; sessionStorage.setItem(SESSION, JSON.stringify({ code: m.code, token: m.token, name: this.name }));
           const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u);
+          this.talk.enter(m.code, m.token);
         }
         break;
-      case 'players': this.players = m.list; if (this.ph?.phase === 'lobby' || this.ph?.role === 'waiting') this.showLobby(); if (this.resultShown) this.showReady(); break;
+      case 'players': this.players = m.list; this.talk.roster(m.list, this.myId, m.voice); ui.voicePeople(m.list, this.myId); if (this.ph?.phase === 'lobby' || this.ph?.role === 'waiting') this.showLobby(); if (this.resultShown) this.showReady(); break;
       case 'phase': this.onPhase(m); break;
       case 'me':
         this.me = m;
@@ -268,7 +275,7 @@ export class Game {
 
   private onPhase(m: PhaseMsg): void {
     const was = this.ph, { ui, audio } = this.p;
-    this.ph = m;
+    this.ph = m; this.talk.part(m.role, m.phase, m.hiders === 1);
     const fresh = this.shownPhase !== `${m.phase}:${m.round}`;
     if (fresh && (m.phase === 'loading' || m.phase === 'lobby')) this.reset();
     this.shownPhase = `${m.phase}:${m.round}`;
@@ -620,7 +627,7 @@ export class Game {
   }
 
   /** Read-only peek for automated play-tests (?debug). */
-  get debug(): object { return { mode: this.mode, lost: !!this.lostAt, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(), piles: this.piles }; }
+  get debug(): object { return { mode: this.mode, talk: this.talk.probe, lost: !!this.lostAt, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(), piles: this.piles }; }
   look(yaw: number, pitch: number): void { this.yaw = yaw; this.pitch = pitch; }
   get controls(): Input { return this.input; }
 }

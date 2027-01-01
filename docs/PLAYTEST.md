@@ -8,9 +8,11 @@ Measured on 1 January 2027. Every number comes from a script in this repository,
 
 | Check | Command | Result |
 |---|---|---|
-| Rules, rooms, prediction, real server over sockets | `npm test` | 75 of 75 passed |
+| Rules, rooms, prediction, who hears whom, real server over sockets | `npm test` | 112 of 112 passed |
 | Two people in two separate browser processes, three stories | `npm run test:e2e` | all three passed |
-| Three rematches in one room, counting leftovers | `npm run test:rematch` | nothing piled up, also over eight rounds |
+| Three rematches in one room, counting leftovers | `npm run test:rematch` | nothing piled up |
+| Broken lines: a tab without network, a farmer who comes back, a new server | `line.ts` and `move.ts` in `tests/e2e` | passed |
+| Four people with (simulated) microphones, one of them refused | `node --import tsx tests/e2e/talk.ts` | the hiders heard each other, the Farmer received not one packet |
 | Awkward moments: double clicks, dropped line, late arrival, server gone | `node --import tsx tests/e2e/ui.ts` | passed |
 | Real mouse capture (pointer lock) | `node --import tsx tests/e2e/pointer.ts` | passed |
 
@@ -51,6 +53,8 @@ Initial load: **1.54 MB** over the wire in 22 requests (target: under 15 MB).
 The last four were measured while other programs kept the processor at 100 %, so the server load is too high and messages came up to half a second late. Whether sending less shows on screen was therefore checked in simulated time, where the machine does not matter: the same yard was drawn from complete and from thinned-out messages side by side. Both showed no jump in a minute on a fibre line and none on the bad Wi-Fi line above. On a terrible line (60 ± 60 ms, 400 ms stalls every three seconds) it was 28 against 32.
 
 **Does a bad line give a player away?** A body that hesitates while walking would. NPCs hesitate on purpose 8.4 times per minute of walking; players on either line did so at most 1.3 times. Stutter therefore does not mark the players. The reverse is worth watching for: somebody who never hesitates could stand out to a very patient farmer.
+
+**Voices.** With eight people talking without a pause, each listener received 19 KB/s of voices on average and 22 KB/s at most, 153 KB/s for the whole table. People who take turns cost a fraction of that, because silence is not sent. Measured with `npm run loadtest -- 25 0 8` on one machine, so it says nothing about how a bad line sounds.
 
 ## Balance
 
@@ -95,11 +99,12 @@ The last four were measured while other programs kept the processor at 100 %, so
 
 - Every animal body left a small texture on the graphics card when it was thrown away: 34 more after each round. Now the count stays the same.
 - The first room, and the first round for two, made the server work out its walking maps on the spot and froze every other room for a few hundred milliseconds. That now happens before the server accepts visitors.
-- Behind a tunnel all visitors looked like one address and would have shared one limit of 32 connections. See `ADDRESS_HEADER` in [DEPLOY.md](DEPLOY.md).
+- After a rematch an animal could be missing from somebody's screen for most of a round. The filter that sends only news compared it with an animal of the round before that happened to have the same number.
+- Behind a tunnel all visitors looked like one address and would have shared one limit of 32 connections (64 now). See `ADDRESS_HEADER` in [DEPLOY.md](DEPLOY.md).
 
 ## Known limits
 
-- **Nobody has listened to the sound.** It is synthesised in code and its timing and range are tested, but how it sounds is unchecked.
+- **Nobody has listened to the sound.** It is synthesised in code and its timing and range are tested, but how it sounds is unchecked. The same goes for the voice chat: packets arrive, are decoded and played, in Chromium with a recording instead of a microphone.
 - A modified client could work out who is human in one case: an animal that changes species keeps its ID in the snapshots, and NPCs never change. Hiding that would need new IDs on every change.
 - The jokes were not read by anyone outside the project, in either language.
 - Not tried with a screen reader, on a phone, or in Firefox or Safari.

@@ -13,6 +13,7 @@ import {
   type PlayerInfo, type ResultMsg, type Role, type ServerMsg, type ToastKey,
 } from './protocol.ts';
 import { ALL_SPECIES, type Species } from './species.ts';
+import { CH, channel, type Channel } from './voice.ts';
 import { World, type Actor } from './world.ts';
 
 /** `snap` answers false when the line was too full to take it. */
@@ -45,6 +46,8 @@ export interface Player {
   ping: number;
   /** What this client has been told about the animals. */
   gate: Gate;
+  /** Seat number. */
+  n: number;
 }
 
 const BOT_NAMES = ['Bác Tư', 'Cô Ba', 'Chú Sáu', 'Dì Út', 'Cậu Năm', 'Thím Bảy'];
@@ -75,6 +78,8 @@ export class Room {
   private seq = 0;
   private idleReady = 0;
   private rule: SizeRule = sizeRule(2);
+  /** The host lets people talk. */
+  voice = true;
   /** The Farmer's line is down and the yard waits. */
   paused = false;
   private pauseLeft = 0; private resumeAt = 0; private pausedFor = 0;
@@ -116,7 +121,8 @@ export class Room {
   }
 
   private seat(name: string, link: Link | null, bot: boolean): Player {
-    const p: Player = { id: `p${++this.seq}`, token: this.mkToken(), name, bot, link, dropAt: 0, wins: 0, farmed: 0, ready: false, loaded: bot, waiting: false, lastMe: '', lastRoster: '', reactAt: 0, ping: 0, gate: new Gate() };
+    const p: Player = { id: `p${++this.seq}`, token: this.mkToken(), name, bot, link, dropAt: 0, wins: 0, farmed: 0, ready: false, loaded: bot, waiting: false, lastMe: '', lastRoster: '', reactAt: 0, ping: 0, gate: new Gate(), n: 0 };
+    while (this.players.some((q) => q.n === p.n)) p.n++;
     this.players.push(p);
     return p;
   }
@@ -204,6 +210,7 @@ export class Room {
         break;
       }
       case 'name': { const n = cleanName(m.name); if (n && this.phase === 'lobby') { p.name = n; const a = this.world.actors.get(p.id); if (a) a.name = n; this.roster(); this.tags(); } break; }
+      case 'voice': if (p === this.host && (this.phase === 'lobby' || this.phase === 'results')) { this.voice = m.on === true; this.roster(); } break;
       case 'ping': if (Number.isFinite(m.c)) p.link?.send({ t: 'pong', c: m.c }); if (Number.isFinite(m.ms)) this.latency(p, clamp(m.ms!, 1, 9999)); break;
     }
   }
@@ -214,6 +221,12 @@ export class Room {
     if (a.role === 'farmer') return 'farmer';
     return a.caughtAt >= 0 ? 'spectator' : 'hider';
   }
+
+  // ------------------------------------------------------------ voices
+  /** May `to` hear `from` right now, and how? */
+  hears(from: Player, to: Player): Channel { return !this.voice || from === to ? CH.none : channel(this.phase, this.hiders === 1, this.role(from), this.role(to)); }
+  /** Talking is calling: the animal of somebody who speaks moves its mouth. */
+  speaks(p: Player): void { this.world.talk(p.id); }
 
   // ------------------------------------------------------------ phases
   private lobbyWorld(): World {
@@ -418,8 +431,10 @@ export class Room {
   }
 
   // ------------------------------------------------------------ announcements
+  /** How many set out to hide this round, home or caught since or not: who hears whom must not change because somebody left. */
+  private get hiders(): number { let n = 0; for (const a of this.world.actors.values()) if (a.role === 'hider') n++; return n; }
   private phaseFor(p: Player): PhaseMsg {
-    const w = this.world, hiders = [...w.actors.values()].filter((a) => a.role === 'hider').length;
+    const w = this.world, hiders = this.hiders;
     const f = this.players.find((q) => q.id === this.farmerId);
     return {
       t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, small: w.map.small, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
@@ -451,14 +466,14 @@ export class Room {
   private shownHost = '';
   private roster(): void {
     const h = this.host;
-    const list: PlayerInfo[] = this.players.map((p) => ({ id: p.id, name: p.name, host: p === h, connected: p.bot || !!p.link, bot: p.bot, ready: p.ready, wins: p.wins, waiting: p.waiting }));
+    const list: PlayerInfo[] = this.players.map((p) => ({ id: p.id, name: p.name, host: p === h, connected: p.bot || !!p.link, bot: p.bot, ready: p.ready, wins: p.wins, waiting: p.waiting, n: p.n }));
     // What a hushed farmer may know: who is in the room. Neither who is offline, nor a host badge that moved because of it.
     if ((this.phase !== 'prep' && this.phase !== 'hunt') || !this.players.some((p) => p.id === this.shownHost)) this.shownHost = h?.id ?? '';
     for (const p of this.players) {
       const mine = this.hushed(p) ? list.map((q) => ({ ...q, connected: true, host: q.id === this.shownHost })) : list, key = JSON.stringify(mine);
       // Even a message that says nothing new would give the moment away.
       if (this.hushed(p) && key === p.lastRoster) continue;
-      p.lastRoster = key; p.link?.send({ t: 'players', list: mine });
+      p.lastRoster = key; p.link?.send({ t: 'players', list: mine, voice: this.voice });
     }
   }
   /** An animal that freezes the moment a name drops off the list would be a gift to the farmer. */

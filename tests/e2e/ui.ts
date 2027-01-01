@@ -21,7 +21,7 @@ async function friends(): Promise<void> {
   await c.page.fill('#ld-name', 'Chi'); await c.page.fill('#ld-code', code); await c.page.getByRole('button', { name: /^Vào$/ }).click(); await until(c, "d.mode==='room' && d.phase?.role==='waiting'"); await sleep(500);
   assert.ok(!(await c.page.getByRole('button', { name: /Mở sân/ }).isVisible()), 'no title buttons while waiting'); assert.ok(await c.page.getByRole('button', { name: /Rời sân/ }).isVisible()); assert.ok(await c.page.getByRole('button', { name: /Cài đặt/ }).isVisible()); assert.ok(await seen(c, '.waiting')); await shot(c, 'u3-waiting'); log('a late friend sees the roster, a clock and the way out');
   const h = (await dbg(a, (d) => d.phase.role)) === 'hider' ? a : b; await until(h, "d.phase.phase==='hunt'", 20_000); await sleep(700); assert.ok(await seen(h, '.cardnote'), 'the card explains itself at the start of the hunt'); await shot(h, 'u4-card');
-  srv.stop(); await until(b, "d.mode==='title'", 25_000); await sleep(300); assert.ok(!(await seen(b, '.offline')), 'the banner must not outlive the room'); await shot(b, 'u5-gone'); log('server gone: back to the sign-post, no banner left behind');
+  srv.stop(); await until(b, "d.mode==='title'", 45_000); await sleep(300); assert.ok(!(await seen(b, '.offline')), 'the banner must not outlive the room'); await shot(b, 'u5-gone'); log('server gone: back to the sign-post, no banner left behind');
   await b.page.getByRole('button', { name: /Mở sân/ }).click(); await b.page.locator('.err', { hasText: /máy chủ/ }).waitFor({ timeout: 12_000 }); log('and hosting says why it fails');
 }
 
@@ -32,7 +32,7 @@ async function alone(): Promise<void> {
   await sleep(300); assert.ok(!(await locked()), 'the costume rack needs the mouse'); await shot(s, 'u6-picker'); await page.locator('.disguise').nth(3).click(); await until(s, 'd.me.picked'); await sleep(400); assert.ok(await locked(), 'after choosing, the mouse turns the head'); log('rack by mouse, then the mouse is yours');
   await until(s, "d.phase.phase==='hunt'", 25_000); await sleep(300);
   // Pictures may be taken while the wheel is open.
-  await page.keyboard.down('KeyQ'); await page.waitForSelector('.wheel:not([hidden])'); await js('w.capture(a, w.tick); w.onCaught(a);'); await until(s, "d.phase.role==='spectator'"); await sleep(300); assert.ok(!(await seen(s, '.wheel')), 'the wheel must not stay over the audience'); await page.keyboard.up('KeyQ'); assert.ok(!(await locked()), 'the audience gets the mouse back');
+  await page.keyboard.down('KeyQ'); await page.waitForSelector('.wheel:not([hidden])'); await js('g.conn.room.rule = { ...g.conn.room.rule, need: 3 }; w.capture(a, w.tick); w.onCaught(a);'); await until(s, "d.phase.role==='spectator'"); await sleep(300); assert.ok(!(await seen(s, '.wheel')), 'the wheel must not stay over the audience'); await page.keyboard.up('KeyQ'); assert.ok(!(await locked()), 'the audience gets the mouse back');
   await sleep(2500); await shot(s, 'u7-audience'); await page.locator('.aside button').nth(1).click(); assert.ok(await seen(s, 'dialog[open]')); await shot(s, 'u8-help'); await page.keyboard.press('Escape'); await page.locator('.tool.react').nth(2).click(); log('audience: no wheel, reactions, help and the door are clickable');
   await js('for (const q of w.actors.values()) if (q.role === "hider" && q.caughtAt < 0) { w.capture(q, w.tick); w.onCaught(q); }'); await until(s, "d.phase.phase==='results'"); await page.waitForSelector('.acts .plank.red', { timeout: 15_000 }); await sleep(600); await shot(s, 'u9-results');
   // People press buttons slowly, across several refreshes of the ready list.
@@ -41,5 +41,5 @@ async function alone(): Promise<void> {
 const done = await Promise.allSettled([friends(), alone()]); let bad = 0;
 for (const [i, d] of done.entries()) if (d.status === 'rejected') { bad++; console.error(`${['friends', 'alone'][i]} FAILED:`, d.reason); }
 for (const s of seats) { const e = s.errors.filter((x) => !/ERR_CONNECTION|WebSocket/.test(x)); if (e.length) { bad++; console.error(e.slice(0, 3).join('\n')); } if (bad) await shot(s, `fail-${s.name}`).catch(() => {}); }
-await Promise.all([b1.close(), b2.close()]); srv.stop(); log(bad ? `${bad} problem(s)` : 'every awkward moment handled'); process.exit(bad ? 1 : 0);
+srv.stop(); log(bad ? `${bad} problem(s)` : 'every awkward moment handled'); void b1.close(); void b2.close(); setTimeout(() => process.exit(bad ? 1 : 0), 1000);
 

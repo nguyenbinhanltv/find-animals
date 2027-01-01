@@ -1,6 +1,6 @@
 // npm run loadtest: one full room (8 people, 32 NPCs) over real sockets with simulated lag.
 // Half the table has a good line, half has bad Wi-Fi. Takes about a minute.
-//   npm run loadtest -- [seconds] [NPCs instead of the usual 32]
+//   npm run loadtest -- [seconds] [NPCs instead of the usual 32, 0 = usual] [how many talk without ever stopping]
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
@@ -10,8 +10,9 @@ import { getMap } from '../src/shared/map.ts';
 import { Rng } from '../src/shared/math.ts';
 import { B, decodeSnapshot, PROTOCOL, type InputMsg, type MeMsg, type PhaseMsg, type ServerMsg, type Snapshot } from '../src/shared/protocol.ts';
 import { Act, SPEC } from '../src/shared/species.ts';
+import { packUp } from '../src/shared/voice.ts';
 
-const PORT = 8955, SECONDS = Number(process.argv[2] ?? 35);
+const PORT = 8955, SECONDS = Number(process.argv[2] ?? 35), TALKERS = Number(process.argv[4] ?? 0);
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 interface Line { name: string; base: number; jitter: number; stallEvery: number; stall: number }
 const GOOD: Line = { name: 'fibre 15±4 ms', base: 15, jitter: 4, stallEvery: 0, stall: 0 }, BAD: Line = { name: 'wifi 60±35 ms + stalls', base: 60, jitter: 35, stallEvery: 6000, stall: 220 };
@@ -23,14 +24,16 @@ class Pipe { private free = 0; private nextStall: number; constructor(private l:
 class Fake {
   ws: WebSocket; tl = new Timeline(); me$ = new Predictor(); rng: Rng; code = ''; ph: PhaseMsg | null = null; me: MeMsg | null = null; list: RenderAnimal[] = [];
   up: Pipe; down: Pipe; bytes = 0; text = 0; gaps: number[] = []; errs: number[] = []; jumps = 0; frames = 0; queue: number[] = []; private lastAt = 0; private heading = 0; private gait = 1; private until = 0; private act = 0; private old = new Map<number, { x: number; z: number; act: number }>();
-  constructor(hello: object, readonly line: Line, n: number) {
+  constructor(hello: object, readonly line: Line, private readonly n: number) {
     this.rng = new Rng(n * 977 + 5); this.up = new Pipe(line, this.rng); this.down = new Pipe(line, this.rng);
     this.ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`); this.ws.binaryType = 'arraybuffer'; this.ws.on('open', () => this.ws.send(JSON.stringify({ v: PROTOCOL, ...hello })));
     this.ws.on('message', (d, bin) => { const u = new Uint8Array(d as ArrayBuffer); if (bin) this.bytes += u.length; else this.text += u.length; this.down.push(() => { if (bin) this.snap(decodeSnapshot(u)); else this.msg(JSON.parse(Buffer.from(u).toString())); }); });
   }
   send(m: object): void { const s = JSON.stringify(m); this.up.push(() => { if (this.ws.readyState === 1) this.ws.send(s); }); }
+  /** Everybody listens, some never shut up: 20 ms of Opus at 24 kbit/s are 60 bytes. */
+  heard = 0; voice(code: string, token: string): void { const v = new WebSocket(`ws://127.0.0.1:${PORT}/voice`); v.on('open', () => v.send(JSON.stringify({ code, token }))); v.on('message', (d, bin) => { if (bin) this.heard += (d as Buffer).length; }); if (this.n > TALKERS) return; let seq = 0, due = performance.now(); setInterval(() => { for (const now = performance.now(); due < now; due += 20) if (v.readyState === 1) v.send(packUp(seq = (seq + 1) & 0xffff, false, new Uint8Array(60))); }, 20).unref(); }
   msg(m: ServerMsg): void {
-    if (m.t === 'welcome') this.code = m.code; if (m.t === 'me') this.me = m;
+    if (m.t === 'welcome') { this.code = m.code; if (TALKERS) this.voice(m.code, m.token); } if (m.t === 'me') this.me = m;
     if (m.t === 'phase') { if (m.phase === 'loading' && this.ph?.phase !== 'loading') { this.tl.reset(); this.me$.reset(getMap(m.small)); this.send({ t: 'loaded' }); } if (m.phase === 'prep' && m.role === 'hider') this.send({ t: 'pick', sp: this.rng.int(4) }); this.ph = m; this.me$.epoch = m.epoch; }
   }
   snap(s: Snapshot): void { const now = performance.now(); if (this.lastAt) this.gaps.push(now - this.lastAt); this.lastAt = now; this.tl.push(s, now); const b = this.me$.error; this.me$.error = 0; this.me$.reconcile(s, this.tl.server(now)); if (this.ph?.phase === 'hunt') { if (this.me$.animal) this.errs.push(this.me$.error); this.queue.push(s.queue); } this.me$.error = Math.max(b, this.me$.error); }
@@ -58,7 +61,7 @@ const seer = all.find((f) => f.line === GOOD)!; const orig = seer.snap.bind(seer
 // A snapshot only mentions news, so put it on top of what was known.
 seer.snap = (s) => { if (seer.ph?.phase === 'hunt') { for (const a of s.animals) known.set(a.id, a); truth.push({ ...s, animals: [...known.values()] }); } orig(s); };
 while (host.ph?.phase !== 'hunt') await sleep(50);
-for (const f of all) { f.bytes = f.text = 0; f.gaps = []; f.errs = []; } const t0 = performance.now(); let peak = 0;
+for (const f of all) { f.bytes = f.text = f.heard = 0; f.gaps = []; f.errs = []; } const t0 = performance.now(); let peak = 0;
 for (let i = 0; i < SECONDS; i++) { await sleep(1000); const h = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json() as { load: number }; peak = Math.max(peak, h.load); }
 const secs = (performance.now() - t0) / 1000;
 
@@ -70,4 +73,5 @@ console.log(`# Load test: ${all.length} players, ${(truth.at(-1)?.animals.length
 console.log('| line | down KB/s | snapshot gap p50/p95/max ms | correction p50/p95/max cm | server queue mean | visible jumps/min |\n|---|---|---|---|---|---|');
 for (const l of [GOOD, BAD]) { const g = all.filter((f) => f.line === l), gaps = g.flatMap((f) => f.gaps), errs = g.flatMap((f) => f.errs).map((e) => e * 100); console.log(`| ${l.name} | ${(mean(g.map((f) => f.bytes + f.text)) / secs / 1024).toFixed(1)} | ${[pct(gaps, 0.5), pct(gaps, 0.95), Math.max(...gaps)].map((v) => v.toFixed(0)).join(' / ')} | ${[pct(errs, 0.5), pct(errs, 0.95), Math.max(...errs)].map((v) => v.toFixed(1)).join(' / ')} | ${mean(g.flatMap((f) => f.queue)).toFixed(2)} | ${(g.reduce((n, f) => n + f.jumps, 0) / g.length / secs * 60).toFixed(1)} |`); }
 console.log('\n| who | hesitations per minute of walking |\n|---|---|'); for (const [g, w] of walk) console.log(`| ${g} | ${((hes.get(g) ?? 0) / w * 60).toFixed(2)} |`);
+if (TALKERS) { const kb = all.map((f) => f.heard / secs / 1024); console.log(`\n${TALKERS} talking at once: ${mean(kb).toFixed(1)} KB/s of voices per listener on average, ${Math.max(...kb).toFixed(1)} at most, ${kb.reduce((x, y) => x + y, 0).toFixed(0)} KB/s for the table`); }
 stop = true; for (const f of all) f.ws.close(); srv.stdout!.destroy(); srv.kill(); setTimeout(() => process.exit(0), 200);

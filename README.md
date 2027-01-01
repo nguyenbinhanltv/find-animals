@@ -30,11 +30,13 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | Việc chính | `1` `2` diễn, `3` kêu | giữ chuột phải để ngắm, chuột trái để chụp |
 | Mẹo | giữ `Q` để đổi loài | `E` rải thóc |
 | Thẻ dùng một lần | `F` | `F` |
+| Nói chuyện | giữ `V`, cả phe trốn nghe | giữ `V`, cả trại nghe loa |
 
 - Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
 - Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.
 - Chụp nhầm thú thật thì máy kẹt phim 6 giây và mất một kiểu phim.
 - Nông dân thắng khi chụp đủ số kẻ trốn ghi trên bảng: bàn 2 đến 4 người cần một tấm, 5 và 6 người cần hai, 7 và 8 người cần ba. Hết giờ hoặc hết phim trước thì phe trốn thắng.
+- Game có voice chat sẵn, chạy trên chính máy chủ của mình. Mic tắt cho tới khi bạn bật trong bảng **Nói chuyện**. Nông dân không bao giờ nghe được phe trốn, nhưng lúc bạn nói thì con thú của bạn cũng kêu.
 - Góc màn hình có ping và số khung hình. Giữ `Tab` để xem kỹ hơn.
 
 ## Scripts

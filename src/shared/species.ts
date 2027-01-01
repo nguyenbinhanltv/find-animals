@@ -60,4 +60,6 @@ export const FARMER = { walk: 2.7, run: 4.9, accel: 22, decel: 26, radius: 0.34,
 /** Goat hop: a beat of anticipation, then airborne. */
 export const HOP_TICKS = T(0.65), HOP_WIND = T(0.2), HOP_REACH = 2.1;
 
+/** A murmur is half a call, under one's breath. */
+export const hushTicks = (sp: Species): number => Math.round(SPEC[sp].callTicks * 0.55);
 export const eatActId = (sp: Species): ActId => (SPEC[sp].eat === 1 ? Act.Act1 : Act.Act2);

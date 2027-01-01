@@ -1,0 +1,38 @@
+/* talking: the sheet, and the line in the corner */
+.ld .talkbox { pointer-events: auto; position: absolute; z-index: 96; right: 1.1rem; top: 6.6rem; width: 18.5rem; display: none; gap: .5rem; padding: .8rem 1.1rem .95rem; rotate: .4deg; }
+.ld .talkbox[hidden] { display: none !important; }
+.ld[data-mode=menu] .talkbox, .ld[data-mode=results] .talkbox, .ld .paused:not([hidden]) ~ .talkbox { display: grid; }
+.ld[data-mode=results] .talkbox { top: 1.1rem; }
+.ld .talkbox h2 { display: flex; align-items: center; gap: .45rem; font: 800 1.1rem/1.2 var(--disp); color: var(--teal); }
+.ld .talkbox h2 .ic { width: 1.35rem; }
+.ld .talkbox p { font: 500 .86rem/1.35 var(--txt); color: var(--ink2); }
+.ld .talkbox p.bad { color: var(--red2); font-weight: 700; }
+.ld .talkbox .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ld .talkbox .seg span { text-align: center; padding-inline: .3rem; white-space: nowrap; }
+.ld .talkbox .opt { display: grid; grid-template-columns: minmax(0, 1fr) 6.2rem 2.4rem; align-items: center; gap: .5rem; min-height: 1.9rem; font-size: .9rem; }
+.ld .talkbox .opt label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld .talkbox .opt.allow { grid-template-columns: 1fr auto; border-top: 1px dashed #BFA277; padding-top: .4rem; }
+.ld .talkbox summary { cursor: pointer; font: 700 .88rem/1.4 var(--txt); }
+.ld .meter { display: block; height: .4rem; border-radius: .2rem; overflow: hidden; background: rgba(47, 33, 24, .22); }
+.ld .meter i { display: block; height: 100%; background: #8A7A62; transform-origin: 0 50%; scale: 0 1; }
+.ld .meter.live i { background: #5E9F4A; }
+
+.ld .talkline { position: absolute; z-index: 57; left: 1.1rem; bottom: .9rem; display: none; gap: .3rem; justify-items: start; color: var(--pale); text-shadow: 0 0 .25rem rgba(47, 33, 24, .95), 0 .08rem .1rem rgba(47, 33, 24, .9); }
+.ld .talkline[hidden] { display: none !important; }
+.ld[data-mode=round] .talkline, .ld[data-mode=menu] .talkline { display: grid; }
+/* The lobby keeps its buttons down there. */
+.ld[data-mode=menu] .talkline { left: 26.5rem; bottom: auto; top: 1rem; }
+.ld[data-mode=menu] .talkline .mic { display: none; }
+.ld .talkline .mic { display: flex; align-items: center; gap: .45rem; font: 500 .88rem/1.2 var(--txt); opacity: .9; }
+.ld .talkline .mic .ic { width: 1.5rem; filter: drop-shadow(0 0 .12rem rgba(47, 33, 24, .9)); }
+.ld .talkline .mic .cap { position: static; text-shadow: none; }
+.ld .talkline .mic .meter { width: 4rem; background: rgba(47, 33, 24, .6); }
+.ld .talkline .mic.live { opacity: 1; font-weight: 700; color: #D9F2C4; }
+.ld .talkline .mic.bad { color: #FFC2B0; }
+.ld .mouths { display: grid; gap: .25rem; justify-items: start; }
+.ld .mouths li { display: flex; align-items: center; gap: .4rem; padding: .18rem .7rem .2rem .45rem; border-radius: 1rem; background: rgba(47, 33, 24, .74); text-shadow: none; }
+.ld .mouths li .ic { width: 1.15rem; }
+.ld .mouths li b { font: 400 1.15rem/1.15 var(--hand); }
+.ld .mouths li.horn { background: #A63A2C; } .ld .mouths li.dead { background: rgba(70, 84, 104, .82); }
+
+.ld .talkbox summary { margin-bottom: .3rem; }

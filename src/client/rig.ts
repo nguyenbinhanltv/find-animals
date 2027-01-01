@@ -47,14 +47,15 @@ export class Rig {
   /** 0..1 through the current loop; used for footfalls. */
   phase(name: string): number { const t = this.tracks.get(name); return t && t.w > 0.3 ? (t.a.time / t.a.getClip().duration) % 1 : -1; }
 
-  call(k: number): void {
+  /** `k`: how far through, below zero = mouth shut. `much`: 1 = at the top of its voice. */
+  call(k: number, much = 1): void {
     const o = this.overlay;
     if (!o) return;
     if (k < 0) { if (o.isRunning() || o.getEffectiveWeight() > 0) { o.setEffectiveWeight(0); o.stop(); } return; }
     if (!o.isRunning()) { o.reset(); o.play(); }
     o.timeScale = 0; o.time = k * o.getClip().duration;
     // Heavy weight lets the head win over the walk without stopping the legs.
-    o.setEffectiveWeight(8 * Math.min(1, k * 8, (1 - k) * 6));
+    o.setEffectiveWeight(8 * much ** 2 * Math.min(1, k * 8, (1 - k) * 6));
   }
 
   update(dt: number, fade = 0.14): void {

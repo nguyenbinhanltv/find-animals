@@ -23,7 +23,7 @@
 /* Hand-cut surfaces. The border-image draws only the irregular edge and its shadow; the sheet
    itself is a background in the same colour, which also hides the hairline seams that
    stretched border slices leave at fractional pixel sizes. */
-.ld :where(.tool, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
+.ld :where(.tool, .talkbox, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
   --bg: #F4E7C9; --edge: var(--p-paper); --cut: 1.5rem; --out: .62rem; --rep: stretch; --tex: var(--t-grain);
   border: 1px solid transparent; border-radius: .34rem;
   border-image: var(--edge) 48 / var(--cut) / var(--out) var(--rep);
@@ -31,7 +31,7 @@
   /* Own layer: drawn straight, then tilted as one picture, so the nine slices never show. */
   will-change: transform;
 }
-.ld :where(.tool, .slip, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote, .who em) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
+.ld :where(.tool, .slip, .talkbox, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote, .who em) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
 
 /* painted boards */
 .ld .plank { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; padding: .35rem 1.9rem .2rem; color: var(--pale); font: 800 1.35rem/1.15 var(--disp); text-shadow: 0 .11rem 0 rgba(47, 20, 14, .75); white-space: nowrap; transition: transform .12s, filter .12s; border-image-slice: 48 fill; }

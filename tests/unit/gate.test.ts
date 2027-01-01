@@ -26,6 +26,10 @@ describe('who gets told what', () => {
     const w = yard(40), gate = new Gate(), last = new Map<number, number>(); expect(gate.pick(w.herd(), w.tick, null)).toHaveLength(40); gate.clear(); expect(gate.pick(w.herd(), w.tick, null)).toHaveLength(40);
     for (let i = 0; i < 100; i++) { w.step(); w.drain(); for (const a of gate.pick(w.herd(), w.tick, null)) last.set(a.id, w.tick); for (const a of w.animals) expect(w.tick - (last.get(a.id) ?? w.tick - 1)).toBeLessThanOrEqual(QUIET_EVERY); }
   });
+  it('starts from nothing in the next round, although the numbers of the animals come back', () => {
+    const gate = new Gate(), w = yard(20), far = { x: 500, z: 500 }; for (let i = 0; i < 30; i++) { w.step(); w.drain(); gate.pick(w.herd(), w.tick, far); }
+    const next = new World(getMap(false), 6); next.populate(20); const herd = next.herd().map((a, i) => ({ ...a, id: w.herd()[i].id })); expect(gate.pick(herd, next.tick + 1, far)).toHaveLength(20);
+  });
   it('treats an owned animal like any other', () => {
     // The choice is a function of the public record alone: hand it the same records under other circumstances and it answers the same.
     const w = yard(30), a = new Gate(), b = new Gate(); for (let i = 0; i < 60; i++) { w.step(); w.drain(); const herd = w.herd(); expect(a.pick(herd, w.tick, { x: 3, z: 3 }).map((q) => q.id)).toEqual(b.pick(structuredClone(herd), w.tick, { x: 3, z: 3 }).map((q) => q.id)); }

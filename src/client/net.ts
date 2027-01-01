@@ -32,8 +32,8 @@ export class LocalConn implements Conn {
   close(): void { this.me = null; this.inbox = []; }
 }
 
-export function socketUrl(): string {
-  const u = new URL('ws', document.baseURI);
+export function socketUrl(path: 'ws' | 'voice' = 'ws'): string {
+  const u = new URL(path, document.baseURI);
   u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = ''; u.hash = '';
   return u.href;
 }

@@ -13,7 +13,7 @@ const query = new URLSearchParams(location.search);
 // The UI exists before the game does; its buttons reach the game once it is there.
 let game: Game | null = null;
 const late = <K extends keyof UiActions>(k: K) => ((...a: unknown[]) => (game?.actions[k] as ((...x: unknown[]) => void) | undefined)?.(...a)) as UiActions[K];
-const actions: UiActions = { host: late('host'), join: late('join'), practice: late('practice'), start: late('start'), rematch: late('rematch'), swapRole: late('swapRole'), toLobby: late('toLobby'), leave: late('leave'), pick: late('pick'), react: late('react'), settings: late('settings'), resume: late('resume'), click: late('click') };
+const actions: UiActions = { host: late('host'), join: late('join'), practice: late('practice'), start: late('start'), rematch: late('rematch'), swapRole: late('swapRole'), toLobby: late('toLobby'), leave: late('leave'), pick: late('pick'), react: late('react'), settings: late('settings'), resume: late('resume'), click: late('click'), mic: late('mic'), hearLevel: late('hearLevel'), hearLevelOf: (n) => game?.actions.hearLevelOf(n) ?? 1, allowVoice: late('allowVoice') };
 const ui = createUi(hud, actions);
 ui.loading(0);
 

@@ -9,7 +9,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | Wave | Content | Size | State |
 |---|---|---|---|
 | **A** | Ping, dropped connections, limited film, load test with 107 animals | M | Done |
-| **B** | Voice chat, self-hosted | M | Designed |
+| **B** | Voice chat, self-hosted | M | Done |
 | **C** | Bigger farm, bigger herd, ten species | L | Models in progress, code designed |
 | **D** | Tasks, new win rules, ghosts | L | Designed. Ships together with C |
 | **E** | Ten events | L | Specified |
@@ -40,7 +40,7 @@ These parts depend on each other:
 ### A1. Ping and smoothness (S)
 
 - **Corner of the screen:** `38 ms · 60 FPS` with a coloured dot. Green up to 80 ms, amber up to 150 ms, red above. It can be switched off in the settings.
-- **Hold `Tab`:** ping, jitter, late packets, FPS and, from wave B, the state of voice.
+- **Hold `Tab`:** ping, jitter, late packets and FPS. Voice has a line of its own in the corner.
 - **Names the culprit:** "The connection is slow" is a different message from "This computer is struggling, try a lower picture quality".
 - **In the lobby** everybody's ping is shown. **During a round** you see only your own. A ping that jumps at the moment an animal hesitates would give that player away.
 
@@ -104,7 +104,7 @@ microphone → noise suppression (browser) → speech detection → Opus, 20 ms 
 | Player to player | No server | Eight players mean seven uploads each, and players learn each other's network addresses | No |
 | LiveKit Cloud | Quick to set up | 5,000 free minutes [5], about 10 hours for a room of eight | No |
 
-**Bandwidth (calculated, not measured):** one talking player costs about 4 KB/s for each listener. In the worst case of eight people talking at once, each receives about 28 KB/s and the server sends about 220 KB/s for that room.
+**Bandwidth (measured):** one talking player costs about 3 KB/s for each listener. With eight people talking at once, each received 19–22 KB/s and the server sent 153 KB/s for that room.
 
 **Mandatory test:** the Farmer's browser receives no voice packet from a hider and does not learn that one is talking.
 

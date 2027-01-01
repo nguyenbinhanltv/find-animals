@@ -130,6 +130,11 @@ export const CUE: Record<CueKind, string> = {
 // ---------------------------------------------------------------- furniture
 export const HAT = s48(p('M4 31C4 25 14 23 24 23S44 25 44 31 34 38 24 38 4 37 4 31Z', HAY) + p('M14 26C14 14 17 9 24 9S34 14 34 26C29 29 19 29 14 26Z', HAY) + p('M14 24C19 27 29 27 34 24', 'none', `stroke="${BARN}" stroke-width="4"`));
 export const WHEEL = s48(`<circle cx="24" cy="24" r="18.5" stroke-width="6.4"/><circle cx="24" cy="24" r="18.5" stroke="#D2A169" stroke-width="2"/>` + p('M24 8V40M8 24H40M12.7 12.7L35.3 35.3M35.3 12.7L12.7 35.3', 'none', 'stroke-width="3"') + `<circle cx="24" cy="24" r="5" fill="${YEL}"/>`);
+const WAVES = p('M8 23C8 33 14 38 24 38S40 33 40 23M24 38V45M16 45H32', 'none', 'stroke-width="4"');
+export const MIC = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + WAVES);
+export const MIC_OFF = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + WAVES + p('M6 5L42 43', 'none', `stroke="${BARN}" stroke-width="5"`));
+export const HORN = s48(p('M5 19L14 17L38 6L40 37L15 30L6 29Z', CREAM) + p('M14 17L15 30M13 30L17 43L23 42L20 31M44 16C46 20 46 24 44 28', 'none', 'stroke-width="3.6"'));
+export const GHOST = s48(p('M9 43V19C9 2 39 2 39 19V43L34 38L29 43L24 38L19 43L14 38Z', CREAM) + dot(18.5, 20, 2.8) + dot(29.5, 20, 2.8) + p('M20 28C22 31 26 31 28 28', 'none'));
 export const LINK = s48(p('M20 28L29 19M22 14L27 9C31 5 37 5 40 8S43 17 39 21L34 26M26 34L21 39C17 43 11 43 8 40S5 31 9 27L14 22', 'none', 'stroke-width="4"'));
 export const CHECK = s48(p('M8 26L19 37L40 11', 'none', 'stroke-width="6"'));
 export const CROSS = s48(p('M12 12L36 36M36 12L12 36', 'none', 'stroke-width="5.4"'));

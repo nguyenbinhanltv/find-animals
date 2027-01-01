@@ -9,6 +9,8 @@ export type Quality = 'low' | 'medium' | 'high';
 export interface Settings {
   lang: Lang;
   master: number; sfx: number; ambience: number; music: number;   // 0..1
+  /** Other people's voices, 0..1. At zero they are not even fetched. */
+  voice: number;
   sensitivity: number;                                            // 0.2..3, 1 = default
   invertY: boolean;
   reducedShake: boolean; reducedFlash: boolean;
@@ -32,6 +34,26 @@ export interface NetInfo {
   trouble: '' | 'net' | 'gpu' | 'gpuMin';
 }
 
+// ---------------------------------------------------------------- talking
+export type MicMode = 'off' | 'hold' | 'open';
+export interface VoiceState {
+  /** The host lets people talk. */
+  allowed: boolean;
+  /** The line for voices is open. */
+  up: boolean;
+  mode: MicMode; /** The browser is asking for the microphone. */ asking: boolean;
+  /** Why there is no microphone: refused, none found, pulled out, too old a browser, or a page without https. */
+  trouble: '' | 'denied' | 'none' | 'gone' | 'browser' | 'http';
+  /** You are being heard. */
+  live: boolean; /** 0..1 */ level: number;
+  /** You are the Farmer in mid-round: V is a megaphone. */
+  horn: boolean;
+  /** Who hears you: everybody in the room, the other one, the hiders, the ghosts, the whole farm, or those who wait. */
+  reach: 'all' | 'pair' | 'team' | 'ghosts' | 'farm' | 'bench';
+  /** Whose mouth is open. `ch`: shared/voice.ts, 0 = you. */
+  speaking: { id: string; name: string; ch: number }[];
+}
+
 // ---------------------------------------------------------------- UI
 /** What the sign-post can complain about: the server's refusals, or no server at all. */
 export type TitleError = ErrKey | 'offline';
@@ -53,6 +75,12 @@ export interface UiActions {
   resume(): void;
   /** Any UI click, for a soft wooden tick. */
   click(): void;
+  mic(mode: MicMode): void;
+  /** How loud somebody is to you: 0..2, 1 = as they come. */
+  hearLevel(name: string, v: number): void;
+  hearLevelOf(name: string): number;
+  /** Host: may people talk in this room? */
+  allowVoice(on: boolean): void;
 }
 
 export interface HudState {
@@ -117,6 +145,10 @@ export interface UiApi {
   /** Round trips of the people in the lobby, by id. */
   pings(ms: ReadonlyMap<string, number>): void;
   net(n: NetInfo | null): void;
+  /** null: no room, no voices. Cheap to call every frame. */
+  voice(v: VoiceState | null): void;
+  /** Who is in the room, for the faders. */
+  voicePeople(list: readonly PlayerInfo[], meId: string): void;
   /** Tab is held. */
   netOpen(on: boolean): void;
   /** The yard stands still until the Farmer is back. `mine`: that is you. null: it goes on. */

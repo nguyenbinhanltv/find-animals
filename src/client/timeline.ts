@@ -101,15 +101,15 @@ export class Timeline {
         // Packets on time but silent about this one: it does what it did.
         const silent = newest > lo.tick + 1 || a.speed === 0, over = silent ? 0 : clamp(t - lo.tick, 0, COAST) / TICK_RATE, age = Math.min(t, newest + COAST) - lo.tick;
         const actF = a.speed === 0 ? later(a, age) : a.actT + over * TICK_RATE;
-        out.push({ ...a, actT: Math.floor(actF), actF, call: Math.max(0, a.call - Math.floor(age)), x: a.x + Math.sin(a.yaw) * a.speed * over, z: a.z + Math.cos(a.yaw) * a.speed * over });
+        out.push({ ...a, actT: Math.floor(actF), actF, call: Math.max(0, a.call - Math.floor(age)), hush: Math.max(0, a.hush - Math.floor(age)), x: a.x + Math.sin(a.yaw) * a.speed * over, z: a.z + Math.cos(a.yaw) * a.speed * over });
         continue;
       }
       const b = hi.a, from = Math.max(lo.tick, hi.tick - STIR);
       // Between two words: still, then under way.
-      if (t <= from) { const age = t - lo.tick, actF = later(a, age); out.push({ ...a, actT: Math.floor(actF), actF, call: Math.max(0, a.call - Math.floor(age)) }); continue; }
+      if (t <= from) { const age = t - lo.tick, actF = later(a, age); out.push({ ...a, actT: Math.floor(actF), actF, call: Math.max(0, a.call - Math.floor(age)), hush: Math.max(0, a.hush - Math.floor(age)) }); continue; }
       const k = clamp((t - from) / (hi.tick - from), 0, 1), q = k < 0.5 ? a : b, rest = from - lo.tick, old = later(a, rest);
       out.push({
-        id: b.id, sp: q.sp, coat: b.coat, size: b.size, mud: q.mud, swim: q.swim, act: q.act, actT: k < 0.5 ? old : b.actT, call: k < 0.5 ? Math.max(0, a.call - rest) : b.call,
+        id: b.id, sp: q.sp, coat: b.coat, size: b.size, mud: q.mud, swim: q.swim, act: q.act, actT: k < 0.5 ? old : b.actT, call: k < 0.5 ? Math.max(0, a.call - rest) : b.call, hush: k < 0.5 ? Math.max(0, a.hush - rest) : b.hush,
         actF: a.act === b.act && b.actT >= old ? lerp(old, b.actT, k) : k < 0.5 ? old : b.actT,
         x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), speed: lerp(a.speed, b.speed, k),
       });

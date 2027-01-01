@@ -28,6 +28,9 @@ class Player {
 const a = new Player({ t: 'create', name: 'Check A' }), { code } = await a.until((m) => m.t === 'welcome', 'no room');
 const b = new Player({ t: 'join', code, name: 'Check B' }); await b.until((m) => m.t === 'welcome', 'cannot join'); await a.until((m) => m.t === 'players' && m.list.length === 2, 'the host does not see the guest');
 need(true, `two players in room ${code}`);
+// A mouth without a seat is turned away by the game itself, so the path for voices leads to it.
+const mute = new WebSocket(base.replace(/^http/, 'ws') + '/voice', { origin: base, handshakeTimeout: 15_000 }); mute.on('error', (e) => need(false, `voice socket: ${e.message}`)); mute.on('open', () => mute.send('{"code":"XXXX","token":"none"}'));
+const shut = await Promise.race([new Promise((ok) => mute.on('close', ok)), new Promise((ok) => setTimeout(ok, 15_000, 0))]); need(shut === 4003, `the voice socket answers (${shut})`);
 a.frames = 0; const from = Date.now(); await new Promise((r) => setTimeout(r, 3000)); const hz = a.frames / ((Date.now() - from) / 1000); need(hz > 15 && hz < 25, `${hz.toFixed(1)} snapshots a second`);
 a.send({ t: 'start' }); await Promise.all([a, b].map((p) => p.until((m) => m.t === 'phase' && m.phase === 'loading', 'nothing happens after start'))); for (const p of [a, b]) p.send({ t: 'loaded' });
 const roles = await Promise.all([a, b].map((p) => p.until((m) => m.t === 'phase' && m.phase === 'prep', 'the round does not start')));
