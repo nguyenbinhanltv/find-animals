@@ -1,0 +1,19 @@
+// Screenshots and short clips from both roles, taken from a real two-browser round. Output: docs/img.
+// Usage: node --import tsx scripts/media.ts   (needs `npm run build`)
+import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { act, bodyOf, dbg, launch, look, serve, sleep, snapAt, until, walk, type Seat } from '../tests/e2e/lib.ts';
+const OUT = 'docs/img', TMP = 'tests/e2e/out/video', size = { width: 1280, height: 720 }; mkdirSync(OUT, { recursive: true }); rmSync(TMP, { recursive: true, force: true });
+const srv = await serve(8914), b = await launch();
+async function open(name: string, q = ''): Promise<Seat> { const ctx = await b.newContext({ viewport: size, recordVideo: { dir: `${TMP}/${name}`, size } }), page = await ctx.newPage(), s: Seat = { page, ctx, errors: [], name }; page.on('pageerror', (e) => s.errors.push(e.message)); await page.goto(`${srv.url}/?debug=nolock${q}`); await until(s, 'd.me?.animal', 60_000); return s; }
+const pic = (s: Seat, f: string): Promise<Buffer> => s.page.screenshot({ path: `${OUT}/${f}.png` });
+const a = await open('a'); await sleep(1200); await pic(a, 'title'); await act(a, 'host', 'Lan'); await until(a, "d.mode==='room' && d.me?.animal"); const code = new URL(a.page.url()).searchParams.get('room');
+const c = await open('b', `&room=${code}`); await act(c, 'join', 'Minh', code); await until(c, "d.mode==='room'"); await until(a, 'd.players.length===2'); await sleep(600); await pic(a, 'lobby'); await act(a, 'start'); await until(a, "d.phase.phase==='prep'"); await until(c, "d.phase.phase==='prep'");
+const f = (await dbg(a, (d) => d.phase.role)) === 'farmer' ? a : c, h = f === a ? c : a; await sleep(500); await pic(f, 'darkroom'); await pic(h, 'pick'); await act(h, 'pick', 3); await until(h, 'd.me.picked'); await until(f, "d.phase.phase==='hunt'", 20_000); await sleep(900); await pic(f, 'farmer');
+// The hider performs: eat, call, change.
+await h.page.keyboard.press('Digit1'); await sleep(900); await pic(h, 'hider'); await sleep(900); await h.page.keyboard.press('Digit3'); await sleep(900); await h.page.keyboard.down('KeyQ'); await sleep(400); await pic(h, 'wheel'); await h.page.mouse.move(640, 360); await h.page.mouse.down(); await h.page.mouse.move(640, 480, { steps: 6 }); await sleep(150); await h.page.keyboard.up('KeyQ'); await h.page.mouse.up(); await sleep(620); await pic(h, 'morph'); await sleep(1500);
+const near = async () => { const id = (await bodyOf(h)).id; return dbg(f, new Function('d', `const m=d.farmer; return d.animals.filter(a=>a.id!==${id}).map(a=>({x:a.x,y:a.y,z:a.z,id:a.id,k:Math.hypot(a.x-m.x,a.z-m.z)})).sort((p,q)=>p.k-q.k)[0]`) as never) as Promise<{ x: number; y: number; z: number; id: number }>; };
+for (let i = 0; i < 5; i++) { await walk(f, near, 3.6, false, 5000); if (await snapAt(f, near, 0.35, undefined, 3000)) break; } await sleep(1500); await pic(f, 'wrong'); await until(f, 'd.server>d.me.jamUntil', 12_000);
+await walk(f, () => bodyOf(h), 4.5, true); for (let i = 0; i < 6; i++) { if (await snapAt(f, () => bodyOf(h), 0.35, undefined, 3500)) break; await walk(f, () => bodyOf(h), 3.2, false, 4000); } await sleep(900); await pic(f, 'caught'); await pic(h, 'exposed'); await until(f, "d.phase.phase==='results'", 10_000); await sleep(4200); await pic(f, 'photo'); await f.page.getByRole('button', { name: /Xem biên bản/ }).click().catch(() => {}); await sleep(1200); await pic(f, 'report');
+void look; for (const s of [a, c]) if (s.errors.length) console.log(s.name, s.errors.slice(0, 3)); const farmer = f.name; await a.ctx.close(); await c.ctx.close(); await b.close(); srv.stop();
+for (const n of ['a', 'b']) for (const v of readdirSync(`${TMP}/${n}`)) renameSync(`${TMP}/${n}/${v}`, `${OUT}/clip-${n === farmer ? 'farmer' : 'hider'}.webm`);
+console.log(readdirSync(OUT).join(' ')); process.exit(0);
