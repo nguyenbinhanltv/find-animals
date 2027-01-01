@@ -1,14 +1,15 @@
 // Title and lobby: a farm sign-post standing at the left edge of the live yard.
 import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from '../../shared/constants.ts';
-import type { ErrKey, PlayerInfo } from '../../shared/protocol.ts';
+import type { PlayerInfo } from '../../shared/protocol.ts';
+import type { TitleError } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
-import { h, icon, setAttrs } from './dom.ts';
+import { h, icon, key, setAttrs } from './dom.ts';
 import { DICE, GATE, HAT, LINK, TAIL, WHEEL, WIND_UP } from './icons.ts';
 import { NAMES, type Key } from './i18n.ts';
 import { loadName, saveName } from './settings.ts';
 
-export interface TitleOpts { code: string; error?: ErrKey }
-export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean }
+export interface TitleOpts { code: string; error?: TitleError }
+export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }
 export interface Menu extends View { title(o: TitleOpts): void; lobby(o: LobbyOpts): void; hide(): void; readonly showing: 'title' | 'lobby' | null }
 
 const CODE_MAX = 8;
@@ -92,15 +93,15 @@ export function createMenu(ctx: Ctx): Menu {
       h('button', { class: 'copy', attrs: { type: 'button', 'data-keep': 'copy' }, on: { click: () => void copy(o.link) } }, icon(LINK), t('copy')));
     const roster = h('section', { class: 'roster' }, h('h2', { text: o.practice ? t('practiceYard') : t('present', { n: o.players.length }).replace('8', String(MAX_PLAYERS)) }), h('ul', {}, ...o.players.map((p) => row(p, o.meId))));
     const few = here < MIN_PLAYERS && !o.practice;
-    const start = me?.host || o.practice
+    const start = o.running ? null : me?.host || o.practice
       ? h('button', { class: 'sign red', attrs: { type: 'button', 'data-keep': 'start', 'aria-describedby': few ? 'ld-why' : null }, on: { click: () => ctx.actions.start() } }, nail(), h('span', { class: 'paint', text: t('start') }))
       : null;
     if (start && few) start.disabled = true;
-    const why = few && start ? t('needTwo') : !start ? t('waitStart', { n: host?.name ?? t('isHost') }) : '';
+    const why = o.running ? '' : few && start ? t('needTwo') : !start ? t('waitStart', { n: host?.name ?? t('isHost') }) : '';
     el.replaceChildren(
       h('div', { class: 'post' }, h('i', { class: 'pole', attrs: { 'aria-hidden': 'true' } }), o.practice ? null : ticket, roster, start, why ? h('p', { class: 'why', text: why, attrs: { id: 'ld-why' } }) : null),
       corner(h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: () => ctx.actions.leave() } }, icon(GATE), t('leave'))),
-      h('p', { class: 'hint', text: t('lobbyHint') }));
+      o.running ? '' : h('p', { class: 'hint' }, t('lobbyHint'), h('span', { class: 'walk' }, ...['W', 'A', 'S', 'D'].map(key), t('help.move'), key('Shift'), t('help.run'), h('i', { text: t('lobbyMouse') }))));
     if (had) el.querySelector<HTMLElement>(`[data-keep="${had}"]`)?.focus();
   }
 

@@ -54,7 +54,9 @@ export function createModals(ctx: Ctx): Modals {
   function drawHelp(): void {
     const line = (keys: Child[], svg: string | null, text: string): HTMLElement => h('li', {}, h('span', { class: 'keys' }, ...keys), svg ? icon(svg) : null, h('span', { text }));
     const walk = (): HTMLElement => line([...['W', 'A', 'S', 'D'].map(key), h('span', { text: t('help.move') }), key('Shift')], null, t('help.run'));
+    const held = ctx.card;
     box.replaceChildren(h('div', { class: 'sheet rules' }, h('header', {}, h('b', { class: 'q', text: '?' }), h('h2', { text: t('help'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), closer()),
+      held ? h('div', { class: 'perk' }, icon(CARD[held]), h('p', {}, h('b', { text: t(`card.${held}` as Key) }), ' ', t(`cardx.${held}` as Key)), key('F')) : null,
       h('div', { class: 'cols' },
         h('section', { class: 'side h' }, h('h3', {}, icon(TAIL), t('hider')), h('p', { class: 'creed', text: t('help.h') }),
           h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card'))),

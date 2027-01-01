@@ -18,6 +18,8 @@ export interface Settings {
 }
 
 // ---------------------------------------------------------------- UI
+/** What the sign-post can complain about: the server's refusals, or no server at all. */
+export type TitleError = ErrKey | 'offline';
 export interface UiActions {
   host(name: string): void;
   join(name: string, code: string): void;
@@ -91,8 +93,9 @@ export type CueKind = 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 
 export interface UiApi {
   readonly settings: Settings;
   readonly lang: Lang;
-  title(opts: { code: string; error?: ErrKey }): void;
-  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean }): void;
+  title(opts: { code: string; error?: TitleError }): void;
+  /** `running`: a round is on and you sit this one out. */
+  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean }): void;
   /** 0..1, or null to hide. */
   loading(p: number | null): void;
   /** Player arrived mid-round. null hides it. */
@@ -105,16 +108,20 @@ export interface UiApi {
   brief(opts: { card: CardId | null; farmerName: string } | null): void;
   hud(state: HudState | null): void;
   wheelOpen(current: Species, blocks: readonly MorphBlock[]): void;
+  /** What stands in the way may change while the wheel is open. Cheap to call every frame. */
+  wheelBlocks(current: Species, blocks: readonly MorphBlock[]): void;
   /** Mouse travel in px while the wheel is open. */
   wheelMove(dx: number, dy: number): void;
-  /** Returns the chosen species, or null for the centre / a blocked slice. */
-  wheelClose(): Species | null;
+  /** Returns the chosen species, or null for the centre / a blocked slice. `cancel` closes it without a word. */
+  wheelClose(cancel?: boolean): Species | null;
   /** Small instant photo slides out of the corner. */
   print(p: Print): void;
   /** Big "you have been photographed" moment for the victim. */
   exposed(p: Print): void;
   flash(): void;
-  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'connLost' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain', name?: string): void;
+  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain', name?: string): void;
+  /** The "reconnecting" banner. */
+  offline(on: boolean): void;
   /** angle: 0 = ahead, +PI/2 = right, radians. near: 0..1. */
   cue(kind: CueKind, angle: number, near: number): void;
   reaction(from: string, index: number): void;

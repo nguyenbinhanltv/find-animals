@@ -1,16 +1,16 @@
 // The conductor: connection, phases, your body, the camera, and who hears what.
 import * as THREE from 'three';
-import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
-import { moveDir, morphBlock } from '../shared/body.ts';
+import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, MORPH_TICKS, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
+import { moveDir, morphBlock, type MorphBlock } from '../shared/body.ts';
 import { cartCollider, cartPose, raycast, type Cloud } from '../shared/collide.ts';
 import { getMap, GATE, POND, type FarmMap } from '../shared/map.ts';
 import { clamp, lerp, wrap, yawTo } from '../shared/math.ts';
-import { B, type ErrKey, type InputMsg, type MeMsg, type PhaseMsg, type PlayerInfo, type ResultMsg, type ServerMsg, type WorldEvent } from '../shared/protocol.ts';
+import { B, type ClientMsg, type InputMsg, type MeMsg, type PhaseMsg, type PlayerInfo, type ResultMsg, type ServerMsg, type WorldEvent } from '../shared/protocol.ts';
 import { aimDir, type Target } from '../shared/sight.ts';
 import { Act, ALL_SPECIES, SPEC, type Species } from '../shared/species.ts';
 import { AnimalKits, AnimalSet, type Stage } from './animals.ts';
 import type { Assets } from './assets.ts';
-import type { AudioApi, CueKind, HudState, Print, Quality, Settings, UiActions, UiApi } from './contracts.ts';
+import type { AudioApi, CueKind, HudState, Print, Quality, Settings, TitleError, UiActions, UiApi } from './contracts.ts';
 import { FarmerView, ViewModel } from './farmer.ts';
 import { Input } from './input.ts';
 import { hello, LocalConn, SocketConn, type Conn } from './net.ts';
@@ -42,10 +42,15 @@ export class Game {
   private clouds: Cloud[] = [];
   private result: ResultMsg | null = null; private resultAt = 0; private resultShown = false;
   private lostAt = 0; private retryAt = 0; private name = '';
+  /** The one socket that is still knocking on the door. */
+  private pending: { c: SocketConn; id: string; at: number } | null = null;
 
   private yaw = Math.PI; private pitch = -0.2; private boom = 3; private camY = 0.8; private camD = 3.4;
   private fov = FOV_HIP; private lastNow = 0; private time = 0; private lastSecond = -1;
-  private wheel = false; private morph = -1; private echo = false; private readonly echoRing: THREE.Mesh;
+  private wheel = false; private morph = -1; private echo = false; private echoAt = 0; private whirrAt = 0;
+  /** Pops due when a transformation, real or faked, completes. */
+  private pops: { k: number; x: number; z: number }[] = [];
+  private readonly echoRing: THREE.Mesh;
   private list: RenderAnimal[] = []; private readonly seen: RenderAnimal[] = [];
   private paused = false; private pauseSince = 0; private dryAt = 0; private shownPhase = '';
   private q: Quality = 'high'; private fpsN = 0; private fpsT = 0; private settle = 0;
@@ -64,14 +69,14 @@ export class Game {
     this.animals = new AnimalSet(new AnimalKits(assets), scene);
     this.farmerView = new FarmerView(assets, scene); this.hands = new ViewModel(assets, camera); scene.add(camera);
     this.lab = new PhotoLab(renderer, scene);
-    this.stage = { fx: this.fx, audio, ear: this.ear, cue: (k, x, z, r) => this.cue(k, x, z, r) };
+    this.stage = { fx: this.fx, audio, ear: this.ear, cue: (k, x, z, r, id) => this.cue(k, x, z, r, id) };
     this.echoRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f5d48a', transparent: true, opacity: 0.85, depthWrite: false }));
     this.echoRing.visible = false; scene.add(this.echoRing);
 
     this.input = new Input(renderer.domElement);
     this.input.muted = () => p.ui.busy;
     this.input.onGesture = () => audio.unlock();
-    this.input.onKey = (c, d) => this.key(c, d);
+    this.input.onKey = (c, d, lost) => { if (lost) this.stow(); else this.key(c, d); };
     this.input.onCanvas = () => { if (this.mode === 'room' && this.wantsLock(true)) this.input.lock(); };
     // No frames run in a hidden tab, so say goodbye to the keys right away.
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.playing && !this.conn?.local) this.conn?.send(this.me$.letGo(this.tl.view, this.yaw, this.pitch)); });
@@ -82,10 +87,11 @@ export class Game {
   readonly actions: UiActions = {
     host: (n) => { this.name = n; this.open(hello.create(n)); },
     join: (n, c) => { this.name = n; this.open(hello.join(c, n)); },
-    practice: (n, role) => { this.name = n; this.reset(); this.mode = 'room'; this.conn?.close(); this.conn = new LocalConn(n, role, this.events); this.conn.send({ t: 'start' }); this.input.lock(); },
+    practice: (n, role) => { this.name = n; this.drop(); this.reset(); this.mode = 'room'; this.conn?.close(); this.conn = new LocalConn(n, role, this.events); this.conn.send({ t: 'start' }); if (role === 'farmer') this.input.lock(); },
     start: () => this.conn?.send({ t: 'start' }),
-    rematch: () => { this.conn?.send({ t: 'rematch' }); this.input.lock(); },
-    swapRole: () => { this.conn?.send({ t: 'swap' }); this.input.lock(); },
+    // Hiders need the mouse for the costume rack first; the Farmer can take hold of the camera right away.
+    rematch: () => { this.conn?.send({ t: 'rematch' }); if (this.conn?.local && this.ph?.role === 'farmer') this.input.lock(); },
+    swapRole: () => { this.conn?.send({ t: 'swap' }); if (this.ph?.role !== 'farmer') this.input.lock(); },
     toLobby: () => { if (this.conn?.local) this.toTitle(); else this.conn?.send({ t: 'lobby' }); },
     leave: () => { this.conn?.send({ t: 'leave' }); sessionStorage.removeItem(SESSION); this.toTitle(); },
     pick: (sp) => { this.conn?.send({ t: 'pick', sp }); this.input.lock(); },
@@ -122,48 +128,73 @@ export class Game {
     // Same tab after a reload: take the old seat back.
     try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { sessionStorage.removeItem(SESSION); }
   }
-  toTitle(code = '', error?: ErrKey): void {
-    this.conn?.close(); this.reset(); this.mode = 'title'; this.lostAt = 0;
+  toTitle(code = '', error?: TitleError): void {
+    this.drop(); this.conn?.close(); this.reset(); this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
     this.conn = new LocalConn(this.p.ui.lang === 'vi' ? 'Bạn' : 'You', null, this.events);
     this.yaw = Math.PI; this.pitch = -0.1; this.input.unlock();
     this.setTitle(); this.p.ui.title({ code, error }); this.p.audio.scene('menu');
     const u = new URL(location.href); if (!code && u.searchParams.has('room')) { u.searchParams.delete('room'); history.replaceState(null, '', u); }
   }
-  private open(first: Parameters<Conn['send']>[0]): void {
-    this.pendingHello = true;
-    const old = this.conn;
-    const c = new SocketConn(first, {
+  private open(first: ClientMsg): void {
+    // Already seated, or the same button was hit twice: one seat per person.
+    if (this.mode === 'room' || this.pending?.id === JSON.stringify(first)) return;
+    this.knock(first);
+  }
+  /** Forget a socket nobody has answered yet. One that asked for a new seat gives it back, in case the answer is already on its way. */
+  private drop(): void {
+    const p = this.pending; this.pending = null;
+    if (!p) return;
+    if (!p.id.includes('"resume"')) p.c.send({ t: 'leave' });
+    p.c.close();
+  }
+  private knock(first: ClientMsg): void {
+    this.drop();
+    const room = (): string => new URL(location.href).searchParams.get('room') ?? '';
+    const c: SocketConn = new SocketConn(first, {
       msg: (m) => {
         if (this.conn !== c) {
-          // Stay in the title yard until the server has actually let us in.
-          if (m.t === 'welcome') { old?.close(); this.conn = c; this.pendingHello = false; }
-          else { if (m.t === 'err') { c.close(); this.pendingHello = false; sessionStorage.removeItem(SESSION); this.toTitle(new URL(location.href).searchParams.get('room') ?? '', m.key); } return; }
+          // Stay where we are until the server has actually let us in.
+          if (this.pending?.c !== c) return;
+          if (m.t === 'err') { const back = !!this.lostAt; this.drop(); sessionStorage.removeItem(SESSION); this.toTitle(back ? '' : room(), m.key); return; }
+          if (m.t !== 'welcome') return;
+          this.pending = null; this.conn?.close(); this.conn = c; this.p.ui.offline(false);
+          if (this.lostAt) { this.lostAt = 0; this.p.ui.toast('connBack'); }
         }
         this.events.msg(m);
       },
-      snap: (s) => { if (this.conn === c) this.events.snap(s); },
-      lost: () => { if (this.conn === c) this.events.lost(); else if (this.pendingHello) { this.pendingHello = false; if (!this.lostAt) this.toTitle('', 'expired'); } },
+      snap: (q) => { if (this.conn === c) this.events.snap(q); },
+      lost: () => {
+        if (this.conn === c) { this.events.lost(); return; }
+        if (this.pending?.c !== c) return;
+        this.pending = null;
+        if (this.lostAt) this.retryAt = performance.now() + 900; else this.toTitle(room(), 'offline');
+      },
     });
+    this.pending = { c, id: JSON.stringify(first), at: performance.now() };
   }
-  private pendingHello = false;
 
   private onLost(): void {
     if (this.mode !== 'room') return;
-    if (!this.lostAt) { this.lostAt = performance.now(); this.p.ui.toast('connLost'); }
+    if (!this.lostAt) { this.lostAt = performance.now(); this.p.ui.offline(true); this.stow(); }
     this.retryAt = performance.now() + 700;
   }
   private retry(now: number): void {
     if (!this.lostAt || now < this.retryAt) return;
-    if (now - this.lostAt > RECONNECT_MS + 1500) { sessionStorage.removeItem(SESSION); this.lostAt = 0; this.toTitle('', 'expired'); return; }
-    this.retryAt = now + 1500;
+    if (now - this.lostAt > RECONNECT_MS + 1500) { sessionStorage.removeItem(SESSION); this.toTitle('', 'expired'); return; }
+    // A slow answer is still an answer. Only give up on a socket that has been silent for a while.
+    if (this.pending && now - this.pending.at < 5000) return;
     const s = JSON.parse(sessionStorage.getItem(SESSION) ?? 'null') as { code: string; token: string } | null;
-    if (!s) { this.lostAt = 0; this.toTitle('', 'expired'); return; }
-    const c = new SocketConn(hello.resume(s.code, s.token), { msg: (m) => { if (m.t === 'welcome' && this.lostAt) { this.conn = c; this.lostAt = 0; this.p.ui.toast('connBack'); } if (m.t === 'err' && this.conn !== c) { c.close(); this.lostAt = 0; sessionStorage.removeItem(SESSION); this.toTitle('', m.key); return; } if (this.conn === c) this.events.msg(m); }, snap: (q) => { if (this.conn === c) this.events.snap(q); }, lost: () => { if (this.conn === c) this.events.lost(); } });
+    if (!s) { this.toTitle('', 'expired'); return; }
+    this.knock(hello.resume(s.code, s.token));
   }
 
+  /** Put away whatever a held key had opened, without using it. */
+  private stow(): void { if (this.wheel) { this.wheel = false; this.p.ui.wheelClose(true); } this.echo = false; }
+
   private reset(): void {
-    this.tl.reset(); this.me$.reset(this.map); this.fx.clear(); this.animals.clear(); this.evq = []; this.piles = []; this.clouds = [];
-    this.result = null; this.resultShown = false; this.me = null; this.wheel = false; this.morph = -1; this.echo = false; this.lastSecond = -1; this.shownPhase = '';
+    this.tl.reset(); this.me$.reset(this.map); this.fx.clear(); this.animals.clear(); this.evq = []; this.piles = []; this.clouds = []; this.pops = [];
+    this.stow(); this.fov = FOV_HIP;
+    this.result = null; this.resultShown = false; this.me = null; this.morph = -1; this.lastSecond = -1; this.shownPhase = '';
     for (const e of this.tagEls.values()) e.remove(); this.tagEls.clear(); this.tagList = [];
     const u = this.p.ui; u.hud(null); u.results(null); u.picker(null); u.brief(null); u.darkroom(null); u.waiting(null); u.paused(false); this.paused = false;
   }
@@ -178,9 +209,13 @@ export class Game {
           const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u);
         }
         break;
-      case 'players': this.players = m.list; if (this.ph?.phase === 'lobby') this.showLobby(); if (this.resultShown) this.showReady(); break;
+      case 'players': this.players = m.list; if (this.ph?.phase === 'lobby' || this.ph?.role === 'waiting') this.showLobby(); if (this.resultShown) this.showReady(); break;
       case 'phase': this.onPhase(m); break;
-      case 'me': this.me = m; break;
+      case 'me':
+        this.me = m;
+        // After a reload the card arrives once the note is already up.
+        if (this.ph?.phase === 'prep' && this.ph.role === 'hider') ui.brief({ card: m.card, farmerName: this.ph.farmerName });
+        break;
       case 'ev':
         for (const ev of m.list) {
           // Your own shutter must answer at once; everything else waits for the frame it belongs to.
@@ -188,7 +223,7 @@ export class Game {
         }
         break;
       case 'tags': this.tagList = m.list; break;
-      case 'result': this.result = m; this.resultShown = false; this.resultAt = performance.now() + (m.winner === 'farmer' && m.caught.some((c) => !c.gone) ? 1900 : 500); audio.play(this.won(m) ? 'win' : 'lose'); break;
+      case 'result': this.result = m; this.resultShown = false; this.resultAt = performance.now() + (m.winner === 'farmer' && m.caught.some((c) => !c.gone) ? 1900 : 500); if (this.ph?.role !== 'waiting') audio.play(this.won(m) ? 'win' : 'lose'); break;
       case 'react': ui.reaction(m.from, m.r); break;
       case 'toast': if (this.mode === 'room') ui.toast(m.key, m.name); if (m.key === 'cardFail' || m.key === 'echoFar' || m.key === 'noFriends' || m.key === 'noJam') audio.play('uiBad'); break;
       case 'err': if (m.key === 'kicked' || m.key === 'expired') { sessionStorage.removeItem(SESSION); this.toTitle('', m.key); } break;
@@ -207,25 +242,28 @@ export class Game {
     if (fresh && (m.phase === 'loading' || m.phase === 'lobby' || !was)) this.me$.reset(this.map);
     else { this.me$.stepEnv.map = this.map; }
     this.me$.epoch = m.epoch; this.me$.freeMorph = m.phase === 'lobby';
-    if (m.role === 'waiting' && m.phase !== 'lobby') { audio.scene('menu'); return; }
+    if (m.role !== 'hider' || (m.phase !== 'lobby' && m.phase !== 'prep' && m.phase !== 'hunt')) this.stow();
+    // Just photographed: hand the mouse back for the audience seats.
+    if (m.role === 'spectator' && was?.role !== 'spectator') this.input.unlock();
+    if (m.role === 'waiting' && m.phase !== 'lobby') { this.input.unlock(); this.showLobby(); audio.scene('menu'); return; }
     switch (m.phase) {
-      case 'lobby': if (this.mode === 'room') { if (m.practice && was && was.phase !== 'lobby') { this.toTitle(); return; } this.showLobby(); audio.scene('menu'); } break;
+      case 'lobby': if (this.mode === 'room') { if (m.practice && was && was.phase !== 'lobby') { this.toTitle(); return; } if (fresh) this.input.unlock(); this.showLobby(); audio.scene('menu'); } break;
       case 'loading': this.conn?.send({ t: 'loaded' }); if (fresh) { this.yaw = m.role === 'farmer' ? this.map.farmerStart.yaw : this.yaw; this.pitch = m.role === 'farmer' ? -0.06 : -0.24; } break;
       case 'prep':
-        if (m.role === 'hider') { if (fresh) ui.brief({ card: this.me?.card ?? null, farmerName: m.farmerName }); audio.scene('yard'); } else audio.scene('darkroom');
+        if (m.role === 'hider') { if (fresh) { ui.brief({ card: this.me?.card ?? null, farmerName: m.farmerName }); if (!this.me?.picked) this.input.unlock(); } audio.scene('yard'); } else { if (fresh && m.role === 'farmer') this.input.lock(); audio.scene('darkroom'); }
         break;
       case 'hunt':
         if (!fresh) break;
         ui.brief(null); ui.picker(null); ui.darkroom(null); audio.scene('yard');
         if (m.role === 'farmer') { this.yaw = this.map.farmerStart.yaw; this.pitch = -0.06; }
         break;
-      case 'results': if (fresh) { this.input.unlock(); this.wheel = false; ui.wheelClose(); ui.picker(null); ui.brief(null); ui.darkroom(null); } break;
+      case 'results': if (fresh) { this.input.unlock(); ui.picker(null); ui.brief(null); ui.darkroom(null); } break;
     }
   }
   private showLobby(): void {
     if (this.mode !== 'room' || this.conn?.local) return;
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', this.code);
-    this.p.ui.lobby({ code: this.code, link: u.href, players: this.players, meId: this.myId, practice: false });
+    this.p.ui.lobby({ code: this.code, link: u.href, players: this.players, meId: this.myId, practice: false, running: this.ph?.role === 'waiting' && this.ph.phase !== 'lobby' });
   }
   private showReady(): void {
     const meP = this.players.find((q) => q.id === this.myId);
@@ -248,11 +286,11 @@ export class Game {
     if (ph.role === 'hider') {
       const body = this.me$.animal;
       if (code === 'KeyQ' && body) {
-        if (down) { this.wheel = true; ui.wheelOpen(body.sp, ALL_SPECIES.map((s) => morphBlock(body, s, this.me$.stepEnv))); this.p.audio.play('uiOpen'); }
+        if (down) { this.wheel = true; ui.wheelOpen(body.sp, this.blocks()); this.p.audio.play('uiOpen'); }
         else if (this.wheel) this.closeWheel(body.sp);
       }
       if (code === 'KeyF' && ph.phase === 'hunt' && this.me?.card) {
-        if (this.me.cardUsed) { if (down) ui.toast('cardUsed'); } else if (this.me.card !== 'echo') { if (down) this.conn?.send({ t: 'card' }); } else if (down) this.echo = true; else if (this.echo) { this.echo = false; const e = this.echoPoint(); this.conn?.send({ t: 'card', x: e.x, z: e.z }); }
+        if (this.me.cardUsed) { if (down) ui.toast('cardUsed'); } else if (this.me.card !== 'echo') { if (down) this.conn?.send({ t: 'card' }); } else if (down) { this.echo = true; this.echoAt = performance.now(); } else if (this.echo) { this.echo = false; if (performance.now() - this.echoAt < 180) ui.toast('echoHold'); else { const e = this.echoPoint(); this.conn?.send({ t: 'card', x: e.x, z: e.z }); } }
       }
     } else if (ph.phase === 'hunt' && down) {
       if (code === 'KeyF' && this.me?.card) { if (this.me.cardUsed) ui.toast('cardUsed'); else this.conn?.send({ t: 'card' }); }
@@ -265,6 +303,7 @@ export class Game {
       }
     }
   }
+  private blocks(): MorphBlock[] { const b = this.me$.animal; return b ? ALL_SPECIES.map((s) => morphBlock(b, s, this.me$.stepEnv)) : []; }
   private closeWheel(cur: Species): void {
     this.wheel = false;
     const to = this.p.ui.wheelClose(), body = this.me$.animal;
@@ -301,8 +340,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------ events
-  private cue(kind: CueKind, x: number, z: number, reach: number): void {
+  private cue(kind: CueKind, x: number, z: number, reach: number, id = 0): void {
     if (!this.p.ui.settings.cues || !this.ph || (this.ph.phase !== 'hunt' && this.ph.phase !== 'prep')) return;
+    // Your own noises are no news to you. The ear floats behind the body, so measure from the body.
+    const b = this.me$.animal;
+    if ((id && id === this.me?.animal) || (b && Math.hypot(x - b.x, z - b.z) < 0.9)) return;
     const d = Math.hypot(x - this.ear.x, z - this.ear.z);
     if (d > reach || d < 0.8) return;
     this.p.ui.cue(kind, -wrap(yawTo(this.ear.x, this.ear.z, x, z) - this.yawNow()), 1 - d / reach);
@@ -312,7 +354,7 @@ export class Game {
   private happen(ev: WorldEvent): void {
     const { audio, ui } = this.p, at = (x: number, z: number, y = 0.5) => ({ x, y, z });
     switch (ev.e) {
-      case 'morph': audio.play('hybrid', { ...at(ev.x, ev.z), a: ev.a, b: ev.b }); this.cue('morph', ev.x, ev.z, 15); break;
+      case 'morph': audio.play('hybrid', { ...at(ev.x, ev.z), a: ev.a, b: ev.b }); this.cue('morph', ev.x, ev.z, 15); this.pops.push({ k: this.tl.view + MORPH_TICKS, x: ev.x, z: ev.z }); break;
       case 'growl': audio.play('growl', at(ev.x, ev.z)); this.cue('growl', ev.x, ev.z, 13); break;
       case 'dust': this.fx.hayCloud(ev.x, ev.z, Math.max(0.2, (ev.until - this.tl.view) / TICK_RATE)); this.clouds.push({ x: ev.x, z: ev.z, until: ev.until }); audio.play('hay', at(ev.x, ev.z)); break;
       case 'sneeze': audio.play('sneeze', at(ev.x, ev.z)); this.cue('sneeze', ev.x, ev.z, 20); break;
@@ -332,13 +374,13 @@ export class Game {
     const pos = behind ? undefined : { x: ev.cam.x, y: 1.5, z: ev.cam.z };
     const mine = ev.ok && ev.id === this.exposedId;
     audio.play('shutter', pos); this.cue('shutter', ev.cam.x, ev.cam.z, 30);
-    setTimeout(() => audio.play(ev.ok ? 'printOk' : 'printBad', pos), 260);
+    setTimeout(() => { audio.play(ev.ok ? 'printOk' : 'printBad', pos); this.cue('printer', ev.cam.x, ev.cam.z, 16); }, 260);
     if (!ev.ok) setTimeout(() => audio.play('jam', pos), 1350);
     this.farmerView.fired(); this.hands.fired();
     // The print shows the yard as it was, before the frame drops over the subject.
     const image = this.lab.instant(ev.cam, [this.hands.root, this.farmerView.root, this.echoRing]);
     const print: Print = { image, ok: ev.ok, name: ev.name, sp: ev.sp, caption: ev.c };
-    if (ev.ok) { this.animals.views.get(ev.id)?.snapFrame(ev.cam.x, ev.cam.z); audio.play('caught', pos); }
+    if (ev.ok) { const v = this.animals.views.get(ev.id); v?.snapFrame(ev.cam.x, ev.cam.z); audio.play('caught', pos); if (v) this.pops = this.pops.filter((q) => Math.hypot(q.x - v.x, q.z - v.z) > 1); }
     if (behind || mine) ui.flash();
     if (mine) ui.exposed(print); else ui.print(print);
   }
@@ -358,7 +400,7 @@ export class Game {
 
     // Look.
     const [mx, my] = this.input.motion();
-    if (this.wheel) ui.wheelMove(mx, my);
+    if (this.wheel) { if (this.me$.animal) ui.wheelBlocks(this.me$.animal.sp, this.blocks()); ui.wheelMove(mx, my); }
     else if (mx || my) {
       const s = ui.settings, k = 0.0021 * s.sensitivity * (this.fov / FOV_HIP);
       this.yaw = wrap(this.yaw - mx * k); this.pitch -= my * k * (s.invertY ? -1 : 1); this.hands.look(mx, my);
@@ -379,15 +421,19 @@ export class Game {
 
     while (this.evq.length && this.evq[0].k <= view + 0.5) { const q = this.evq.shift()!; if (view - q.k < 30 || q.ev.e === 'grain' || q.ev.e === 'spill' || q.ev.e === 'eaten') this.happen(q.ev); }
 
+    while (this.pops.length && this.pops[0].k <= view) { const q = this.pops.shift()!; audio.play('burst', { x: q.x, y: 0.4, z: q.z }); }
+
     this.moveCamera(dt, farmerNow);
     const firstPerson = ph?.role === 'farmer' || ph?.role === 'spectator';
     const lens = ph?.role === 'farmer' ? this.me$.drawFarmer() : farmerNow;
-    const raised = this.hands.update(dt, firstPerson && ph?.phase === 'hunt' && !this.resultShown, ph?.role === 'farmer' ? this.input.aim : !!farmerNow?.aim, this.jam() > 0 || (ph?.role === 'spectator' && !!farmerNow?.jam), ui.settings.reducedShake ? 0 : lens?.speed ?? 0, this.time);
+    const raised = this.hands.update(dt, firstPerson && ph?.phase === 'hunt' && !this.resultShown, ph?.role === 'farmer' ? this.input.aim : !!farmerNow?.aim, this.jam() > 0 || (ph?.role === 'spectator' && !!farmerNow?.jam), lens?.speed ?? 0, this.time, ui.settings.reducedShake);
     void raised;
 
     const shadow = ph?.role === 'hider' && farmerNow ? farmerNow : null;
     this.animals.update(this.list, dt, this.stage, camera, shadow);
-    this.farmerView.update(farmerNow, dt, ph?.role === 'hider', audio, this.ear);
+    const hider = ph?.role === 'hider', over = ph?.phase === 'results' && this.result ? (this.result.winner === 'farmer' ? 'Win' : 'Lose') : null;
+    this.farmerView.update(farmerNow, dt, hider, audio, this.ear, hider ? (x, z) => this.cue('steps', x, z, 14) : null, over);
+    if (hider && farmerNow?.jam && ph.phase === 'hunt' && this.time > this.whirrAt) { this.whirrAt = this.time + 1; this.cue('printer', farmerNow.x, farmerNow.z, 16); }
     const cart = this.cart();
     this.farm.setCart(cart, dt); this.farm.setPiles(this.piles, view); this.farm.follow(camera.position.x + Math.sin(this.yaw) * 6, camera.position.z + Math.cos(this.yaw) * 6); this.farm.update(dt, this.time); this.fx.update(dt, camera);
     audio.listener(this.ear.x, this.ear.y, this.ear.z, this.yawNow());
@@ -431,6 +477,7 @@ export class Game {
       // Nobody to follow yet: hold the postcard view through the gate.
       aimCamera(c, { x: 0, y: 1.7, z: GATE.z + 7.4, yaw: Math.PI, pitch: -0.02, fov }, aspect); this.ear.copy(c.position); return;
     }
+    this.fov = FOV_HIP;
     const sp = SPEC[s.sp], k = 1 - Math.exp(-dt * 7), title = this.mode === 'title' ? 1.25 : 1;
     this.camY += (sp.camY * s.size - this.camY) * k; this.camD += (sp.camD * title - this.camD) * k;
     const d = aimDir(this.yaw, this.pitch), fy = s.y + this.camY + 0.12;
@@ -483,12 +530,12 @@ export class Game {
       aim: ph.role === 'farmer' ? this.input.aim && jam === 0 : !!spect?.aim, focus, jam, ready: !!me && jam === 0 && t >= me.shotAt,
       grain: me ? clamp((me.grainAt - t) / GRAIN_COOLDOWN, 0, 1) : 0, farmerName: ph.farmerName,
     };
-    if (ph.phase === 'lobby') ui.hud(null); else ui.hud(state);
+    ui.hud(state);
   }
 
   private reveal(r: ResultMsg): void {
     this.resultShown = true;
-    const hide = [this.hands.root, this.farmerView.root, this.echoRing];
+    const hide = [this.hands.root, this.farmerView.root, this.echoRing, this.farm.litter, ...this.fx.meshes];
     const shot = r.photo ? this.lab.recorded(r.photo, this.animals.kits, this.animals, this.farm, hide) : null;
     this.p.audio.scene('results'); this.p.audio.play('stamp');
     this.p.ui.hud(null);

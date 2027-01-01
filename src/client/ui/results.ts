@@ -67,6 +67,8 @@ function marks(labels: Label[]): SVGSVGElement {
 
 export function createResults(ctx: Ctx): Results {
   const el = h('section', { class: 'results', attrs: { hidden: true } }), foot = h('footer', { class: 'acts' });
+  /** What the buttons currently say. They are rebuilt only when that changes: a button replaced mid-click never fires. */
+  let drawn = '';
   let r: ResultView | null = null, rdy: ReadyOpts | null = null, stage: 'photo' | 'sheet' = 'sheet', timer = 0, clicked = false;
   const t = ctx.t;
 
@@ -127,6 +129,9 @@ export function createResults(ctx: Ctx): Results {
     const count = !r.practice && others.length > 0 ? h('div', { class: 'readies', attrs: { role: 'status' } },
       h('b', { text: t('readyCount', { n: others.filter((p) => p.ready).length, m: others.length }) }),
       h('ul', {}, ...others.map((p) => h('li', { class: p.ready ? 'yes' : '' }, p.ready && icon(CHECK), p.name)))) : null;
+    const now = JSON.stringify([ctx.settings.lang, r.practice, isHost, can, done, firstLeg, host?.name, others.map((p) => [p.name, p.ready])]);
+    if (now === drawn) return;
+    drawn = now;
     const had = foot.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.keep : undefined;
     const small = (k: Key, keep: string, fn: () => void, svg?: string): HTMLElement => h('button', { class: 'chip', attrs: { type: 'button', 'data-keep': keep }, on: { click: fn } }, svg ? icon(svg) : null, t(k));
     foot.replaceChildren(...[count, note ? h('p', { class: 'why', text: note }) : null, main,
@@ -154,7 +159,7 @@ export function createResults(ctx: Ctx): Results {
     get open() { return !el.hidden; },
     set(next) {
       clearTimeout(timer);
-      r = next; rdy = next ? rdy : null; clicked = false;
+      r = next; rdy = next ? rdy : null; clicked = false; drawn = '';
       el.hidden = !next;
       if (!next) { el.replaceChildren(); return; }
       stage = next.photo ? 'photo' : 'sheet';

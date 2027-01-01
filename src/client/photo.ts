@@ -78,7 +78,7 @@ export class PhotoLab {
   recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
     const stage = new THREE.Group(), views: AnimalView[] = [];
     for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
-    this.scene.add(stage); live.group.visible = false;
+    this.scene.add(stage); live.group.visible = false; live.shade(rec.animals);
     farm.setCart(cartPose(Number.isFinite(rec.epoch) ? rec.tick - rec.epoch : -1), 0); farm.follow(rec.cam.x, rec.cam.z);
     aimCamera(this.cam, this.enlarge(rec), PHOTO_ASPECT);
     const image = this.develop(w, hide);

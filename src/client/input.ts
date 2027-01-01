@@ -10,7 +10,8 @@ export class Input {
   pretend = false;
   /** UI has the keyboard. */
   muted: () => boolean = () => false;
-  onKey: (code: string, down: boolean) => void = () => {};
+  /** `lost`: the key was not let go, the window lost it. */
+  onKey: (code: string, down: boolean, lost?: boolean) => void = () => {};
   onLock: (on: boolean) => void = () => {};
   onGesture: () => void = () => {};
   onCanvas: () => void = () => {};
@@ -45,7 +46,7 @@ export class Input {
       this.onLock(this.locked);
     });
   }
-  private release(): void { for (const k of [...this.keys]) { this.keys.delete(k); this.onKey(k, false); } this.taps.clear(); this.aim = this.shot = this.drag = false; }
+  private release(): void { for (const k of [...this.keys]) { this.keys.delete(k); this.onKey(k, false, true); } this.taps.clear(); this.aim = this.shot = this.drag = false; }
 
   lock(): void {
     if (this.locked || !this.canvas.requestPointerLock) return;

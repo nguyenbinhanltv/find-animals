@@ -14,7 +14,7 @@ import type { Fx } from './scene/fx.ts';
 import { paintMaterial } from './scene/paint.ts';
 import type { RenderAnimal } from './timeline.ts';
 
-export interface Stage { fx: Fx; audio: AudioApi; ear: THREE.Vector3; cue(kind: CueKind, x: number, z: number, reach: number): void }
+export interface Stage { fx: Fx; audio: AudioApi; ear: THREE.Vector3; cue(kind: CueKind, x: number, z: number, reach: number, id?: number): void }
 
 interface Kit { scene: THREE.Object3D; clips: THREE.AnimationClip[]; call?: THREE.AnimationClip; coats: THREE.BufferGeometry[]; gait: Gait }
 const HEAD = /^(neck|head|jaw|ear)/i;
@@ -126,13 +126,13 @@ export class AnimalView {
 
   update(s: RenderAnimal, dt: number, stage: Stage | null, far: boolean): void {
     const spec = SPEC[s.sp];
-    // --- Species change: old body lingers as a golden outline. ---
+    // --- Species change: old body lingers as a golden outline. The pop comes from the morph event, so a faked one sounds the same. ---
     if (s.sp !== this.sp) {
-      if (stage) { const g = this.bake(); if (g) stage.fx.ghost(g); stage.fx.burst(s.x, s.y, s.z, s.sp >= PIG || this.sp >= PIG ? 1.25 : 0.85); stage.audio.play('burst', { x: s.x, y: s.y + 0.4, z: s.z }); }
+      if (stage) { const g = this.bake(); if (g) stage.fx.ghost(g); stage.fx.burst(s.x, s.y, s.z, s.sp >= PIG || this.sp >= PIG ? 1.25 : 0.85); }
       this.build(s.sp);
     }
     if (s.act !== this.act) this.enter(s, stage);
-    if (s.call > this.call && stage) { stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice }); stage.cue('call', s.x, s.z, 20); }
+    if (s.call > this.call && stage) { stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice }); stage.cue('call', s.x, s.z, 20, this.id); }
     this.call = s.call;
 
     const drop = (this.lastSpeed - s.speed) / Math.max(dt, 1e-3);
@@ -197,7 +197,7 @@ export class AnimalView {
       if (passed(HOP_TICKS - 1)) { st.fx.puff(s.x, s.y, s.z, 'hay', 6); if (close) st.audio.play('thump', at); }
     }
     // Water.
-    if (s.swim !== this.wet) { this.wet = s.swim; st.fx.splash(s.x, s.z, 0.7); st.audio.play('splash', at); st.cue('splash', s.x, s.z, 14); }
+    if (s.swim !== this.wet) { this.wet = s.swim; st.fx.splash(s.x, s.z, 0.7); st.audio.play('splash', at); st.cue('splash', s.x, s.z, 14, this.id); }
     if (s.swim && s.speed > 0.2) st.fx.wake(s.x, s.z, s.yaw, s.speed);
 
     // Feet.
@@ -207,10 +207,10 @@ export class AnimalView {
       if (half !== this.foot) {
         this.foot = half;
         if (close) { st.audio.play(s.sp >= PIG ? 'hoof' : 'pad', { ...at, gain: clip === 'Run' ? 0.9 : 0.5 }); if (s.sp === CHICKEN && clip === 'Run') { st.audio.play('flap', at); } }
-        if (clip === 'Run') { st.cue(s.sp === CHICKEN ? 'flap' : 'hooves', s.x, s.z, 9); st.fx.puff(s.x - fx * 0.2, 0.05, s.z - fz * 0.2, 'dust', 2); if (s.sp === CHICKEN && Math.random() < 0.2) st.fx.puff(s.x, 0.4, s.z, 'feather', 1); }
+        if (clip === 'Run') { st.cue(s.sp === CHICKEN ? 'flap' : 'hooves', s.x, s.z, 9, this.id); st.fx.puff(s.x - fx * 0.2, 0.05, s.z - fz * 0.2, 'dust', 2); if (s.sp === CHICKEN && Math.random() < 0.2) st.fx.puff(s.x, 0.4, s.z, 'feather', 1); }
       }
     }
-    if (s.mud && s.speed > 0.2 && !inMud(s.x, s.z)) { this.track += s.speed * dt; if (this.track > 0.34) { this.track = 0; st.fx.track(s.x, s.z, s.yaw); } }
+    if (s.mud && s.sp === PIG && s.speed > 0.2 && !inMud(s.x, s.z)) { this.track += s.speed * dt; if (this.track > 0.34) { this.track = 0; st.fx.track(s.x, s.z, s.yaw); } }
     if (this.skid > 0) { this.puff -= dt; if (this.puff < 0) { this.puff = 0.06; st.fx.puff(s.x + fx * 0.3, 0.05, s.z + fz * 0.3, 'dust', 2); } }
   }
 
@@ -287,6 +287,12 @@ export class AnimalSet {
   private blob(n: number, x: number, y: number, z: number, yaw: number, w: number, long: number): number {
     this.q.setFromAxisAngle(this.v.set(0, 1, 0), yaw); this.m.compose(this.v.set(x, y + 0.025, z), this.q, this.s.set(w, 1, w * long)); this.blobs.setMatrixAt(n, this.m);
     return n + 1;
+  }
+  /** Contact shadows for a rebuilt moment instead of the live one. The next update() puts the live ones back. */
+  shade(list: readonly PhotoAnimal[]): void {
+    let n = 0;
+    for (const a of list) if (n < MAX && a.y > -0.05) n = this.blob(n, a.x, a.y, a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size, a.sp >= PIG ? 1.55 : 1.2);
+    this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
   }
   clear(): void { for (const v of this.views.values()) v.dispose(); this.views.clear(); this.blobs.count = 0; }
 }

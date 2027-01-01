@@ -9,7 +9,7 @@ import { HUNGER_GROWL, HUNGER_WARN, TICK_RATE } from '../../shared/constants.ts'
 import { SPEC } from '../../shared/species.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, mmss, setText, wiggle } from './dom.ts';
-import { CALL, CAMERA, CAMERA_JAM, CARD, GRAIN, HUNGER, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
+import { CALL, CAMERA, GATE, WHEEL, CAMERA_JAM, CARD, GRAIN, HUNGER, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
 import type { Key } from './i18n.ts';
 
 export interface Hud extends View { update(s: HudState | null): void }
@@ -20,6 +20,8 @@ function tool(cap: string, cls = ''): Tool {
   return { el: h('div', { class: `tool ${cls}`.trim() }, key(cap), h('div', { class: 'face' }, ic, sweep), label), ic, label, sweep };
 }
 const JAM_FRAMES = 8;
+/** How long the hunt keeps reminding you what your card does. */
+const CARD_NOTE_MS = 15_000;
 const pct = (v: number, steps: number): number => Math.round(Math.min(1, Math.max(0, v)) * steps) / steps;
 
 export function createHud(ctx: Ctx): Hud {
@@ -56,7 +58,23 @@ export function createHud(ctx: Ctx): Hud {
     return h('button', { class: 'tool react', attrs: { type: 'button' }, on: { click: (e) => { ctx.actions.react(i); e.currentTarget instanceof HTMLElement && e.currentTarget.blur(); } } }, key(String(i + 1)), h('div', { class: 'face' }, icon(svg)), word);
   }));
 
-  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, top, through, jam, hider, farmer, spect);
+  // The audience has a free mouse and no curtain, so the way out has to be on screen.
+  const exits = [[GATE, 'leave', () => ctx.actions.leave()], [null, 'help', () => ctx.openHelp()], [WHEEL, 'settings', () => ctx.openSettings()]] as const;
+  const exitWords = exits.map(() => h('span'));
+  const aside = h('nav', { class: 'corner aside' }, ...exits.map(([svg, , fn], i) => h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: fn } }, svg ? icon(svg) : h('b', { class: 'q', text: '?', attrs: { 'aria-hidden': 'true' } }), exitWords[i])));
+
+  // --- what the card does, for the first moments of the hunt ---
+  const cardName = h('b'), cardText = h('p'), cardNote = h('div', { class: 'slip cardnote', attrs: { role: 'status', hidden: true } }, cardName, cardText);
+  let noteFor = '', noteUntil = 0;
+  function drawNote(s: HudState): void {
+    const id = s.phase === 'hunt' && s.card && !s.cardUsed ? s.card : '';
+    if (id !== noteFor) { noteFor = id; noteUntil = performance.now() + CARD_NOTE_MS; if (id) (s.role === 'farmer' ? fCard : hCard).el.append(cardNote); }
+    if (id) { setText(cardName, ctx.t(`card.${id}` as Key)); setText(cardText, ctx.t(`cardx.${id}` as Key)); }
+    const off = !id || performance.now() > noteUntil;
+    if (cardNote.hidden !== off) cardNote.hidden = off;
+  }
+
+  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, top, through, jam, hider, farmer, spect, aside);
 
   // Keys 1-6 heckle, but only while the audience seats are actually on screen.
   addEventListener('keydown', (e) => {
@@ -144,20 +162,21 @@ export function createHud(ctx: Ctx): Hud {
 
   function update(s: HudState | null): void {
     const on = !!s && s.phase !== 'results' && s.phase !== 'loading';
-    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); p = null; } return; }
+    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); p = null; noteFor = ''; } return; }
     if (!p || s.role !== p.role) {
       p = null;
       el.hidden = false;
       el.dataset.role = s.role;
       el.classList.remove('aiming');
       hider.hidden = s.role !== 'hider'; farmer.hidden = lens.hidden = s.role !== 'farmer';
-      spect.hidden = through.hidden = s.role !== 'spectator';
+      spect.hidden = through.hidden = aside.hidden = s.role !== 'spectator';
       if (s.role !== 'farmer') { jam.hidden = true; el.parentElement?.removeAttribute('data-jam'); }
     }
-    drawTop(s);
+    drawTop(s); drawNote(s);
     if (s.role === 'hider') drawHider(s);
     else if (s.role === 'farmer') drawFarmer(s);
     else if (s.role === 'spectator') {
+      if (!p) exits.forEach(([, k], i) => setText(exitWords[i], ctx.t(k)));
       if (!p) { reactWords.forEach((w, i) => setText(w, ctx.t(`react.${i}` as Key))); spect.setAttribute('aria-label', ctx.t('reactions')); setText(lensSub, ctx.t('lensSub')); }
       if (!p || s.farmerName !== p.farmerName) setText(lensName, ctx.t('lens', { n: s.farmerName }));
     }

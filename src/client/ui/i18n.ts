@@ -20,13 +20,14 @@ const VI = {
   'err.version': 'Bản game của bạn cũ rồi. Tải lại trang là xong.',
   'err.expired': 'Đi lâu quá, gà chiếm chỗ rồi. Vào lại từ đầu nha.',
   'err.busy': 'Máy chủ đang đông nghẹt. Lát nữa thử lại.',
+  'err.offline': 'Gọi máy chủ không ai bắt máy. Coi lại mạng rồi thử lần nữa.',
   'err.kicked': 'Bạn vừa mở game ở chỗ khác rồi. Qua bên đó chơi nha.',
 
   // lobby
   yardCode: 'Mã sân', copy: 'Chép link', present: 'Có mặt {n}/8', practiceYard: 'Sân tập',
   isHost: 'chủ sân', you: 'bạn', bot: 'máy', offline: 'rớt mạng', nextRound: 'chờ ván sau', wins: 'thắng {n}',
   start: 'Bắt đầu', needTwo: 'Cần thêm ít nhất một người nữa. Chép link rủ đi.', waitStart: 'Đợi {n} bấm bắt đầu.', leave: 'Rời sân',
-  lobbyHint: 'Cứ quậy thử đi: đi lại, ăn, kêu gì cũng được. Chưa ai chụp đâu.',
+  lobbyHint: 'Cứ quậy thử đi, chưa ai chụp đâu.', lobbyMouse: 'Bấm vào sân để ngó quanh, Esc để lấy lại chuột.',
 
   // loading, waiting
   'load.0': 'Đang lùa thú vào sân…', 'load.1': 'Đang dặn lũ dê đừng ăn hàng rào…', 'load.2': 'Đang đếm gà. Đếm lại từ đầu…', 'load.3': 'Đang đổ nước vào ao…',
@@ -44,11 +45,11 @@ const VI = {
   // cards
   spent: 'Xài rồi',
   'card.echo': 'Vọng Tiếng', 'card.entourage': 'Kéo Bầy', 'card.hayfever': 'Dị Ứng Rơm', 'card.quickfix': 'Vả Một Phát', 'card.quitting': 'Còi Tan Ca',
-  'cardx.echo': 'Cho tiếng kêu của bạn phát ra từ chỗ khác, cách tối đa 12 mét.',
-  'cardx.entourage': 'Tối đa ba con thú gần đó lẽo đẽo theo bạn trong 4 giây.',
-  'cardx.hayfever': 'Tung bụi rơm mù mịt 2 giây, xong thế nào cũng có đứa hắt xì.',
+  'cardx.echo': 'Giữ F để ngắm, thả ra là có tiếng đổi lốt giả ở chỗ đó. Xa nhất 12 mét.',
+  'cardx.entourage': 'Tối đa ba con cùng loài gần đó lẽo đẽo theo bạn trong 4 giây.',
+  'cardx.hayfever': 'Tung bụi rơm mù mịt 2 giây. Đứa hắt xì là bạn, nên đừng đứng lại đó.',
   'cardx.quickfix': 'Máy kẹt phim thì vả một phát, chạy lại liền.',
-  'cardx.quitting': 'Thổi còi là thú thật trong 12 mét ngoái về cửa chuồng. Ai ngó lơ là có vấn đề.',
+  'cardx.quitting': 'Thổi còi là thú thật trong 12 mét ngoái về cửa chuồng. Vài con lì thì không bao giờ. Ai ngó lơ thì coi chừng.',
 
   // hud
   left: 'còn trốn', 
@@ -73,11 +74,11 @@ const VI = {
   // toasts
   'toast.joined': '{n} vác xác tới rồi', 'toast.left': '{n} về nhà rồi', 'toast.dropped': '{n} rớt mạng', 'toast.back': '{n} quay lại rồi',
   'toast.voidFarmer': 'Nông Dân bỏ trại đi mất. Ván này huỷ.', 'toast.voidEmpty': 'Không còn ai trốn. Ván này huỷ.',
-  'toast.cardFail': 'Chỗ này xài thẻ không được.', 'toast.echoFar': 'Xa quá, hết hơi.', 'toast.noFriends': 'Quanh đây không có ai để rủ.', 'toast.noJam': 'Máy đang ngon, vả chi tội nó.',
+  'toast.cardFail': 'Chỗ này xài thẻ không được.', 'toast.echoFar': 'Xa quá, hết hơi.', 'toast.noFriends': 'Quanh đây không có ai cùng loài để rủ.', 'toast.noJam': 'Máy đang ngon, vả chi tội nó.',
   'toast.sameFood': 'Vừa ăn ở đây rồi. Đổi chỗ khác.', 'toast.newHost': '{n} lên làm chủ sân', 'toast.needPlayers': 'Cần ít nhất hai người.', 'toast.autoPick': 'Lâu quá, trại chọn giùm bạn rồi.',
   'toast.morphSame': 'Đang là nó rồi còn gì.', 'toast.morphCooldown': 'Lông chưa kịp khô. Đợi chút.', 'toast.morphBusy': 'Làm cho xong việc đang làm đã.', 'toast.morphFit': 'Chỗ này chật, biến ra là kẹt.', 'toast.morphWater': 'Con đó xuống nước là chìm.',
-  'toast.jammed': 'Kẹt rồi. Bấm mạnh hơn cũng vậy.', 'toast.echoSent': 'Đã gửi tiếng kêu đi.', 'toast.cardUsed': 'Mỗi ván một thẻ. Hết rồi.', 'toast.copied': 'Chép rồi đó. Dán cho cả hội đi.',
-  'toast.connLost': 'Rớt mạng. Đang nối lại…', 'toast.connBack': 'Nối lại được rồi.', 'toast.hungry': 'Bụng sắp réo!', 'toast.ateSame': 'Ăn hoài một chỗ không no đâu.', 'toast.noGrain': 'Chưa hốt kịp thóc.',
+  'toast.jammed': 'Kẹt rồi. Bấm mạnh hơn cũng vậy.', 'toast.echoSent': 'Đã gửi tiếng đổi lốt đi.', 'toast.echoHold': 'Giữ F để ngắm đã, thả ra mới kêu.', 'toast.cardUsed': 'Mỗi ván một thẻ. Hết rồi.', 'toast.copied': 'Chép rồi đó. Dán cho cả hội đi.',
+  connLost: 'Rớt mạng. Đang nối lại…', 'toast.connBack': 'Nối lại được rồi.', 'toast.hungry': 'Bụng sắp réo!', 'toast.ateSame': 'Ăn hoài một chỗ không no đâu.', 'toast.noGrain': 'Chưa hốt kịp thóc.',
 
   // sound cues
   'cue.bell': 'chuông xe', 'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
@@ -103,7 +104,7 @@ const VI = {
   'help.h': 'Bạn là người. Đừng để ai biết.', 'help.f': 'Trong đám thú có đứa là người.',
   'help.move': 'đi', 'help.run': 'chạy', 'help.acts': 'làm trò thú', 'help.call': 'kêu', 'help.hold': 'giữ', 'help.morph': 'đổi lốt', 'help.card': 'xài thẻ, mỗi ván một lần', 'help.aim': 'ngắm', 'help.shoot': 'chụp', 'help.grain': 'rải thóc dụ thú',
   'help.h1': 'Gần đồ ăn thì nút ăn sáng lên. Nhịn 40 giây là bụng réo to.', 'help.h2': 'Hết giờ còn sót một đứa là phe trốn thắng.',
-  'help.f1': 'Chụp trúng thú thật là kẹt phim 8 giây.', 'help.f2': 'Chụp đủ mặt trước khi hết giờ là thắng.',
+  'help.f1': 'Chụp trúng thú thật là kẹt phim 8 giây. Trật liên tiếp thì kẹt lâu hơn, tới 17 giây.', 'help.f2': 'Chụp đủ mặt trước khi hết giờ là thắng.',
 } as const;
 
 export type Key = keyof typeof VI;
@@ -125,12 +126,13 @@ const EN: Record<Key, string> = {
   'err.version': 'Your copy is out of date. Reload the page.',
   'err.expired': 'You were gone too long. A hen has your spot. Join again.',
   'err.busy': 'The server is packed. Try again in a bit.',
+  'err.offline': 'The farm is not picking up. Check your connection and try again.',
   'err.kicked': 'You just opened the game somewhere else. Play on over there.',
 
   yardCode: 'Yard code', copy: 'Copy link', present: 'Present: {n}/8', practiceYard: 'Practice yard',
   isHost: 'host', you: 'you', bot: 'bot', offline: 'offline', nextRound: 'next round', wins: '{n} won',
   start: 'Start', needTwo: 'Needs one more person. Send somebody the link.', waitStart: 'Waiting for {n} to start.', leave: 'Leave',
-  lobbyHint: 'The yard is open: walk, eat, make noise. Nobody is taking photos yet.',
+  lobbyHint: 'Mess about all you like. Nobody is taking photos yet.', lobbyMouse: 'Click the yard to look around, Esc gives the mouse back.',
 
   'load.0': 'Herding everyone in…', 'load.1': 'Asking the goats not to eat the fence…', 'load.2': 'Counting chickens. Starting over…', 'load.3': 'Filling the pond…',
   waiting: "A round is running. You're in the next one.", waitingSec: 'about {s} seconds',
@@ -145,11 +147,11 @@ const EN: Record<Key, string> = {
 
   spent: 'Used',
   'card.echo': 'Echo', 'card.entourage': 'Entourage', 'card.hayfever': 'Hay Fever', 'card.quickfix': 'Quick Fix', 'card.quitting': 'Quitting Time',
-  'cardx.echo': 'Your call comes out of somewhere else, up to 12 metres away.',
-  'cardx.entourage': 'Up to three nearby animals trail after you for 4 seconds.',
-  'cardx.hayfever': 'A cloud of hay dust hides everything for 2 seconds. Then somebody sneezes.',
+  'cardx.echo': 'Hold F to aim, let go to fake the sound of a transformation there. Up to 12 metres away.',
+  'cardx.entourage': 'Up to three nearby animals of your kind trail after you for 4 seconds.',
+  'cardx.hayfever': 'A cloud of hay dust hides everything for 2 seconds. The one who sneezes is you, so do not stay for it.',
   'cardx.quickfix': 'Camera jammed? Slap it once. It works again.',
-  'cardx.quitting': "Blow the whistle and real animals within 12 metres look at the barn door. Note who doesn't.",
+  'cardx.quitting': "Blow the whistle and most real animals within 12 metres look at the barn door. A few never listen. Note who doesn't.",
 
   left: 'still hiding', 
   'verb.0.1': 'Peck', 'verb.0.2': 'Scratch', 'verb.0.3': 'Cluck',
@@ -170,11 +172,11 @@ const EN: Record<Key, string> = {
 
   'toast.joined': '{n} wandered in', 'toast.left': '{n} went home', 'toast.dropped': '{n} lost connection', 'toast.back': '{n} is back',
   'toast.voidFarmer': 'The Farmer walked off. Round cancelled.', 'toast.voidEmpty': 'Nobody is left hiding. Round cancelled.',
-  'toast.cardFail': "Can't use your card here.", 'toast.echoFar': 'Too far. You ran out of breath.', 'toast.noFriends': 'Nobody around to recruit.', 'toast.noJam': "It isn't broken. Leave it alone.",
+  'toast.cardFail': "Can't use your card here.", 'toast.echoFar': 'Too far. You ran out of breath.', 'toast.noFriends': 'Nobody of your kind around to recruit.', 'toast.noJam': "It isn't broken. Leave it alone.",
   'toast.sameFood': 'You just ate here. Try somewhere else.', 'toast.newHost': '{n} is the host now', 'toast.needPlayers': 'Needs at least two players.', 'toast.autoPick': 'You took too long. The farm picked for you.',
   'toast.morphSame': 'You already are one.', 'toast.morphCooldown': 'Your coat is still drying.', 'toast.morphBusy': "Finish what you're doing first.", 'toast.morphFit': 'Too tight here for that body.', 'toast.morphWater': 'That one sinks.',
-  'toast.jammed': "Jammed. Pressing harder won't help.", 'toast.echoSent': 'Voice delivered.', 'toast.cardUsed': 'One card per round. That was it.', 'toast.copied': 'Copied. Go bother your friends.',
-  'toast.connLost': 'Connection lost. Reconnecting…', 'toast.connBack': 'Back online.', 'toast.hungry': 'Your stomach is about to talk!', 'toast.ateSame': "The same spot won't fill you up.", 'toast.noGrain': 'Still scooping more grain.',
+  'toast.jammed': "Jammed. Pressing harder won't help.", 'toast.echoSent': 'Fake delivered.', 'toast.echoHold': 'Hold F to aim first, then let go.', 'toast.cardUsed': 'One card per round. That was it.', 'toast.copied': 'Copied. Go bother your friends.',
+  connLost: 'Connection lost. Reconnecting…', 'toast.connBack': 'Back online.', 'toast.hungry': 'Your stomach is about to talk!', 'toast.ateSame': "The same spot won't fill you up.", 'toast.noGrain': 'Still scooping more grain.',
 
   'cue.bell': 'cart bell', 'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
   'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots',
@@ -197,7 +199,7 @@ const EN: Record<Key, string> = {
   'help.h': 'You are a person. Tell no one.', 'help.f': 'Some of these animals are people.',
   'help.move': 'walk', 'help.run': 'run', 'help.acts': 'animal business', 'help.call': 'call', 'help.hold': 'hold', 'help.morph': 'morph', 'help.card': 'card, once per round', 'help.aim': 'aim', 'help.shoot': 'shoot', 'help.grain': 'throw grain, lure animals',
   'help.h1': 'Near food, the eating key lights up. Skip meals for 40 seconds and your stomach tells everyone.', 'help.h2': 'If one of you is left when time runs out, you all win.',
-  'help.f1': 'Photograph a real animal and the film jams for 8 seconds.', 'help.f2': 'Photograph every impostor before time runs out.',
+  'help.f1': 'Photograph a real animal and the film jams for 8 seconds. Misses in a row jam it longer, up to 17.', 'help.f2': 'Photograph every impostor before time runs out.',
 };
 
 const DICT: Record<Lang, Record<Key, string>> = { vi: VI, en: EN };

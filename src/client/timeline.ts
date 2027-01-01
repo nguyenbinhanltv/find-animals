@@ -7,6 +7,8 @@ export interface RenderAnimal extends SnapAnimal { /** fractional */ actF: numbe
 
 /** Longest coasting, in ticks. */
 const COAST = 5;
+/** Clock error, in ticks, that is no longer jitter. */
+const SNAP = 5;
 
 export class Timeline {
   readonly buf: Snapshot[] = [];
@@ -15,7 +17,7 @@ export class Timeline {
   private delay = INTERP_TICKS;
   /** Tick being drawn. Monotonic within a world. */
   view = 0;
-  private lastNow = 0;
+  private lastNow = 0; private lastPush = 0;
 
   reset(): void { this.buf.length = 0; this.samples.length = 0; this.ready = false; this.view = 0; this.delay = INTERP_TICKS; }
 
@@ -25,6 +27,9 @@ export class Timeline {
     this.buf.push(s);
     if (this.buf.length > 40) this.buf.shift();
     const off = s.tick - (now / 1000) * TICK_RATE;
+    // No frame and no packet for a while: the yard itself stood still (practice in a hidden tab), so old clock readings are wrong.
+    if (now - Math.max(this.lastNow, this.lastPush) > 500) this.samples.length = 0;
+    this.lastPush = now;
     this.samples.push({ at: now, off });
     while (this.samples.length > 2 && now - this.samples[0].at > 2500) this.samples.shift();
     // The fastest recent packet is the best guess of the true clock; the rest is jitter.
@@ -34,7 +39,10 @@ export class Timeline {
     const jitter = late[Math.floor(late.length * 0.95)] ?? 0;
     const want = clamp(INTERP_TICKS + Math.max(0, jitter - 0.6), INTERP_TICKS, 7);
     this.delay += (want - this.delay) * (want > this.delay ? 0.2 : 0.02);
-    if (!this.ready) { this.offset = best; this.ready = true; this.view = s.tick - this.delay; this.lastNow = now; } else this.offset += clamp(best - this.offset, -0.05, 0.05);
+    if (!this.ready) { this.offset = best; this.ready = true; this.view = s.tick - this.delay; this.lastNow = now; }
+    // Small errors are nudged. A big one means the clock really moved (server hiccup, long pause): follow it at once.
+    else if (Math.abs(best - this.offset) > SNAP) this.offset = best;
+    else this.offset += clamp(best - this.offset, -0.05, 0.2);
   }
 
   /** Estimated server tick at this instant (as far as packets have told us). */

@@ -158,3 +158,15 @@
 .ld .needle { position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem; border-radius: 50%; background: var(--ink); border: .22rem solid var(--pale); z-index: 2; }
 .ld .whead { display: none; }
 .ld .whint { padding: .3rem 1rem .25rem; font: 400 1.25rem/1.25 var(--hand); color: var(--ink); background: var(--cream); border-radius: .4rem .6rem .5rem .7rem; rotate: -.6deg; }
+
+/* what your card does */
+.ld .cardnote { position: absolute; right: -.4rem; bottom: calc(100% + 1rem); width: 17.5rem; padding: .55rem .95rem .6rem; text-align: left; rotate: .8deg; }
+.ld .cardnote b { font: 800 1.08rem/1.2 var(--disp); color: var(--red2); }
+.ld .cardnote p { font: 500 .94rem/1.38 var(--txt); }
+.ld .tool.spent .cardnote { display: none; }
+
+/* the audience's way out */
+.ld .corner.aside { flex-direction: column; align-items: flex-start; gap: .7rem; }
+
+/* less shake: the warning stays, the trembling goes */
+.ld.steady .belly.loud, .ld.steady .jam > .ic, .ld.steady .tool.lit { animation: none; }

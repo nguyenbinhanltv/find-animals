@@ -110,6 +110,8 @@ export class FarmView {
 
   setTitle(text: string): void { this.title = text; this.sign?.setTitle(text); }
   setCart(pose: CartPose, dt: number): void { this.cart.set(pose, dt); }
+  /** Feed on the ground: part of the live yard, not of a rebuilt photograph. */
+  get litter(): THREE.Object3D { return this.piles.group; }
   setPiles(list: readonly Pile[], tick: number): void { this.piles.set(list, tick); }
 
   setQuality(q: Quality): void {

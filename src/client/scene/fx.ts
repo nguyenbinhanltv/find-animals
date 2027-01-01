@@ -332,6 +332,8 @@ export class Fx {
     g.root = mesh; g.t = 0; g.mat.uniforms.uK.value = 0;
     this.scene.add(mesh);
   }
+  /** Everything this class has put in the scene. */
+  get meshes(): THREE.Object3D[] { return [this.mesh, this.blobs, ...this.ghosts.flatMap((g) => g.root ?? [])]; }
   private endGhost(g: Ghost): void {
     g.root?.removeFromParent();
     g.root?.traverse((c) => {

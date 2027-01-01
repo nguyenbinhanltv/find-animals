@@ -7,7 +7,7 @@ import { SPECIES_HEAD } from './icons.ts';
 import type { Key } from './i18n.ts';
 import type { ToastArg } from './notes.ts';
 
-export interface Wheel extends View { open(current: Species, blocks: readonly MorphBlock[]): void; move(dx: number, dy: number): void; close(): Species | null }
+export interface Wheel extends View { open(current: Species, blocks: readonly MorphBlock[]): void; update(current: Species, blocks: readonly MorphBlock[]): void; move(dx: number, dy: number): void; close(cancel?: boolean): Species | null }
 
 /** Mouse travel in px: inside `DEAD` nothing is chosen; beyond `MAX` it stops adding up, so coming back is always the same distance. */
 const DEAD = 38, MAX = 110;
@@ -51,11 +51,12 @@ export function createWheel(ctx: Ctx): Wheel {
   return {
     el,
     open(c, b) { current = c; blocks = b; x = y = 0; text(); aim(); el.hidden = false; },
+    update(c, b) { if (el.hidden || (c === current && b.every((q, i) => q === blocks[i]))) return; current = c; blocks = b; text(); },
     move(dx, dy) { if (el.hidden) return; x += dx; y += dy; const d = Math.hypot(x, y); if (d > MAX) { x *= MAX / d; y *= MAX / d; } aim(); },
-    close() {
+    close(cancel = false) {
       if (el.hidden) return null;
       el.hidden = true;
-      if (over === null) return null;
+      if (over === null || cancel) return null;
       const b = over === current ? 'same' : blocks[over];
       if (!b) return over;
       ctx.toast(REFUSAL[b]); // the caller only sees null, so the reason has to be given here

@@ -45,5 +45,8 @@ export function replay(el: HTMLElement, cls: string): void {
 export const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let steady = false;
+/** The game's own "less shake" switch, on top of the system's. */
+export const setSteady = (on: boolean): void => { steady = on; };
 /** A decorative wiggle. People who asked for less motion get none. */
-export function wiggle(el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions): void { if (el && !calm()) el.animate(frames, opts); }
+export function wiggle(el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions): void { if (el && !steady && !calm()) el.animate(frames, opts); }

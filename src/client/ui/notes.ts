@@ -9,7 +9,7 @@ export type ToastArg = Parameters<UiApi['toast']>[0];
 /** About people and the room; everything else is about something you just tried to do. */
 const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied']);
 
-export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
+export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; offline(on: boolean): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
 
 const DIRS = 8, CUE_MS = 1500;
 
@@ -24,8 +24,6 @@ export function createNotes(ctx: Ctx): Notes {
   const live = new Map<string, { el: HTMLElement; timer: number }>();
 
   function toast(key: ToastArg, name = ''): void {
-    if (key === 'connLost') { offline.replaceChildren(icon(LINK), h('b', { text: ctx.t('toast.connLost') })); offline.hidden = false; return; }
-    if (key === 'connBack') offline.hidden = true;
     const text = ctx.t(`toast.${key}` as Key, { n: name || '…' }), home = NEWS.has(key) ? news : tried, id = `${key}|${name}`;
     const ms = key.startsWith('void') ? 5200 : 2000 + text.length * 32;
     const old = live.get(id);
@@ -39,6 +37,12 @@ export function createNotes(ctx: Ctx): Notes {
     home.append(el);
     while (home.childElementCount > 3) home.firstElementChild?.remove();
     live.set(id, { el, timer: window.setTimeout(() => { live.delete(id); leave(el); }, ms) });
+  }
+
+  function setOffline(on: boolean): void {
+    if (offline.hidden === !on) return;
+    if (on) offline.replaceChildren(icon(LINK), h('b', { text: ctx.t('connLost') }));
+    offline.hidden = !on;
   }
 
   function reaction(from: string, index: number): void {
@@ -74,6 +78,6 @@ export function createNotes(ctx: Ctx): Notes {
     entry.timer = window.setTimeout(() => { cues.delete(id); leave(entry.el); }, CUE_MS);
   }
 
-  const relang = (): void => { const b = offline.querySelector('b'); if (b) setText(b, ctx.t('toast.connLost')); };
-  return { els: [ring, heckles, news, tried, offline], toast, reaction, cue, relang };
+  const relang = (): void => { const b = offline.querySelector('b'); if (b) setText(b, ctx.t('connLost')); };
+  return { els: [ring, heckles, news, tried, offline], toast, offline: setOffline, reaction, cue, relang };
 }

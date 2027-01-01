@@ -25,7 +25,7 @@ export interface Player {
   ready: boolean; loaded: boolean;
   /** Arrived mid-round. */
   waiting: boolean;
-  lastMe: string;
+  lastMe: string; lastRoster: string;
   reactAt: number;
 }
 
@@ -91,7 +91,7 @@ export class Room {
   }
 
   private seat(name: string, link: Link | null, bot: boolean): Player {
-    const p: Player = { id: `p${++this.seq}`, token: this.mkToken(), name, bot, link, dropAt: 0, wins: 0, farmed: 0, ready: false, loaded: bot, waiting: false, lastMe: '', reactAt: 0 };
+    const p: Player = { id: `p${++this.seq}`, token: this.mkToken(), name, bot, link, dropAt: 0, wins: 0, farmed: 0, ready: false, loaded: bot, waiting: false, lastMe: '', lastRoster: '', reactAt: 0 };
     this.players.push(p);
     return p;
   }
@@ -101,7 +101,7 @@ export class Room {
     const p = this.players.find((q) => !q.bot && q.token === token);
     if (!p) return null;
     const old = p.link;
-    p.link = link; p.dropAt = 0; p.lastMe = '';
+    p.link = link; p.dropAt = 0; p.lastMe = p.lastRoster = '';
     if (old && old !== link) old.send({ t: 'err', key: 'kicked' });
     this.world.resetInput(p.id);
     link.send({ t: 'welcome', id: p.id, code: this.code, token: p.token, practice: !!this.practice });
@@ -374,10 +374,18 @@ export class Room {
   private tagMsg(): ServerMsg { return { t: 'tags', list: [...this.world.actors.values()].filter((a) => a.animal).map((a) => ({ id: a.animal!.id, name: a.name })) }; }
   /** Names float over heads in the lobby only. */
   private tags(): void { if (this.phase === 'lobby') { const m = this.tagMsg(); for (const p of this.players) p.link?.send(m); } }
+  private shownHost = '';
   private roster(): void {
     const h = this.host;
     const list: PlayerInfo[] = this.players.map((p) => ({ id: p.id, name: p.name, host: p === h, connected: p.bot || !!p.link, bot: p.bot, ready: p.ready, wins: p.wins, waiting: p.waiting }));
-    for (const p of this.players) p.link?.send({ t: 'players', list: this.hushed(p) ? list.map((q) => ({ ...q, connected: true })) : list });
+    // What a hushed farmer may know: who is in the room. Neither who is offline, nor a host badge that moved because of it.
+    if ((this.phase !== 'prep' && this.phase !== 'hunt') || !this.players.some((p) => p.id === this.shownHost)) this.shownHost = h?.id ?? '';
+    for (const p of this.players) {
+      const mine = this.hushed(p) ? list.map((q) => ({ ...q, connected: true, host: q.id === this.shownHost })) : list, key = JSON.stringify(mine);
+      // Even a message that says nothing new would give the moment away.
+      if (this.hushed(p) && key === p.lastRoster) continue;
+      p.lastRoster = key; p.link?.send({ t: 'players', list: mine });
+    }
   }
   /** An animal that freezes the moment a name drops off the list would be a gift to the farmer. */
   private hushed(p: Player): boolean { return p.id === this.farmerId && (this.phase === 'prep' || this.phase === 'hunt'); }
