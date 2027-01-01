@@ -109,7 +109,7 @@ export class Timeline {
       if (t <= from) { const age = t - lo.tick, actF = later(a, age); out.push({ ...a, actT: Math.floor(actF), actF, call: Math.max(0, a.call - Math.floor(age)), hush: Math.max(0, a.hush - Math.floor(age)) }); continue; }
       const k = clamp((t - from) / (hi.tick - from), 0, 1), q = k < 0.5 ? a : b, rest = from - lo.tick, old = later(a, rest);
       out.push({
-        id: b.id, sp: q.sp, coat: b.coat, size: b.size, mud: q.mud, swim: q.swim, act: q.act, actT: k < 0.5 ? old : b.actT, call: k < 0.5 ? Math.max(0, a.call - rest) : b.call, hush: k < 0.5 ? Math.max(0, a.hush - rest) : b.hush,
+        id: b.id, sp: q.sp, coat: b.coat, size: b.size, mud: q.mud, swim: q.swim, mouth: q.mouth, act: q.act, actT: k < 0.5 ? old : b.actT, call: k < 0.5 ? Math.max(0, a.call - rest) : b.call, hush: k < 0.5 ? Math.max(0, a.hush - rest) : b.hush,
         actF: a.act === b.act && b.actT >= old ? lerp(old, b.actT, k) : k < 0.5 ? old : b.actT,
         x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: lerpAngle(a.yaw, b.yaw, k), speed: lerp(a.speed, b.speed, k),
       });
@@ -124,7 +124,7 @@ export class Timeline {
     while (i > 0 && b[i - 1].tick >= t) i--;
     const hi = b[i], lo = b[Math.max(0, i - 1)], k = hi === lo ? 1 : clamp((t - lo.tick) / (hi.tick - lo.tick), 0, 1), p = lo.farmer, n = hi.farmer;
     if (!p || !n) return n ?? null;
-    return { x: lerp(p.x, n.x, k), z: lerp(p.z, n.z, k), yaw: lerpAngle(p.yaw, n.yaw, k), pitch: lerp(p.pitch, n.pitch, k), speed: lerp(p.speed, n.speed, k), aim: k < 0.5 ? p.aim : n.aim, jam: n.jam, throwT: n.throwT };
+    return { x: lerp(p.x, n.x, k), z: lerp(p.z, n.z, k), yaw: lerpAngle(p.yaw, n.yaw, k), pitch: lerp(p.pitch, n.pitch, k), speed: lerp(p.speed, n.speed, k), aim: k < 0.5 ? p.aim : n.aim, jam: n.jam, throwT: n.throwT, ride: k < 0.5 ? p.ride : n.ride, up: lerp(p.up, n.up, k) };
   }
   get latest(): Snapshot | undefined { return this.buf[this.buf.length - 1]; }
   /** The last word on one animal. */

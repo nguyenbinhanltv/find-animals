@@ -1,10 +1,10 @@
 // Animal minds. An NPC only ever produces the same inputs a player can press.
-import { T } from './constants.ts';
+import { FLOCK_NEED, T } from './constants.ts';
 import { NO_INPUT, type AnimalInput } from './body.ts';
-import { hitch, WORK } from './chores.ts';
-import { BARN_DOOR, MUD, POND, type FoodSpot, type Spot, type SpotKind, type Zone } from './map.ts';
+import { hitch, HERD_SPOT, WORK } from './chores.ts';
+import { BARN_DOOR, MUD, POND, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
-import { dist, Rng, wrap, yawTo } from './math.ts';
+import { dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { Act, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
 import type { Animal, World } from './world.ts';
 
@@ -27,8 +27,6 @@ export type Task =
 export const HERDS: readonly (readonly [number, number])[] = [[2, 3], [2, 4], [1, 3], [1, 3], [2, 3], [4, 4], [1, 2], [1, 1], [1, 1], [2, 3]];
 /** How tempting a handful of grain is. */
 const KEEN = [0.88, 0.72, 0.68, 0.42, 0.7, 0.5, 0.3, 0.75, 0, 0.35];
-/** What real animals do about the farm of their own accord, and how gladly. */
-const ERRANDS: Partial<Record<SpotKind, number>> = { nest: 1, bed: 1, rope: 1, post: 1, dig: 1, deep: 1, latch: 0.6, wagon: 0.3, trap: 0.35, bell: 0.25 };
 
 /** One input object per mind: nothing is allocated in the hot loop. */
 const blank = (): AnimalInput => ({ ...NO_INPUT });
@@ -46,7 +44,7 @@ export class Mind {
   private lastSpot = -1;
   get heeling(): boolean { return this.q[0]?.k === 'heel'; }
 
-  constructor(seed: number) {
+  constructor(seed: Seed) {
     this.rng = new Rng(seed);
     this.energy = this.rng.range(0.6, 1.4); this.greed = this.rng.range(0.6, 1.4);
     this.loyal = this.rng.next(); this.odd = this.rng.next();
@@ -72,6 +70,8 @@ export class Mind {
       if (this.pending && this.pending.weight > weight) return;
       this.pending = { at: w.tick + T(r.range(lo, hi)), tasks, weight };
     };
+    // A flock on the move lets the cart ring. Otherwise every other one is gone before it gets anywhere.
+    if ((what === 'bell' || what === 'spill') && this.q.some((t) => t.k === 'follow' && t.eager)) return;
     // A rabbit's first thought is not to have been noticed.
     if (sp === RABBIT && what !== 'quit' && d < 15 && r.chance(what === 'scatter' ? 0.55 : 0.85)) {
       const snack = (what === 'grain' || what === 'spill') && d < 8 && r.chance(0.4);
@@ -200,10 +200,16 @@ export class Mind {
   }
   protected mouthfuls(): number { return 2 + this.rng.int(5); }
   protected hurry(_w: World, _a: Animal, _to: P2): boolean { return false; }
-  /** It is a real animal's turn to lay an egg or to lean on a post. */
+  /** It is a real animal's turn to lay an egg, to call the flock or to look out from a bale. */
   private errand(w: World, a: Animal): Task[] | null {
-    const near = this.rng.shuffle(w.map.spots.filter((s) => ERRANDS[s.kind] && WORK[s.kind]!.who & (1 << a.b.sp) && (s.kind !== 'latch' || a.b.mouth) && dist(s.x, s.z, a.b.x, a.b.z) < 20 && this.rng.chance(ERRANDS[s.kind]!)));
-    for (const s of near.slice(0, 3)) { const t = this.labour(w, a, s); if (t) return t; }
+    const { sp, x, z, mouth } = a.b;
+    for (const k of w.errands) {
+      if (!(WORK[k]!.who & (1 << sp)) || (k === 'latch' && !mouth) || (k === 'porch' && mouth)) continue;
+      let t: Task[] | null = null;
+      if (k === 'herd') { if (w.animals.filter((o) => o !== a && o.b.sp === sp && o.caughtAt < 0 && dist(o.b.x, o.b.z, x, z) < 7).length >= FLOCK_NEED) t = [{ k: 'work', at: HERD_SPOT, n: 0, started: false, lag: T(this.rng.range(0.15, 0.7)), quit: Infinity }]; }
+      else for (const s of this.rng.shuffle(w.map.spots.filter((o) => o.kind === k && dist(o.x, o.z, x, z) < 24)).slice(0, 4)) if ((t = this.labour(w, a, s))) break;
+      if (t) { w.errands.splice(w.errands.indexOf(k), 1); return t; }
+    }
     return null;
   }
 
@@ -235,7 +241,7 @@ export class Mind {
   // ------------------------------------------------------------ what next?
   protected choose(w: World, a: Animal): void {
     const r = this.rng, sp = a.b.sp, q = this.q;
-    if (w.errand && !a.owner) { const g = this.errand(w, a); if (g) { w.errand = false; q.push(...g, { k: 'wait', n: T(r.range(0.5, 4)) }); return; } }
+    if (w.errands.length && !a.owner) { const g = this.errand(w, a); if (g) { q.push(...g, { k: 'wait', n: T(r.range(0.5, 4)) }); return; } }
     let roll = r.next();
     const take = (p: number): boolean => { if (roll < p) return true; roll -= p; return false; };
 

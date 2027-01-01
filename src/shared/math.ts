@@ -15,10 +15,15 @@ export const dist = (ax: number, az: number, bx: number, bz: number): number => 
 export const yawTo = (ax: number, az: number, bx: number, bz: number): number => Math.atan2(bx - ax, bz - az);
 
 /** Small seeded PRNG (mulberry32). */
+/** A number makes an evening that can be repeated, for tests and practice. Real rooms bring dice that nobody can wind back (see src/server/dice.ts). */
+export type Seed = number | (() => number);
 export class Rng {
-  private s: number;
-  constructor(seed: number) { this.s = seed >>> 0; }
+  private s = 0; private readonly dice: (() => number) | null = null;
+  constructor(seed: Seed) { if (typeof seed === 'number') this.s = seed >>> 0; else this.dice = seed; }
+  /** For somebody who is to throw on their own. */
+  fork(n = 2 ** 31): Seed { return this.dice ?? this.int(n); }
   next(): number {
+    if (this.dice) return this.dice();
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;
     t = Math.imul(t ^ (t >>> 15), t | 1);

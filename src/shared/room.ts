@@ -7,7 +7,7 @@ import {
 import { BotFarmer, HiderMind } from './bots.ts';
 import { Gate } from './gate.ts';
 import { getMap, LOBBY_SPAWN, type Yard } from './map.ts';
-import { clamp, Rng } from './math.ts';
+import { clamp, Rng, type Seed } from './math.ts';
 import {
   encodeSnapshot, FARMER_CARDS, HIDER_CARDS, INPUT_BITS, type ClientMsg, type DuelState, type ErrKey, type InputMsg, type Phase, type PhaseMsg,
   type PlayerInfo, type ResultMsg, type Role, type ServerMsg, type ToastKey,
@@ -92,7 +92,7 @@ export class Room {
   /** For practice rooms. */
   private practiceRole: 'hider' | 'farmer';
 
-  constructor(readonly code: string, seed: number, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { yard?: Yard; npcs?: number }) {
+  constructor(readonly code: string, seed: Seed, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { yard?: Yard; npcs?: number }) {
     this.rng = new Rng(seed);
     this.practiceRole = practice ?? 'hider';
     this.world = this.lobbyWorld();
@@ -233,7 +233,7 @@ export class Room {
 
   // ------------------------------------------------------------ phases
   private lobbyWorld(): World {
-    const w = new World(getMap(1), this.rng.int(2 ** 31));
+    const w = new World(getMap(1), this.rng.fork());
     w.freeMorph = true; w.epoch = 0; w.populate(LOBBY_NPCS);
     return w;
   }
@@ -265,15 +265,17 @@ export class Room {
     const farmer = this.chooseFarmer(here);
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
     const rule = (this.rule = sizeRule(here.length));
-    const w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard), this.rng.int(2 ** 31)));
+    const w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard), this.rng.fork()));
     w.populate(this.forced?.npcs ?? rule.npcs);
     for (const p of here) {
       const a = w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);
       a.card = this.rng.pick(p === farmer ? FARMER_CARDS : HIDER_CARDS);
     }
     w.deal(rule.chores); this.slate = w.bar();
-    w.onCaught = w.onMiss = w.onChore = () => { this.phaseAll(); this.judge(); };
-    this.botFarmer = farmer.bot ? new BotFarmer(this.rng.int(1e9), 'observe', rule.huntTicks, rule.film) : null;
+    w.onCaught = w.onMiss = () => { this.phaseAll(); this.judge(); };
+    // Whoever has the late copy of the bar must not even get a letter now: its postmark would say when.
+    w.onChore = () => { for (const p of this.players) if (!this.late(p)) p.link?.send(this.phaseFor(p)); this.judge(); };
+    this.botFarmer = farmer.bot ? new BotFarmer(this.rng.fork(1e9), 'observe', rule.huntTicks, rule.film) : null;
 
     this.phase = 'loading'; this.ends = w.tick + READY_TIMEOUT;
     this.phaseAll(); this.roster();
@@ -298,7 +300,7 @@ export class Room {
   }
 
   private place(a: Actor, sp: Species): void {
-    const mind = a.bot ? new HiderMind(this.rng.int(1e9)) : null;
+    const mind = a.bot ? new HiderMind(this.rng.fork(1e9)) : null;
     if (mind) mind.useCard = (x, z) => this.world.useCard(a.pid, x, z);
     this.world.spawn(a, sp, undefined, mind);
   }

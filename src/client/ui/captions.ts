@@ -44,6 +44,60 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Tấm này nó sẽ nhai trước bữa tối.',
       'Dê. Hàng thật, tính tình cũng thật.',
     ],
+    [ // ngỗng
+      'Ngỗng thật. Nó đang hỏi ai cho bạn vào đây.',
+      'Không phải người. Người không ai dữ vậy.',
+      'Nó không trốn. Bạn mới là đứa nên trốn.',
+      'Con này giữ sân từ trước khi bạn mua máy ảnh.',
+      'Nó sẽ nhớ mặt bạn. Cổ dài, nhớ lâu.',
+      'Ngỗng. Chức vụ: bảo vệ. Lương: không ai dám hỏi.',
+      'Ảnh hơi rung. Người chụp vừa chụp vừa lùi.',
+    ],
+    [ // cừu
+      'Cừu thật. Nó đồng ý với con đứng trước.',
+      'Nó ở đây vì cả bầy ở đây.',
+      'Hỏi ý kiến rồi. Nó không có.',
+      'Lông thật. Người giả không chịu nóng nổi vậy.',
+      'Con này là con thứ mười bốn. Đếm tới đây thì ngủ quên.',
+      'Nó tưởng mọi người đang xếp hàng mua gì.',
+      'Áo len nguyên bản, chưa qua tay thợ đan.',
+    ],
+    [ // trâu
+      'Trâu thật. Đang nhai bữa trưa hôm qua.',
+      'To vậy mà bạn còn nghi là người, cũng lạ.',
+      'Nó về hưu rồi. Tới đây vì quen đường.',
+      'Trâu không trốn. Trâu đứng đó, bạn nhìn không ra thôi.',
+      'Nó đã suy nghĩ kỹ. Câu trả lời là cỏ.',
+      'Chụp một nửa thôi mà hết cả khung hình.',
+      'Đầu cơ nghiệp đây. Làm ơn nói nhỏ tiếng.',
+    ],
+    [ // chó
+      'Chó thật. Nó tưởng bạn kêu nó.',
+      'Ai là chó ngoan? Câu này nó trả lời được.',
+      'Nó chạy theo vì thích bạn. Giờ thì hết thích.',
+      'Nhân viên duy nhất ở trại yêu nghề.',
+      'Cái đuôi đó không ai diễn nổi đâu.',
+      'Nó sẽ tha thứ. Chừng ba giây nữa.',
+      'Chó nhà mình mà cũng chụp.',
+    ],
+    [ // mèo
+      'Mèo thật. Bạn vừa đánh thức bà chủ.',
+      'Nó thấy đèn chớp. Nó không quan tâm.',
+      'Giấy tờ đất đứng tên con này.',
+      'Nó bận. Lịch hôm nay: nằm.',
+      'Mèo không có gì để giấu. Nó chỉ không kể.',
+      'Người không ai nằm đẹp được vậy.',
+      'Khiếu nại xin gửi vào chén cơm của nó.',
+    ],
+    [ // thỏ
+      'Thỏ thật. Nó đứng im là vì sợ bạn.',
+      'Nó thấy hết. Nó sẽ không ra làm chứng.',
+      'Tai dài vậy mà không nghe ai kêu là người.',
+      'Con này có bốn mươi hai đứa em làm chứng.',
+      'Ảnh nét. Con thỏ thì đang run.',
+      'Cà rốt ở đâu ra thì đừng hỏi nó.',
+      'Thỏ. Chụp xong là nó dọn nhà.',
+    ],
   ],
   en: [
     [
@@ -81,6 +135,60 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       "It knows who you're after. It won't say.",
       'This photo will be eaten by Tuesday.',
       'It knows everything. Still just a goat.',
+    ],
+    [
+      'Real goose. It would like to see your permit.',
+      'People are never this angry on purpose.',
+      'It was not hiding. You should be.',
+      'Head of security. Nobody hired it.',
+      'The blur is the photographer, leaving.',
+      'It has your face now, and a long memory.',
+      'Genuine goose. Complaints go to the goose.',
+    ],
+    [
+      'Real sheep. It agrees with the one in front.',
+      'It was here because the others were here.',
+      'Asked for a statement. It said what the last one said.',
+      'Number fourteen. Nobody has stayed awake past that.',
+      'Pure wool. Dry clean only.',
+      'It thought this was the queue for something.',
+      'No opinion on the matter, and it stands by that.',
+    ],
+    [
+      'Real buffalo. That is still yesterday’s lunch.',
+      'Half a ton, and you suspected a costume.',
+      'Retired. Comes in because it knows the way.',
+      'It gave your question some thought. The answer is grass.',
+      'The rest of the buffalo is in the next photo.',
+      'It has seen Farmers come and go. Mostly go.',
+      'It moved once today. You missed it.',
+    ],
+    [
+      'Real dog. It thought you called.',
+      'Who is a good boy? He is. That was the whole case.',
+      'It followed you because it likes you. Liked.',
+      'The only one here who enjoys the job.',
+      'Nobody can fake a tail like that.',
+      'You will be forgiven in about three seconds.',
+      'You photographed your own dog.',
+    ],
+    [
+      'Real cat. You have woken the management.',
+      'It noticed the flash. It has moved on.',
+      'The farm is in this one’s name.',
+      'Fully booked today: lying down.',
+      'It has nothing to hide. It just will not tell you.',
+      'Nobody human has ever been this comfortable.',
+      'It will allow one copy.',
+    ],
+    [
+      'Real rabbit. It stood still because of you.',
+      'It saw everything and will testify to nothing.',
+      'Forty-two brothers and sisters confirm the story.',
+      'The photo is sharp. The rabbit is trembling.',
+      'Please do not ask where the carrots went.',
+      'It moves house after every photo.',
+      'Those ears heard you coming last week.',
     ],
   ],
 };
@@ -122,13 +230,15 @@ const SURVIVOR: Record<Lang, readonly string[]> = {
   ],
 };
 
-const SP: Record<Lang, readonly string[]> = { vi: ['gà', 'vịt', 'heo', 'dê'], en: ['chicken', 'duck', 'pig', 'goat'] };
+const SP: Record<Lang, readonly string[]> = { vi: ['gà', 'vịt', 'heo', 'dê', 'ngỗng', 'cừu', 'trâu', 'chó', 'mèo', 'thỏ'], en: ['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit'] };
+/** English plurals, for those that go their own way. */
+const MANY: Record<string, string> = { goose: 'geese', sheep: 'sheep', buffalo: 'buffalo' };
 const NOBODY: Record<Lang, string> = { vi: 'Bạn gì đó', en: 'Somebody' };
 
 export function caption(kind: CaptionKind, sp: Species, index: number, lang: Lang, name?: string): string {
   const list = kind === 'wrong' ? WRONG[lang][sp] : (kind === 'caught' ? CAUGHT : SURVIVOR)[lang];
   const one = SP[lang][sp], n = list.length;
   return list[((Math.trunc(index) % n) + n) % n]
-    .replace('{sp^}', () => one[0].toUpperCase() + one.slice(1)).replace('{sps}', () => `${one}s`).replace('{sp}', () => one)
+    .replace('{sp^}', () => one[0].toUpperCase() + one.slice(1)).replace('{sps}', () => MANY[one] ?? `${one}s`).replace('{sp}', () => one)
     .replace('{n}', () => name?.trim() || NOBODY[lang]);
 }

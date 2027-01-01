@@ -164,7 +164,6 @@ export const GATE = { x: 0, z: 15.5 } as const;
 /** Where "Quitting Time" makes everybody look. */
 export const BARN_DOOR = { x: -14, z: -2 } as const;
 export const LOBBY_SPAWN = { x: 0, z: 18.2, yaw: Math.PI } as const;
-export const TOWER_EYE = 4.5;
 
 export function makeCollider(x: number, z: number, rot: number, w: number, d: number, h: number, def: KindDef, perch: number = def.perch ?? 0): Collider {
   return {
@@ -295,7 +294,7 @@ function buildObjects(yard: Yard): MapObject[] {
   put('tree', -17.4, -18.6); put('crates', -17, -11.2, 0.5); put('barrel', -29.6, -14.4); put('bush', -30.6, -18.6);
 
   // Mud pen, across the stream.
-  fence(25.6, -7.2, 29.6, -7.2, [0]); fence(32.4, -7.2, 36.4, -7.2, [1]); fence(36.4, -7.2, 36.4, -12.4, [1]); fence(36.4, -16.4, 36.4, -20.4, [0]); fence(28.6, -19.6, 34.6, -19.6, [1]);
+  fence(27.6, -7.2, 29.6, -7.2, [0]); fence(32.4, -7.2, 36.4, -7.2, [1]); fence(36.4, -7.2, 36.4, -12.4, [1]); fence(36.4, -16.4, 36.4, -20.4, [0]); fence(28.6, -19.6, 34.6, -19.6, [1]);
   put('trough', 33.4, -10, 0.2); put('tree', 28.2, -17.6); put('woodpile', 27.6, -9.4, 0.1); put('bale', 34.4, -16.8, 0.5); put('barrel', 27, -14.6);
 
   // Lake shore.
@@ -404,8 +403,9 @@ function build(yard: Yard): FarmMap {
     ...POSTS.map((p) => spot('post', p.x, p.z, 1.7)), spot('porch', -34, 4.9, 1.2),
     ...DEEPS.map(([x, z]) => spot('deep', x, z, 1.5)), spot('wallow', MUD.x, MUD.z, MUD.r - 0.3), ...PRINTS.map(([x, z]) => spot('print', x, z, 1.6)),
     ...MEETS.map((p) => spot('meet', p.x, p.z, 3.2)), ...DIGS.map((p) => spot('dig', p.x, p.z, 0.9)), ...BELLS.map((p) => spot('bell', p.x, p.z, 1.6)), ...TRAPS.map((p) => spot('trap', p.x, p.z, 1.5, p.yaw)),
-    ...objects.filter((o) => o.kind === 'bale' || o.kind === 'crates' || o.kind === 'tyres' || o.kind === 'tractor').map((o) => o.kind === 'tractor' ? spot('high', o.x + rotX(0, 0.68, o.rot), o.z + rotZ(0, 0.68, o.rot), 0.9, 0, 1) : spot('high', o.x, o.z, 0.9, 0, o.kind === 'crates' ? 2 : 1)),
     spot('wagon', WAGONS[0].x, WAGONS[0].z, 2.9), ...STICKS.map(([x, z]) => spot('stick', x, z, 0.9)),
+    // Hurdles have bales put aside, so these come last.
+    ...objects.filter((o) => o.kind === 'bale' || o.kind === 'crates' || o.kind === 'tyres' || o.kind === 'tractor').map((o) => o.kind === 'tractor' ? spot('high', o.x + rotX(0, 0.68, o.rot), o.z + rotZ(0, 0.68, o.rot), 0.9, 0, 1) : spot('high', o.x, o.z, 0.9, 0, o.kind === 'crates' ? 2 : 1)),
   ].filter(within);
   const live = HOLES.filter((h) => h.every(within));
   const traps = TRAPS.filter(within).slice(0, 2);
@@ -426,7 +426,7 @@ const route = (...points: [number, number][]): Route => { const len = points.sli
 /** One through the yard, one along the far bank. */
 export const ROUTES: readonly Route[] = [
   route([-11.4, 0.5], [-5.5, -0.9], [0.5, -0.3], [5.4, 2.6], [7.1, 8]),
-  route([27.6, -4], [31.2, -0.2], [31.4, 4.8], [31, 10.2], [31, 15], [28, 23.4]),
+  route([36.4, -3.6], [32.6, -1.2], [30.7, 1.6], [30.7, 7.4], [31.5, 10.9], [34.6, 11]),
 ];
 /** Point and heading at fraction t of a road. */
 export function cartPoint(r: Route, t: number): { x: number; z: number; yaw: number } {

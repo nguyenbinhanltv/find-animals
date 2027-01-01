@@ -30,6 +30,8 @@ export const WORK: Partial<Record<SpotKind, WorkDef>> = {
   bell: { who: ALL_MASK, ticks: T(1.2), act: Act.Heave, hitches: 0 },
   trap: { who: ALL_MASK, ticks: T(1.5), act: Act.Heave, hitches: 0 },
 };
+/** What a ghost does where a body would only have to go. */
+export const HAUNT: WorkDef = { who: 0, ticks: T(2.5), act: Act.None, hitches: 0 };
 /** Calling the flock together needs no place, only a flock. */
 export const HERD_SPOT: Spot = { id: 999, kind: 'herd', x: 0, z: 0, r: 0, rot: 0, lvl: 0 };
 /** Progress (in ticks) at which hitch number i comes. */

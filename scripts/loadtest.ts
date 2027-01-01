@@ -1,6 +1,6 @@
-// npm run loadtest: one full room (8 people, 32 NPCs) over real sockets with simulated lag.
+// npm run loadtest: one full room (8 people, 100 NPCs) over real sockets with simulated lag.
 // Half the table has a good line, half has bad Wi-Fi. Takes about a minute.
-//   npm run loadtest -- [seconds] [NPCs instead of the usual 32, 0 = usual] [how many talk without ever stopping]
+//   npm run loadtest -- [seconds] [NPCs instead of the usual 100, 0 = usual] [how many talk without ever stopping]
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
@@ -8,8 +8,9 @@ import { Predictor } from '../src/client/predict.ts';
 import { Timeline, type RenderAnimal } from '../src/client/timeline.ts';
 import { getMap } from '../src/shared/map.ts';
 import { Rng } from '../src/shared/math.ts';
+import { Props, type Trace } from '../src/shared/props.ts';
 import { B, decodeSnapshot, PROTOCOL, type InputMsg, type MeMsg, type PhaseMsg, type ServerMsg, type Snapshot } from '../src/shared/protocol.ts';
-import { Act, SPEC } from '../src/shared/species.ts';
+import { Act, ALL_SPECIES, SPEC } from '../src/shared/species.ts';
 import { packUp } from '../src/shared/voice.ts';
 
 const PORT = 8955, SECONDS = Number(process.argv[2] ?? 35), TALKERS = Number(process.argv[4] ?? 0);
@@ -22,7 +23,7 @@ class Pipe { private free = 0; private nextStall: number; constructor(private l:
   push(f: () => void): void { const now = performance.now(); let at = now + this.l.base + this.r.range(-1, 1) * this.l.jitter; if (this.l.stallEvery && now > this.nextStall) { at += this.l.stall; this.nextStall = now + this.l.stallEvery * this.r.range(0.6, 1.4); } this.free = Math.max(this.free, at); setTimeout(f, this.free - now); } }
 
 class Fake {
-  ws: WebSocket; tl = new Timeline(); me$ = new Predictor(); rng: Rng; code = ''; ph: PhaseMsg | null = null; me: MeMsg | null = null; list: RenderAnimal[] = [];
+  ws: WebSocket; tl = new Timeline(); props = new Props(getMap(1)); me$ = new Predictor(this.props); rng: Rng; code = ''; ph: PhaseMsg | null = null; me: MeMsg | null = null; list: RenderAnimal[] = [];
   up: Pipe; down: Pipe; bytes = 0; text = 0; gaps: number[] = []; errs: number[] = []; jumps = 0; frames = 0; queue: number[] = []; private lastAt = 0; private heading = 0; private gait = 1; private until = 0; private act = 0; private old = new Map<number, { x: number; z: number; act: number }>();
   constructor(hello: object, readonly line: Line, private readonly n: number) {
     this.rng = new Rng(n * 977 + 5); this.up = new Pipe(line, this.rng); this.down = new Pipe(line, this.rng);
@@ -34,17 +35,18 @@ class Fake {
   heard = 0; voice(code: string, token: string): void { const v = new WebSocket(`ws://127.0.0.1:${PORT}/voice`); v.on('open', () => v.send(JSON.stringify({ code, token }))); v.on('message', (d, bin) => { if (bin) this.heard += (d as Buffer).length; }); if (this.n > TALKERS) return; let seq = 0, due = performance.now(); setInterval(() => { for (const now = performance.now(); due < now; due += 20) if (v.readyState === 1) v.send(packUp(seq = (seq + 1) & 0xffff, false, new Uint8Array(60))); }, 20).unref(); }
   msg(m: ServerMsg): void {
     if (m.t === 'welcome') { this.code = m.code; if (TALKERS) this.voice(m.code, m.token); } if (m.t === 'me') this.me = m;
-    if (m.t === 'phase') { if (m.phase === 'loading' && this.ph?.phase !== 'loading') { this.tl.reset(); this.me$.reset(getMap(m.small)); this.send({ t: 'loaded' }); } if (m.phase === 'prep' && m.role === 'hider') this.send({ t: 'pick', sp: this.rng.int(4) }); this.ph = m; this.me$.epoch = m.epoch; }
+    if (m.t === 'phase') { if (m.phase === 'loading' && this.ph?.phase !== 'loading') { this.tl.reset(); this.me$.reset((this.props = new Props(getMap(m.yard)))); this.send({ t: 'loaded' }); } if (m.phase === 'prep' && m.role === 'hider') this.send({ t: 'pick', sp: this.rng.pick(ALL_SPECIES) }); this.ph = m; this.me$.epoch = m.epoch; this.me$.stepEnv.work = m.phase === 'hunt' || m.phase === 'lobby'; }
+    if (m.t === 'ev') for (const e of m.list) if (e.e === 'trace') this.props.apply(e as Trace);
   }
   snap(s: Snapshot): void { const now = performance.now(); if (this.lastAt) this.gaps.push(now - this.lastAt); this.lastAt = now; this.tl.push(s, now); const b = this.me$.error; this.me$.error = 0; this.me$.reconcile(s, this.tl.server(now)); if (this.ph?.phase === 'hunt') { if (this.me$.animal) this.errs.push(this.me$.error); this.queue.push(s.queue); } this.me$.error = Math.max(b, this.me$.error); }
   frame(dt: number): void {
     const now = performance.now(); this.tl.advance(now); this.list = this.tl.animals(this.list); this.me$.setNeighbors(this.list, this.me?.animal ?? 0, this.tl.farmer());
-    if (now > this.until) { const r = this.rng.next(); this.gait = r < 0.35 ? 0 : r < 0.9 ? 1 : 2; this.act = this.gait === 0 && this.rng.chance(0.5) ? this.rng.pick([B.act1, B.act2]) : 0; this.heading += this.rng.range(-0.5, 0.5); this.until = now + this.rng.range(900, 3500); }
+    if (now > this.until) { const r = this.rng.next(); this.gait = r < 0.35 ? 0 : r < 0.9 ? 1 : 2; this.act = this.gait === 0 && this.rng.chance(0.5) ? this.rng.pick([B.act1, B.act2, B.use, B.use]) : 0; this.heading += this.rng.range(-0.5, 0.5); this.until = now + this.rng.range(900, 3500); }
     if (this.ph?.phase !== 'hunt' && this.ph?.phase !== 'prep') return;
     this.me$.update(dt, this.tl.server(now), this.tl.view, (s, v): InputMsg => ({ t: 'i', s, b: (this.gait ? B.move : 0) | (this.gait === 2 ? B.run : 0) | this.act, m: this.heading, y: this.heading, p: 0, v, k: -1 }), (m) => this.send(m), { animals: this.list, clouds: [] });
     if (this.ph.phase !== 'hunt') return;
     this.frames++;
-    for (const a of this.list) { const o = this.old.get(a.id); if (o && o.act === a.act && a.act !== Act.Hop && Math.hypot(a.x - o.x, a.z - o.z) > SPEC[a.sp].run * 1.35 * dt + 0.06) this.jumps++; this.old.set(a.id, { x: a.x, z: a.z, act: a.act }); }
+    for (const a of this.list) { const o = this.old.get(a.id); if (o && o.act === a.act && a.act !== Act.Hop && a.act !== Act.Burrow && Math.hypot(a.x - o.x, a.z - o.z) > SPEC[a.sp].run * 1.35 * dt + 0.06) this.jumps++; this.old.set(a.id, { x: a.x, z: a.z, act: a.act }); }
   }
 }
 const pct = (a: number[], q: number): number => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))] ?? 0; };

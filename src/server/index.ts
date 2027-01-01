@@ -13,6 +13,7 @@ import { getMap, YARDS } from '../shared/map.ts';
 import { getNav, NAV_CLASSES } from '../shared/nav.ts';
 import { Room, type Link, type Player } from '../shared/room.ts';
 import { HEAD_UP, SOUND_MAX } from '../shared/voice.ts';
+import { dice } from './dice.ts';
 import { VoiceRelay } from './voice.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -180,7 +181,7 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (again && ((misses.get(ip) ?? 0) >= MISSES_PER_MINUTE || bump(misses, ip) > MISSES_PER_MINUTE)) { miss('noRoom'); return; }
     if (m.t === 'create' || (again && m.t === 'join')) {
       if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE || [...owners.values()].filter((o) => o.ip === ip).length >= ROOMS_PER_IP) { fail('busy'); return; }
-      const r = new Room(again || freshCode(), randomInt(2 ** 31), null, token, HERD ? { npcs: HERD } : undefined);
+      const r = new Room(again || freshCode(), dice, null, token, HERD ? { npcs: HERD } : undefined);
       r.report = (x) => console.log(JSON.stringify({ log: 'round', at: new Date().toISOString(), ...x }));
       const p = r.join(m.name, link);
       if (typeof p === 'string') { fail(p); return; }

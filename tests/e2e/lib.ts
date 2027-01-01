@@ -34,7 +34,7 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const look = (s: Seat, yaw: number, pitch = -0.1): Promise<void> => s.page.evaluate(([y, p]) => { (window as any).game.look(y, p); }, [yaw, pitch] as const);
 /** Walks somebody with real keys along the shared nav grid. `at` may move. */
 export async function walk(s: Seat, at: () => Promise<{ x: number; z: number }>, stop: number, run = false, ms = 25_000): Promise<boolean> {
-  const info = await dbg(s, (d) => ({ small: d.phase.small, role: d.phase.role })), nav = getNav(getMap(info.small), info.role === 'farmer' ? 'farmer' : 'big');
+  const info = await dbg(s, (d) => ({ yard: d.phase.yard, role: d.phase.role })), nav = getNav(getMap(info.yard), info.role === 'farmer' ? 'farmer' : 'big');
   const end = Date.now() + ms; let down = false; if (run) await s.page.keyboard.down('ShiftLeft');
   try {
     while (Date.now() < end) {

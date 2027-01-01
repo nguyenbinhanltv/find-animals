@@ -2,10 +2,14 @@
 import * as THREE from 'three';
 import { PHOTO_ASPECT } from '../shared/constants.ts';
 import { cartPose } from '../shared/collide.ts';
+import type { FarmMap } from '../shared/map.ts';
 import { clamp } from '../shared/math.ts';
+import { cartTime } from '../shared/props.ts';
 import type { CamPose, PhotoRecord } from '../shared/protocol.ts';
-import { Act, PIG, SPEC } from '../shared/species.ts';
+import { buried } from '../shared/body.ts';
+import { Act, BUFFALO, PIG, SPEC } from '../shared/species.ts';
 import { AnimalView, type AnimalKits, type AnimalSet } from './animals.ts';
+import { CLEAR } from './scene/farm-static.ts';
 import { LOOK, type FarmView } from './scene/farm.ts';
 
 export interface Label { name: string; x: number; y: number; r: number }
@@ -26,7 +30,8 @@ export class PhotoLab {
     for (const o of hide) if (o) o.visible = false;
     r.setViewport(0, size.y - vh, vw, vh); r.setScissor(0, size.y - vh, vw, vh); r.setScissorTest(true);
     // Shadows are drawn on demand (game.ts): once for this camera, and again for the next frame.
-    r.shadowMap.needsUpdate = true; r.render(this.scene, this.cam); r.shadowMap.needsUpdate = true;
+    const clear = CLEAR.value; CLEAR.value = 0;
+    r.shadowMap.needsUpdate = true; r.render(this.scene, this.cam); r.shadowMap.needsUpdate = true; CLEAR.value = clear;
     const out = document.createElement('canvas'); out.width = w; out.height = h;
     const g = out.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
@@ -47,11 +52,18 @@ export class PhotoLab {
     return this.develop(w, hide);
   }
 
+  /** What a cheap box on a post makes of it: small, and far from sharp. */
+  blurred(pose: CamPose, hide: (THREE.Object3D | null)[], w = 320): HTMLCanvasElement {
+    const sharp = this.instant(pose, hide, w), out = document.createElement('canvas'), g = out.getContext('2d')!;
+    out.width = sharp.width; out.height = sharp.height; g.filter = 'blur(2.6px) saturate(.45) contrast(1.1)'; g.drawImage(sharp, 0, 0); g.filter = 'none';
+    return out;
+  }
+
   /** Where an animal lands on the print, 0..1 from the top left. */
   private frameOf(a: PhotoRecord['animals'][number]): { x0: number; x1: number; y0: number; y1: number } {
     const b = { x0: 9, x1: -9, y0: 9, y1: -9 }, v = new THREE.Vector3(), t = Math.tan((this.cam.fov * Math.PI) / 360);
     // Lying animals are about half as tall.
-    const low = a.act === Act.Rest || (a.sp === PIG && a.act === Act.Act2) ? 0.55 : 1;
+    const low = a.act === Act.Rest || a.act === Act.Sit || ((a.sp === PIG || a.sp === BUFFALO) && a.act === Act.Act2) ? 0.55 : 1;
     for (const [f, h, r] of SPEC[a.sp].hit) {
       v.set(a.x + Math.sin(a.yaw) * f * a.size, a.y + h * low * a.size, a.z + Math.cos(a.yaw) * f * a.size);
       const d = Math.max(0.3, v.distanceTo(this.cam.position)), ry = (r * a.size) / (2 * d * t), rx = ry / PHOTO_ASPECT; v.project(this.cam);
@@ -76,17 +88,17 @@ export class PhotoLab {
   }
 
   /** Rebuild a recorded moment from the server's notes, then point at the culprits. */
-  recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
+  recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, map: FarmMap, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
     const stage = new THREE.Group(), views: AnimalView[] = [];
     for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
     this.scene.add(stage); live.group.visible = false; live.shade(rec.animals);
-    farm.setCart(cartPose(Number.isFinite(rec.epoch) ? rec.tick - rec.epoch : -1), 0); farm.follow(rec.cam.x, rec.cam.z);
+    farm.setCarts(map.routes.map((r, i) => cartPose(r, cartTime(i, rec.tick, rec.epoch))), 0); farm.follow(rec.cam.x, rec.cam.z);
     aimCamera(this.cam, this.enlarge(rec), PHOTO_ASPECT);
     const image = this.develop(w, hide);
     const labels: Label[] = [];
     for (const l of rec.labels) {
       const a = rec.animals.find((q) => q.id === l.id);
-      if (!a) continue;
+      if (!a || buried(a.act, a.actT)) continue;
       const b = this.frameOf(a);
       labels.push({ name: l.name, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: clamp(Math.hypot(b.x1 - b.x0, (b.y1 - b.y0) / PHOTO_ASPECT) * 0.5 + 0.012, 0.03, 0.3) });
     }

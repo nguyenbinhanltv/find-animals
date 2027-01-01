@@ -7,7 +7,7 @@ import { getMap } from '../../src/shared/map.ts';
 import { decodeSnapshot, encodeSnapshot, type Snapshot } from '../../src/shared/protocol.ts';
 import { World } from '../../src/shared/world.ts';
 
-const yard = (n: number): World => { const w = new World(getMap(false), 5); w.populate(n); for (let i = 0; i < 400; i++) { w.step(); w.drain(); } return w; };
+const yard = (n: number): World => { const w = new World(getMap(1), 5); w.populate(n); for (let i = 0; i < 400; i++) { w.step(); w.drain(); } return w; };
 const pack = (w: World, animals: Snapshot['animals']): Snapshot => decodeSnapshot(encodeSnapshot({ ...w.snapshotFor('', true), animals }).slice());
 
 describe('who gets told what', () => {
@@ -28,7 +28,7 @@ describe('who gets told what', () => {
   });
   it('starts from nothing in the next round, although the numbers of the animals come back', () => {
     const gate = new Gate(), w = yard(20), far = { x: 500, z: 500 }; for (let i = 0; i < 30; i++) { w.step(); w.drain(); gate.pick(w.herd(), w.tick, far); }
-    const next = new World(getMap(false), 6); next.populate(20); const herd = next.herd().map((a, i) => ({ ...a, id: w.herd()[i].id })); expect(gate.pick(herd, next.tick + 1, far)).toHaveLength(20);
+    const next = new World(getMap(1), 6); next.populate(20); const herd = next.herd().map((a, i) => ({ ...a, id: w.herd()[i].id })); expect(gate.pick(herd, next.tick + 1, far)).toHaveLength(20);
   });
   it('treats an owned animal like any other', () => {
     // The choice is a function of the public record alone: hand it the same records under other circumstances and it answers the same.

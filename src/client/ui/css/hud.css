@@ -28,6 +28,7 @@
 /* tools along the bottom edge */
 .ld .tools { position: absolute; left: 50%; bottom: 1.3rem; translate: -50% 0; display: flex; align-items: flex-end; gap: 1.15rem; transition: opacity .2s; }
 .ld[data-mode=menu] .tools { left: calc(50% + 11.5rem); bottom: 6.3rem; }
+@media (max-width: 1000px) { .ld[data-mode=menu] .tools { bottom: 8rem; } }
 .ld[data-picking] .tools { display: none; }
 .ld[data-wheel] .tools { opacity: 0; }
 .ld .tool { position: relative; width: 5.5rem; min-height: 5.3rem; padding: .5rem .3rem .35rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .2rem; text-align: center; transition: transform .14s; }
@@ -62,7 +63,7 @@
 .ld .stamp.small:empty { display: none; }
 
 /* stomach */
-.ld .belly { position: absolute; left: 50%; bottom: calc(100% + 2.3rem); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.2rem .6rem .8rem; white-space: nowrap; --cut: 1.4rem; --out: .58rem; animation: ld-slip .25s ease-out backwards; }
+.ld .belly { position: relative; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.2rem .6rem .8rem; white-space: nowrap; --cut: 1.4rem; --out: .58rem; animation: ld-slip .25s ease-out backwards; }
 .ld .belly .ic { width: 2.6rem; }
 .ld .belly div { display: grid; }
 .ld .belly b { font: 800 1.2rem/1.2 var(--disp); color: var(--red2); }
@@ -123,49 +124,44 @@
 .ld .film i { width: 1.75rem; height: 1.3rem; background: #C98544; transition: background .15s; }
 .ld .film .gone { background: #5E4433; }
 
-/* audience */
-.ld .through { position: absolute; left: 1.5rem; top: 1.5rem; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.1rem .5rem .7rem; rotate: -1deg; }
-.ld .through .ic { width: 2.5rem; }
-.ld .through div { display: grid; }
-.ld .through b { font: 800 1.15rem/1.2 var(--disp); }
-.ld .through span:not(.ic) { font-size: .88rem; color: var(--ink2); }
+/* ghosts heckle */
 .ld .react { width: 5.9rem; min-height: 5rem; }
 .ld .react .face { width: 2.7rem; }
 .ld .react > span { font: 700 .84rem/1.15 var(--txt); white-space: nowrap; }
-.ld .react:hover { transform: translateY(-.35rem) rotate(-2deg); }
-.ld .react:active { transform: translateY(0); }
 @media (max-width: 1100px) { .ld .top { gap: .9rem; } }
-@media (max-height: 640px), (max-width: 1000px) { .ld .tools { gap: .95rem; } .ld .through span:not(.ic) { display: none; } .ld .through { max-width: 17rem; } }
+@media (max-height: 640px), (max-width: 1000px) { .ld .tools { gap: .95rem; } }
 
-/* species wheel */
-.ld .wheel { position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: .5rem; background: radial-gradient(circle at center, rgba(30, 19, 12, .5), rgba(30, 19, 12, .12) 62%); }
-.ld .plate { position: relative; width: 30rem; height: 30rem; }
+/* species wheel: ten slices, and the hub says the rest */
+.ld .wheel { --hub: 7rem; position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: .6rem; background: radial-gradient(circle at center, rgba(30, 19, 12, .5), rgba(30, 19, 12, .12) 62%); }
+.ld .plate { position: relative; width: 36rem; height: 36rem; }
 .ld .spoke { position: absolute; inset: 0; }
 .ld .wedge { position: absolute; inset: 0; }
 .ld .wedge svg { width: 100%; height: 100%; overflow: visible; }
-.ld .wedge .under { fill: #7C5634; transform: translateY(5px); opacity: 0; }
-.ld .wedge .lid { fill: var(--cream); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; transition: transform .12s ease-out; transform-origin: 200px 200px; }
-.ld .who { position: absolute; left: 50%; top: 50%; width: 9rem; display: grid; justify-items: center; line-height: 1.1; translate: -50% -50%; transition: transform .12s ease-out; }
-.ld [data-dir='0'] .who { transform: translateY(-10.1rem); }
-.ld [data-dir='1'] .who { transform: translateX(10.3rem); }
-.ld [data-dir='2'] .who { transform: translateY(10.1rem); }
-.ld [data-dir='3'] .who { transform: translateX(-10.3rem); }
-.ld .who .ic { width: 4.8rem; }
-.ld .who b { font: 800 1.25rem/1.15 var(--disp); padding-top: .15rem; }
-.ld .who em { margin-top: .3rem; padding: .05rem .5rem; font: 400 1.08rem/1.25 var(--hand); color: var(--pale); white-space: nowrap; --edge: var(--p-red); --bg: #A8402F; --tex: none; --cut: .9rem; --out: .36rem; }
-.ld .who em:empty { display: none; }
-.ld .over .wedge .lid { fill: var(--yellow); transform: scale(1.06); }
+.ld .wedge .lid { fill: var(--cream); stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; transition: transform .1s ease-out; transform-origin: 200px 200px; }
+.ld .who { position: absolute; width: 7rem; display: grid; justify-items: center; line-height: 1.1; translate: -50% -50%; }
+.ld .who > .ic:first-child { width: 4rem; transition: transform .1s ease-out; transform-origin: 50% 96%; }
+.ld .who b { font: 800 1.08rem/1.15 var(--disp); padding-top: .12rem; }
+.ld .who .helps { display: none; position: absolute; right: .5rem; top: -.5rem; width: 1.7rem; rotate: 9deg; }
+.ld .can .who .helps { display: block; }
+.ld .over .wedge .lid { fill: var(--yellow); transform: scale(1.05); }
 .ld .over { z-index: 1; }
-.ld .over .who .ic { scale: 1.08; transform-origin: 50% 100%; }
+.ld .over .who > .ic:first-child { transform: scale(1.14); }
 .ld :is(.same, .blocked) .wedge .lid { fill: #CFC3A8; }
 .ld :is(.same, .blocked).over .wedge .lid { fill: #DDB9A2; transform: none; }
-.ld :is(.same, .blocked) .who .ic { filter: grayscale(.85); opacity: .6; scale: 1; width: 3.7rem; }
-.ld .same .who em { color: var(--ink); --edge: var(--p-paper2); --bg: #F4E7C9; }
-.ld .hub { position: absolute; left: 50%; top: 50%; width: 10rem; height: 10rem; margin: -5rem; border-radius: 50%; display: grid; place-content: end center; padding-bottom: 1.5rem; background: var(--cream); border: .2rem solid var(--ink); font: 800 1.15rem/1.2 var(--disp); color: var(--ink2); }
+.ld :is(.same, .blocked) .who > .ic { filter: grayscale(.85); opacity: .6; }
+.ld :is(.same, .blocked) .who b { opacity: .75; }
+.ld .hub { position: absolute; left: 50%; top: 50%; width: calc(var(--hub) * 2); height: calc(var(--hub) * 2); margin: calc(var(--hub) * -1); border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .15rem; padding: 1rem; text-align: center; background: var(--cream); border: .2rem solid var(--ink); }
+.ld .hub strong { font: 800 1.9rem/1.15 var(--disp); padding-top: .2rem; }
+.ld .hub em { max-width: 10rem; font: 400 1.18rem/1.15 var(--hand); color: #1F5F5C; text-wrap: balance; }
+.ld .hub em.no { color: #A3291C; }
+.ld .hub :is(strong, em):empty { display: none; }
+.ld .hub span { display: none; font: 800 1.35rem/1.2 var(--disp); padding-top: 4.2rem; }
 .ld .wheel.none .hub { background: var(--red); color: var(--pale); }
-.ld .needle { position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem; border-radius: 50%; background: var(--ink); border: .22rem solid var(--pale); z-index: 2; }
-.ld .whead { display: none; }
+.ld .wheel.none .hub span { display: block; }
+.ld .needle { position: absolute; left: 50%; top: 50%; width: 1.2rem; height: 1.2rem; margin: -.6rem; border-radius: 50%; background: var(--ink); border: .22rem solid var(--pale); z-index: 2; }
 .ld .whint { padding: .3rem 1rem .25rem; font: 400 1.25rem/1.25 var(--hand); color: var(--ink); background: var(--cream); border-radius: .4rem .6rem .5rem .7rem; rotate: -.6deg; }
+.ld .whint.shut { background: var(--red); color: var(--pale); }
+@media (max-height: 690px) { .ld .wheel { --hub: 6rem; } .ld .plate { width: 32rem; height: 32rem; } .ld .who > .ic:first-child { width: 3.5rem; } .ld .who b { font-size: 1rem; } .ld[data-wheel] .top { opacity: 0; } }
 
 /* what your card does */
 /* Beside the card, clear of the camera and the animal. */
@@ -174,9 +170,6 @@
 .ld .cardnote p { font: 500 .94rem/1.38 var(--txt); }
 .ld .tool.spent .cardnote { display: none; }
 
-/* the audience's way out */
-.ld .corner.aside { flex-direction: column; align-items: flex-start; gap: .7rem; }
-
 /* less shake: the warning stays, the trembling goes */
 .ld.steady .belly.loud, .ld.steady .jam > .ic, .ld.steady .tool.lit { animation: none; }
-@media (max-width: 1000px) { .ld .cardnote { left: auto; right: -.4rem; bottom: calc(100% + 1rem); } }
+@media (max-width: 1000px) { .ld .cardnote { left: calc(100% + .75rem); bottom: 1.1rem; width: 14rem; padding-inline: .8rem .7rem; } .ld .cardnote p { font-size: .9rem; } }

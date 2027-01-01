@@ -1,40 +1,47 @@
 # Lộ Đuôi! (Barnyard Alibis): game specification
 
-[Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in two sizes · 4 species · Vietnamese and English
+[Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in three sizes · 10 species · Vietnamese and English
 
 This describes the game as it is in the code, not as it was planned. What is planned next is in [UPGRADE_PLAN.en.md](UPGRADE_PLAN.en.md). Measurements are in [PLAYTEST.md](PLAYTEST.md), hosting is in [DEPLOY.md](DEPLOY.md), models are in [ART.md](ART.md).
 
-**The idea.** One player is the Farmer and has a camera. Everybody else is a chicken, duck, pig or goat in a yard full of real ones. The Farmer has to photograph enough impostors before time or film runs out. A wrong photo jams the camera and costs a frame. Hiders have to live like livestock, because an animal that never eats gets a loud stomach.
+**The idea.** One player is the Farmer and has a camera. Everybody else is one animal among up to a hundred real ones, on a farm with a lake, a cornfield and a market. Each of them has a private list of chores that real animals also seem to do. The hiders win when enough of the chores are done. The Farmer has to photograph enough impostors before that. A wrong photo jams the camera and costs a frame. An animal that never eats gets a loud stomach.
 
 ## 1. Round flow
 
 | Phase | Length | What happens |
 |---|---|---|
-| Lobby | open | Everybody runs around the full yard as an animal, with name tags and free changes of species. 14 NPCs keep them company. Nobody can be photographed. The host starts the round. |
+| Lobby | open | Everybody runs around the yard as an animal, with name tags and free changes of species. 34 NPCs keep them company. Nobody can be photographed. The host starts the round. |
 | Loading | up to 12 s | Ends as soon as every connected player has loaded. |
-| Preparation | 15 s | Hiders pick a species within 5 s, or the farm picks one. They start next to animals of that kind and can already move, act and change. The Farmer waits in a darkroom and receives nothing from the yard: only the clock, the number of hiders, their own card, and who is in the room. |
-| Hunt | 90, 135 or 180 s | See the table below. |
+| Preparation | 15 s | Hiders see their list and pick a species within 5 s, or the farm picks one. They start next to animals of that kind and can already move, act and change. The Farmer waits in a darkroom and receives nothing from the yard: only the clock, the number of hiders and of chores, their own card, and who is in the room. |
+| Hunt | 220 or 240 s | See the table below. |
 | Results | open | The photo of the round stays for up to 8 s (each player can skip it), then the report. |
 
-**Who wins.** The Farmer wins with enough photos of hiders. The hiders win together, including those who were caught, when time runs out first or the Farmer has used up the film. Only wrong photos cost film. Somebody who leaves does not count as a photo, but the Farmer never needs more photos than there are hiders left to take. Both numbers are on screen for everybody all round.
+**Who wins.**
 
-| Players | Hiders | Photos needed | Film | NPCs | Hunt | Yard | Cart visits |
-|---:|---:|---:|---:|---:|---:|---|---:|
-| 2 | 1 | 1 | 3 | 16 | 90 s | small | 3 |
-| 3 | 2 | 1 | 3 | 24 | 135 s | full | 5 |
-| 4 | 3 | 1 | 4 | 24 | 135 s | full | 5 |
-| 5 | 4 | 2 | 5 | 24 | 135 s | full | 5 |
-| 6 | 5 | 2 | 6 | 32 | 180 s | full | 6 |
-| 7 | 6 | 3 | 7 | 32 | 180 s | full | 6 |
-| 8 | 7 | 3 | 8 | 32 | 180 s | full | 6 |
+| Winner | When |
+|---|---|
+| Hiders, all together, including those who were caught | The chore bar is full, or the Farmer has used up the film |
+| Farmer | Enough photos of hiders, or time runs out |
+
+Sitting still is therefore no way to win. The bar is full when 75 % of all chores are done, so that one unlucky list does not lose the evening for everybody. Only wrong photos cost film. Somebody who leaves does not count as a photo and takes their chores with them. The Farmer never needs more photos than there are hiders left to take.
+
+| Players | Hiders | Chores each | Photos needed | Film | Real animals | Hunt | Yard |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 2 | 1 | 3 | 1 | 3 | 50 | 220 s | small |
+| 3 | 2 | 3 | 1 | 3 | 70 | 240 s | middle |
+| 4 | 3 | 3 | 1 | 4 | 77 | 240 s | middle |
+| 5 | 4 | 3 | 2 | 5 | 84 | 240 s | middle |
+| 6 | 5 | 3 | 2 | 6 | 90 | 240 s | large |
+| 7 | 6 | 3 | 3 | 7 | 95 | 240 s | large |
+| 8 | 7 | 3 | 3 | 8 | 100 | 240 s | large |
 
 **Who is the Farmer.** Picked at random among those who have farmed least, and not the same person twice in a row if somebody else is due.
 
 **Two players: a duel.** Two legs with swapped roles. The faster catch wins. One catch beats none. No catch in either leg, or the same time, is a draw.
 
-**After a photo that hits.** The hider is revealed by name to everybody and moves to the audience. They watch through the Farmer's lens and can send six reactions, which only the audience sees.
+**After a photo that hits.** The hider is revealed by name to everybody and becomes a ghost: unseen, flying freely at up to 12 m/s, with the same list. Ghosts can do every chore in no costume at all, at half the speed. Their work leaves the same traces. They can also send six reactions, which only other ghosts see.
 
-**Results.** Winner and why (photos, time, film, or everybody left), who was caught, when and as what, who got away and as what, photos taken and missed, and for two players the state of the duel. One picture is rebuilt in 3D with names on it:
+**Results.** Winner and why (photos, time, chores, film, or everybody left), how far the bar got, who was caught, when and as what, who got away and as what, photos taken and missed, and for two players the state of the duel. One picture is rebuilt in 3D with names on it:
 
 1. the wrong photo that had the most hidden players in the frame, all of them named;
 2. otherwise the last catch, with only the caught player named;
@@ -54,26 +61,32 @@ Wins are counted per player and per round for as long as they stay in the room. 
 | `1` `2` | the two actions of the species | |
 | `3` | call | |
 | Hold `Q` | wheel: move the mouse to a species, let go to change | |
-| Right button | | hold to aim |
+| `E` | hold at the right place: do a chore. `A` and `D` when it sticks | throw grain |
+| `R` | | get on or off the bicycle, climb the watchtower, straighten a trap camera |
+| Right button | | hold to aim; on the watchtower: field glasses |
 | Left button | | photograph, once in focus |
-| `E` | | throw grain |
 | `F` | card, once per round. Echo: hold to aim, let go to use | card, once per round |
+| `V` | talk | talk through the megaphone |
 | `Esc` | give the mouse back. The round goes on | same |
 
 Hiders have a third-person camera. The Farmer has a first-person one with visible hands and camera. The mouse is captured during play.
 
 ### Species
 
-| | Chicken | Duck | Pig | Goat |
-|---|---|---|---|---|
-| Walk / run, m/s | 1.45 / 4.1 | 1.3 / 3.3, swims 2.35 / 2.7 | 1.35 / 4.5 | 1.65 / 4.7 |
-| Body radius, m | 0.20 | 0.23 | 0.40 | 0.36 |
-| `1` | **Peck**, 1.7 s | Preen, 1.9 s | **Root**, 2.0 s | **Chew**, 2.0 s |
-| `2` | Scratch, 1.6 s | **Dabble**, 1.8 s | Roll, 2.4 s | Hop, 1.1 s on the spot, 0.65 s onto a bale |
-| `3` | Cluck | Quack | Oink | Bleat |
-| Only this one | fits through the holes in some fences | swims in the pond | skids, and stays muddy for 25 s after a roll in the mud | jumps onto single hay bales up to 2.1 m away |
+| | Walk / run, m/s | Radius, m | `1` | `2` | `3` | Only this one |
+|---|---|---:|---|---|---|---|
+| Chicken | 1.45 / 4.1 | 0.20 | **Peck** | Scratch | Cluck | fits through the holes in some fences |
+| Duck | 1.3 / 3.3, swims 2.35 | 0.23 | Preen | **Dabble** | Quack | swims |
+| Pig | 1.35 / 4.5 | 0.40 | **Root** | Roll | Oink | skids, and stays muddy for 45 s after a roll in the mud |
+| Goat | 1.65 / 4.7 | 0.36 | **Chew** | Hop | Bleat | jumps onto single hay bales |
+| Goose | 1.35 / 3.6, swims 2.6 | 0.26 | Hiss | **Graze** | Honk | swims |
+| Sheep | 1.4 / 4.2 | 0.38 | **Graze** | Shake | Bleat | real sheep come when it calls |
+| Buffalo | 1.15 / 3.6 | 0.62 | **Chew the cud** | Wallow | Low | full 1.5 times as long, hides others behind it, gets muddy |
+| Dog | 1.7 / 5.0 | 0.30 | **Eat** | Play bow | Bark | may carry things in its mouth |
+| Cat | 1.5 / 5.2 | 0.20 | **Lap** | Wash, or jump up | Meow | climbs crates, tyres and machines, carries things, full 1.4 times as long |
+| Rabbit | 1.5 / 5.6 | 0.19 | **Nibble** | Look around, or dive into a burrow | Thump | goes down one burrow and comes out of its partner, fits through holes |
 
-Bold is the action that eats.
+Bold is the action that eats. It takes 1.6 to 2.6 s.
 
 Every animal moves through the same function, whether a person, an NPC or a bot is inside. So these habits apply to all of them:
 
@@ -89,7 +102,7 @@ The Farmer moves freely in any direction and has none of these habits.
 
 The change takes 0.8 s on the spot. For another 0.4 s the new animal can walk and run but not act. The next change is possible 12 s after the last one began. It leaves a burst of golden dust, and a hybrid call that carries up to about 17 m.
 
-The wheel says in advance why a change would fail: same species, cooling down, busy jumping onto a bale, too tight, or in the water. A goat on top of a bale counts as too tight. Eating, other actions and sitting do not block a change, they are interrupted by it.
+The wheel says in advance why a change would fail: same species, cooling down, busy jumping or in a burrow, too tight, or in the water. Standing on top of something counts as too tight. Whatever was in the mouth drops, and the mud is gone. Eating, other actions and sitting do not block a change, they are interrupted by it.
 
 ## 3. Hunger and food
 
@@ -97,44 +110,76 @@ Every animal has a stomach, players and NPCs alike. It starts over when the hunt
 
 | Since the last meal | Effect |
 |---|---|
-| 35 s | A private warning on the hider's screen |
+| 35 s, buffalo and cat later | A private warning on the hider's screen |
 | 40 s | The stomach growls. Anyone within about 15 m hears where it came from |
 | every 10 s more | It growls again |
 
 A meal counts when the eating action is carried through at a food spot that suits the species **and is not the one used last time**. The eating key lights up near food, or says "Same spot". Only the last spot is remembered, so two neighbouring ones are enough. Food never runs out.
 
-| Food | For | Full yard | Small yard |
-|---|---|---:|---:|
-| Trough | all | 4 | 2 |
-| Chicken tray | chicken, duck | 2 | 0 |
-| Grass | chicken, goat; one spot in the full yard also pig | 9 | 3 |
-| Dirt | chicken, pig | 7 | 2 |
-| Water | duck | 9 | 6 |
-| Spill from the cart, grain | all | temporary | temporary |
+| Food | For |
+|---|---|
+| Trough, grain, spill from a cart | all but cats |
+| Chicken tray | chicken, duck, goose, rabbit |
+| Grass | chicken, goat, goose, sheep, buffalo, rabbit |
+| Dirt | chicken, pig |
+| Hay | goat, sheep, buffalo, rabbit |
+| Vegetable bed | pig, goat, rabbit |
+| Bowl | dog, cat |
+| Water | duck |
 
-## 4. The feed cart
+There are 33 places in the small yard, 70 in the middle one and 92 in the large one.
 
-The only scheduled event. A bell rings 8 s into the hunt and every 30 s after that. The cart then crosses the yard one way in 13 s, on a path of about 23 m, and comes back on the next visit. It blocks bodies and views, also while it is parked at either end. It drops feed three times per crossing. Each pile lasts 21 to 25 s and is food for everybody.
+## 4. Chores
 
-- **The bell.** Most animals within 19 m of the middle of the route react and gather there. Ducks go in line. Goats often climb a hay bale to watch. Of those lying down, more than half stay down.
-- **A spill.** Most within 12 m go and eat. Chickens usually run.
+Everybody has three, seen by nobody else. Golden rings on the ground and arrows on the list show where. At least two species are needed for every list, so everybody has to change costume, and changing makes a noise.
+
+**How.** Be there as the right animal and hold `E`. The animal does what real animals also do there. The view narrows. Now and then it sticks, and `A` or `D` has to be held for a moment, as the screen says. Letting go loses the progress of this step, not the steps before it.
+
+| Chore | Species | One step takes | What it leaves behind |
+|---|---|---|---|
+| Lay an egg in a nest | chicken, duck, goose | 5 s | a warm egg |
+| Steal carrots from three beds | pig, goat, rabbit | 3 s each | holes |
+| Gnaw a gate rope | goat, rabbit | 6 s | a frayed rope |
+| Push a fence post over | pig, goat, buffalo | 5 s | a leaning post |
+| Carry the key from the porch to the gate | dog, cat | 2 s + the way + 3 s | an open padlock. The key can be seen in the mouth; real dogs and cats carry sticks |
+| Dive in three places in the lake | duck, goose | 3 s each | bubbles |
+| Wallow, then visit three places before the mud dries | pig, buffalo | 45 s in all | muddy tracks |
+| Stand guard high up | goat, cat | 8 s | nothing, but everybody can see it |
+| Call three sheep and lead them to a meeting sign | sheep | 2.5 s + the way | the flock has moved |
+| Dig a burrow | pig, dog, rabbit | 2 × 5 s | a heap of earth, then a hole that works for rabbits |
+| Pull the hay wagon across a path | buffalo | 6 s | the wagon stands elsewhere, in the way of bodies and views |
+| Two bells at once, two people less than 3 s apart | any, from 3 players | 1.2 s | the whole farm hears it |
+
+**Real animals do them, too.** They lay eggs, lean on posts and dig. About half of all traces come from them, so a trace is a hint and never proof.
+
+**The bar.** Everybody but the Farmer sees the shared bar at once. The Farmer's copy is brought up to date every 10 s, so that its jumps do not point at an animal. Nobody is told who did what.
+
+## 5. The feed carts
+
+Two carts on two routes. A bell rings 8 s into the hunt and every 30 s after that for the first, 15 s later for the second. The cart then drives one way in 13 s and comes back on the next visit. It blocks bodies and views. It drops feed three times per crossing. Each pile lasts 21 to 25 s and is food for everybody.
+
+- **The bell.** Most animals near the route react and gather there. Ducks go in line. Goats often climb a hay bale to watch. Of those lying down, more than half stay down. Cats do not care.
+- **A spill.** Most within 15 m go and eat. Chickens usually run.
 
 Nobody has to, but an animal that never looks up stands out.
 
-## 5. The Farmer's tools
+## 6. The Farmer's tools
 
 | Tool | Rule |
 |---|---|
-| Camera | Hold the right button to aim. Keep one animal in the centre for 0.45 s within 10 m, then shoot. Only the nearest animal counts. Walls, hay, the cart, dust and other animals block the shot. Without an animal in focus the shutter does not fire and nothing is lost. Aiming halves walking speed. |
+| Camera | Hold the right button to aim. Keep one animal in the centre for 0.45 s within 10 m, then shoot. Only the nearest animal counts. Walls, hay, corn, carts, dust and other animals block the shot. Without an animal in focus the shutter does not fire and nothing is lost. Aiming halves walking speed. |
 | A hit | The camera is ready again after 1.2 s. |
 | A miss | The film jams for 6 s and one frame is gone. The last frame is announced to everybody. The innocent animal stares into the lens for 2.6 s. Most real animals within 8 m scatter, the others look up. |
-| Grain | Thrown up to 8 m, every 15 s, lies for 12 s. Real animals within 8 m may come. Chickens are the keenest, goats the least. |
+| Grain | Thrown up to 8 m, every 15 s, lies for 12 s. Real animals within 8 m may come. Chickens are the keenest, cats never come. |
+| Bicycle | 8 m/s. It rattles, and everybody within about 30 m hears it. No photos from the saddle. Whoever gets off leaves it there. |
+| Watchtower | Stands by the gate. From up there one sees over hay and corn, with field glasses, but cannot take photos. |
+| Trap cameras | Two, on posts. Each takes a blurred picture every 20 s and sends it to the Farmer. Any animal can knock one askew in 1.5 s; then it only shows the sky until the Farmer straightens it. |
 
-The Farmer walks at 2.7 m/s and runs at 4.9 m/s, faster than any animal on land. The pond halves that, so a duck swimming at full speed gets away there.
+The Farmer walks at 2.7 m/s and runs at 4.9 m/s. Dogs, cats and rabbits are faster. Water halves that, so swimmers get away there.
 
 Every print is shown at once to everybody in the round. If a wrong photo happens to have hidden players in it, nobody is told. After the round only the one with the most of them is shown with names.
 
-## 6. Cards
+## 7. Cards
 
 Everybody gets one random card of their role per round. It works once, during the hunt. Echo, Entourage and Quick Fix are not used up when they cannot work. Cards cannot be switched off.
 
@@ -146,49 +191,63 @@ Everybody gets one random card of their role per round. It works once, during th
 | Farmer | Quick Fix | Ends a jam at once. |
 | Farmer | Quitting Time | A whistle. Most real animals within 12 m run a few steps toward the barn and look at its door. Some never listen. |
 
-## 7. The herd
+## 8. The herd
 
-NPC minds can only press the keys a player has. Each one has its own energy, appetite, loyalty and oddness.
+NPC minds can only press the keys a player has. Each one has its own energy, appetite, loyalty and oddness, and every species has a habit.
 
-- **Everyday life.** They graze, stay put for 12 to 32 s and lie down after the first 8, follow a friend, keep to the hobbies of their species, and stroll.
+| Species | What real ones do often |
+|---|---|
+| Chicken | scratch, run to grain |
+| Duck | walk in single file, preen, swim |
+| Pig | wallow, root |
+| Goat | climb hay and look around |
+| Goose | walk up to the Farmer and hiss |
+| Sheep | stay with other sheep, all day |
+| Buffalo | chew, wallow, take their time |
+| Dog | run after the Farmer, wag, carry sticks |
+| Cat | sleep in the sun, ignore most things |
+| Rabbit | freeze at a noise, dive into burrows |
+
+- **Everyday life.** They graze, stay put for a while and lie down, follow a friend, run their errands, and stroll. They live in groups around their favourite places.
 - **Things only a person would do.** They also walk in circles, run for no reason, turn on their heel, call three times in a row, or stare at the Farmer. That is deliberate, so that odd behaviour is a hint and never proof.
 - **Reactions.** They notice the bell, spills, grain, a wrong photo and the whistle after a random delay of 0.1 to 2 s. A share of them ignores each one. Only a wrong photo is never ignored.
 - **Getting around.** Walking maps per body size, with a light push so that bodies do not stack.
 
-NPCs never change species and do not flee from the Farmer as such. Nothing keeps them with their own kind: they are often on their own.
+NPCs never change species and do not flee from the Farmer as such.
 
-## 8. The farm
+## 9. The farm
 
-| | Full yard, 3 players or more | Small yard, 2 players |
-|---|---|---|
-| Playable area | 59 × 47 m | 36.5 × 29.4 m |
-| Areas | yard, barn, coop, haystack row, mud pen, pond, orchard, kitchen garden | yard, haystack row, mud pen, pond |
-| Food spots | 31 | 13 |
+| | Small, 2 players | Middle, 3 to 5 | Large, 6 to 8 |
+|---|---|---|---|
+| Size | 48 × 38 m | 76 × 60 m | 96 × 76 m |
+| Burrows, pairs | 1 | 2 | 3 |
 
-The barn has two doors. Almost everything solid blocks views up to its height: haystacks, bales, hedges, sunflowers, crates, bushes, trees, the coop and the barn walls. Fences stop bodies but not cameras. Some have a hole for chickens.
+It is one farm. With fewer people the outer parts are fenced off with hurdles. Middle yard with gate and well, barn, coop, haystacks, mud hole, orchard, vegetable garden, a **lake with a stream** and two bridges, a **cornfield** that hides whoever is inside but shakes at the top when somebody moves, a **windmill**, a **market**, an **old machine yard**, and the **watchtower**.
 
-## 9. Presentation
+Almost everything solid blocks views up to its height. Fences stop bodies but not cameras. Some have a hole for chickens, cats and rabbits.
+
+## 10. Presentation
 
 - **Look.** Hand-painted wooden toys in late-afternoon light. All models come from Blender scripts in this repository and use vertex colours instead of image textures.
-- **Sound.** Everything is synthesised in code. What the animals, the cart and the Farmer do is placed in space and fades with distance. Only the bell is heard everywhere. Music plays in the menu, the lobby and the results, never during a round. A setting shows the direction of important sounds on screen. It is off by default.
+- **Sound.** Everything is synthesised in code. What the animals, the cart and the Farmer do is placed in space and fades with distance. The carts' bells and the farm bells are heard everywhere. Music plays in the menu, the lobby and the results, never during a round. A setting shows the direction of important sounds on screen. It is off by default.
 - **Secrecy.** Inside a round nobody wears a name. Snapshots do not say who is human, IDs are shuffled, and only you are told which animal is yours.
 - **Settings.** Language, five volumes, mouse speed, inverted mouse, less shake, softer flashes, sound directions, picture quality. Automatic quality only steps down.
 - **Writing.** Both languages are written separately, with their own captions under the photos.
 
-## 10. Practice alone
+## 11. Practice alone
 
-The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: full yard, 24 NPCs, 135 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. Bots cannot be added to a room with friends.
+The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. Bots cannot be added to a room with friends.
 
-## 11. Talking
+## 12. Talking
 
 People can talk to each other in the game. It runs over our own server and nothing is recorded. The microphone is off in every new room until you switch it on: **hold `V`** or **always on**. The host can close voices for everybody while no round is running.
 
 | Who talks | When | Who hears it |
 |---|---|---|
 | Anybody | Lobby, loading, results | Everybody |
-| A hider | Prep and hunt | The other hiders and the photographed ones, never the Farmer |
+| A hider | Prep and hunt | The other hiders and the ghosts, never the Farmer |
 | The Farmer | Prep and hunt, only while `V` is held | Everybody, as a megaphone |
-| A photographed hider | Until the results | Other photographed ones |
+| A ghost | Until the results | Other ghosts |
 | Somebody waiting for the next round | During a round | Others who wait |
 | Two players alone | Always | Each other |
 
@@ -200,7 +259,7 @@ People can talk to each other in the game. It runs over our own server and nothi
 
 **Limits.** The sound travels in one ordered stream. On a bad line it comes late, up to about a fifth of a second more, and after a jam the old part is skipped. Talking needs Chrome, Edge or another browser with audio encoding, and a page with https. Others can listen where the browser can decode.
 
-## 12. Rooms and connection
+## 13. Rooms and connection
 
 Rooms are private. They have a code of four letters and an invite link. There are no accounts and nothing is stored on the server.
 
@@ -230,13 +289,15 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 
 **Limits.** 200 rooms per process by default, 20 on the live site. One address may keep a tenth of that open, but at least 3.
 
-## 13. Where the numbers live
+## 14. Where the numbers live
 
 | To change | Edit |
 |---|---|
 | Length of the phases, herd size, hunger, time and cooldown of a change, cart, camera, grain, cards, reconnecting | `src/shared/constants.ts` |
 | Speeds, sizes and actions of the species, speed of the Farmer | `src/shared/species.ts` |
-| Yard, food spots, cart route | `src/shared/map.ts` |
+| Yards, food, places of the chores, cart routes, burrows | `src/shared/map.ts` |
+| Chores: who, how long, where it sticks, how lists are made | `src/shared/chores.ts` |
+| What changes in the yard (eggs, holes, posts, wagon, bicycle) | `src/shared/props.ts` |
 | How movement and changing species work | `src/shared/body.ts` |
 | Photos, meals, effects of cards | `src/shared/world.ts`, `src/shared/sight.ts` |
 | NPC behaviour | `src/shared/npc.ts` |
@@ -248,10 +309,10 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 
 Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:rematch`. Measurements: `npm run balance`, `npm run perf`, `npm run loadtest`.
 
-## 14. Known gaps
+## 15. Known gaps
 
 - **Balance between people is unknown.** The numbers for photos and film come from games between bots, see [PLAYTEST.md](PLAYTEST.md).
-- **Only one event.** The cart comes at the same times, on the same route and drops feed at the same three points in every round. Anybody who has played once knows it in advance.
+- **Few surprises yet.** The carts come at the same times and on the same routes in every round. Ten events are planned as the next wave.
 - **Cheating.** An animal keeps its ID when it changes species, and only people change. A modified client could use that to spot a player.
 - **Untested:** the sound by ear, a mid-range laptop, other browsers than Chromium, phones, and a real group of friends.
-- **Not there:** public matchmaking, text or voice chat, progression, unlockable looks, touch controls, more than one farm, room options, removing a player from a room.
+- **Not there:** public matchmaking, text chat, progression, unlockable looks, touch controls, more than one farm, room options, removing a player from a room.

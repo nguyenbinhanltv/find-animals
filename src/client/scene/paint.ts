@@ -122,6 +122,9 @@ vPaintN = objectNormal;
 const VERT_WORLD = /* glsl */`
 {
   vec4 paintWorld = vec4( transformed, 1.0 );
+  #ifdef USE_BATCHING
+    paintWorld = batchingMatrix * paintWorld;
+  #endif
   #ifdef USE_INSTANCING
     paintWorld = instanceMatrix * paintWorld;
   #endif

@@ -41,7 +41,7 @@ export interface SizeRule {
   film: number;
 }
 /** One column per table size, two players to eight. */
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [160, 240, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
+const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 240, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;
   return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], need: NEED[i], film: FILM[i] };
@@ -61,7 +61,7 @@ export const BAR_SHARE = 0.75;
 export const GHOST_SLOW = 2;
 /** The Farmer's copy of the chore bar is brought up to date this often: the moment it moves would be a pointing finger. */
 export const BAR_EVERY = T(10);
-/** Real animals set out to leave this share of all traces. Some are called away: about a third remains. */
+/** Real animals set out to do this share of all work, traces or not. Some are called away: a good third remains. */
 export const INNOCENT_SHARE = 0.48;
 export const STICK_TICKS = T(30);
 /** The hay wagon takes this long to roll to its other place. */

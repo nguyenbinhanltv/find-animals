@@ -46,7 +46,7 @@
 .ld .sheet > header p { font: 700 .84rem/1.3 var(--txt); color: var(--ink2); }
 .ld .results .sheet > header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: .15rem solid var(--ink); padding-bottom: .2rem; }
 .ld .results .sheet h2 { font: 700 1.05rem/1.3 var(--disp); order: -1; }
-.ld .verdict { padding-right: 9.5rem; min-height: 4.2rem; align-content: center; display: grid; }
+.ld .verdict { padding-right: 12.6rem; min-height: 4.2rem; align-content: center; display: grid; }
 .ld .verdict strong { font: 800 2.35rem/1.12 var(--disp); padding-top: .35rem; text-wrap: balance; }
 .ld .verdict span { font: 400 1.25rem/1.25 var(--hand); color: var(--ink2); }
 .ld .results .sheet > .stamp { position: absolute; right: 1.5rem; top: 4.3rem; font-size: 1.85rem; animation: ld-thud .24s .35s backwards; }

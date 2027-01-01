@@ -198,7 +198,7 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   u8((s.farmer ? 1 : 0) | (s.selfAnimal ? 2 : 0) | (s.selfFarmer ? 4 : 0) | (s.selfGhost ? 8 : 0));
   if (s.farmer) {
     const f = s.farmer;
-    i16(f.x * XZ); i16(f.z * XZ); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 40);
+    i16(f.x * XZ); i16(f.z * XZ); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 30);
     u8((f.aim ? 1 : 0) | (f.jam ? 2 : 0) | (f.ride ? 4 : 0)); u8(f.throwT); u8(f.up * 60);
   }
   u8(s.animals.length);
@@ -233,7 +233,7 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
   const s: Snapshot = { tick: u32(), ack: u32(), queue: u8(), farmer: null, animals: [], selfAnimal: null, selfFarmer: null, selfGhost: null, focusId: 0, focusT: 0 };
   const flags = u8();
   if (flags & 1) {
-    const x = i16() / XZ, z = i16() / XZ, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 40, b = u8();
+    const x = i16() / XZ, z = i16() / XZ, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 30, b = u8();
     s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), ride: !!(b & 4), throwT: u8(), up: u8() / 60 };
   }
   for (let n = u8(); n > 0; n--) {

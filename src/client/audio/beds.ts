@@ -71,7 +71,7 @@ export function drip(v: number, r: Rng): Buf {
 }
 
 /** Dry metal on dry metal: a creak is a voice whose pitch is the stick-slip rate. */
-const creak = (o: Buf, r: Rng, t0: number, d: number, rate: readonly number[], f: number, g: number): void => {
+export const creak = (o: Buf, r: Rng, t0: number, d: number, rate: readonly number[], f: number, g: number): void => {
   sing(o, t0, {
     dur: d,
     at(t, v) {
@@ -124,6 +124,44 @@ export function water(r: Rng): Buf {
     const one = secs(0.2);
     bubble(one, 0, r.range(330, 1000), r.range(0.2, 0.8), r.range(0.012, 0.03), 0.07 * (0.4 + r.next()));
     mix(x, one, r.next() * (L - 0.2));
+  }
+  return x;
+}
+/** The Farmer's bicycle, 2.1 s: three turns of the cranks, seven of the wheels, and one screw missing from the mudguard. */
+export function bike(r: Rng): Buf {
+  const L = 2.1, X = 0.3, o = secs(L + X), gravel = new Svf(1900, 0.5), road = new Svf(360, 0.7), floor = new Svf(110, 0.7), b = brown(r);
+  let bump = 0;
+  for (let i = 0; i < o.length; i++) {
+    if (i % 32 === 0) bump = 0.5 + 0.5 * osc(7 * i / SR / L);
+    o[i] = gravel.bp(r.next() * 2 - 1) * (0.13 + 0.07 * bump) + floor.hp(road.lp(b())) * (0.3 + 0.25 * bump * bump);
+  }
+  const x = loopify(o, L), wrapped = (t: number, d: number, f: (one: Buf) => void): void => { const s = secs(d); f(s); mix(x, s, t % L); if (t % L + d > L) mix(x, s.slice(Math.round((L - t % L) * SR)), 0); };
+  // Chain over the sprocket.
+  for (let i = 0; i < 48; i++) wrapped(i * L / 48 + 0.004 * r.next(), 0.03, (s) => modal(s, 0, [[2850 + 260 * (i % 3), 0.005, 1], [4600, 0.003, 0.5]], 0.1 + 0.09 * r.next()));
+  for (let k = 0; k < 7; k++) {
+    const t = k * L / 7;
+    // The mudguard: struck once by the wheel, and then it goes on talking.
+    for (let i = 0, at = t + 0.02 * r.next(), g = 0.5 + 0.35 * r.next(); i < 5; i++) { const q = 1 + 0.03 * r.next(); wrapped(at, 0.16, (s) => { modal(s, 0, [[523 * q, 0.022, 1], [874 * q, 0.02, 0.85], [1490 * q, 0.014, 0.7], [2380 * q, 0.008, 0.45]], g); noise(s, r, { t: 0, dur: 0.012, f: 2400, q: 0.6, g: 0.5 * g }); }); at += 0.036 - 0.003 * i; g *= 0.68; }
+    wrapped(t + 0.15, 0.2, (s) => { thud(s, 0, 150, 84, 0.02, 0.35); modal(s, 0, [[330, 0.025, 1], [1120, 0.012, 0.4]], 0.22); });
+  }
+  for (let k = 0; k < 3; k++) wrapped(k * L / 3 + 0.34, 0.2, (s) => creak(s, r, 0, 0.17, [0, 210, 0.5, 290 + 12 * k, 1, 240], 1350, 0.5));
+  return x;
+}
+/** The hay wagon on the move, 4.2 s: two turns of wheels made by somebody's grandfather. */
+export function wagon(r: Rng): Buf {
+  const L = 4.2, X = 0.4, o = secs(L + X), b = brown(r), lp = new Svf(240, 0.8), floor = new Svf(65, 0.7), stones = new Svf(900, 0.5);
+  let lump = 0;
+  for (let i = 0; i < o.length; i++) {
+    if (i % 32 === 0) lump = 0.5 + 0.5 * osc(2 * i / SR / L + 0.6);
+    o[i] = floor.hp(lp.lp(b())) * (0.5 + 0.4 * lump * lump) + stones.bp(r.next() * 2 - 1) * (0.1 + 0.12 * lump);
+  }
+  const x = loopify(o, L);
+  for (let k = 0; k < 2; k++) {
+    const t = k * L / 2;
+    creak(x, r, t + 0.16, 0.85, [0, 26, 0.5, 47 + 4 * k, 1, 34], 290, 2.6);
+    creak(x, r, t + 1.16, 0.6, [0, 52, 0.4, 84, 1, 62 - 6 * k], 470, 1.7);
+    for (const [s, g] of [[0.04, 1], [1.08, 0.7], [1.55, 0.4]] as const) { thud(x, t + s, 104, 54, 0.05, 0.9 * g); modal(x, t + s, [[186, 0.05, 1], [312, 0.035, 0.7], [560, 0.018, 0.4]], 0.5 * g); }
+    modal(x, t + 1.56, [[930, 0.05, 0.5], [1480, 0.03, 0.3]], 0.16);
   }
   return x;
 }

@@ -8,11 +8,11 @@ import {
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
-import { assign, counts, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job, type WorkDef } from './chores.ts';
+import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
-import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot } from './map.ts';
+import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
 import { cartTime, Props, type Trace, type TraceKind } from './props.ts';
-import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo } from './math.ts';
+import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass } from './nav.ts';
 import { HERDS, Mind, type Stimulus } from './npc.ts';
 import { B, pullOf, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
@@ -73,8 +73,6 @@ interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x
 /** Voice packets come every 20 ms; a mouth does not close between two words. */
 const TALK_TAIL = T(0.35);
 const EMPTY_INPUT: InputMsg = { t: 'i', s: 0, b: 0, m: 0, y: 0, p: 0, v: 0, k: -1 };
-/** What a ghost needs for things that are no work for a living animal. */
-const HAUNT: WorkDef = { who: 0, ticks: T(2.5), act: 0, hitches: 0 };
 
 export class World {
   tick = 0;
@@ -111,11 +109,11 @@ export class World {
   /** Where everything big was when the farmer pressed the shutter. */
   private readonly past: Collider[];
   private rings: { id: number; pid: string; t: number }[] = [];
-  /** Every now and then it is a real animal's turn to do a job. */
-  private errandAt = Infinity; private errandEvery = Infinity;
-  errand = false;
+  /** Every now and then it is a real animal's turn to do a job: how often, which ones, and those that nobody has taken up yet. */
+  private errandAt = Infinity; private errandEvery = Infinity; private idle: SpotKind[] = [];
+  readonly errands: SpotKind[] = [];
 
-  constructor(readonly map: FarmMap, seed: number) {
+  constructor(readonly map: FarmMap, seed: Seed) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
     this.props = new Props(map); this.past = this.props.spare();
@@ -162,7 +160,7 @@ export class World {
         const meals = this.map.food.filter((f) => f.mask & (1 << sp) && dist(f.x, f.z, home.x, home.z) < home.r + 3), at = meals.length && r.chance(0.7) ? r.pick(meals) : { x: home.x + r.range(-0.5, 0.5) * home.r, z: home.z + r.range(-0.5, 0.5) * home.r };
         for (let i = 0; i < n; i++) {
           const p = this.freeSpot(sp, at.x, at.z, 0.4, 3.4) ?? this.freeSpot(sp, home.x, home.z, 0, home.r + 2) ?? this.freeSpot(sp, 0, 2, 0, 11);
-          if (p) { const mind = new Mind(r.int(1e9)); mind.home = home; const a = this.add(sp, p.x, p.z, mind, null); a.ate = this.tick - r.int(HUNGER_WARN); }
+          if (p) { const mind = new Mind(r.fork(1e9)); mind.home = home; const a = this.add(sp, p.x, p.z, mind, null); a.ate = this.tick - r.int(HUNGER_WARN); }
         }
         left -= n;
       }
@@ -210,6 +208,9 @@ export class World {
   deal(each: number): void {
     const who = this.rng.shuffle([...this.actors.values()].filter((a) => a.role === 'hider')), lists = assign(this.map, this.rng, who.length, each);
     who.forEach((a, i) => (a.jobs = lists[i]));
+    // What people have to do, real animals do as well, or whoever is seen at it is a person. From lists drawn for nobody: theirs must not tell what is on the others.
+    const sham = assign(this.map, this.rng, who.length, each).flat().flatMap((j) => j.all).map((id) => (id === HERD_SPOT.id ? HERD_SPOT : this.map.spots.find((s) => s.id === id)!).kind);
+    this.idle = [...sham.filter((k) => WORK[k]), ...this.map.traps.map((): SpotKind => 'trap')];
   }
   /** The chore bar. What somebody took home unfinished is nobody's business any more. */
   bar(): { done: number; total: number } {
@@ -220,8 +221,7 @@ export class World {
   }
 
   startHunt(ticks = Infinity): void {
-    const marks = [...this.actors.values()].reduce((n, a) => n + a.jobs.reduce((m, j) => m + (j.k === 'guard' || j.k === 'mud' || j.k === 'flock' ? 0 : j.at.length), 0), 0);
-    this.errandEvery = marks ? ticks / (marks * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
+    this.errandEvery = this.idle.length ? ticks / (this.idle.length * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
     this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick;
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
@@ -256,7 +256,7 @@ export class World {
     if (!p || p.bot) return;
     p.away = on; p.queue.length = 0; p.last = { ...p.last, b: 0, k: -1 };
     // In the lobby there is nothing to hide, and a body without its owner simply waits.
-    if (p.animal) p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.int(1e9)) : null;
+    if (p.animal) p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.fork(1e9)) : null;
   }
   /** A reloaded client counts from one again. */
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
@@ -285,7 +285,7 @@ export class World {
     for (const a of this.animals) if (a.caughtAt < 0 && !buried(a.b.act, a.b.actT)) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius, sp: a.b.sp });
     if (this.farmer && this.farmerOut && this.farmer.b.up < 1) near.push({ id: 0, x: this.farmer.b.x, z: this.farmer.b.z, y: 0, r: this.farmer.b.ride ? 0.5 : 0.3, sp: -1 });
     this.env.freeMorph = this.freeMorph; this.env.work = this.hunting || this.freeMorph;
-    if (t >= this.errandAt) { this.errand = true; this.errandAt = t + this.errandEvery * this.rng.range(0.5, 1.5); }
+    if (t >= this.errandAt) { this.errands.push(this.rng.pick(this.idle)); this.errandAt = t + this.errandEvery * this.rng.range(0.5, 1.5); }
 
     for (const a of [...this.animals]) this.stepOne(a, t);
     this.frames.push({ tick: t, list: this.animals.filter((a) => a.caughtAt < 0 && !buried(a.b.act, a.b.actT)).map((a) => ({ id: a.id, sp: a.b.sp, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw })) });
@@ -407,7 +407,7 @@ export class World {
   private gather(a: Animal, t: number): boolean {
     const pals = this.animals.filter((o) => o.mind && !o.owner && o.caughtAt < 0 && o.b.sp === SHEEP && o.b.act !== Act.Stare && dist(o.b.x, o.b.z, a.b.x, a.b.z) < FLOCK_RANGE)
       .sort((m, n) => dist(m.b.x, m.b.z, a.b.x, a.b.z) - dist(n.b.x, n.b.z, a.b.x, a.b.z)).slice(0, 4);
-    const ticks = a.owner ? FLOCK_TICKS : T(this.rng.range(8, 20));
+    const ticks = a.owner ? FLOCK_TICKS : Math.round(FLOCK_TICKS * this.rng.range(0.2, 1));
     pals.forEach((o, i) => o.mind!.tail(a.id, ticks, i, 0.95 + i * 0.5));
     if (a.owner) { a.owner.flock = pals.map((o) => o.id); a.owner.flockUntil = t + ticks; }
     return pals.length >= 2;

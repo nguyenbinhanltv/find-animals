@@ -3,14 +3,19 @@
 import type { Quality, Settings } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setText, type Child } from './dom.ts';
-import { CALL, CARD, CROSS, GATE, GRAIN, HAT, HORN, MIC, MORPH, mouse, TAIL, VERBS, WHEEL } from './icons.ts';
+import { CHORE_KINDS } from '../../shared/chores.ts';
+import { ALL_SPECIES } from '../../shared/species.ts';
+import { whoCan } from './errands.ts';
+import { BIKE, CALL, callOf, CARD, CHORE, CROSS, GATE, GHOST, GRAIN, HAT, HORN, LIST, MIC, MORPH, mouse, SPECIES_HEAD, TAIL, TRAPCAM, VERBS, WHEEL } from './icons.ts';
 import type { Key } from './i18n.ts';
+
+const PAGES = ['rules', 'chores', 'herd'] as const;
 
 export interface Modals extends View { settings(): void; help(): void; paused(on: boolean): void; readonly open: boolean; readonly curtain: HTMLElement }
 
 export function createModals(ctx: Ctx): Modals {
   const t = ctx.t, box = h('dialog', { class: 'modal' });
-  let what: 'settings' | 'help' | null = null;
+  let what: 'settings' | 'help' | null = null, page: (typeof PAGES)[number] = 'rules';
 
   const closer = (): HTMLElement => h('button', { class: 'x', attrs: { type: 'button', 'aria-label': t('close') }, on: { click: () => box.close() } }, icon(CROSS));
   box.addEventListener('close', () => { what = null; });
@@ -54,16 +59,26 @@ export function createModals(ctx: Ctx): Modals {
   function drawHelp(): void {
     const line = (keys: Child[], svg: string | null, text: string): HTMLElement => h('li', {}, h('span', { class: 'keys' }, ...keys), svg ? icon(svg) : null, h('span', { text }));
     const walk = (): HTMLElement => line([...['W', 'A', 'S', 'D'].map(key), h('span', { text: t('help.move') }), key('Shift')], null, t('help.run'));
-    const held = ctx.card;
-    box.replaceChildren(h('div', { class: 'sheet rules' }, h('header', {}, h('b', { class: 'q', text: '?' }), h('h2', { text: t('help'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), closer()),
+    const held = ctx.card, hold = (k: string): Child[] => [h('span', { text: t('help.hold') }), key(k)];
+    const tabs = h('div', { class: 'seg tabs', attrs: { role: 'radiogroup', 'aria-label': t('help') } }, ...PAGES.map((p) => {
+      const input = h('input', { attrs: { type: 'radio', name: 'ld-page', value: p, id: `ld-page-${p}` }, on: { change: () => { page = p; drawHelp(); document.getElementById(`ld-page-${p}`)?.focus(); } } });
+      input.checked = p === page;
+      return h('label', {}, input, h('span', { text: t(`help.${p}`) }));
+    }));
+    const rules = (): Child[] => [
       held ? h('div', { class: 'perk' }, icon(CARD[held]), h('p', {}, h('b', { text: t(`card.${held}` as Key) }), ' ', t(`cardx.${held}` as Key)), key('F')) : null,
       h('div', { class: 'cols' },
         h('section', { class: 'side h' }, h('h3', {}, icon(TAIL), t('hider')), h('p', { class: 'creed', text: t('help.h') }),
-          h('ul', {}, walk(), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line([h('span', { text: t('help.hold') }), key('Q')], MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card')), line([h('span', { text: t('help.hold') }), key('V')], MIC, t('help.talk')), line([h('span', { text: t('help.hold') }), key('Tab')], null, t('help.net'))),
-          h('p', { text: t('help.h1') }), h('p', { text: t('help.h2') })),
+          h('ul', {}, walk(), line(hold('E'), LIST, t('help.use')), line([key('A'), key('D')], null, t('help.pull')), line([key('1'), key('2')], VERBS[0][0], t('help.acts')), line([key('3')], CALL, t('help.call')), line(hold('Q'), MORPH, t('help.morph')), line([key('F')], CARD.echo, t('help.card')), line(hold('V'), MIC, t('help.talk'))),
+          h('p', { text: t('help.h2') }), h('p', { text: t('help.h1') }), h('p', { class: 'extra' }, icon(GHOST), t('help.h3'))),
         h('section', { class: 'side f' }, h('h3', {}, icon(HAT), t('farmer')), h('p', { class: 'creed', text: t('help.f') }),
-          h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card')), line([h('span', { text: t('help.hold') }), key('V')], HORN, t('help.horn'))),
-          h('p', { text: t('help.f1') }), h('p', { text: t('help.f2') }))),
+          h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('R')], BIKE, t('help.hand')), line([key('E')], GRAIN, t('help.grain')), line([key('F')], CARD.quickfix, t('help.card')), line(hold('V'), HORN, t('help.horn')), line(hold('Tab'), null, t('help.net'))),
+          h('p', { text: t('help.f2') }), h('p', { text: t('help.f1') }), h('p', { class: 'extra' }, icon(TRAPCAM), t('help.f3'))))];
+    const chores = (): Child[] => [h('p', { class: 'creed', text: t('help.chores1') }), h('ul', { class: 'almanac' }, ...CHORE_KINDS.map((k) => h('li', {}, icon(CHORE[k]), h('div', {}, h('div', { class: 'row' }, h('b', { text: t(`job.${k}`) }), whoCan(ctx, k)), h('span', { text: t(`jobx.${k}`) })))))];
+    const herd = (): Child[] => [h('p', { class: 'creed', text: t('help.herd1') }), h('ul', { class: 'almanac' }, ...ALL_SPECIES.map((sp) => h('li', {}, icon(SPECIES_HEAD[sp]), h('div', {}, h('b', { text: t(`sp.${sp}`) }), h('span', { text: t(`blurb.${sp}`) }),
+      h('div', { class: 'tricks' }, ...[...VERBS[sp], callOf(sp)].map((svg, i) => h('span', {}, icon(svg), t(`verb.${sp}.${i + 1}` as Key))))))))];
+    box.replaceChildren(h('div', { class: 'sheet rules' }, h('header', {}, h('b', { class: 'q', text: '?' }), h('h2', { text: t('help'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), tabs, closer()),
+      ...(page === 'rules' ? rules() : page === 'chores' ? chores() : herd()),
       h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
   }
 

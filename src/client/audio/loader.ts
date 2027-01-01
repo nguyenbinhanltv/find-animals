@@ -1,4 +1,5 @@
 // Fills the sound cache in the background: in a worker when there is one, otherwise in idle slices.
+import { ALL_SPECIES, SPECIES_KEYS } from '../../shared/species.ts';
 import { BANK, hybridTake, HYBRID_TAKES, NAMES, render } from './bank.ts';
 import type { SoundName } from './bank.ts';
 import { SR } from './dsp.ts';
@@ -6,8 +7,9 @@ import type { Job, Made } from './worker.ts';
 
 const id = (name: SoundName, take: number): string => `${name}.${take}`;
 /** What the player can hear first comes first. */
-const FIRST: readonly SoundName[] = ['uiTick', 'uiOpen', 'uiGood', 'uiBad', 'stamp', 'wind', 'insects', 'banjo', 'banjoSoft', 'tuba', 'block', 'jawHarp', 'countdown', 'chicken', 'duck', 'pig', 'goat', 'darkroom'];
-const IN_FLIGHT = 3;
+const FIRST: readonly SoundName[] = ['uiTick', 'uiOpen', 'uiGood', 'uiBad', 'stamp', 'wind', 'insects', 'banjo', 'banjoSoft', 'tuba', 'block', 'jawHarp', 'countdown', ...SPECIES_KEYS, 'darkroom'];
+/** Short, because what is wanted at once has to wait for whatever is already on its way. */
+const IN_FLIGHT = 2;
 
 export class Loader {
   /** Synthesis time so far, ms. */
@@ -20,9 +22,9 @@ export class Loader {
   private idle = false;
 
   constructor() {
-    for (const name of [...FIRST, ...NAMES.filter((n) => !FIRST.includes(n))]) {
-      for (let take = 0; take < BANK[name].takes; take++) if (name !== 'hybrid' || (take & 3) !== ((take >> 2) & 3)) this.queue.push({ name, take });
-    }
+    for (const name of [...FIRST, ...NAMES.filter((n) => n !== 'hybrid' && !FIRST.includes(n))]) for (let take = 0; take < BANK[name].takes; take++) this.queue.push({ name, take });
+    // Ninety changes of costume in two takes would be 33 MB. One take of each lies ready, and heard() swaps it for the other.
+    for (const a of ALL_SPECIES) for (const b of ALL_SPECIES) if (a !== b) this.queue.push({ name: 'hybrid', take: hybridTake(a, b, 0) });
     try {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'audio-synth' });
       this.worker.onmessage = (e: MessageEvent<Made>): void => { const m = e.data; this.flying.delete(id(m.name, m.take)); this.store(m, m.ch, m.ms); this.pump(); };
@@ -43,8 +45,22 @@ export class Loader {
     const list = this.waiting.get(k);
     if (list) { list.push(cb); return; }
     this.waiting.set(k, [cb]);
+    if (this.flying.has(k)) return;
     const i = this.queue.findIndex((j) => j.name === name && j.take === take);
-    if (i > 0) this.queue.unshift(...this.queue.splice(i, 1));
+    if (i >= 0) this.queue.splice(i, 1);
+    // Without a worker a change of costume cannot wait for an idle moment: a few milliseconds now, or never.
+    if (!this.worker && name === 'hybrid') { this.make({ name, take }); return; }
+    this.queue.unshift({ name, take });
+    if (this.worker) this.pump(); else this.slice();
+  }
+
+  /** This change has been heard. The next one of its kind will use the other take, so that is what is worth keeping. */
+  heard(a: number, b: number, v: number): void {
+    const take = hybridTake(a, b, (v + 1) % HYBRID_TAKES);
+    this.bufs.delete(id('hybrid', hybridTake(a, b, v)));
+    if (this.bufs.has(id('hybrid', take)) || this.flying.has(id('hybrid', take)) || this.queue.some((j) => j.name === 'hybrid' && j.take === take)) return;
+    this.queue.push({ name: 'hybrid', take });
+    if (this.worker) this.pump(); else this.slice();
   }
 
   /** Without a worker nothing is rendered until the player has clicked something. */
@@ -56,8 +72,6 @@ export class Loader {
       this.flying.set(id(j.name, j.take), j);
       this.worker.postMessage(j);
     }
-    // Everything is cached: give the thread and its heap back.
-    if (this.worker && this.done) { this.worker.terminate(); this.worker = null; }
   }
   private fallBack(): void {
     this.worker?.terminate();
@@ -72,11 +86,12 @@ export class Loader {
     const run = (): void => {
       this.idle = false;
       const j = this.queue.shift();
-      if (j) { const t0 = performance.now(), ch = render(j.name, j.take); this.store(j, ch, performance.now() - t0); }
+      if (j) this.make(j);
       this.slice();
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 400 }); else setTimeout(run, 30);
   }
+  private make(j: Job): void { const t0 = performance.now(), ch = render(j.name, j.take); this.store(j, ch, performance.now() - t0); }
   private store(j: Job, ch: Float32Array<ArrayBuffer>[], ms: number): void {
     const b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: SR }), k = id(j.name, j.take);
     ch.forEach((c, i) => b.copyToChannel(c, i));
@@ -98,9 +113,10 @@ export class Shuffle {
     this.last.set(name, t);
     return t;
   }
+  /** Which of the takes of this pair. */
   hybrid(a: number, b: number): number {
     const k = `hybrid${a}${b}`, v = ((this.last.get(k) ?? -1) + 1) % HYBRID_TAKES;
     this.last.set(k, v);
-    return hybridTake(a, b, v);
+    return v;
   }
 }

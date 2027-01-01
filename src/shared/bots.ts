@@ -5,7 +5,7 @@ import { moveDir, type AnimalInput } from './body.ts';
 import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
 import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
 import { BARN_DOOR, type Collider, type FarmMap, type Spot } from './map.ts';
-import { clamp, dist, Rng, wrap, yawTo } from './math.ts';
+import { clamp, dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, type P2 } from './nav.ts';
 import { Mind, type Stimulus, type Task } from './npc.ts';
 import { Props } from './props.ts';
@@ -25,7 +25,7 @@ export class HiderMind extends Mind {
   private want: Species | -1 = -1;
   /** Filled by the room: spend the card, optionally at a point. */
   useCard: (x?: number, z?: number) => boolean = () => false;
-  constructor(seed: number, readonly style: HiderStyle = 'perform') {
+  constructor(seed: Seed, readonly style: HiderStyle = 'perform') {
     super(seed);
     this.nextMorph = T(this.rng.range(50, 120));
   }
@@ -138,7 +138,7 @@ export class BotFarmer {
   private seenZones: number[] = [];
   private readonly nerve: number;
 
-  constructor(seed: number, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
+  constructor(seed: Seed, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
     this.rng = new Rng(seed);
     this.nerve = this.rng.range(0.85, 1.2);
   }

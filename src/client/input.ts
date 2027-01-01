@@ -49,7 +49,8 @@ export class Input {
   private release(): void { for (const k of [...this.keys]) { this.keys.delete(k); this.onKey(k, false, true); } this.taps.clear(); this.aim = this.shot = this.drag = false; }
 
   lock(): void {
-    if (this.locked || !this.canvas.requestPointerLock) return;
+    // A play-test must not take hold of the mouse of whoever is working on this machine.
+    if (this.pretend || this.locked || !this.canvas.requestPointerLock) return;
     // Raw input where supported; plain lock otherwise. Rejections (too soon after Esc) leave the curtain up.
     const p = this.canvas.requestPointerLock({ unadjustedMovement: true }) as unknown as Promise<void> | undefined;
     p?.catch?.((e: DOMException) => { if (e.name === 'NotSupportedError') void (this.canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); });
