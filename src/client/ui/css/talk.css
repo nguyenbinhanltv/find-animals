@@ -36,3 +36,6 @@
 .ld .mouths li.horn { background: #A63A2C; } .ld .mouths li.dead { background: rgba(70, 84, 104, .82); }
 
 .ld .talkbox summary { margin-bottom: .3rem; }
+/* The tools reach into that corner: always where it is narrow, elsewhere with something between the teeth. */
+.ld[data-mode=round]:has(.mouth:not([hidden])) .talkline { bottom: 8.7rem; }
+@media (max-width: 1000px) { .ld[data-mode=round] .talkline { bottom: 8.7rem; } .ld[data-mode=round] .talkline .mic { max-width: 16rem; } .ld[data-mode=round] .talkline .mic .meter { width: 2rem; flex: none; } }

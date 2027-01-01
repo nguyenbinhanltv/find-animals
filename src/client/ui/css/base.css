@@ -23,7 +23,7 @@
 /* Hand-cut surfaces. The border-image draws only the irregular edge and its shadow; the sheet
    itself is a background in the same colour, which also hides the hairline seams that
    stretched border slices leave at fractional pixel sizes. */
-.ld :where(.tool, .talkbox, .hang, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .through, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .who em, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
+.ld :where(.tool, .talkbox, .hang, .chorebar, .errands, .offer, .job, .lampbox, .peek, .nametag, .ticket, .roster, .slip, .hint, .err, .why, .heckle, .cue, .brief, .disguise, .jam > div, .belly, .waiting, .offline, .hold, .chip, .role, .foodnote, .plank, .snap, .sheet, .lang, .readies, .loadsign, .clip, .ask, .neg) {
   --bg: #F4E7C9; --edge: var(--p-paper); --cut: 1.5rem; --out: .62rem; --rep: stretch; --tex: var(--t-grain);
   border: 1px solid transparent; border-radius: .34rem;
   border-image: var(--edge) 48 / var(--cut) / var(--out) var(--rep);
@@ -31,7 +31,7 @@
   /* Own layer: drawn straight, then tilted as one picture, so the nine slices never show. */
   will-change: transform;
 }
-.ld :where(.tool, .slip, .talkbox, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote, .who em) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
+.ld :where(.tool, .slip, .talkbox, .heckle, .hint, .chip, .role, .lang, .waiting, .readies, .err, .why, .cue, .belly, .foodnote) { --edge: var(--p-paper2); --cut: 1.25rem; --out: .52rem; }
 
 /* painted boards */
 .ld .plank { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; padding: .35rem 1.9rem .2rem; color: var(--pale); font: 800 1.35rem/1.15 var(--disp); text-shadow: 0 .11rem 0 rgba(47, 20, 14, .75); white-space: nowrap; transition: transform .12s, filter .12s; border-image-slice: 48 fill; }
@@ -65,6 +65,8 @@
 .ld .news { top: 1.3rem; right: 1.4rem; justify-items: end; }
 .ld .tried { left: 50%; bottom: 13.6rem; transform: translateX(-50%); width: max-content; max-width: 34rem; }
 .ld[data-jam] .tried { bottom: 8.1rem; }
+/* A rumbling belly and a prompt on top of each other need the room. */
+.ld:has(.belly:not([hidden])) .tried { bottom: 16.4rem; }
 .ld .slip { padding: .42rem .9rem .36rem; font: 400 1.16rem/1.25 var(--hand); animation: ld-slip .24s cubic-bezier(.2, 1.5, .5, 1) backwards; }
 .ld .slip:nth-child(odd) { rotate: -.9deg; }
 .ld .slip:nth-child(even) { rotate: .8deg; }
@@ -73,18 +75,20 @@
 @keyframes ld-slip { from { opacity: 0; transform: translateY(.9rem) rotate(4deg); } }
 
 .ld .offline { position: absolute; z-index: 110; top: 7.4rem; left: 50%; translate: -50% 0; display: flex; gap: .7rem; align-items: center; padding: .55rem 1.2rem; color: var(--pale); font: 800 1.1rem/1.2 var(--disp); --edge: var(--p-red); --bg: #A8402F; --tex: none; }
+/* Below the chore bar. */
+.ld[data-mode=round] :is(.offline, .hold) { top: 10.4rem; }
 .ld .offline .ic { width: 1.6rem; animation: ld-rock 1s ease-in-out infinite alternate; }
 @keyframes ld-rock { from { rotate: -14deg; } to { rotate: 14deg; } }
 
-.ld .heckles { position: absolute; left: 1.4rem; bottom: 1.5rem; display: grid; gap: .6rem; justify-items: start; z-index: 42; }
-.ld[data-mode=menu] .heckles { left: auto; right: 1.4rem; bottom: 9rem; }
+.ld .heckles { position: absolute; right: 1.4rem; bottom: 3rem; display: grid; gap: .6rem; justify-items: end; z-index: 42; }
+.ld[data-mode=menu] .heckles { bottom: 9rem; }
 .ld .heckle { display: flex; align-items: center; gap: .5rem; padding: .3rem .8rem .3rem .5rem; font: 400 1.1rem/1.1 var(--hand); rotate: var(--tilt); animation: ld-pop .3s cubic-bezier(.2, 1.6, .5, 1) backwards; }
 .ld .heckle .ic { width: 2.2rem; }
 @keyframes ld-pop { from { transform: scale(.3) translateY(1rem); opacity: 0; } }
 
 /* bearings of sounds */
-.ld .ring { position: absolute; left: 50%; top: 50%; z-index: 12; --r: min(33vh, 30vw); }
-.ld .cue { position: absolute; display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .4rem; font: 700 .86rem/1.1 var(--txt); white-space: nowrap; translate: calc(-50% + var(--x) * var(--r) * 1.15) calc(-50% + var(--y) * var(--r) * .93 + var(--row) * 2.6rem); --cut: 1.1rem; --out: .46rem; animation: ld-pop .18s ease-out backwards; }
+.ld .ring { position: absolute; left: 50%; top: 53.5%; z-index: 12; --r: min(33vh, 30vw); }
+.ld .cue { position: absolute; display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .4rem; font: 700 .86rem/1.1 var(--txt); white-space: nowrap; translate: calc(-50% + var(--x) * var(--r) * 1.15) calc(-50% + var(--y) * var(--r) * .8 + var(--row) * 2.6rem); --cut: 1.1rem; --out: .46rem; animation: ld-pop .18s ease-out backwards; }
 .ld .cue .ic { width: 1.5rem; }
 .ld .cue[data-loud='1'] { opacity: .78; scale: .86; }
 .ld .cue[data-loud='3'] { scale: 1.14; --edge: var(--p-yellow); --bg: #F2C14E; }
@@ -98,3 +102,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ld *, .ld *::before, .ld *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+@media (max-width: 1000px) { .ld[data-mode=round] .news { max-width: 14.6rem; } }

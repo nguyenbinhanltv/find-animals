@@ -8,6 +8,8 @@ import { decodeSnapshot, PROTOCOL, type ServerMsg, type Snapshot } from '../../s
 
 const PORT = 8931; let proc: ChildProcess;
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** As soon as it is so, or after three seconds anyway: a busy machine is no bug. */
+const soon = async (ok: () => unknown): Promise<void> => { for (let i = 0; i < 300 && !ok(); i++) await sleep(10); };
 class Peer {
   ws: WebSocket; msgs: ServerMsg[] = []; snaps: Snapshot[] = []; at: number[] = []; closed = false;
   constructor(hello: object, opts?: object, port = PORT) {
@@ -39,20 +41,20 @@ describe('voices', () => {
   it.concurrent('reach the friends and never the Farmer', async () => {
     const ps = [new Peer({ t: 'create', name: 'Anna' })], w = await ps[0].until('welcome'); for (const n of ['Bert', 'Cleo', 'Dora']) { ps.push(new Peer({ t: 'join', code: w.code, name: n })); await ps.at(-1)!.until('welcome'); }
     const seats = await Promise.all(ps.map((p) => p.until('welcome'))), ms = await Promise.all(seats.map((s) => new Mouth(w.code, s.token).ready())); await ps[0].until('players', (m) => m.list.length === 4);
-    ms[0].say(3); await sleep(250); for (const m of ms.slice(1)) { expect(m.got).toHaveLength(3); expect(m.got[0]).toMatchObject({ seat: 0, ch: CH.open, start: true }); } expect(ms[0].got).toHaveLength(0);
+    ms[0].say(3); await soon(() => ms.slice(1).every((m) => m.got.length > 2)); await sleep(50); for (const m of ms.slice(1)) { expect(m.got).toHaveLength(3); expect(m.got[0]).toMatchObject({ seat: 0, ch: CH.open, start: true }); } expect(ms[0].got).toHaveLength(0);
     ps[0].send({ t: 'start' }); await Promise.all(ps.map((p) => p.until('phase', (m) => m.phase === 'loading'))); for (const p of ps) p.send({ t: 'loaded' }); await Promise.all(ps.map((p) => p.until('phase', (m) => m.phase === 'prep')));
     const f = ps.findIndex((p) => (p.msgs.findLast((m) => m.t === 'phase') as { role: string }).role === 'farmer'), hs = [0, 1, 2, 3].filter((i) => i !== f);
-    const quiet = async (): Promise<void> => { for (const m of ms) m.got.length = 0; const n = ps[f].msgs.length; for (const h of hs) ms[h].say(20); await sleep(400); expect(ms[f].got).toHaveLength(0); for (const h of hs) { expect(ms[h].got).toHaveLength(40); expect(ms[h].got.every((x) => x.ch === CH.team)).toBe(true); } expect(ps[f].msgs.slice(n).filter((m) => m.t !== 'me' && m.t !== 'ev' && m.t !== 'phase')).toHaveLength(0); };
+    const quiet = async (): Promise<void> => { for (const m of ms) m.got.length = 0; const n = ps[f].msgs.length; for (const h of hs) ms[h].say(20); await soon(() => hs.every((h) => ms[h].got.length > 39)); await sleep(150); expect(ms[f].got).toHaveLength(0); for (const h of hs) { expect(ms[h].got).toHaveLength(40); expect(ms[h].got.every((x) => x.ch === CH.team)).toBe(true); } expect(ps[f].msgs.slice(n).filter((m) => m.t !== 'me' && m.t !== 'ev' && m.t !== 'phase')).toHaveLength(0); };
     await quiet(); await ps[f].until('phase', (m) => m.phase === 'hunt', 20_000); await quiet();
-    for (const m of ms) m.got.length = 0; ms[f].say(5); await sleep(250); for (const h of hs) { expect(ms[h].got).toHaveLength(5); expect(ms[h].got[0].ch).toBe(CH.horn); }
+    for (const m of ms) m.got.length = 0; ms[f].say(5); await soon(() => hs.every((h) => ms[h].got.length > 4)); for (const h of hs) { expect(ms[h].got).toHaveLength(5); expect(ms[h].got[0].ch).toBe(CH.horn); }
     for (const m of ms) m.ws.close(); for (const p of ps) p.ws.close();
   }, 40_000);
   it.concurrent('need a seat, take turns with a newer window, and end with the seat', async () => {
     const a = new Peer({ t: 'create', name: 'A' }), w = await a.until('welcome'), b = new Peer({ t: 'join', code: w.code, name: 'B' }), wb = await b.until('welcome');
-    const stranger = new Mouth(w.code, 'nope'), loud = new Mouth('ZZZZ', w.token); await sleep(300); expect([stranger.code, loud.code]).toEqual([4003, 4003]);
-    const one = await new Mouth(w.code, w.token).ready(), two = await new Mouth(w.code, w.token).ready(), other = await new Mouth(w.code, wb.token).ready(); await sleep(100); expect(one.code).toBe(4001);
-    other.say(2); await sleep(150); expect(two.got).toHaveLength(2); expect(one.got).toHaveLength(0);
-    b.send({ t: 'leave' }); await a.until('players', (m) => m.list.length === 1); two.got.length = 0; other.say(1); await sleep(200); expect(two.got).toHaveLength(0); expect(other.code).toBe(4003);
+    const stranger = new Mouth(w.code, 'nope'), loud = new Mouth('ZZZZ', w.token); await soon(() => stranger.code && loud.code); expect([stranger.code, loud.code]).toEqual([4003, 4003]);
+    const one = await new Mouth(w.code, w.token).ready(), two = await new Mouth(w.code, w.token).ready(), other = await new Mouth(w.code, wb.token).ready(); await soon(() => one.code); expect(one.code).toBe(4001);
+    other.say(2); await soon(() => two.got.length > 1); expect(two.got).toHaveLength(2); expect(one.got).toHaveLength(0);
+    b.send({ t: 'leave' }); await a.until('players', (m) => m.list.length === 1); two.got.length = 0; other.say(1); await soon(() => other.code); await sleep(50); expect(two.got).toHaveLength(0); expect(other.code).toBe(4003);
     a.ws.close(); b.ws.close(); two.ws.close();
   });
   it.concurrent('cannot be used to flood anybody, and the host can close them', async () => {
@@ -60,7 +62,7 @@ describe('voices', () => {
     mb.say(1000); await sleep(500); expect(ma.got.length).toBeGreaterThan(100); expect(ma.got.length).toBeLessThan(220);
     // A new socket is not a new budget, and the old one has nothing more to say.
     ma.got.length = 0; const redial = await new Mouth(w.code, wb.token).ready(); redial.say(500); if (mb.ws.readyState === WebSocket.OPEN) mb.say(500); await sleep(300); expect(ma.got.length).toBeLessThan(90);
-    const big = await new Mouth(w.code, wb.token).ready(); big.say(1, 2000); await sleep(200); expect(big.code).not.toBe(0); expect(b.closed).toBe(false);
+    const big = await new Mouth(w.code, wb.token).ready(); big.say(1, 2000); await soon(() => big.code); expect(big.code).not.toBe(0); expect(b.closed).toBe(false);
     a.send({ t: 'voice', on: false }); await b.until('players', (m) => !m.voice); ma.got.length = 0; const again = await new Mouth(w.code, wb.token).ready(); again.say(5); await sleep(200); expect(ma.got).toHaveLength(0);
     for (const m of [ma, mb, big, again]) m.ws.close(); a.ws.close(); b.ws.close();
   });
@@ -115,7 +117,7 @@ describe('server', () => {
   it.concurrent('objects posing as strings hurt nobody, and foreign pages are turned away', async () => {
     const a = new Peer({ t: 'create', name: 'A' }); await a.until('welcome');
     for (const h of [{ t: 'join', code: { toString: 1 }, name: 'x' }, { t: 'resume', code: ['a'], token: { toString: null } }, { t: 'join', code: 'BBBB', name: { normalize: 1 } }]) { const p = new Peer(h); await p.until('err'); p.ws.close(); }
-    const evil = new Peer({ t: 'create', name: 'E' }, { origin: 'https://evil.example' }); await sleep(300); expect(evil.closed).toBe(true); expect(evil.msgs).toHaveLength(0);
+    const evil = new Peer({ t: 'create', name: 'E' }, { origin: 'https://evil.example' }); await soon(() => evil.closed); expect(evil.closed).toBe(true); expect(evil.msgs).toHaveLength(0);
     const n = a.snaps.length; await sleep(300); expect(a.snaps.length).toBeGreaterThan(n); a.ws.close();
   });
   it.concurrent('reports health and refuses path tricks', async () => {

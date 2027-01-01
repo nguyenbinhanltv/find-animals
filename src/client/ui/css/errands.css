@@ -1,0 +1,147 @@
+/* the chore bar hangs from the clock: one notch per job, all hiders together */
+.ld .chorebar { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; }
+.ld .chorebar > .ic { width: 1.75rem; }
+.ld .chorebar .row { display: flex; align-items: baseline; gap: .6rem; font: 700 .84rem/1.15 var(--txt); white-space: nowrap; }
+.ld .chorebar .row em { font: 400 .98rem/1 var(--hand); color: var(--red2); }
+.ld .chorebar .row em:empty { display: none; }
+.ld .chorebar > .num { font-size: 1.35rem; line-height: 1; padding-top: .15rem; white-space: nowrap; }
+.ld .notches { display: flex; gap: .16rem; margin-top: .2rem; }
+.ld .notches i { flex: 1; height: .68rem; border: .11rem solid var(--ink); border-radius: .16rem .24rem .2rem .18rem; background: #D5BC8E; transition: background .3s; }
+.ld .notches .in { background: var(--teal); }
+.ld .top .chorebar { position: absolute; left: 50%; top: calc(100% + .7rem); width: 20rem; margin-left: -10rem; padding: .42rem .9rem .42rem .7rem; rotate: .4deg; transform-origin: 50% -1rem; }
+.ld[data-wheel] .chorebar { opacity: 0; }
+.ld .top .chorebar .string { position: absolute; bottom: 100%; left: 42%; width: .16rem; height: 1.1rem; background: #6B4729; }
+.ld .top .chorebar .string + .string { left: 58%; }
+.ld .top .chorebar.late .notches .in { background: #B8791F; }
+
+/* what is in your pocket */
+.ld .errands { position: absolute; left: 1.1rem; top: 1.5rem; width: 17rem; padding: .95rem .9rem .7rem .95rem; rotate: -.5deg; }
+.ld .errands .tape { width: 4.4rem; margin-left: -2.2rem; top: -.7rem; height: 1.15rem; }
+.ld .errands h2 { display: flex; align-items: center; gap: .4rem; font: 800 1.08rem/1.2 var(--disp); color: var(--teal); padding-bottom: .25rem; border-bottom: .13rem solid var(--teal); }
+.ld .errands h2 .ic { width: 1.35rem; }
+.ld .errands .say { padding: .35rem 0 .3rem; font: 400 1.05rem/1.2 var(--hand); color: var(--ink2); border-bottom: 1px dashed #BFA277; }
+.ld .errands li { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; min-height: 2.9rem; padding: .25rem 0; }
+.ld .errands li + li { border-top: 1px dashed #BFA277; }
+.ld .errands li > .ic { width: 2rem; }
+.ld .errands li div > b { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; font: 700 .94rem/1.15 var(--txt); }
+.ld .errands li small { display: block; margin-top: .1rem; font-size: .8rem; line-height: 1.22; color: var(--ink2); }
+.ld .boxes { display: inline-flex; gap: .16rem; }
+.ld .boxes i { width: .72rem; height: .72rem; border: .1rem solid var(--ink); border-radius: .14rem .2rem .16rem; }
+.ld .boxes .full { background: var(--teal); }
+.ld .heading { width: 2.7rem; display: grid; justify-items: center; gap: .1rem; }
+.ld .heading .arrow { width: 1.45rem; will-change: transform; }
+.ld .heading b.num { font-size: .84rem; line-height: 1; }
+.ld .able { display: inline-flex; align-items: center; gap: .14rem; }
+.ld .able .ic { width: 1.3rem; }
+.ld .able i { font: 400 1.02rem/1.1 var(--hand); color: var(--ink2); white-space: nowrap; }
+/* Not in this costume: the job fades, the heads of those who could stay bright. */
+.ld .errands .cannot > .ic, .ld .errands .cannot div > b { opacity: .55; }
+.ld .errands .cannot > .ic { filter: grayscale(1); }
+.ld .errands .cannot .arrow { opacity: .5; filter: grayscale(1); }
+.ld .errands .cannot .heading b { opacity: .7; }
+.ld .haunts { --edge: var(--p-grey); --bg: #D9CDB4; }
+.ld .haunts li small { display: none; }
+.ld .errands .done :is(small, .heading, .boxes) { display: none; }
+.ld .errands .done > .ic, .ld .errands .done div > b { opacity: .6; }
+.ld .errands .done b { text-decoration: line-through .12rem var(--red2); }
+.ld .errands .tick { display: none; position: absolute; right: .3rem; top: 50%; width: 2rem; margin-top: -1.1rem; line-height: 0; color: #B3281A; }
+.ld .errands .done .tick { display: block; }
+.ld .errands .won { animation: ld-won .7s cubic-bezier(.2, 1.5, .4, 1); }
+.ld .errands .won .tick path { stroke-dasharray: 1; animation: ld-draw .45s .12s ease-out backwards; }
+@keyframes ld-won { 0% { transform: none; background: #F2C14E00; } 30% { transform: translateX(.7rem) scale(1.05); background: #F2C14E; } 100% { transform: none; background: #F2C14E00; } }
+.ld .errands .hit { animation: ld-hit .5s ease-out; }
+@keyframes ld-hit { 30% { background: #F2C14E; transform: translateX(.45rem); } }
+
+/* one line above the tools: what the key would do */
+.ld .stack { position: absolute; left: 50%; bottom: 8.7rem; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: .9rem; }
+.ld .offer { display: flex; align-items: center; gap: .5rem; padding: .36rem 1rem .34rem .8rem; white-space: nowrap; font: 700 .96rem/1.2 var(--txt); animation: ld-slip .18s ease-out backwards; --cut: 1.25rem; --out: .52rem; }
+.ld .offer b { font: 800 1.2rem/1.15 var(--disp); padding-top: .12rem; }
+.ld .offer small { font: 400 1.08rem/1.1 var(--hand); color: var(--ink2); }
+.ld .offer small:empty { display: none; }
+.ld .offer.mine, .ld .hud[data-role=farmer] .offer { --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .hud[data-role=spectator] .stack { bottom: 8.2rem; }
+
+/* busy paws: the world shrinks to what is under your nose */
+.ld .edges { position: absolute; inset: 0; overflow: hidden; }
+.ld .edges i { position: absolute; top: 0; bottom: 0; width: 32vw; opacity: 0; transition: transform .5s ease-out, opacity .5s ease-out; background: linear-gradient(90deg, #140C07 0, #140C07F2 38%, #140C07B3 58%, #140C0748 79%, transparent); }
+.ld .edges i:first-child { left: 0; transform: translateX(-60%); }
+.ld .edges i:last-child { right: 0; transform: translateX(60%) scaleX(-1); }
+.ld .edges.in i { opacity: 1; transform: none; }
+.ld .edges.in i:last-child { transform: scaleX(-1); }
+.ld.soft .edges i { transition-duration: 1.1s; }
+.ld .busy .tools { opacity: 0; }
+.ld .busy .stack { bottom: 12.2rem; }
+.ld .job { position: absolute; left: 50%; bottom: 2.6rem; width: 31rem; margin-left: -15.5rem; padding: .7rem 1.1rem .85rem; animation: ld-slip .22s ease-out backwards; }
+.ld .jobhead { display: flex; align-items: center; gap: .7rem; }
+.ld .jobhead > .ic { width: 2.5rem; }
+.ld .jobhead div { display: grid; }
+.ld .jobhead strong { font: 800 1.3rem/1.15 var(--disp); padding-top: .15rem; }
+.ld .jobsay { font: 500 .92rem/1.3 var(--txt); color: var(--ink2); }
+.ld .stuck .jobsay { font: 800 1.15rem/1.13 var(--disp); color: #A3291C; }
+.ld .haul { display: grid; grid-template-columns: 5.2rem 1fr 5.2rem; align-items: center; gap: .5rem; height: 3.7rem; margin-top: .3rem; }
+/* A rope to be got through; where there is a knot, it sticks. */
+.ld .rope { position: relative; height: 1.15rem; border: .14rem solid var(--ink); border-radius: .5rem .6rem .55rem .5rem; background: repeating-linear-gradient(115deg, transparent 0 .5rem, rgba(94, 68, 51, .45) .5rem .62rem), #D9BC85; }
+.ld .rope .pulled { position: absolute; inset: 0; border-radius: .35rem; background: repeating-linear-gradient(115deg, transparent 0 .5rem, rgba(20, 50, 48, .5) .5rem .62rem), var(--teal); transform-origin: 0 50%; transform: scaleX(0); }
+.ld .rope .knot { position: absolute; top: 50%; width: 1.7rem; height: 1.7rem; margin: -.85rem; border-radius: 50%; border: .15rem solid var(--ink); background: var(--yellow); }
+.ld .rope .knot::after { content: ''; position: absolute; inset: .36rem .3rem .36rem .42rem; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.ld .rope .knot.l::after { transform: scaleX(-1); margin-left: -.12rem; }
+.ld .yank { position: relative; display: flex; align-items: center; justify-content: center; gap: .3rem; opacity: .38; }
+.ld .yank.l { flex-direction: row; } .ld .yank.r { flex-direction: row-reverse; }
+.ld .yank .point { width: .9rem; height: 1.2rem; background: var(--ink); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.ld .yank.r .point { transform: scaleX(-1); }
+.ld .yank .cap { position: relative; overflow: hidden; min-width: 2.3rem; height: 2.3rem; font-size: 1.4rem; }
+.ld .yank .cap span { position: relative; }
+.ld .yank .juice { position: absolute; inset: 0; background: var(--yellow); transform-origin: 50% 100%; transform: scaleY(0); }
+.ld .yank.now { opacity: 1; scale: 1.48; z-index: 2; }
+.ld .yank.now .cap { border-color: #A3291C; }
+.ld .yank.now .point { background: #A3291C; animation: ld-tug .5s ease-in-out infinite alternate; }
+.ld .yank.now .juice { transform: scaleY(var(--juice, 0)); }
+@keyframes ld-tug { to { translate: -.22rem 0; } }
+.ld .yank.now.r .point { animation-name: ld-tug-r; }
+@keyframes ld-tug-r { to { translate: .22rem 0; } }
+.ld.steady .yank.now .point { animation: none; }
+
+/* between the teeth */
+.ld .tools .mouth { position: absolute; right: calc(100% + 1.1rem); bottom: 0; --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .mouth small { font-size: .78rem; line-height: 1; }
+
+/* the Farmer's boxes on posts */
+.ld .traps { position: absolute; left: 1.1rem; top: 1.3rem; width: 13.5rem; }
+.ld .lampbox { display: inline-flex; align-items: center; gap: .8rem; padding: .45rem .9rem .4rem; rotate: -.6deg; }
+.ld .lampbox > b { font: 700 .86rem/1.15 var(--txt); white-space: nowrap; }
+.ld .lamps { display: flex; gap: .7rem; }
+.ld .unit { position: relative; display: flex; align-items: center; gap: .22rem; }
+.ld .unit .ic { width: 1.6rem; }
+.ld .unit .num { font-size: 1rem; line-height: 1; padding-top: .1rem; }
+.ld .unit > i { width: .72rem; height: .72rem; border-radius: 50%; border: .12rem solid var(--ink); background: #8CC26A; }
+.ld .unit.off > i { background: #CFC3A8; }
+.ld .unit.off > :is(.ic, .num) { opacity: .5; filter: grayscale(1); }
+.ld .unit.off::after { content: ''; position: absolute; left: -.2rem; right: -.2rem; top: 46%; height: .2rem; border-radius: .2rem; background: #B3281A; rotate: -14deg; }
+.ld .hooks { display: grid; gap: 1.1rem; margin-top: 1.5rem; padding-left: .3rem; }
+.ld .peek { position: relative; width: 11.4rem; padding: .5rem .5rem .3rem; transform-origin: 50% 0; rotate: -1.6deg; animation: ld-peek .35s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.ld .peek:nth-child(even) { rotate: 1.4deg; }
+.ld .peek .peg { top: -1.05rem; width: 1.05rem; margin-left: -.52rem; }
+.ld .peek .pic { overflow: hidden; line-height: 0; background: #C9AD7C; }
+.ld .peek canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; filter: blur(.13rem) sepia(.35) contrast(.92); scale: 1.04; }
+.ld .peek figcaption { padding-top: .3rem; font: 400 1.05rem/1.15 var(--hand); text-align: center; }
+.ld .peek .blank { aspect-ratio: 4 / 3; background: radial-gradient(ellipse 34% 12% at 30% 40%, #FBF1DAB3 60%, transparent), radial-gradient(ellipse 26% 9% at 68% 62%, #FBF1DA99 60%, transparent), linear-gradient(#8FBAB4, #E9DDB8); filter: blur(.1rem); }
+@keyframes ld-peek { from { opacity: 0; transform: translateY(-1rem) rotate(7deg); } }
+
+/* field glasses, for looking only */
+.ld .glasses { position: absolute; inset: 0; opacity: 0; transition: opacity .16s; pointer-events: none; }
+.ld .glasses svg { position: absolute; left: -2rem; top: -2rem; width: calc(100% + 4rem); height: calc(100% + 4rem); filter: blur(.35rem); }
+.ld .glasses path { fill: #140C07F2; }
+.ld .tower.aim .glasses { opacity: 1; }
+.ld .tower .finder, .ld .tower .br { display: none; }
+.ld .tower .reticle, .ld .ride .reticle { opacity: .45; }
+.ld .tool.camera.off { --edge: var(--p-grey); --bg: #D9CDB4; }
+.ld .tool.camera.off .face { opacity: .4; filter: grayscale(1); }
+.ld .tool.camera.off .keys b { color: var(--ink2); }
+.ld .tool.camera .reason { font: 500 .88rem/1.3 var(--txt); }
+
+@media (max-width: 1000px), (max-height: 640px) {
+  .ld .errands { left: .8rem; width: 15.8rem; padding-inline: .75rem .6rem; }
+  .ld .top .chorebar { width: 17.5rem; margin-left: -8.75rem; }
+  .ld .traps { left: .8rem; }
+  .ld .job { width: 29rem; margin-left: -14.5rem; }
+}

@@ -2,9 +2,10 @@
 // bodies (seen or not), scene objects, GPU memory, page elements, listeners, game loops, clocks.
 // Usage: npm run test:rematch -- [rounds, default 4]   (needs `npm run build`, about 40 seconds a round)
 import assert from 'node:assert/strict';
+import { sizeRule } from '../../src/shared/constants.ts';
 import { act, bodyOf, dbg, launch, seat, serve, sleep, snapAt, until, walk, type Seat } from './lib.ts';
 
-const srv = await serve(8917), one = await launch(), two = await launch();
+const ALL = sizeRule(2).npcs + 1, srv = await serve(8917), one = await launch(), two = await launch();
 const a = await seat(one, srv.url, 'An'), b = await (async () => { await act(a, 'host', 'An'); await until(a, "d.mode==='room' && d.me?.animal"); const s = await seat(two, srv.url, 'Bình', undefined, `&room=${new URL(a.page.url()).searchParams.get('room')}`); await act(s, 'join', 'Bình', new URL(a.page.url()).searchParams.get('room')); return s; })();
 await until(a, 'd.players.length===2'); await act(a, 'start');
 
@@ -44,7 +45,7 @@ assert.deepEqual(farmers, farmers.map((_, i) => farmers[i % 2])); assert.notEqua
 // that stay, and listeners come and go with the buttons on screen, so those get some room.
 const bad: string[] = [];
 for (const [who, list] of Object.entries(seen)) for (const [i, c] of list.entries()) {
-  if (c.animals !== 17 || c.ids !== 17) bad.push(`${who} round ${i + 1}: ${c.animals} animals, ${c.ids} ids`);
+  if (c.animals !== ALL || c.ids !== ALL) bad.push(`${who} round ${i + 1}: ${c.animals} animals, ${c.ids} ids`);
   if (Math.abs(c.loops - 1) > 0.1) bad.push(`${who} round ${i + 1}: ${c.loops} game loops per screen frame`);
   if (Math.abs(c.clock - 1) > 0.1) bad.push(`${who} round ${i + 1}: the clock runs at ${c.clock}x`);
   const p = list[2 + (i % 2)], q = list[i - 2]; if (i < 2) continue;

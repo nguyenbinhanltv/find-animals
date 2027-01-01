@@ -1,23 +1,26 @@
 // The conductor: connection, phases, your body, the camera, and who hears what.
 import * as THREE from 'three';
 import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, MORPH_TICKS, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
-import { moveDir, morphBlock, type MorphBlock } from '../shared/body.ts';
-import { cartCollider, cartPose, raycast, type Cloud } from '../shared/collide.ts';
-import { getMap, GATE, POND, type FarmMap } from '../shared/map.ts';
+import { buried, GHOST, handle, moveDir, morphBlock, type MorphBlock } from '../shared/body.ts';
+import { NO_SOLIDS, raycast, type CartPose, type Cloud } from '../shared/collide.ts';
+import { getMap, GATE, POND, streamAt, type Collider, type FarmMap } from '../shared/map.ts';
 import { clamp, lerp, wrap, yawTo } from '../shared/math.ts';
 import { B, type ClientMsg, type InputMsg, type MeMsg, type PhaseMsg, type PlayerInfo, type ResultMsg, type ServerMsg, type WorldEvent } from '../shared/protocol.ts';
+import { Props, type Trace } from '../shared/props.ts';
 import { aimDir, type Target } from '../shared/sight.ts';
 import { Act, ALL_SPECIES, SPEC, type Species } from '../shared/species.ts';
 import { AnimalKits, AnimalSet, type Stage } from './animals.ts';
 import type { Assets } from './assets.ts';
 import type { AudioApi, CueKind, HudState, Print, Quality, Settings, TitleError, UiActions, UiApi } from './contracts.ts';
 import { FarmerView, ViewModel } from './farmer.ts';
+import { bodyWork, choreLines, choreMarks, ghostWork, helpers } from './guide.ts';
 import { Input } from './input.ts';
 import { DEAD_LINE_MS, Meter } from './meter.ts';
 import { hello, LocalConn, SocketConn, type Conn } from './net.ts';
 import { aimCamera, PhotoLab } from './photo.ts';
 import { Predictor } from './predict.ts';
 import { FarmView } from './scene/farm.ts';
+import { CLEAR } from './scene/farm-static.ts';
 import { Fx } from './scene/fx.ts';
 import { Talk } from './talk/talk.ts';
 import { Timeline, type RenderAnimal } from './timeline.ts';
@@ -25,6 +28,10 @@ import { Timeline, type RenderAnimal } from './timeline.ts';
 const SESSION = 'lo-duoi.seat', MOVE = 'lo-duoi.move';
 /** How long a table that had to move keeps knocking at the new server. */
 const MOVE_MS = 60_000;
+/** Through the binoculars on the tower. */
+const FOV_FAR = 15, NEAR = 0.05;
+/** Nose to the job: the yard closes in around it. */
+const FOV_WORK = 44;
 const RANK: Quality[] = ['low', 'medium', 'high'];
 const MORPH_TOAST = { same: 'morphSame', cooldown: 'morphCooldown', busy: 'morphBusy', fit: 'morphFit', water: 'morphWater' } as const;
 
@@ -33,9 +40,12 @@ export interface Parts { renderer: THREE.WebGLRenderer; scene: THREE.Scene; came
 export class Game {
   private readonly input: Input;
   private readonly farm: FarmView; private readonly fx: Fx; private readonly animals: AnimalSet; private readonly farmerView: FarmerView; private readonly hands: ViewModel; private readonly lab: PhotoLab;
-  private readonly tl = new Timeline(); private readonly me$ = new Predictor();
+  private readonly tl = new Timeline();
   private conn: Conn | null = null;
-  private map: FarmMap = getMap(false);
+  private map: FarmMap = getMap(1);
+  /** What has been moved, laid and gnawed in this yard so far. */
+  private props = new Props(this.map); private behind: Collider[] = this.props.spare();
+  private readonly me$ = new Predictor(this.props);
 
   private mode: 'title' | 'room' = 'title';
   private myId = ''; private code = '';
@@ -74,7 +84,7 @@ export class Game {
   constructor(private readonly p: Parts) {
     const { scene, camera, assets, renderer, audio } = p;
     this.q = p.ui.settings.quality === 'auto' ? 'high' : p.ui.settings.quality;
-    this.farm = new FarmView(scene, assets.kit?.scene ?? null, assets.cart?.scene ?? null, this.q);
+    this.farm = new FarmView(scene, { kit: assets.kit?.scene ?? null, kit2: assets.kit2?.scene ?? null, kit3: assets.kit3?.scene ?? null, cart: assets.cart?.scene ?? null }, this.q);
     this.fx = new Fx(scene, this.q);
     this.animals = new AnimalSet(new AnimalKits(assets), scene);
     this.farmerView = new FarmerView(assets, scene); this.hands = new ViewModel(assets, camera); scene.add(camera);
@@ -229,12 +239,15 @@ export class Game {
 
   /** A new world. `me` stays: the server repeats it only when it changes, so it ends with the connection, not with the phase. */
   private reset(): void {
-    this.tl.reset(); this.me$.reset(this.map); this.fx.clear(); this.animals.clear(); this.evq = []; this.piles = []; this.clouds = []; this.pops = [];
+    this.tl.reset(); this.tidy(); this.fx.clear(); this.animals.clear(); this.evq = []; this.piles = []; this.clouds = []; this.pops = [];
     this.stow(); this.fov = FOV_HIP;
     this.result = null; this.resultShown = false; this.morph = -1; this.lastSecond = -1; this.shownPhase = '';
     for (const e of this.tagEls.values()) e.remove(); this.tagEls.clear(); this.tagList = [];
     const u = this.p.ui; u.hud(null); u.results(null); u.picker(null); u.brief(null); u.darkroom(null); u.waiting(null); u.paused(false); u.hold(null); this.paused = false; this.holdUntil = 0;
   }
+
+  /** Everything in its place, as on the first morning. */
+  private tidy(): void { this.props = new Props(this.map); this.behind = this.props.spare(); this.me$.reset(this.props); }
 
   private onMsg(m: ServerMsg): void {
     const { ui, audio } = this.p;
@@ -256,11 +269,15 @@ export class Game {
         break;
       case 'ev':
         for (const ev of m.list) {
+          // The book is brought up to date at once: what stands in the way does so for the server, too.
+          if (ev.e === 'trace') this.props.apply(ev);
           // Your own shutter must answer at once; everything else waits for the frame it belongs to.
           if (this.ph?.role === 'farmer' && (ev.e === 'shot' || ev.e === 'grain' || ev.e === 'fixed' || ev.e === 'quit')) this.happen(ev); else this.evq.push({ k: m.k, ev });
         }
         break;
       case 'tags': this.tagList = m.list; break;
+      case 'trap': this.onTrap(m.i, m.photo); break;
+      case 'chore': ui.chore(m.k, m.done); audio.play(m.done ? 'choreDone' : 'choreStep'); break;
       case 'result': this.result = m; this.resultShown = false; this.resultAt = performance.now() + (m.winner === 'farmer' && m.caught.some((c) => !c.gone) ? 1900 : 500); if (this.ph?.role !== 'waiting') audio.play(this.won(m) ? 'win' : 'lose'); break;
       case 'react': ui.reaction(m.from, m.r); break;
       case 'toast': if (this.mode === 'room') ui.toast(m.key, m.name); if (m.key === 'cardFail' || m.key === 'echoFar' || m.key === 'noFriends' || m.key === 'noJam') audio.play('uiBad'); break;
@@ -279,16 +296,18 @@ export class Game {
     const fresh = this.shownPhase !== `${m.phase}:${m.round}`;
     if (fresh && (m.phase === 'loading' || m.phase === 'lobby')) this.reset();
     this.shownPhase = `${m.phase}:${m.round}`;
-    this.map = getMap(m.small); this.farm.setMap(this.map);
-    if (fresh && (m.phase === 'loading' || m.phase === 'lobby' || !was)) this.me$.reset(this.map);
-    else { this.me$.stepEnv.map = this.map; }
+    const yard = getMap(m.yard), moved = yard !== this.map;
+    this.map = yard; this.farm.setMap(yard);
+    if (moved || (fresh && (m.phase === 'loading' || m.phase === 'lobby' || !was))) this.tidy();
+    this.me$.stepEnv.work = m.phase === 'hunt' || m.phase === 'lobby';
+    if (was && m.done > was.done && m.phase === 'hunt' && was.phase === 'hunt') audio.play('barUp');
     this.tl.hold(m.pause > 0); this.holdUntil = m.pause ? performance.now() + m.pause * 1000 : 0;
     if (m.pause) this.stow(); else ui.hold(null);
     if (!fresh && m.phase === 'hunt' && m.film === 1 && (was?.film ?? 0) > 1) ui.toast('lastFilm');
     this.me$.epoch = m.epoch; this.me$.freeMorph = m.phase === 'lobby';
     if (m.role !== 'hider' || (m.phase !== 'lobby' && m.phase !== 'prep' && m.phase !== 'hunt')) this.stow();
-    // Just photographed: hand the mouse back for the audience seats.
-    if (m.role === 'spectator' && was?.role !== 'spectator') this.input.unlock();
+    // Just photographed: no body any more, but still a list.
+    if (m.role === 'spectator' && was?.role === 'hider' && m.phase === 'hunt') setTimeout(() => { if (this.ph?.role === 'spectator' && this.ph.phase === 'hunt') ui.toast('ghost'); }, 4200);
     if (m.role === 'waiting' && m.phase !== 'lobby') { this.input.unlock(); this.showLobby(); audio.scene('menu'); return; }
     switch (m.phase) {
       case 'lobby': if (this.mode === 'room') { if (m.practice && was && was.phase !== 'lobby') { this.toTitle(); return; } if (fresh) this.input.unlock(); this.showLobby(); audio.scene('menu'); } break;
@@ -304,7 +323,7 @@ export class Game {
       case 'results': if (fresh) { this.input.unlock(); ui.picker(null); ui.brief(null); ui.darkroom(null); } break;
     }
   }
-  private brief(card: MeMsg['card']): void { const p = this.ph!; this.p.ui.brief({ card, farmerName: p.farmerName, need: p.need, film: p.film }); }
+  private brief(card: MeMsg['card']): void { const p = this.ph!; this.p.ui.brief({ card, farmerName: p.farmerName, need: p.need, film: p.film, total: p.total, chores: (this.me?.jobs ?? []).map((j) => j.k) }); }
   private showLobby(): void {
     if (this.mode !== 'room' || this.conn?.local) return;
     const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', this.code);
@@ -316,13 +335,13 @@ export class Game {
   }
 
   // ------------------------------------------------------------ input
-  private get playing(): boolean { const p = this.ph; return !!p && !this.lostAt && !p.pause && (p.phase === 'lobby' || (p.phase === 'prep' && p.role === 'hider') || p.phase === 'hunt') && (p.role === 'hider' || p.role === 'farmer'); }
+  private get playing(): boolean { const p = this.ph; return !!p && !this.lostAt && !p.pause && (p.phase === 'lobby' || (p.phase === 'prep' && p.role === 'hider') || p.phase === 'hunt') && p.role !== 'waiting' && (p.role !== 'spectator' || p.phase === 'hunt'); }
   private wantsLock(click = false): boolean {
     const p = this.ph;
     if (!p || this.mode !== 'room' || this.noLock) return false;
     if (p.phase === 'lobby') return click;
     if (p.phase === 'prep') return p.role === 'farmer' || (p.role === 'hider' && !!this.me?.picked);
-    return p.phase === 'hunt' && (p.role === 'hider' || p.role === 'farmer');
+    return p.phase === 'hunt' && p.role !== 'waiting';
   }
 
   private key(code: string, down: boolean): void {
@@ -331,18 +350,18 @@ export class Game {
     if (ph.role === 'hider') {
       const body = this.me$.animal;
       if (code === 'KeyQ' && body) {
-        if (down) { this.wheel = true; ui.wheelOpen(body.sp, this.blocks()); this.p.audio.play('uiOpen'); }
+        if (down) { this.wheel = true; ui.wheelOpen(body.sp, this.blocks(), helpers(this.me?.jobs ?? [])); this.p.audio.play('uiOpen'); }
         else if (this.wheel) this.closeWheel(body.sp);
       }
       if (code === 'KeyF' && ph.phase === 'hunt' && this.me?.card) {
         if (this.me.cardUsed) { if (down) ui.toast('cardUsed'); } else if (this.me.card !== 'echo') { if (down) this.conn?.send({ t: 'card' }); } else if (down) { this.echo = true; this.echoAt = performance.now(); } else if (this.echo) { this.echo = false; if (performance.now() - this.echoAt < 180) ui.toast('echoHold'); else { const e = this.echoPoint(); this.conn?.send({ t: 'card', x: e.x, z: e.z }); } }
       }
-    } else if (ph.phase === 'hunt' && down) {
+    } else if (ph.role === 'farmer' && ph.phase === 'hunt' && down) {
       if (code === 'KeyF' && this.me?.card) { if (this.me.cardUsed) ui.toast('cardUsed'); else this.conn?.send({ t: 'card' }); }
       if (code === 'KeyE' && this.me && this.me$.farmer) {
         if (this.now() < this.me.grainAt) { ui.toast('noGrain'); return; }
         const d = aimDir(this.yaw, this.pitch), f = this.me$.farmer, r = d[1] < -0.02 ? Math.min(GRAIN_RANGE, (EYE / -d[1]) * Math.hypot(d[0], d[2])) : GRAIN_RANGE;
-        const wall = raycast(this.map, null, f.x, 0.6, f.z, Math.sin(this.yaw), 0, Math.cos(this.yaw), r + 0.4) - 0.4;
+        const wall = raycast(this.map, NO_SOLIDS, f.x, 0.6, f.z, Math.sin(this.yaw), 0, Math.cos(this.yaw), r + 0.4) - 0.4;
         const k = Math.max(0.6, Math.min(r, wall));
         this.conn?.send({ t: 'grain', x: f.x + Math.sin(this.yaw) * k, z: f.z + Math.cos(this.yaw) * k });
       }
@@ -365,8 +384,9 @@ export class Game {
     if (f || r) b |= B.move;
     if (i.held('ShiftLeft', 'ShiftRight')) b |= B.run;
     if (ph.role === 'hider') {
-      if (i.held('Digit1', 'Numpad1')) b |= B.act1; if (i.held('Digit2', 'Numpad2')) b |= B.act2; if (i.held('Digit3', 'Numpad3')) b |= B.call;
-    } else { if (i.aim || i.fired) b |= B.aim; if (i.fired) b |= B.shoot; }
+      if (i.held('Digit1', 'Numpad1')) b |= B.act1; if (i.held('Digit2', 'Numpad2')) b |= B.act2; if (i.held('Digit3', 'Numpad3')) b |= B.call; if (i.held('KeyE')) b |= B.use;
+    } else if (ph.role === 'spectator') { if (i.held('KeyE')) b |= B.use; }
+    else { if (i.aim || i.fired) b |= B.aim; if (i.fired) b |= B.shoot; if (i.held('KeyR')) b |= B.use; }
     const m: InputMsg = { t: 'i', s, b, m: f || r ? Math.atan2(d.mx, d.mz) : 0, y: this.yaw, p: this.pitch, v, k: this.morph };
     this.morph = -1; i.stepped();
     return m;
@@ -376,7 +396,7 @@ export class Game {
   private echoPoint(): { x: number; z: number; ok: boolean } {
     const c = this.p.camera, d = new THREE.Vector3(); c.getWorldDirection(d);
     const o = c.position, a = this.me$.animal!;
-    let t = raycast(this.map, null, o.x, o.y, o.z, d.x, d.y, d.z, 24) - 0.3;
+    let t = raycast(this.map, NO_SOLIDS, o.x, o.y, o.z, d.x, d.y, d.z, 24) - 0.3;
     if (d.y < -0.01) t = Math.min(t, (o.y - 0.05) / -d.y);
     let x = o.x + d.x * t, z = o.z + d.z * t;
     const dist = Math.hypot(x - a.x, z - a.z), far = dist > ECHO_RANGE - 0.2;
@@ -394,7 +414,7 @@ export class Game {
     if (d > reach || d < 0.8) return;
     this.p.ui.cue(kind, -wrap(yawTo(this.ear.x, this.ear.z, x, z) - this.yawNow()), 1 - d / reach);
   }
-  private yawNow(): number { return this.ph?.role === 'spectator' ? this.tl.farmer()?.yaw ?? this.yaw : this.yaw; }
+  private yawNow(): number { return this.yaw; }
 
   private happen(ev: WorldEvent): void {
     const { audio, ui } = this.p, at = (x: number, z: number, y = 0.5) => ({ x, y, z });
@@ -406,16 +426,49 @@ export class Game {
       case 'grain': this.piles.push({ id: ev.id, kind: 'grain', x: ev.x, z: ev.z, until: ev.until }); audio.play('grain', at(ev.x, ev.z)); this.cue('grain', ev.x, ev.z, 16); break;
       case 'spill': this.piles.push({ id: ev.id, kind: 'spill', x: ev.x, z: ev.z, until: ev.until }); audio.play('spill', at(ev.x, ev.z)); break;
       case 'eaten': this.piles = this.piles.filter((p) => p.id !== ev.id); break;
-      case 'bell': { const c = this.cart(); audio.play('bell', at(c.x, c.z, 1.3)); this.cue('bell', c.x, c.z, 60); break; }
+      case 'bell': { const c = this.cart(ev.i); audio.play('bell', at(c.x, c.z, 1.3)); this.cue('bell', c.x, c.z, 60); break; }
       case 'quit': audio.play('whistle', at(ev.x, ev.z, 1.6)); this.cue('whistle', ev.x, ev.z, 30); break;
       case 'fixed': { const f = this.tl.farmer(); audio.play('fixed', f ? at(f.x, f.z, 1.4) : undefined); break; }
+      case 'flash': { const p = this.map.traps[ev.i]; if (p) { audio.play('flash', at(p.x, p.z, 1.15)); this.fx.flash(p.x, 1.15, p.z, this.p.ui.settings.reducedFlash); this.cue('flash', p.x, p.z, 26); } break; }
+      case 'trace': this.onTrace(ev); break;
       case 'shot': this.onShot(ev); break;
     }
     void ui;
   }
 
+  /** What a finished job looks and sounds like. Whoever comes late finds the result without the noise. */
+  private onTrace(e: Trace): void {
+    if (this.tl.view - e.t > 40) return;
+    const { audio } = this.p, at = { x: e.x, y: 0.3, z: e.z }, fx = this.fx;
+    switch (e.k) {
+      case 'egg': audio.play('egg', at); fx.puff(e.x, 0.15, e.z, 'straw', 5); break;
+      case 'hole': audio.play('pluck', at); fx.puff(e.x, 0.1, e.z, 'earth', 6); break;
+      case 'rope': audio.play('snap', at); fx.puff(e.x, 0.7, e.z, 'straw', 5); break;
+      case 'post': audio.play('topple', at); fx.puff(e.x, 0.1, e.z, 'earth', 8); fx.puff(e.x, 0.6, e.z, 'chip', 4); break;
+      case 'key': audio.play('jingle', { ...at, y: 1 }); break;
+      case 'latch': audio.play('latch', { ...at, y: 0.8 }); break;
+      case 'bubbles': audio.play('bubbles', { ...at, y: 0 }); fx.bubbles(e.x, e.z); break;
+      case 'heap': audio.play('heap', at); fx.puff(e.x, 0.2, e.z, 'earth', 12); break;
+      case 'wagon': audio.play('groan', at); break;
+      case 'bell': audio.play('ring', { ...at, y: 1.7 }); this.cue('ring', e.x, e.z, 110); break;
+      case 'trap': audio.play(e.n ? 'knock' : 'mend', { ...at, y: 1.1 }); break;
+      case 'bike': break;
+    }
+  }
+
+  /** The box on the post sends its picture. It is taken from the yard as it stands on this very screen. */
+  private onTrap(i: number, photo: object | null): void {
+    const p = this.map.traps[i];
+    if (!p || this.ph?.phase !== 'hunt') return;
+    if (!photo) { this.p.ui.trap(i, null); return; }
+    this.animals.wake();
+    this.p.ui.trap(i, this.lab.blurred({ x: p.x + Math.sin(p.yaw) * 0.3, y: 1.15, z: p.z + Math.cos(p.yaw) * 0.3, yaw: p.yaw, pitch: -0.05, fov: 62 }, this.unseen));
+  }
+  /** Never in any picture: your own hands, your own marks. */
+  private get unseen(): THREE.Object3D[] { return [this.hands.root, this.echoRing, this.farm.marks]; }
+
   private onShot(ev: Extract<WorldEvent, { e: 'shot' }>): void {
-    const { ui, audio } = this.p, role = this.ph?.role, behind = role === 'farmer' || role === 'spectator';
+    const { ui, audio } = this.p, role = this.ph?.role, behind = role === 'farmer';
     const pos = behind ? undefined : { x: ev.cam.x, y: 1.5, z: ev.cam.z };
     const mine = ev.ok && ev.id === this.exposedId;
     audio.play('shutter', pos); this.cue('shutter', ev.cam.x, ev.cam.z, 30);
@@ -424,7 +477,7 @@ export class Game {
     this.farmerView.fired(); this.hands.fired();
     // The print shows the yard as it was, before the frame drops over the subject.
     this.animals.wake();
-    const image = this.lab.instant(ev.cam, [this.hands.root, this.farmerView.root, this.echoRing]);
+    const image = this.lab.instant(ev.cam, [...this.unseen, this.farmerView.root]);
     const print: Print = { image, ok: ev.ok, name: ev.name, sp: ev.sp, caption: ev.c };
     if (ev.ok) { const v = this.animals.views.get(ev.id); v?.snapFrame(ev.cam.x, ev.cam.z); audio.play('caught', pos); if (v) this.pops = this.pops.filter((q) => Math.hypot(q.x - v.x, q.z - v.z) > 1); }
     if (behind || mine) ui.flash();
@@ -433,7 +486,7 @@ export class Game {
   /** Remembered because the server stops telling us our animal the moment it is caught. */
   private exposedId = 0;
 
-  private cart(): ReturnType<typeof cartPose> { const e = this.ph?.epoch ?? -1; return cartPose(e < 0 ? -1 : this.tl.view - e); }
+  private cart(i: number): CartPose { return this.props.cart(i, this.tl.view, this.ph?.epoch ?? -1); }
 
   // ------------------------------------------------------------ frame
   frame(now: number): void {
@@ -460,32 +513,37 @@ export class Game {
     this.clouds = this.clouds.filter((c) => view < c.until);
     this.seen.length = 0; for (const a of this.list) if (a.act !== Act.Caught) this.seen.push(a);
     const farmerNow = this.tl.farmer();
-    this.me$.setNeighbors(this.seen as readonly Target[], this.me?.animal ?? 0, ph?.role === 'hider' ? farmerNow : null);
+    this.me$.setNeighbors(this.seen as readonly Target[], this.me?.animal ?? 0, ph?.role === 'hider' && farmerNow && farmerNow.up < 1 ? farmerNow : null);
     this.me$.blocked = !!this.me && (this.now() < this.me.jamUntil || this.now() < this.me.shotAt);
     if (this.playing) this.me$.update(dt, this.now(), view, this.sample, (m) => this.conn?.send(m), { animals: this.seen, clouds: this.clouds });
     else if (ph?.role === 'farmer' && ph.phase === 'prep') this.input.stepped();
     this.overrideSelf();
 
-    while (this.evq.length && this.evq[0].k <= view + 0.5) { const q = this.evq.shift()!; if (view - q.k < 30 || q.ev.e === 'grain' || q.ev.e === 'spill' || q.ev.e === 'eaten') this.happen(q.ev); }
+    while (this.evq.length && this.evq[0].k <= view + 0.5) { const q = this.evq.shift()!; if (view - q.k < 30 || q.ev.e === 'trace' || q.ev.e === 'grain' || q.ev.e === 'spill' || q.ev.e === 'eaten') this.happen(q.ev); }
 
     while (this.pops.length && this.pops[0].k <= view) { const q = this.pops.shift()!; audio.play('burst', { x: q.x, y: 0.4, z: q.z }); }
 
     this.moveCamera(dt, farmerNow);
-    const firstPerson = ph?.role === 'farmer' || ph?.role === 'spectator';
-    const lens = ph?.role === 'farmer' ? this.me$.drawFarmer() : farmerNow;
-    const raised = this.hands.update(dt, firstPerson && ph?.phase === 'hunt' && !this.resultShown, ph?.role === 'farmer' ? this.input.aim : !!farmerNow?.aim, this.jam() > 0 || (ph?.role === 'spectator' && !!farmerNow?.jam), lens?.speed ?? 0, this.time, ui.settings.reducedShake);
-    void raised;
+    const own = this.me$.farmer, up = !!own && own.up > 0.5;
+    this.hands.update(dt, ph?.role === 'farmer' && ph.phase === 'hunt' && !this.resultShown && !up, this.input.aim && !own?.ride, this.jam() > 0, this.me$.drawFarmer()?.speed ?? 0, this.time, ui.settings.reducedShake, !!own?.ride);
 
-    const shadow = ph?.role === 'hider' && farmerNow ? farmerNow : null;
+    // Everybody who is not the Farmer sees one.
+    const hider = ph?.role === 'hider' || ph?.role === 'spectator', shadow = hider && farmerNow && farmerNow.up < 0.5 ? farmerNow : null;
     this.animals.update(this.list, dt, this.stage, camera, shadow);
-    const hider = ph?.role === 'hider', over = ph?.phase === 'results' && this.result ? (this.result.winner === 'farmer' ? 'Win' : 'Lose') : null;
+    const over = ph?.phase === 'results' && this.result ? (this.result.winner === 'farmer' ? 'Win' : 'Lose') : null;
     this.farmerView.update(farmerNow, dt, hider, audio, this.ear, hider ? (x, z) => this.cue('steps', x, z, 14) : null, over);
     if (hider && farmerNow?.jam && ph.phase === 'hunt' && this.time > this.whirrAt) { this.whirrAt = this.time + 1; this.cue('printer', farmerNow.x, farmerNow.z, 16); }
-    const cart = this.cart();
-    this.farm.setCart(cart, dt); this.farm.setPiles(this.piles, view); this.farm.follow(camera.position.x + Math.sin(this.yaw) * 6, camera.position.z + Math.cos(this.yaw) * 6); this.farm.update(dt, this.time); this.fx.update(dt, camera);
+    const carts = this.map.routes.map((_, i) => this.cart(i)), wagon = this.props.wagon(view), rider = own ?? farmerNow, pedals = own ? Math.hypot(own.vx, own.vz) : farmerNow?.speed ?? 0;
+    this.farm.setCarts(carts, dt); this.farm.setProps(this.props, view, !!rider?.ride, this.ph?.epoch ?? -1); this.farm.setPiles(this.piles, view); this.marks(hider);
+    this.corn.length = 0; for (const a of this.list) this.corn.push(a); if (farmerNow) this.corn.push(farmerNow); this.farm.rustle(this.corn); this.farm.follow(camera.position.x + Math.sin(this.yaw) * 6, camera.position.z + Math.cos(this.yaw) * 6); this.farm.update(dt, this.time); this.fx.update(dt, camera);
     audio.listener(this.ear.x, this.ear.y, this.ear.z, this.yawNow());
     const loud = ph?.role !== 'waiting' && !(ph?.role === 'farmer' && ph.phase !== 'hunt');
-    audio.loop('cart', 'cart', cart.x, 0.5, cart.z, loud && cart.moving ? 1 : 0); audio.loop('pond', 'water', POND.x, 0, POND.z, loud ? 0.7 : 0);
+    carts.forEach((c, i) => audio.loop(`cart${i}`, 'cart', c.x, 0.5, c.z, loud && c.moving ? 1 : 0)); audio.loop('wagon', 'wagon', wagon?.x ?? 0, 0.5, wagon?.z ?? 0, loud && wagon?.moving ? 1 : 0);
+    audio.loop('bike', 'bike', rider?.x ?? 0, 0.5, rider?.z ?? 0, rider?.ride && ph?.phase === 'hunt' && pedals > 0.3 ? 0.35 + 0.65 * Math.min(1, pedals / 7) : 0);
+    if (hider && farmerNow?.ride && pedals > 1 && ph?.phase === 'hunt' && this.time > this.rattleAt) { this.rattleAt = this.time + 1; this.cue('bike', farmerNow.x, farmerNow.z, 30); }
+    // Water is heard from wherever it is nearest: the shore of the lake, and the stream.
+    const ex = this.ear.x - POND.x, ez = this.ear.z - POND.z, out = Math.max(1, Math.hypot(ex / POND.rx, ez / POND.rz)), brook = streamAt(this.ear.x, this.ear.z);
+    audio.loop('pond', 'water', POND.x + ex / out, 0, POND.z + ez / out, loud ? 0.7 : 0); audio.loop('brook', 'water', brook.x, 0, brook.z, loud && out > 1 ? 0.5 : 0);
     if (farmerNow) audio.loop('jam', 'jamWhirr', farmerNow.x, 1.4, farmerNow.z, farmerNow.jam && ph?.phase === 'hunt' ? 1 : 0); else audio.loop('jam', 'jamWhirr', 0, 0, 0, 0);
 
     this.echoRing.visible = this.echo && !!this.me$.animal;
@@ -499,27 +557,43 @@ export class Game {
     this.govern(dt);
   }
 
+  private readonly corn: { x: number; z: number; speed: number }[] = [];
+  private rattleAt = 0; private markAt = 0; private wasRide = false; private stroke = 0; private creakAt = 0;
+  /** Rings around the places on your own list. Ten times a second is plenty. */
+  private marks(on: boolean): void {
+    if (this.time < this.markAt) return;
+    this.markAt = this.time + 0.1;
+    const b = this.me$.animal ?? this.me$.ghost, jobs = this.me?.jobs ?? [];
+    this.farm.setMarks(on && b && jobs.length && this.ph && (this.ph.phase === 'hunt' || this.ph.phase === 'prep') ? choreMarks(jobs, this.me$.stepEnv, b, this.me$.animal?.sp ?? null) : []);
+  }
+
   private overrideSelf(): void {
     const b = this.me$.animal, d = this.me$.drawAnimal(), id = this.me?.animal ?? 0;
     if (!b || !d || !id) return;
     let s = this.list.find((a) => a.id === id);
     if (!s) { const l = this.tl.last(id); if (!l) return; this.list.push((s = { ...l, actF: l.actT })); }
-    s.sp = b.sp; s.act = b.act; s.actT = b.actT; s.actF = d.actF; s.x = d.x; s.y = d.y; s.z = d.z; s.yaw = d.yaw; s.speed = d.speed; s.call = b.call; s.mud = b.mud > 0; s.swim = b.swim;
+    s.sp = b.sp; s.act = b.act; s.actT = b.actT; s.actF = d.actF; s.x = d.x; s.y = d.y; s.z = d.z; s.yaw = d.yaw; s.speed = d.speed; s.call = b.call; s.mud = b.mud > 0; s.swim = b.swim; s.mouth = b.mouth;
   }
 
   private moveCamera(dt: number, farmer: ReturnType<Timeline['farmer']>): void {
     const c = this.p.camera, ph = this.ph, aspect = innerWidth / Math.max(1, innerHeight);
-    let fov = FOV_HIP - 10;
+    let fov = FOV_HIP - 10; c.near = NEAR; CLEAR.value = ph?.role === 'farmer' && ph.phase !== 'results' ? 0 : 2.4;
     if (ph?.phase === 'results' && this.resultShown) {
       const t = this.time * 0.05; c.position.set(Math.sin(t) * 15, 5.4, 2 + Math.cos(t) * 15); c.lookAt(0, 0.6, 0); c.fov = 55; c.aspect = aspect; c.updateProjectionMatrix(); this.ear.copy(c.position); return;
     }
-    const own = this.me$.drawFarmer();
-    if ((ph?.role === 'farmer' && (own || farmer)) || (ph?.role === 'spectator' && farmer)) {
-      const mine = ph.role === 'farmer', x = mine && own ? own.x : farmer!.x, z = mine && own ? own.z : farmer!.z;
-      const aiming = mine ? this.input.aim && this.jam() === 0 : farmer!.aim && !farmer!.jam;
-      this.fov += ((aiming ? FOV_AIM : FOV_HIP) - this.fov) * (1 - Math.exp(-dt * 16));
-      const sp = (mine ? own?.speed : farmer!.speed) ?? 0, bob = this.p.ui.settings.reducedShake ? 0 : Math.sin(this.time * (sp > 3.5 ? 13 : 9)) * 0.022 * Math.min(1, sp / 3) * (aiming ? 0.2 : 1);
-      aimCamera(c, { x, y: EYE + bob, z, yaw: mine ? this.yaw : farmer!.yaw, pitch: mine ? this.pitch : farmer!.pitch, fov: this.fov }, aspect);
+    const own = this.me$.drawFarmer() ?? (ph?.role === 'farmer' ? farmer : null), ghost = this.me$.drawGhost(), calm = this.p.ui.settings.reducedShake;
+    if (ph?.role === 'farmer' && own) {
+      const ride = !!this.me$.farmer?.ride, high = own.up > 0.5, aiming = this.input.aim && this.jam() === 0 && !ride && (!high || !this.me$.farmer?.climb);
+      this.fov += ((aiming ? (high ? FOV_FAR : FOV_AIM) : FOV_HIP + (ride ? Math.min(8, own.speed) : 0)) - this.fov) * (1 - Math.exp(-dt * (high ? 9 : 16)));
+      // With the field glasses up one leans past the posts.
+      if (aiming && high) c.near = 2.4;
+      const sp = own.speed, bob = calm || high ? 0 : ride ? Math.sin(this.time * 23) * 0.006 * Math.min(1, sp / 6) : Math.sin(this.time * (sp > 3.5 ? 13 : 9)) * 0.022 * Math.min(1, sp / 3) * (aiming ? 0.2 : 1);
+      aimCamera(c, { x: own.x, y: EYE + own.up + bob - (ride ? 0.12 : 0), z: own.z, yaw: this.yaw, pitch: this.pitch, fov: this.fov }, aspect);
+      this.ear.copy(c.position); return;
+    }
+    if (ghost) {
+      this.fov += (FOV_HIP + 4 - this.fov) * (1 - Math.exp(-dt * 6));
+      aimCamera(c, { x: ghost.x, y: GHOST.eye + (calm ? 0 : Math.sin(this.time * 1.3) * 0.05), z: ghost.z, yaw: this.yaw, pitch: this.pitch, fov: this.fov }, aspect);
       this.ear.copy(c.position); return;
     }
     const s = this.list.find((a) => a.id === (this.me?.animal || -1));
@@ -527,18 +601,20 @@ export class Game {
       // Nobody to follow yet: hold the postcard view through the gate.
       aimCamera(c, { x: 0, y: 1.7, z: GATE.z + 7.4, yaw: Math.PI, pitch: -0.02, fov }, aspect); this.ear.copy(c.position); return;
     }
-    this.fov = FOV_HIP;
-    const sp = SPEC[s.sp], k = 1 - Math.exp(-dt * 7), title = this.mode === 'title' ? 1.25 : 1;
-    this.camY += (sp.camY * s.size - this.camY) * k; this.camD += (sp.camD * title - this.camD) * k;
+    const busy = !!this.me$.animal?.work;
+    const sp = SPEC[s.sp], k = 1 - Math.exp(-dt * 7), title = this.mode === 'title';
+    // On the title page the sign has to be in the picture, even behind a rabbit.
+    this.camY += ((title ? Math.max(0.85, sp.camY) : sp.camY * s.size) - this.camY) * k; this.camD += ((title ? Math.max(5.1, sp.camD * 1.08) : sp.camD) - this.camD) * k;
     const d = aimDir(this.yaw, this.pitch), fy = s.y + this.camY + 0.12;
     // A boom with a little thickness: three rays keep the lens out of corners.
-    let room = this.camD; const cart = cartCollider(this.cart());
-    for (const o of [0, 0.16, -0.16]) room = Math.min(room, raycast(this.map, cart, s.x + Math.cos(this.yaw) * o, fy, s.z - Math.sin(this.yaw) * o, -d[0], -d[1], -d[2], this.camD + 0.25) - 0.25);
+    let room = this.camD; const big = this.props.solids(this.tl.view, this.ph?.epoch ?? -1, this.behind);
+    for (const o of [0, 0.16, -0.16]) room = Math.min(room, raycast(this.map, big, s.x + Math.cos(this.yaw) * o, fy, s.z - Math.sin(this.yaw) * o, -d[0], -d[1], -d[2], this.camD + 0.25, true) - 0.25);
     room = Math.max(0.45, room);
     this.boom = room < this.boom ? room : this.boom + (room - this.boom) * (1 - Math.exp(-dt * 5));
-    const y = Math.max(0.22, fy - d[1] * this.boom);
-    if (ph?.phase === 'hunt') fov = 60;
-    aimCamera(c, { x: s.x - d[0] * this.boom, y, z: s.z - d[2] * this.boom, yaw: this.yaw, pitch: this.pitch, fov }, aspect);
+    const y = Math.max(0.22, fy - d[1] * this.boom); CLEAR.value = this.boom;
+    if (ph?.phase === 'hunt') fov = busy ? FOV_WORK : 60;
+    this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 5));
+    aimCamera(c, { x: s.x - d[0] * this.boom, y, z: s.z - d[2] * this.boom, yaw: this.yaw, pitch: this.pitch, fov: this.fov }, aspect);
     this.ear.set(lerp(s.x, c.position.x, 0.25), s.y + this.camY, lerp(s.z, c.position.z, 0.25));
   }
 
@@ -564,8 +640,8 @@ export class Game {
     if (ph.phase === 'loading') { ui.hud(null); return; }
     const sec = left ?? -1;
     if (sec !== this.lastSecond) { if (ph.phase !== 'lobby' && sec > 0 && sec <= (ph.phase === 'hunt' ? 10 : 5) && this.lastSecond > sec) audio.play('countdown', { gain: 0.6 }); this.lastSecond = sec; }
-    if (ph.phase === 'prep' && ph.role === 'farmer') { ui.darkroom({ seconds: left ?? 0, card: me?.card ?? null, hiders: ph.hiders, need: ph.need, film: ph.film }); return; }
-    if (ph.phase === 'prep' && ph.role === 'hider') ui.picker(me && !me.picked ? Math.max(0, (left ?? 0) - 10) : null);
+    if (ph.phase === 'prep' && ph.role === 'farmer') { ui.darkroom({ seconds: left ?? 0, card: me?.card ?? null, hiders: ph.hiders, need: ph.need, film: ph.film, total: ph.total }); return; }
+    if (ph.phase === 'prep' && ph.role === 'hider') ui.picker(me && !me.picked ? Math.max(0, (left ?? 0) - 10) : null, helpers(me?.jobs ?? []));
 
     const a = this.me$.animal, ft = this.me$.focusT;
     const focus = ph.role === 'farmer' ? clamp(ft / FOCUS_TICKS, 0, 1) : 0;
@@ -573,26 +649,41 @@ export class Game {
     this.lastFocus = focus;
     const jam = this.jam();
     if (ph.role === 'farmer' && this.input.shooting && now > this.dryAt && (jam > 0 || (this.input.aim && focus < 1))) { this.dryAt = now + 450; audio.play('dry'); if (jam > 0) ui.toast('jammed'); }
-    const spect = ph.role === 'spectator' ? this.tl.farmer() : null;
+    const f = this.me$.farmer, g = this.me$.ghost, env = this.me$.stepEnv, jobs = me?.jobs ?? [], self = a ?? g;
+    if (f) this.equipment(f, now);
+    const job = ph.phase !== 'hunt' ? null : a ? bodyWork(a, env) : g ? ghostWork(g, jobs, env) : null;
+    // Only the one at work hears that it sticks.
+    if (job?.work?.pull && now > this.creakAt) { this.creakAt = now + 620; audio.play('creak', { gain: 0.8 }); }
     const state: HudState = {
       role: ph.role, phase: ph.phase, seconds: left, left: ph.left, hiders: ph.hiders, need: Math.max(0, ph.need - ph.got), film: ph.film, filmMax: ph.filmMax, practice: ph.practice,
-      species: a?.sp ?? 0, acting: !a ? 0 : a.act === Act.Act1 ? 1 : a.act === Act.Act2 || a.act === Act.Hop ? 2 : a.call > 0 ? 3 : 0,
+      species: a?.sp ?? 0, acting: !a ? 0 : a.act === Act.Act1 ? 1 : a.act === Act.Act2 || a.act === Act.Hop || a.act === Act.Burrow ? 2 : a.call > 0 ? 3 : 0,
       hunger: me?.hunger ?? 0, food: me?.food ?? 0, morphCd: this.me$.morphCd, card: me?.card ?? null, cardUsed: me?.cardUsed ?? false,
-      aim: ph.role === 'farmer' ? this.input.aim && jam === 0 : !!spect?.aim, focus, jam, ready: !!me && jam === 0 && t >= me.shotAt,
+      chores: self && ph.phase !== 'lobby' ? choreLines(jobs, env, self, this.yaw, a?.sp ?? null) : [], use: job?.use?.kind ?? null, work: job?.work ?? null, mouth: a?.mouth ?? 0,
+      done: ph.done, total: ph.phase === 'lobby' ? 0 : ph.total,
+      hand: f && ph.phase === 'hunt' ? handle(f, env) : null, ride: !!f?.ride, tower: !!f && f.up > 0.5, askew: f ? this.props.askew : [],
+      aim: ph.role === 'farmer' && this.input.aim && jam === 0 && !f?.ride, focus, jam, ready: !!me && jam === 0 && t >= me.shotAt,
       grain: me ? clamp((me.grainAt - t) / GRAIN_COOLDOWN, 0, 1) : 0, farmerName: ph.farmerName,
     };
     ui.hud(state);
   }
 
+  /** Sounds and remarks about the Farmer's own bicycle and tower. */
+  private equipment(f: NonNullable<Predictor['farmer']>, now: number): void {
+    const { ui, audio } = this.p;
+    if (f.ride !== this.wasRide) { this.wasRide = f.ride; audio.play('mount'); if (f.ride) audio.play('bikeBell'); }
+    if (f.climb && now > this.stroke) { this.stroke = now + 1150; audio.play('ladder'); }
+    if (this.input.shooting && now > this.dryAt && (f.ride || f.up > 0.5)) { this.dryAt = now + 900; audio.play('dry'); ui.toast(f.ride ? 'saddle' : 'tower'); }
+  }
+
   private reveal(r: ResultMsg): void {
     this.resultShown = true;
-    const hide = [this.hands.root, this.farmerView.root, this.echoRing, this.farm.litter, ...this.fx.meshes];
-    const shot = r.photo ? this.lab.recorded(r.photo, this.animals.kits, this.animals, this.farm, hide) : null;
+    const hide = [...this.unseen, this.farmerView.root, this.farm.litter, ...this.fx.meshes];
+    const shot = r.photo ? this.lab.recorded(r.photo, this.animals.kits, this.animals, this.farm, this.map, hide) : null;
     this.p.audio.scene('results'); this.p.audio.play('stamp');
     this.p.ui.hud(null);
     this.p.ui.results({
-      winner: r.winner, role: this.ph!.role, practice: this.ph!.practice, farmerName: r.farmerName, caught: r.caught, free: r.free, shots: r.shots, misses: r.misses, why: r.why, need: r.need, got: r.got, duel: r.duel, meId: this.myId,
-      photo: shot && r.photo ? { image: shot.image, kind: r.photo.kind, sp: r.photo.sp, caption: r.photo.c, labels: shot.labels } : null,
+      winner: r.winner, role: this.ph!.role, practice: this.ph!.practice, farmerName: r.farmerName, caught: r.caught, free: r.free, shots: r.shots, misses: r.misses, why: r.why, need: r.need, got: r.got, done: r.done, total: r.total, duel: r.duel, meId: this.myId,
+      photo: shot && r.photo && r.photo.kind !== 'trap' ? { image: shot.image, kind: r.photo.kind, sp: r.photo.sp, caption: r.photo.c, labels: shot.labels } : null,
     });
     this.showReady();
     setTimeout(() => { if (this.resultShown) this.showReady(); }, (PHOTO_TICKS / TICK_RATE) * 1000 + 300);
@@ -604,7 +695,7 @@ export class Game {
     const live = new Set<number>();
     if (on) for (const t of this.tagList) {
       const a = this.list.find((q) => q.id === t.id);
-      if (!a || t.id === this.me?.animal) continue;
+      if (!a || t.id === this.me?.animal || buried(a.act, a.actT)) continue;
       v.set(a.x, a.y + SPEC[a.sp].hit[2][1] * a.size + 0.42, a.z).project(c);
       if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
       live.add(t.id);
@@ -627,7 +718,7 @@ export class Game {
   }
 
   /** Read-only peek for automated play-tests (?debug). */
-  get debug(): object { return { mode: this.mode, talk: this.talk.probe, lost: !!this.lostAt, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(), piles: this.piles }; }
+  get debug(): object { return { mode: this.mode, talk: this.talk.probe, lost: !!this.lostAt, phase: this.ph, me: this.me, body: this.me$.animal, farmer: this.me$.farmer, focus: [this.me$.focusId, this.me$.focusT], animals: this.list, players: this.players, stats: this.stats, view: this.tl.view, quality: this.q, yaw: this.yaw, pitch: this.pitch, result: this.result, epoch: this.ph?.epoch, server: this.now(), cart: this.cart(0), ghost: this.me$.ghost, props: this.props, map: this.map, step: this.me$.stepEnv, piles: this.piles }; }
   look(yaw: number, pitch: number): void { this.yaw = yaw; this.pitch = pitch; }
   get controls(): Input { return this.input; }
 }

@@ -1,18 +1,21 @@
 // In-round display. update() runs every frame: it compares with the previous state and only
 // touches the DOM for fields that changed.
 //
-// Secrecy: the farmer and spectator branches never read species, acting, hunger, food or
+// Secrecy: the farmer and ghost branches never read species, acting, hunger, food or
 // morphCd, and the focus brackets are a pure function of `focus`. Nothing here may depend on
 // which animal is in the frame.
+import type { ChoreKind } from '../../shared/chores.ts';
 import type { HudState } from '../contracts.ts';
 import { HUNGER_GROWL, HUNGER_WARN, TICK_RATE } from '../../shared/constants.ts';
 import { SPEC } from '../../shared/species.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, mmss, setText, wiggle } from './dom.ts';
-import { CALL, CAMERA, GATE, WHEEL, CAMERA_JAM, CARD, GRAIN, HUNGER, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
+import { createErrands } from './errands.ts';
+import { createGear } from './gear.ts';
+import { callOf, CAMERA, CAMERA_JAM, CARD, GRAIN, HUNGER, LIST, MORPH, mouse, REACTIONS, TAIL, VERBS } from './icons.ts';
 import type { Key } from './i18n.ts';
 
-export interface Hud extends View { update(s: HudState | null): void }
+export interface Hud extends View { update(s: HudState | null): void; chore(k: ChoreKind, done: boolean): void; trap(i: number, image: HTMLCanvasElement | null): void }
 
 interface Tool { el: HTMLElement; ic: HTMLElement; label: HTMLElement; sweep: HTMLElement }
 function tool(cap: string, cls = ''): Tool {
@@ -31,39 +34,40 @@ export function createHud(ctx: Ctx): Hud {
   const countTag = h('div', { class: 'hang count' }, h('i', { class: 'string' }), h('div', { class: 'row' }, count, countWord), pips);
   // Frames for mistakes. Everybody sees them run out, which is the point.
   const reelWord = h('span'), reel = h('div', { class: 'film reel' }), reelTag = h('div', { class: 'hang reeltag' }, h('i', { class: 'string' }), h('div', { class: 'row' }, reelWord), reel);
-  const top = h('div', { class: 'top' }, countTag, clockTag, reelTag);
+  // One notch per chore, all hiders together.
+  const barWord = h('span'), barLate = h('em'), notches = h('div', { class: 'notches' }), barNum = h('b', { class: 'num' });
+  const barTag = h('div', { class: 'chorebar' }, h('i', { class: 'string' }), h('i', { class: 'string' }), icon(LIST), h('div', {}, h('div', { class: 'row' }, barWord, barLate), notches), barNum);
+  const top = h('div', { class: 'top' }, countTag, clockTag, reelTag, barTag);
+
+  const errands = createErrands(ctx), gear = createGear(ctx);
 
   // --- hider ---
   const verbs = [tool('1'), tool('2'), tool('3')], morph = tool('Q', 'morph'), hCard = tool('F', 'card');
   const note = h('span', { class: 'foodnote' }), hStamp = h('span', { class: 'stamp small' });
   hCard.el.append(hStamp);
   const belly = h('div', { class: 'belly', attrs: { role: 'status', hidden: true } });
-  const hider = h('div', { class: 'tools hider' }, belly, ...verbs.map((v) => v.el), morph.el, hCard.el);
+  const hider = h('div', { class: 'tools hider' }, errands.mouth, ...verbs.map((v) => v.el), morph.el, hCard.el);
 
   // --- farmer ---
   const camIcon = icon(CAMERA), camState = h('b'), aimWord = h('span'), shootWord = h('span');
-  const cam = h('div', { class: 'tool camera' }, h('div', { class: 'face' }, camIcon), h('div', { class: 'keys' }, camState, h('div', { class: 'row' }, icon(mouse('r')), aimWord, icon(mouse('l')), shootWord)));
+  const aimIc = icon(mouse('r')), shootIc = icon(mouse('l')), camWhy = h('span', { class: 'reason', attrs: { hidden: true } });
+  const cam = h('div', { class: 'tool camera' }, h('div', { class: 'face' }, camIcon), h('div', { class: 'keys' }, camState, h('div', { class: 'row' }, aimIc, aimWord, shootIc, shootWord, camWhy)));
   const grain = tool('E'), fCard = tool('F', 'card'), fStamp = h('span', { class: 'stamp small' });
   fCard.el.append(fStamp);
   const farmer = h('div', { class: 'tools farmer' }, cam, grain.el, fCard.el);
-  const lens = h('div', { class: 'lens', attrs: { 'aria-hidden': 'true' } }, h('div', { class: 'finder' }, h('i'), h('i'), h('i'), h('i')), h('div', { class: 'reticle' }, h('i', { class: 'dot' }), h('i', { class: 'br a' }), h('i', { class: 'br b' }), h('i', { class: 'br c' }), h('i', { class: 'br d' })));
+  const lens = h('div', { class: 'lens', attrs: { 'aria-hidden': 'true' } }, h('div', { class: 'finder' }, h('i'), h('i'), h('i'), h('i')), gear.glasses, h('div', { class: 'reticle' }, h('i', { class: 'dot' }), h('i', { class: 'br a' }), h('i', { class: 'br b' }), h('i', { class: 'br c' }), h('i', { class: 'br d' })));
   const jamTitle = h('strong'), jamLine = h('span'), film = h('div', { class: 'film' }, ...Array.from({ length: JAM_FRAMES }, () => h('i')));
   const jam = h('div', { class: 'jam', attrs: { role: 'status', hidden: true } }, icon(CAMERA_JAM), h('div', {}, jamTitle, jamLine, film));
 
-  // --- spectator ---
-  const lensName = h('b'), lensSub = h('span');
-  const through = h('div', { class: 'through' }, icon(CAMERA), h('div', {}, lensName, lensSub));
+  // --- ghosts: what is left to say about the living ---
   const reactWords: HTMLElement[] = [];
   const spect = h('div', { class: 'tools spect', attrs: { role: 'group' } }, ...REACTIONS.map((svg, i) => {
     const word = h('span');
     reactWords.push(word);
-    return h('button', { class: 'tool react', attrs: { type: 'button' }, on: { click: (e) => { ctx.actions.react(i); e.currentTarget instanceof HTMLElement && e.currentTarget.blur(); } } }, key(String(i + 1)), h('div', { class: 'face' }, icon(svg)), word);
+    return h('div', { class: 'tool react' }, key(String(i + 1)), h('div', { class: 'face' }, icon(svg)), word);
   }));
-
-  // The audience has a free mouse and no curtain, so the way out has to be on screen.
-  const exits = [[GATE, 'leave', () => ctx.actions.leave()], [null, 'help', () => ctx.openHelp()], [WHEEL, 'settings', () => ctx.openSettings()]] as const;
-  const exitWords = exits.map(() => h('span'));
-  const aside = h('nav', { class: 'corner aside' }, ...exits.map(([svg, , fn], i) => h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: fn } }, svg ? icon(svg) : h('b', { class: 'q', text: '?', attrs: { 'aria-hidden': 'true' } }), exitWords[i])));
+  /** Whatever wants to be read right above the tools. */
+  const stack = h('div', { class: 'stack' }, belly, errands.offer, gear.offer);
 
   // --- what the card does, for the first moments of the hunt ---
   const cardName = h('b'), cardText = h('p'), cardNote = h('div', { class: 'slip cardnote', attrs: { role: 'status', hidden: true } }, cardName, cardText);
@@ -76,9 +80,9 @@ export function createHud(ctx: Ctx): Hud {
     if (cardNote.hidden !== off) cardNote.hidden = off;
   }
 
-  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, top, through, jam, hider, farmer, spect, aside);
+  const el = h('div', { class: 'hud', attrs: { hidden: true } }, lens, errands.edges, top, errands.list, gear.box, jam, hider, farmer, spect, stack, errands.job);
 
-  // Keys 1-6 heckle, but only while the audience seats are actually on screen.
+  // Keys 1-6 heckle, but only for those who have nothing else to do with their paws.
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || el.hidden || p?.role !== 'spectator' || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
     const i = Number(e.code.replace('Digit', '').replace('Numpad', '')) - 1;
@@ -100,7 +104,7 @@ export function createHud(ctx: Ctx): Hud {
   function drawHider(s: HudState): void {
     const t = ctx.t, eat = SPEC[s.species].eat;
     if (!p || s.species !== p.species) verbs.forEach((v, i) => {
-      v.ic.innerHTML = i === 2 ? CALL : VERBS[s.species][i];
+      v.ic.innerHTML = i === 2 ? callOf(s.species) : VERBS[s.species][i];
       setText(v.label, t(`verb.${s.species}.${i + 1}` as Key));
       v.el.classList.toggle('eat', i + 1 === eat);
     });
@@ -124,12 +128,15 @@ export function createHud(ctx: Ctx): Hud {
   }
 
   function drawFarmer(s: HudState): void {
-    const t = ctx.t, jammed = s.jam > 0, was = p ? p.jam > 0 : false;
-    if (!p) { grain.ic.innerHTML = GRAIN; setText(grain.label, t('grain')); setText(aimWord, t('aim')); setText(shootWord, t('shoot')); setText(jamTitle, t('jam')); }
-    if (!p || s.ready !== p.ready || jammed !== was) {
-      setText(camState, t(jammed ? 'cam.jam' : s.ready ? 'cam.ready' : 'cam.wind'));
-      cam.classList.toggle('jammed', jammed);
-      cam.classList.toggle('wind', !jammed && !s.ready);
+    const t = ctx.t, jammed = s.jam > 0, was = p ? p.jam > 0 : false, away = s.ride || s.tower;
+    if (!p) { grain.ic.innerHTML = GRAIN; setText(grain.label, t('grain')); setText(shootWord, t('shoot')); setText(jamTitle, t('jam')); setText(camWhy, t('camx.ride')); }
+    if (!p || s.ready !== p.ready || jammed !== was || s.ride !== p.ride || s.tower !== p.tower) {
+      setText(camState, t(s.ride ? 'cam.ride' : s.tower ? 'cam.tower' : jammed ? 'cam.jam' : s.ready ? 'cam.ready' : 'cam.wind'));
+      cam.classList.toggle('jammed', jammed && !away);
+      cam.classList.toggle('wind', !jammed && !s.ready && !away);
+      cam.classList.toggle('off', away); lens.classList.toggle('tower', s.tower); lens.classList.toggle('ride', s.ride);
+      setText(aimWord, t(s.tower ? 'binos' : 'aim'));
+      aimIc.hidden = aimWord.hidden = s.ride; shootIc.hidden = shootWord.hidden = away; camWhy.hidden = !s.ride;
     }
     if (!p || jammed !== was) { jam.hidden = !jammed; el.parentElement?.toggleAttribute('data-jam', jammed); lens.classList.toggle('dead', jammed); }
     const frames = Math.ceil(s.jam * JAM_FRAMES);
@@ -160,6 +167,14 @@ export function createHud(ctx: Ctx): Hud {
       reelTag.classList.toggle('late', s.film <= 1);
       if (p && s.film < p.film) wiggle(reelTag, [{ transform: 'rotate(-5deg) scale(1.14)' }, { transform: 'rotate(3deg)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
     }
+    if (!p || s.done !== p.done || s.total !== p.total || s.phase !== p.phase) {
+      barTag.hidden = s.phase !== 'hunt' || s.total === 0;
+      setText(barWord, t('bar')); setText(barNum, `${s.done}/${s.total}`); setText(barLate, s.role === 'farmer' ? t('barLate') : '');
+      if (notches.childElementCount !== s.total) notches.replaceChildren(...Array.from({ length: s.total }, () => h('i')));
+      [...notches.children].forEach((c, i) => c.classList.toggle('in', i < s.done));
+      barTag.classList.toggle('late', s.total > 0 && s.total - s.done <= 2);
+      if (p && s.done > p.done && s.total === p.total) wiggle(barTag, [{ transform: 'scale(1.1) rotate(1.5deg)' }, { transform: 'rotate(-1deg)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+    }
     if (!p || s.left !== p.left || s.hiders !== p.hiders || s.need !== p.need || s.phase !== p.phase) {
       countTag.hidden = !round || s.hiders === 0;
       setText(count, String(s.need));
@@ -172,27 +187,29 @@ export function createHud(ctx: Ctx): Hud {
 
   function update(s: HudState | null): void {
     const on = !!s && s.phase !== 'results' && s.phase !== 'loading';
-    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); p = null; noteFor = ''; } return; }
+    if (!on) { if (!el.hidden) { el.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); p = null; noteFor = ''; } return; }
     if (!p || s.role !== p.role) {
       p = null;
       el.hidden = false;
       el.dataset.role = s.role;
       el.classList.remove('aiming');
       hider.hidden = s.role !== 'hider'; farmer.hidden = lens.hidden = s.role !== 'farmer';
-      spect.hidden = through.hidden = aside.hidden = s.role !== 'spectator';
-      if (s.role !== 'farmer') { jam.hidden = true; el.parentElement?.removeAttribute('data-jam'); }
+      spect.hidden = s.role !== 'spectator';
+      errands.list.hidden = errands.offer.hidden = errands.job.hidden = gear.box.hidden = gear.offer.hidden = true; errands.edges.classList.remove('in');
+      if (s.role !== 'hider') belly.hidden = true;
+      if (s.role !== 'farmer') { jam.hidden = true; el.parentElement?.removeAttribute('data-jam'); gear.clear(); }
     }
     drawTop(s); drawNote(s);
-    if (s.role === 'hider') drawHider(s);
-    else if (s.role === 'farmer') drawFarmer(s);
+    if (s.role === 'hider') { drawHider(s); errands.update(s, p); }
+    else if (s.role === 'farmer') { drawFarmer(s); gear.update(s, p); }
     else if (s.role === 'spectator') {
-      if (!p) exits.forEach(([, k], i) => setText(exitWords[i], ctx.t(k)));
-      if (!p) { reactWords.forEach((w, i) => setText(w, ctx.t(`react.${i}` as Key))); spect.setAttribute('aria-label', ctx.t('reactions')); setText(lensSub, ctx.t('lensSub')); }
-      if (!p || s.farmerName !== p.farmerName) setText(lensName, ctx.t('lens', { n: s.farmerName }));
+      if (!p) { reactWords.forEach((w, i) => setText(w, ctx.t(`react.${i}` as Key))); spect.setAttribute('aria-label', ctx.t('reactions')); }
+      errands.update(s, p);
     }
+    if (!p || !!s.work !== !!p.work) el.classList.toggle('busy', !!s.work && s.role !== 'farmer');
     // The caller may reuse one object every frame, so keep a copy.
     p = Object.assign(p ?? {} as HudState, s);
   }
 
-  return { el, update, relang: () => { const s = p; p = null; if (s) update({ ...s }); } };
+  return { el, update, chore: (k, done) => { if (!el.hidden) errands.hit(k, done); }, trap: (i, image) => { if (!el.hidden && p?.role === 'farmer') gear.trap(i, image); }, relang: () => { const s = p; p = null; if (s) update({ ...s }); } };
 }

@@ -1,9 +1,10 @@
 // Every picture in the interface, drawn here as inline SVG. Lines use currentColor so the same
 // icon works in ink on paper and in cream on paint; fills come from the farm palette.
 import type { CueKind } from '../contracts.ts';
+import type { ChoreKind } from '../../shared/chores.ts';
 import type { CardId } from '../../shared/protocol.ts';
 
-const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC';
+const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC', BRASS = '#D9A636', WOOL = '#F2E8D2', SLATE = '#918983', TAN = '#D29A5B', HARE = '#B79A7C';
 const INK = '#2F2118';
 
 const svg = (box: number, body: string, w = 3): string =>
@@ -59,6 +60,56 @@ export const SPECIES_HEAD: readonly string[] = [
     p('M43 24C45 19 51 19 53 24L50 32L48 28L46 32Z', CREAM, 'stroke-width="2.6"') +
     p('M42 60L54 60L48 66.5Z', INK, 'stroke-width="2.4"') + p('M48 67V71M41 73C45 76 51 76 55 73', 'none', 'stroke-width="2.8"') +
     [35, 61].map((x, i) => `<ellipse cx="${x}" cy="43" rx="5.4" ry="4.6" fill="${YEL}" stroke-width="2.4"/><rect x="${x - 3.6}" y="41.8" width="7.2" height="2.8" rx="1" fill="${INK}" stroke="none"/><path d="M${x - 7} ${38.5 - (i ? -0.3 : 0.3)}L${x + 7} ${38.5 - (i ? 0.3 : -0.3)}" stroke-width="3.6"/>`).join('')),
+  // goose: owns the place
+  head(
+    p('M29 95C30 82 37 72 37 58H59C59 72 66 82 67 95Z', CREAM) + p('M33 88c4 3 8 4 15 4s11-1 15-4', 'none', 'stroke="#D8C6A2" stroke-width="4"') +
+    p('M48 9C64 9 72 20 71 34S62 58 48 58 26 48 25 34 32 9 48 9Z', CREAM) +
+    p('M33 21C37 15 43 13 48 13', 'none', 'stroke="#FFFBF0" stroke-width="4"') +
+    p('M33 41C35 32 61 32 63 41C67 55 59 69 48 69S29 55 33 41Z', ORG) + p('M40 35C40 25 56 25 56 35C56 41 40 41 40 35Z', '#C96F26') +
+    p('M34 50C42 57 54 57 62 50', 'none') + p('M43 44l-1 3M53 44l1 3', 'none', 'stroke-width="2.6"') +
+    eye(33, 29, 1) + eye(63, 29, -1) + p('M27 23L39.5 26.5M69 23L56.5 26.5', 'none', 'stroke-width="4"')),
+  // sheep: no opinion, and it is final
+  head(
+    p('M48 9C56 3 66 6 69 14C78 13 86 21 83 30C92 35 92 48 84 53C88 62 81 72 72 73C68 83 57 87 48 82C39 87 28 83 24 73C15 72 8 62 12 53C4 48 4 35 13 30C10 21 18 13 27 14C30 6 40 3 48 9Z', WOOL) +
+    p('M18 34c2 3 6 3 8 0M70 34c2 3 6 3 8 0M20 62c2 3 6 3 8 0M68 62c2 3 6 3 8 0', 'none', 'stroke="#CDBB98" stroke-width="3"') +
+    p('M29 45C19 39 9 42 6 51C13 58 24 56 31 51Z', '#B99472') + p('M67 45C77 39 87 42 90 51C83 58 72 56 65 51Z', '#B99472') +
+    p('M48 30C62 30 68 39 67 51C66 67 60 86 48 86S30 67 29 51C28 39 34 30 48 30Z', '#D9BFA0') +
+    p('M33 36C29 28 37 22 43 26C47 19 57 20 59 27C66 27 68 35 62 38C57 42 51 40 48 38C44 42 36 42 33 36Z', WOOL) +
+    p('M42 66H54L48 73Z', MUD, 'stroke-width="2.6"') + p('M48 73V77M41 79C45 81 51 81 55 79', 'none', 'stroke-width="2.8"') +
+    eye(38, 53, 1) + eye(58, 53, -1)),
+  // buffalo: retired, still attends
+  head(
+    p('M36 33C22 37 9 29 5 11C-2 29 9 50 32 46Z', '#CDBB98') + p('M60 33C74 37 87 29 91 11C98 29 87 50 64 46Z', '#CDBB98') +
+    p('M28 50C17 46 8 50 5 58C13 64 25 61 31 56Z', '#736C67') + p('M68 50C79 46 88 50 91 58C83 64 71 61 65 56Z', '#736C67') +
+    p('M48 24C64 24 72 34 71 48C70 64 66 88 48 90C30 88 26 64 25 48C24 34 32 24 48 24Z', SLATE) +
+    p('M36 27C38 35 43 38 48 32C53 38 58 35 60 27C54 22 42 22 36 27Z', '#4E443E') +
+    p('M48 62C61 62 68 69 67 78C66 88 57 92 48 92S30 88 29 78C28 69 35 62 48 62Z', '#BDB1A8') +
+    `<ellipse cx="40" cy="73" rx="3.6" ry="3" fill="${INK}" stroke="none"/><ellipse cx="56" cy="73" rx="3.6" ry="3" fill="${INK}" stroke="none"/>` + p('M39 83C45 86 51 86 57 83', 'none', 'stroke-width="3"') +
+    eye(36, 50, 1) + eye(60, 50, -1)),
+  // dog: loves this job
+  head(
+    p('M21 42L17 9C30 11 40 18 44 28Z', '#A66A36') + p('M75 42L79 9C66 11 56 18 52 28Z', '#A66A36') + p('M25 31L24 19C30 21 34 24 36 28Z', PINKD, 'stroke="none"') + p('M71 31L72 19C66 21 62 24 60 28Z', PINKD, 'stroke="none"') +
+    p('M48 21C67 21 77 33 77 49S68 85 48 85 19 65 19 49 29 21 48 21Z', TAN) +
+    p('M48 43C59 43 67 54 67 65S59 83 48 83 29 76 29 65 37 43 48 43Z', CREAM, 'stroke="none"') +
+    p('M43 73C42 86 44 93 49 93S56 86 55 73Z', '#D98577') + p('M49 78v8', 'none', 'stroke-width="2.4"') +
+    p('M39 57C41 52 55 52 57 57C57 63 52 67 48 67S39 63 39 57Z', INK) + dot(44.5, 56.6, 1.5, CREAM) + p('M48 67V72M35 70C38 77 45 77 48 72C51 77 58 77 61 70', 'none') +
+    eye(34, 46, 1) + eye(62, 46, -1)),
+  // cat: you work here
+  head(
+    p('M19 46L16 11L43 25Z', '#DE8F42') + p('M77 46L80 11L53 25Z', '#DE8F42') + p('M24 33L23 21L34 27Z', PINKD, 'stroke="none"') + p('M72 33L73 21L62 27Z', PINKD, 'stroke="none"') +
+    p('M48 23C69 23 81 36 81 54S68 86 48 86 15 72 15 54 27 23 48 23Z', '#E9A255') +
+    p('M48 26V38M39 27L41 36M57 27L55 36M18 55L27 57M19 65L28 64M78 55L69 57M77 65L68 64', 'none', 'stroke="#A85E22" stroke-width="4"') +
+    p('M48 65C52 60 63 62 63 69C63 77 54 79 48 75C42 79 33 77 33 69C33 62 44 60 48 65Z', CREAM) + p('M43 60H53L48 66Z', PINKD, 'stroke-width="2.6"') +
+    p('M29 69L9 66M29 74L11 78M67 69L87 66M67 74L85 78', 'none', 'stroke-width="2.4"') +
+    [33, 63].map((x) => `<ellipse cx="${x}" cy="49.5" rx="6.6" ry="5.4" fill="#C7CC6B" stroke-width="2.6"/><rect x="${x - 1.5}" y="45" width="3" height="9" rx="1.5" fill="${INK}" stroke="none"/>`).join('') + p('M24 46H42M54 46H72', 'none', 'stroke-width="5"')),
+  // rabbit: saw everything
+  head(
+    p('M39 42C27 30 24 8 32 3C43 5 47 24 46 39Z', HARE) + p('M38 34C32 25 31 14 34 9C39 14 41 25 41 34Z', PINKD, 'stroke="none"') +
+    p('M52 39C51 27 55 14 64 9C71 6 82 15 83 25C76 27 70 22 67 21C63 27 60 34 58 42Z', HARE) + p('M67 21C66 16 70 12 74 14', 'none', 'stroke-width="2.8"') +
+    p('M48 35C66 35 77 47 77 62S66 91 48 91 19 77 19 62 30 35 48 35Z', HARE) +
+    p('M48 70C53 63 66 65 66 74C66 83 56 86 48 82C40 86 30 83 30 74C30 65 43 63 48 70Z', CREAM) + p('M43 79H53V90H43Z', '#FFFBF0', 'stroke-width="2.8"') + p('M48 80V89', 'none', 'stroke-width="2"') +
+    p('M42 64H54L48 71Z', PINKD, 'stroke-width="2.6"') + p('M30 74L14 72M30 79L16 84M66 74L82 72M66 79L80 84', 'none', 'stroke-width="2.2"') +
+    eye(33, 56, 1, 3.8) + eye(63, 56, -1, 3.8)),
 ];
 
 // ---------------------------------------------------------------- verbs
@@ -72,8 +123,27 @@ const ROLL = s48(p('M11 27C13 20 20 18 27 18S42 21 42 29 35 39 26 39 10 36 11 27
 const CHEW = s48(p('M17 36L24 47L31 36Z', CREAM) + p('M8 20C8 9 15 4 24 4S40 9 40 20C40 32 34 39 24 39S8 32 8 20Z', CREAM) + p('M17 9H31L24 17Z', INK) + p('M24 17V23M13 24C17 30 31 30 35 24', 'none') + p('M4 33C12 30 18 29 24 29M46 36C38 31 32 29 24 28M7 43C13 36 19 31 25 29M41 44C37 37 31 31 24 29', 'none', `stroke="${INK}" stroke-width="5.2"`) + p('M4 33C12 30 18 29 24 29M46 36C38 31 32 29 24 28M7 43C13 36 19 31 25 29M41 44C37 37 31 31 24 29', 'none', `stroke="${HAY}" stroke-width="2.4"`));
 const HOP = s48(p('M4 40C5 22 13 12 22 10', 'none', 'stroke-dasharray="1 6.4" stroke-width="3.4"') + p('M22 33H46V45H22Z', HAY) + p('M30 33V45M38 33V45', 'none', 'stroke-width="2.2"') + p('M27 3L37 2C38 10 35 14 36 21L28 22C27 15 30 11 27 3Z', '#8F7357') + p('M28 22L36 21L39 31H26Z', '#4A3A30') + p('M31.4 23L32 31', 'none', `stroke="${CREAM}" stroke-width="1.8"`) + p('M44 24l3-4M19 27l-4-3', 'none'));
 export const CALL = s48(p('M5 20C5 10 13 5 24 5S43 10 43 20 35 35 24 35C22 35 20 35 18 34L9 41L11 31C7 28 5 25 5 20Z', CREAM) + p('M14 21C15 15 18 15 19 20S23 26 25 20 29 14 31 20 34 24 35 20', 'none', `stroke="${BARN}" stroke-width="3.2"`));
+/** A thick limb: ink outside, paint inside. */
+const limb = (d: string, fill: string, w = 9): string => p(d, 'none', `stroke-width="${w + 5}"`) + p(d, 'none', `stroke="${fill}" stroke-width="${w}"`);
+const grass = (x: number, y: number): string => p(`M${x} ${y}c0-4-2-7-4-9M${x + 3} ${y}c0-5 1-8 2-11M${x + 6} ${y}c0-4 3-7 5-8`, 'none', `stroke="${GRASS}" stroke-width="3"`);
+const HISS = s48(limb('M45 42C45 30 38 27 30 26', CREAM) + p('M34 16C40 18 41 26 38 31C34 36 27 35 23 32L24 19C27 15 31 15 34 16Z', CREAM) + p('M25 18L9 15L23 25Z', ORG) + p('M23 26L12 33L25 33Z', ORG) + dot(31, 22, 2) + p('M28 16L35 19', 'none', 'stroke-width="3"') + p('M7 21L2 20M8 26L3 27M6 32L3 35', 'none'));
+const SIFT = s48(limb('M44 30C44 12 30 6 23 16', CREAM) + p('M15 15C20 10 29 13 29 20C29 27 22 30 17 28C12 26 11 19 15 15Z', CREAM) + p('M16 27L13 41C17 44 22 42 23 39L25 27Z', ORG) + dot(21, 20, 2) + grass(5, 45) + grass(28, 45));
+const WOOLLY = (x: number, y: number): string => p(`M${x} ${y}c-5-2-5-9 1-10c0-6 8-8 11-4c4-4 11-2 11 3c6 1 7 8 2 11c0 6-8 7-11 4c-4 4-12 2-14-4z`, WOOL);
+const GRAZE = s48(WOOLLY(21, 20) + p('M9 20C12 13 23 14 24 22C25 31 21 39 14 39C8 39 6 28 9 20Z', '#D9BFA0') + p('M22 20C26 18 30 20 30 24C27 26 24 26 22 24Z', '#B99472') + dot(15, 25, 2) + p('M10 35h6', 'none', 'stroke-width="2.4"') + grass(3, 45) + grass(20, 45) + grass(34, 45));
+const SHAKE = s48(WOOLLY(13, 28) + p('M16 21c2 3 5 3 7 0M26 24c2 3 5 3 7 0M18 30c2 3 5 3 7 0', 'none', 'stroke="#CDBB98" stroke-width="2.4"') + p('M7 15C4 20 4 28 7 33M41 15C44 20 44 28 41 33', 'none') + p('M8 42c2-3 6-2 6 1M33 43c1-4 6-3 6 0M36 7c2-3 6-1 5 2M6 7c1-3 5-3 6 0', 'none', 'stroke-width="2.4"'));
+const CUD = s48(p('M6 15C8 6 16 3 24 3S40 6 42 15C44 27 38 34 24 34S4 27 6 15Z', '#BDB1A8') + `<ellipse cx="16" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/><ellipse cx="32" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/>` + p('M11 24C18 29 30 29 37 24', 'none') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', 'stroke-width="5.2"') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', `stroke="${HAY}" stroke-width="2.4"`) + p('M8 42H24M12 38L8 42L12 46M20 38L24 42L20 46', 'none'));
+const WALLOW = s48(p('M17 17C9 18 4 13 3 5C-1 15 5 25 16 24Z', '#CDBB98') + p('M31 17C39 18 44 13 45 5C49 15 43 25 32 24Z', '#CDBB98') + p('M24 12C32 12 35 18 35 24L34 38H14L13 24C13 18 16 12 24 12Z', SLATE) + p('M15 20.5H21M27 20.5H33', 'none', 'stroke-width="3.2"') + dot(18, 23.6, 1.7) + dot(30, 23.6, 1.7) + dot(20.4, 30, 1.6) + dot(27.6, 30, 1.6) + p('M2 38C8 32 12 36 16 35C21 32 27 32 32 35C37 37 41 32 46 38V45H2Z', MUD) + p('M9 41h8M27 41h10', 'none', 'stroke="#B38A66" stroke-width="2.4"'));
+const SUPPER = s48(p('M5 27H43L38 43H10Z', METAL) + p('M14 27C16 20 32 20 34 27Z', CREAM) + p('M10 34H38', 'none', `stroke="${BARN}" stroke-width="3.4"`) + p('M16 15C13 10 18 6 21 9L28 14C31 10 37 12 35 16C38 19 34 23 31 20L23 15C22 19 17 19 16 15Z', CREAM));
+const BOW = s48(p('M37 18C45 15 45 8 41 4', 'none', 'stroke-width="6.6"') + p('M37 18C45 15 45 8 41 4', 'none', `stroke="${TAN}" stroke-width="2"`) + p('M39 40V24C39 17 32 16 28 20L18 27C15 29 15 31 17 33L26 32L31 29L33 40Z', TAN) + p('M5 25C4 20 9 17 14 18C20 18 22 25 20 30C17 34 11 34 7 31L3 30C2 28 3 26 5 25Z', TAN) + p('M13 18L17 11L20 21Z', '#A66A36') + dot(11.4, 24, 1.8) + p('M18 33L6 38H2M25 32L14 39H9', 'none', 'stroke-width="4"') + p('M2 43H46M45 21l-4 2M34 6l3 4', 'none'));
+const LAP = s48(p('M17 3H31V14C31 24 17 24 17 14Z', '#D98577') + p('M24 6V15', 'none', 'stroke-width="2.4"') + p('M4 29H44C43 38 35 42 24 42S5 38 4 29Z', CREAM) + `<ellipse cx="24" cy="29" rx="20" ry="5.4" fill="#FFFBF0"/>` + p('M17 29C20 31 28 31 31 29', 'none', 'stroke-width="2.4"') + p('M12 22l-3-4M36 22l3-4', 'none') + p('M10 36C18 39 30 39 38 36', 'none', `stroke="${TEAL}" stroke-width="2.8"`));
+const WASH = s48(p('M14 45V25C8 23 8 12 15 11C17 5 27 4 29 10C36 9 39 18 34 24V45Z', '#E9A255') + p('M14 36H21M34 32H27M14 30H19', 'none', 'stroke="#A85E22" stroke-width="3.4"') + p('M19 22C19 17 28 17 28 22C28 26 19 26 19 22Z', PINKD, 'stroke-width="2.4"') + dot(15.6, 16.4, 2.1, PINKD) + dot(22.6, 12, 2.1, PINKD) + dot(30.4, 15.6, 2.1, PINKD) + p('M41 9v6M38 12h6M6 30v5M3.5 32.5h5M42 28v4M40 30h4', 'none', 'stroke-width="2.4"'));
+const NIBBLE = s48(p('M29 15C36 18 38 25 33 30L9 45C6 46 3 43 4 40L17 17C19 13 24 12 29 15Z', ORG) + p('M14 27l5 3M11 34l4 2M23 23l4 3', 'none', 'stroke-width="2.4"') + p('M28 15C27 9 30 5 33 3C34 7 34 9 33 12C37 8 41 7 45 8C43 12 40 15 35 17Z', GRASS) + p('M38 32a3 3 0 0 1-4-3M39 38l3 3M34 41l1 4', 'none') + p('M20 41C20 37 24 36 26 38C26 34 31 33 32 36L34 30L20 41Z', '#F4E7C9'));
+const SCOPE = s48(p('M16 18C11 12 11 4 15 2C20 4 21 12 20 17Z', HARE) + p('M26 17C25 12 26 4 31 2C35 4 35 12 30 18Z', HARE) + p('M23 15C31 15 34 21 33 26L33 40H13L13 26C12 21 15 15 23 15Z', HARE) + dot(18.6, 23, 2) + dot(27.4, 23, 2) + p('M21 27.5H25L23 30Z', PINKD, 'stroke-width="2"') + p('M17 34c3 2 9 2 12 0', CREAM, 'stroke-width="2.4"') + p('M2 45C4 36 12 35 16 38C20 41 27 41 31 38C35 35 43 36 46 45Z', MUD) + p('M39 15l5-2M40 21h5M7 15l-4-2M7 21H2', 'none'));
+/** A rabbit has nothing to say, and says it with a foot. */
+const THUMP = s48(p('M10 5C20 2 27 7 26 15L25 23C33 22 41 25 42 31C42 35 38 36 34 36H14C7 36 5 30 8 24C11 18 9 11 10 5Z', HARE) + p('M33 36v-5M27 36v-4', 'none', 'stroke-width="2.4"') + p('M4 42H44M10 46H18M28 46H38M44 20l3-3M42 14l2-5', 'none'));
 /** [act1, act2] per species, matching SPEC. */
-export const VERBS: readonly (readonly [string, string])[] = [[PECK, SCRATCH], [PREEN, DIP], [ROOT, ROLL], [CHEW, HOP]];
+export const VERBS: readonly (readonly [string, string])[] = [[PECK, SCRATCH], [PREEN, DIP], [ROOT, ROLL], [CHEW, HOP], [HISS, SIFT], [GRAZE, SHAKE], [CUD, WALLOW], [SUPPER, BOW], [LAP, WASH], [NIBBLE, SCOPE]];
+export const callOf = (sp: number): string => (sp === 9 ? THUMP : CALL);
 
 export const MORPH = s48(p('M24 9C14 8 7 15 8 25C9 34 17 40 26 39', 'none', `stroke="${HAY}" stroke-width="7"`) + p('M24 39C34 40 41 33 40 23C39 14 31 8 22 9', 'none', `stroke="${HAY}" stroke-width="7"`) + p('M24 7C12 7 5 16 7 27M24 41C36 41 43 32 41 21') + p('M30 2L23 8L31 13M18 46L25 40L17 35') + p('M15 20C18 16 21 17 24 21M33 27C30 32 27 31 24 27', 'none', `stroke="${INK}" stroke-width="2.4"`) + dot(24, 24, 2.6));
 export const TAIL = s48(p('M6 32C14 33 21 31 26 26C33 19 29 9 22 11S18 25 27 29 42 27 42 18', 'none', `stroke="${PINKD}" stroke-width="8"`) + p('M6 32C14 33 21 31 26 26C33 19 29 9 22 11S18 25 27 29 42 27 42 18', 'none', 'stroke-width="2.6"'));
@@ -86,6 +156,32 @@ export const CARD: Record<CardId, string> = {
   quickfix: s48(p('M4 24H30V43H4Z', METAL) + `<circle cx="17" cy="33.5" r="6" fill="${CREAM}"/>` + dot(17, 33.5, 2.2) + p('M8 24V20H15V24', METAL) + p('M26 20C22 15 25 12 28 14L35 19L29 9C27 5 31 4 33 7L40 15C45 20 45 26 41 29C37 31 32 27 26 20Z', '#DDA27C') + p('M18 14L14 9M21 9L20 3', 'none')),
   quitting: s48(p('M7 20H29C38 20 42 25 42 31S37 41 30 41 19 36 19 30H7Z', YEL) + `<circle cx="30.5" cy="30.5" r="4.6" fill="${CREAM}"/>` + p('M21 20V15H27V20', YEL) + p('M10 12L7 7M17 10L17 4M34 14L37 8M41 18L45 15', 'none')),
 };
+
+// ---------------------------------------------------------------- chores and things
+const bell = (x: number, y: number, k: number, lean = 0): string => `<g transform="translate(${x} ${y}) rotate(${lean}) scale(${k})">${p('M-15 11C-10 7 -12 -11 0 -11S10 7 15 11Z', BRASS) + p('M-4 11C-4 18 4 18 4 11', ORG) + p('M0 -11V-16')}</g>`;
+export const KEY = s48(`<circle cx="14" cy="17" r="10.5" fill="${BRASS}"/><circle cx="14" cy="17" r="3.8" fill="${CREAM}"/>` + p('M21 22L43 39L39 44L34 40L31 44L26 40L29 36L18 27Z', BRASS));
+export const STICK = s48(p('M5 38L41 12', 'none', 'stroke-width="10"') + p('M5 38L41 12', 'none', `stroke="${MUD}" stroke-width="4.6"`) + p('M22 26L19 15', 'none', 'stroke-width="5"') + p('M19 15C13 14 10 9 11 5C17 5 21 9 19 15Z', GRASS) + p('M31 19C31 25 35 29 41 29C41 23 37 19 31 19Z', GRASS));
+export const CHORE: Record<ChoreKind, string> = {
+  egg: s48(p('M24 7C31 7 36 17 36 25S31 37 24 37 12 33 12 25 17 7 24 7Z', CREAM) + p('M18 20C19 15 21 13 23 12', 'none', 'stroke="#FFFFFF" stroke-width="3.4"') + p('M3 29C10 33 16 34 24 34S38 33 45 29C45 39 37 44 24 44S3 39 3 29Z', HAY) + p('M8 34l9 5M22 35l-6 7M28 42l8-7M40 33l-9 5', 'none', 'stroke-width="2.2"')),
+  carrots: s48(p('M31 16C37 20 38 27 32 31L9 45C6 46 3 43 4 40L19 18C22 14 27 13 31 16Z', ORG) + p('M15 28l6 4M11 35l4 3M25 23l4 3', 'none', 'stroke-width="2.4"') + p('M30 16C27 10 30 5 33 2C36 6 36 9 35 12C39 8 43 8 46 9C44 14 41 17 36 19Z', GRASS)),
+  rope: s48(p('M4 4H14V44H4Z', '#B98A5A') + p('M14 17C22 14 26 22 33 20', 'none', 'stroke-width="9"') + p('M14 17C22 14 26 22 33 20', 'none', `stroke="${HAY}" stroke-width="4.4"`) + p('M33 20L44 14M33 20L46 20M33 20L43 27', 'none', 'stroke-width="2.4"') + p('M1 15H17M1 21H17', 'none', 'stroke-width="6.6"') + p('M1.5 15H16.5M1.5 21H16.5', 'none', `stroke="${HAY}" stroke-width="2.4"`) + p('M14 21C20 28 20 34 17 40', 'none', 'stroke-width="7"') + p('M14 21C20 28 20 34 17 40', 'none', `stroke="${HAY}" stroke-width="2.6"`)),
+  post: s48(p('M22 40L30 5L39 7L33 42Z', '#B98A5A') + p('M30 5L35 2L39 7', '#B98A5A') + p('M31 14l3 1M29 24l4 1', 'none', 'stroke-width="2.4"') + p('M8 44C10 36 18 37 22 39C27 35 37 36 41 44Z', MUD) + p('M5 24H18M13 19L18 24L13 29', 'none', 'stroke-width="4"')),
+  key: KEY,
+  dive: s48(p('M19 22H30V32C37 33 42 35 42 41H16Z', BARN) + p('M19 27H30M24 37h6', 'none', 'stroke-width="2.4"') + p('M3 14C8 8 12 8 16 12S26 17 30 12 39 8 45 14', 'none', `stroke="${TEAL}" stroke-width="5"`) + p('M3 14C8 8 12 8 16 12S26 17 30 12 39 8 45 14') + `<circle cx="9" cy="33" r="3.4"/><circle cx="12" cy="23" r="2.2"/><circle cx="38" cy="23" r="2.6"/>`),
+  mud: s48(p('M4 36C2 29 9 27 13 29C14 22 22 22 25 27C30 21 39 24 38 30C45 30 47 38 41 40C35 46 8 45 4 36Z', MUD) + p('M14 36h10M30 35h5', 'none', 'stroke="#B38A66" stroke-width="2.6"') + p('M17 17C17 12 21 10 24 10S31 12 31 17 17 21 17 17Z', MUD) + dot(15.6, 8, 2.9, MUD) + dot(21.4, 4.4, 2.9, MUD) + dot(27.8, 4.6, 2.9, MUD) + dot(33, 8.6, 2.9, MUD)),
+  guard: s48(p('M5 28H43V45H5Z', HAY) + p('M15 28V45M33 28V45', 'none', `stroke="${TEAL}" stroke-width="3.4"`) + p('M7 14C14 4 34 4 41 14C34 24 14 24 7 14Z', CREAM) + `<circle cx="24" cy="14" r="5" fill="${INK}"/>` + dot(25.6, 12.6, 1.4, CREAM)),
+  flock: s48('<g transform="translate(.6 2) scale(.95)">' + WOOLLY(19, 29) + p('M37 20C43 19 46 24 44 29C42 33 37 33 35 29Z', '#D9BFA0') + dot(40.6, 25.4, 1.6) + p('M21 35V43M32 35V43', 'none', 'stroke-width="3.6"') + p('M3 41h4M3 33h5M3 25h4', 'none', 'stroke-width="3.2"') + p('M33 8H43M39 4L43 8L39 12', 'none') + '</g>'),
+  dig: s48(p('M3 44C6 30 16 24 26 25C36 26 43 33 45 44Z', MUD) + `<ellipse cx="25" cy="39" rx="10" ry="5.6" fill="${INK}"/>` + dot(10, 15, 2.6, MUD) + dot(19, 9, 3.2, MUD) + dot(31, 12, 2.4, MUD) + p('M14 22C12 17 13 12 16 9M27 20C28 14 32 9 38 8', 'none', 'stroke-dasharray="1 5" stroke-width="3"')),
+  wagon: s48(p('M4 24C5 12 15 7 24 7S38 12 39 24Z', HAY) + p('M14 15l7 3M24 12l6 4M20 21l8-3', 'none', 'stroke-width="2.2"') + p('M2 24H41V31H2Z', BARN) + p('M41 28L47 24', 'none', 'stroke-width="4"') + `<circle cx="12" cy="36" r="8" fill="${YEL}"/><circle cx="31" cy="36" r="8" fill="${YEL}"/>` + p('M12 28V44M4 36H20M31 28V44M23 36H39', 'none', 'stroke-width="2.2"')),
+  bells: s48(bell(15, 20, 0.72, 14) + bell(33, 30, 0.72, -14) + p('M4 8l3 3M27 7l-2 4M44 15l-3 3M19 39l3-2', 'none')),
+};
+/** What is between the teeth, by number. */
+export const MOUTH: readonly string[] = ['', STICK, KEY];
+export const LIST = s48(p('M8 7H40V45H8Z', '#B98A5A') + p('M12 11H36V41H12Z', CREAM) + p('M17 4H31V12H17Z', METAL) + p('M17 21l2.6 3 4-5M17 32l2.6 3 4-5', 'none', `stroke="${BARN}" stroke-width="3"`) + p('M27 22H32M27 33H32', 'none'));
+export const BIKE = s48(`<circle cx="11" cy="32" r="9"/><circle cx="37" cy="32" r="9"/>` + p('M11 32L18 18H33L24 32ZM18 18L24 32M33 18L37 32M31 11H37L33 18M14 15H22', 'none', 'stroke-width="6"') + p('M11 32L18 18H33L24 32ZM18 18L24 32M33 18L37 32M31 11H37L33 18', 'none', `stroke="${BARN}" stroke-width="2.4"`) + dot(24, 32, 3, YEL));
+export const TOWER = s48(p('M15 21L9 45M33 21L39 45M13 30L36 38M35 30L12 38', 'none', 'stroke-width="3.4"') + p('M9 15H39V22H9Z', '#B98A5A') + p('M14 15V10M34 15V10M24 15V10', 'none') + p('M7 10L24 1L41 10Z', BARN));
+export const BINOS = s48(p('M9 9H20V20L23 36C23 46 4 46 4 36Z', '#4E6B58') + p('M39 9H28V20L25 36C25 46 44 46 44 36Z', '#4E6B58') + p('M19 15H29V25H19Z', METAL) + p('M10 6H19V11H10ZM29 6H38V11H29Z', METAL) + p('M6 36C10 39 17 39 21 36M27 36C31 39 38 39 42 36', 'none', `stroke="${TEAL}" stroke-width="3"`));
+export const TRAPCAM = s48(p('M19 27H29V45H19Z', '#B98A5A') + p('M7 6H41V29H7Z', GRASS) + p('M7 6H41V12H7Z', CREAM) + `<circle cx="24" cy="20" r="6.6" fill="${CREAM}"/><circle cx="24" cy="20" r="3" fill="${INK}"/>` + p('M15 34H33M15 39H33', 'none', 'stroke-width="2.4"') + dot(35.6, 17, 2, YEL));
 
 // ---------------------------------------------------------------- farmer
 export const CAMERA = s48(p('M5 15H43V40H5Z', BARN) + p('M5 15H43V21H5Z', CREAM) + p('M13 15V9H25V15', METAL) + `<circle cx="25" cy="29" r="9" fill="${CREAM}"/><circle cx="25" cy="29" r="4.6" fill="${TEAL}"/>` + p('M36 11V15M34 11H39'));
@@ -112,6 +208,9 @@ export const REACTIONS: readonly string[] = [
 
 // ---------------------------------------------------------------- sound cues
 export const CUE: Record<CueKind, string> = {
+  ring: CHORE.bells,
+  flash: s48(p('M26 2L9 27H21L17 46L39 18H27Z', YEL) + p('M5 10l-3-3M42 33l4 2M40 6l3-4', 'none')),
+  bike: BIKE,
   bell: s48(p('M9 35C14 31 12 13 24 13S34 31 39 35Z', YEL) + p('M20 35C20 42 28 42 28 35', ORG) + p('M24 13V7M6 20L3 14M42 20L45 14')),
   morph: MORPH,
   growl: HUNGER,
@@ -135,6 +234,11 @@ export const MIC = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + 
 export const MIC_OFF = s48(p('M17 9C17 1 31 1 31 9V22C31 31 17 31 17 22Z', CREAM) + WAVES + p('M6 5L42 43', 'none', `stroke="${BARN}" stroke-width="5"`));
 export const HORN = s48(p('M5 19L14 17L38 6L40 37L15 30L6 29Z', CREAM) + p('M14 17L15 30M13 30L17 43L23 42L20 31M44 16C46 20 46 24 44 28', 'none', 'stroke-width="3.6"'));
 export const GHOST = s48(p('M9 43V19C9 2 39 2 39 19V43L34 38L29 43L24 38L19 43L14 38Z', CREAM) + dot(18.5, 20, 2.8) + dot(29.5, 20, 2.8) + p('M20 28C22 31 26 31 28 28', 'none'));
+/** Points ahead; the hand that turns it is in errands.ts. */
+export const ARROW = s48(p('M24 3L41 41L24 32L7 41Z', BARN));
+export const HERE = s48(`<circle cx="24" cy="24" r="17" fill="${CREAM}"/><circle cx="24" cy="24" r="7" fill="${BARN}"/>`);
+/** A tick as a pencil makes it. One stroke, so that it can be drawn. */
+export const TICK = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path pathLength="1" d="M7 27C12 30 15 35 18 41C24 26 32 14 43 6"/></svg>`;
 export const LINK = s48(p('M20 28L29 19M22 14L27 9C31 5 37 5 40 8S43 17 39 21L34 26M26 34L21 39C17 43 11 43 8 40S5 31 9 27L14 22', 'none', 'stroke-width="4"'));
 export const CHECK = s48(p('M8 26L19 37L40 11', 'none', 'stroke-width="6"'));
 export const CROSS = s48(p('M12 12L36 36M36 12L12 36', 'none', 'stroke-width="5.4"'));

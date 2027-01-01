@@ -1,4 +1,4 @@
-// Every short-lived thing: morph gold, dust, feathers, splashes, wakes, hoof prints, the hay cloud and the fading ghost.
+// Every short-lived thing: morph gold, dust, feathers, splashes, wakes, hoof prints, flying earth, a flash on a post, the hay cloud and the fading ghost.
 // All sprites share one painted atlas and one instanced draw call; nothing is allocated per frame.
 import * as THREE from 'three';
 import { DUST_RADIUS } from '../../shared/constants.ts';
@@ -9,10 +9,11 @@ import { brushTexture, PAINT } from './paint.ts';
 import { LOOK, SUN_DIR } from './sky.ts';
 import { WATER_Y } from './water.ts';
 
-export type PuffKind = 'dust' | 'dirt' | 'feather' | 'grass' | 'hay' | 'mud' | 'steam';
+/** 'earth': thrown by paws that mean it. 'chip': off a post or a gate. 'straw': somebody is making herself comfortable. */
+export type PuffKind = 'dust' | 'dirt' | 'feather' | 'grass' | 'hay' | 'mud' | 'steam' | 'earth' | 'chip' | 'straw';
 
 // ------------------------------------------------------------------ atlas
-const S = { puff: 0, puff2: 1, mote: 2, spark: 3, feather: 4, blade: 5, clod: 6, drop: 7, straw: 8, ring: 9, streak: 10, hoof: 11, glow: 12, crown: 13 } as const;
+const S = { puff: 0, puff2: 1, mote: 2, spark: 3, feather: 4, blade: 5, clod: 6, drop: 7, straw: 8, ring: 9, streak: 10, hoof: 11, glow: 12, crown: 13, chip: 14, bubble: 15 } as const;
 const CELL = 128, COLS = 4;
 
 /** White-to-grey shapes on transparency; the particle colour tints them. */
@@ -68,12 +69,15 @@ function paintAtlas(): HTMLCanvasElement {
     }
     ctx.fillStyle = grey(232); ctx.beginPath(); ctx.ellipse(0, 50, 44, 12, 0, 0, TAU); ctx.fill();
   });
+  // A sliver with one torn end, lighter where it broke.
+  cell(S.chip, () => { ctx.fillStyle = grey(185); ctx.beginPath(); for (const [x, y] of [[-12, 50], [-17, 4], [-8, -52], [1, -36], [6, -48], [15, -8], [11, 42]]) ctx.lineTo(x, y); ctx.fill(); ctx.fillStyle = grey(255); ctx.beginPath(); for (const [x, y] of [[-6, 44], [-11, 2], [-7, -42], [0, -30], [5, -38], [6, 0], [3, 36]]) ctx.lineTo(x, y); ctx.fill(); });
+  cell(S.bubble, () => { disc(0, 0, 50, grey(190, 0.28)); ctx.strokeStyle = grey(250, 0.95); ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, 47, 0, TAU); ctx.stroke(); ctx.strokeStyle = grey(255, 0.8); ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, 32, 2.0, 3.1); ctx.stroke(); disc(-17, -21, 8.5, grey(255)); });
   return cv;
 }
 
 const VERT = /* glsl */`
 attribute vec4 iPos;    // xyz, rotation
-attribute vec4 iShape;  // width, height, sprite (+32 additive), flat
+attribute vec4 iShape;  // width, height, sprite (+32 additive), flat (0.25: afloat, below ground level and not ashamed of it; 0.4: a light, in front of whatever makes it)
 attribute vec4 iColor;
 varying vec2 vUv;
 varying vec4 vCol;
@@ -96,8 +100,9 @@ void main() {
     mv = viewMatrix * vec4( p, 1.0 );
   } else {
     mv = viewMatrix * vec4( iPos.xyz, 1.0 );
+    if ( iShape.w > 0.3 ) mv.xyz -= normalize( mv.xyz ) * 0.35;
     mv.xy += vec2( q.x * c - q.y * n, q.x * n + q.y * c );
-    vY = ( ( mv - viewMatrix[ 3 ] ) * viewMatrix ).y / max( 0.1, 0.22 * iShape.y );
+    vY = iShape.w > 0.1 && iShape.w < 0.3 ? 1.0 : ( ( mv - viewMatrix[ 3 ] ) * viewMatrix ).y / max( 0.1, 0.22 * iShape.y );
   }
   vFog = - mv.z;
   gl_Position = projectionMatrix * mv;
@@ -128,12 +133,13 @@ void main() {
 const MAX = 720, TRACKS = 180, STRIDE = 24;
 /** Field offsets in the particle record. */
 const X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, W0 = 8, W1 = 9, ASP = 10, ROT = 11, SPIN = 12, SPR = 13, R = 14, G = 15, B = 16, A = 17, DRAG = 18, GRAV = 19, MODE = 20, FADE = 21, FLOOR = 22;
-/** MODE: 0 billboard, 1 flat, 2 billboard spiralling in to (VX, VY, VZ), 3 fluttering feather. */
+/** MODE: 0 billboard, 1 flat, 2 billboard spiralling in to (VX, VY, VZ), 3 fluttering feather, 4 billboard on the water, 5 light in front of its lamp. */
 const TRACK_LIFE = 20;
 
 const lin = (h: string): readonly [number, number, number] => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const GOLD = lin('#ffb52a'), GOLD_DEEP = lin('#f0931a'), GOLD_PALE = lin('#ffe38a');
 const DUST = lin('#e2c596'), DUST_LIGHT = lin('#f2dfb6'), SOIL = lin('#8a6242'), MUD = lin('#6a4730'), FOAM = lin('#f7f0dc'), WATER = lin('#9cc9bd');
+const EARTH = lin('#7d5638'), EARTH_DARK = lin('#5f4029'), EARTH_DUST = lin('#b08a63'), CHIP = lin('#dcae74'), CHIP_PALE = lin('#f0d3a0'), FLASH = lin('#fff3d2'), SMOKE = lin('#d9d2c6');
 const GREEN = lin('#93ab57'), HAY = lin('#e6c36c'), STEAM = lin('#f8f1e2'), FEATHER = lin('#f6eedd');
 
 interface Ghost { root: THREE.Object3D | null; t: number; mat: THREE.ShaderMaterial }
@@ -369,6 +375,43 @@ export class Fx {
     for (let i = 0; i < 5 * k; i++) { const a = rng.next() * TAU, o = this.put(x + Math.cos(a) * 0.15, y + 0.1, z + Math.sin(a) * 0.15, S.puff, FOAM, 0.6, 0.16 * k, 0.45 * k, 0.45); p[o + VX] = Math.cos(a) * 0.9; p[o + VZ] = Math.sin(a) * 0.9; p[o + VY] = 0.7; p[o + DRAG] = 3; p[o + FADE] = 0.7; }
   }
 
+  /** A bird goes under, tail last. What remains is a ring and the question how long it can hold its breath. */
+  dive(x: number, z: number): void {
+    this.splash(x, z, 0.5);
+    this.bubbles(x, z, 5);
+  }
+  /** Breath from below: each bubble comes up, sits there for a moment and is gone. */
+  bubbles(x: number, z: number, count = 9): void {
+    const { p, rng } = this;
+    for (let i = 0; i < count; i++) {
+      const a = rng.next() * TAU, d = 0.3 * Math.sqrt(rng.next()), w = rng.range(0.05, 0.125), late = i * 0.09 + rng.range(0, 0.1), life = rng.range(0.45, 0.85), bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d;
+      let o = this.put(bx, WATER_Y + w * 0.3, bz, S.bubble, FOAM, 0.9, 0.02, w, life); p[o + MODE] = 4; p[o + AGE] = -late; p[o + FADE] = 0.06;
+      if (i % 2) continue;
+      o = this.put(bx, WATER_Y + 0.015, bz, S.ring, FOAM, 0.5, w * 0.8, w * 5, 0.6); p[o + MODE] = 1; p[o + AGE] = -late - life; p[o + FADE] = 0.9;
+    }
+    const o = this.put(x, WATER_Y + 0.014, z, S.ring, FOAM, 0.45, 0.3, 1.5, 1.1); p[o + MODE] = 1; p[o + ROT] = rng.next() * TAU; p[o + FADE] = 0.9;
+  }
+
+  /** At the mouth of a hole that looks towards `yaw`. `out`: somebody has arrived, in a hurry; otherwise only the hind legs say goodbye. */
+  burrow(x: number, z: number, yaw: number, out: boolean): void {
+    const mx = x + Math.sin(yaw) * 0.45, mz = z + Math.cos(yaw) * 0.45;
+    this.puff(mx, 0.12, mz, 'earth', out ? 19 : 11, yaw); this.puff(mx, 0.06, mz, 'dust', out ? 4 : 2, yaw);
+    if (out) this.puff(x, 0.25, z, 'earth', 7);
+  }
+
+  /** A trap camera on its post takes a picture: light first, then the smoke it was made with. `soft`: for eyes that asked for less. */
+  flash(x: number, y: number, z: number, soft = false): void {
+    const { p, rng } = this, k = soft ? 0.35 : 1;
+    let o = this.put(x, y, z, S.glow + 32, FLASH, k, 1.1, 5.2, 0.16); p[o + MODE] = 5; p[o + FADE] = 0.8;
+    o = this.put(x, y, z, S.glow + 32, GOLD_PALE, 0.55 * k, 2.2, 1.1, 0.38); p[o + MODE] = 5; p[o + FADE] = 0.95;
+    o = this.put(x, 0.03, z, S.glow + 32, FLASH, 0.6 * k, 6, 7.5, 0.2); p[o + MODE] = 1; p[o + FADE] = 0.9;
+    if (!soft) { o = this.put(x, y, z, S.spark + 32, FLASH, 1, 0.5, 2.3, 0.13); p[o + MODE] = 5; p[o + FADE] = 0.5; o = this.put(x, y, z, S.spark + 32, FLASH, 0.8, 0.3, 1.5, 0.17); p[o + MODE] = 5; p[o + ROT] = Math.PI / 4; p[o + FADE] = 0.6; }
+    for (let i = 0; i < 5; i++) {
+      o = this.put(x + rng.range(-0.05, 0.05), y + 0.05 + i * 0.02, z + rng.range(-0.05, 0.05), i % 2 ? S.puff : S.puff2, SMOKE, 0.62, rng.range(0.1, 0.16), rng.range(0.34, 0.55), rng.range(0.9, 1.5));
+      p[o + AGE] = -0.06 - i * 0.03; p[o + VX] = rng.range(-0.15, 0.15); p[o + VZ] = rng.range(-0.15, 0.15); p[o + VY] = rng.range(0.35, 0.75); p[o + DRAG] = 0.9; p[o + ROT] = rng.next() * TAU; p[o + SPIN] = rng.range(-0.8, 0.8); p[o + FADE] = 0.85;
+    }
+  }
+
   wake(x: number, z: number, yaw: number, speed: number): void {
     if (speed < 0.12) return;
     const { p, rng } = this, k = clamp(speed / 2.4, 0.25, 1.15);
@@ -413,6 +456,24 @@ export class Fx {
           v = rng.range(0.4, 1.5);
           o = this.put(x, y + 0.04, z, S.straw, i % 3 ? HAY : DUST_LIGHT, 1, rng.range(0.17, 0.32), 0.2, rng.range(0.7, 1.4));
           p[o + VY] = rng.range(0.9, 2.3); p[o + GRAV] = -3.6; p[o + DRAG] = 1.6; p[o + SPIN] = rng.range(-5, 5); p[o + FADE] = 0.2; p[o + FLOOR] = 0.03; break;
+        case 'earth':
+          // Mostly clods, and now and then the dust that was between them.
+          if (i % 4 === 3) {
+            v = rng.range(0.3, 0.9);
+            o = this.put(x + sx * 0.1, y + 0.08, z + sz * 0.1, S.puff2, EARTH_DUST, 0.6, rng.range(0.12, 0.2), rng.range(0.36, 0.6), rng.range(0.45, 0.8));
+            p[o + VY] = rng.range(0.3, 0.7); p[o + DRAG] = 2.2; p[o + SPIN] = rng.range(-1.5, 1.5); p[o + FADE] = 0.75; break;
+          }
+          v = rng.range(0.9, 2.3);
+          o = this.put(x, y + 0.05, z, S.clod, i % 3 ? EARTH : EARTH_DARK, 1, rng.range(0.07, 0.19), rng.range(0.05, 0.13), rng.range(0.7, 1.25));
+          p[o + VY] = rng.range(1.5, 3.1); p[o + GRAV] = -9; p[o + SPIN] = rng.range(-10, 10); p[o + FADE] = 0.2; p[o + FLOOR] = 0.025; break;
+        case 'chip':
+          v = rng.range(0.4, 1.4);
+          o = this.put(x, y, z, S.chip, i % 3 ? CHIP : CHIP_PALE, 1, rng.range(0.035, 0.07), 0.035, rng.range(0.6, 1.1));
+          p[o + VY] = rng.range(0.5, 1.8); p[o + GRAV] = -7.5; p[o + DRAG] = 0.6; p[o + ASP] = 2; p[o + SPIN] = rng.range(-13, 13); p[o + FADE] = 0.2; p[o + FLOOR] = 0.025; break;
+        case 'straw':
+          v = rng.range(0.25, 0.8);
+          o = this.put(x + sx * 0.18, y + 0.05, z + sz * 0.18, S.straw, i % 3 ? HAY : DUST_LIGHT, 1, rng.range(0.11, 0.2), 0.12, rng.range(0.6, 1.1));
+          p[o + VY] = rng.range(0.5, 1.15); p[o + GRAV] = -2.6; p[o + DRAG] = 1.8; p[o + SPIN] = rng.range(-4, 4); p[o + FADE] = 0.25; p[o + FLOOR] = 0.03; break;
         case 'feather':
           v = rng.range(0.5, 1.6);
           o = this.put(x, y, z, S.feather, FEATHER, 1, rng.range(0.15, 0.27), 0.2, rng.range(1.2, 2.3));
@@ -480,7 +541,7 @@ export class Fx {
         x = p[o + VX] + Math.cos(ang) * p[o + DRAG] * e; z = p[o + VZ] + Math.sin(ang) * p[o + DRAG] * e;
         y = Math.max(0.05, p[o + VY] + p[o + GRAV] * e + 0.12 * Math.sin(k * Math.PI));
       }
-      this.emit(x, y, z, p[o + ROT], w, w * p[o + ASP], p[o + SPR], flat, p[o + R], p[o + G], p[o + B], a);
+      this.emit(x, y, z, p[o + ROT], w, w * p[o + ASP], p[o + SPR], mode === 4 ? 0.25 : mode === 5 ? 0.4 : flat, p[o + R], p[o + G], p[o + B], a);
     }
     const count = this.j / 4;
     this.geo.instanceCount = count; this.mesh.visible = count > 0;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AWAY_TICKS, JAM_TICKS, PREP_TICKS, RECONNECT_MS, RESUME_TICKS, sizeRule, T } from '../../src/shared/constants.ts';
 import { B, decodeSnapshot, type ServerMsg, type Snapshot } from '../../src/shared/protocol.ts';
 import { cleanName, Room, type Link, type Player, type RoundReport } from '../../src/shared/room.ts';
-import { Act, GOAT, PIG } from '../../src/shared/species.ts';
+import { Act, ALL_SPECIES, GOAT, PIG } from '../../src/shared/species.ts';
 
 class Guest implements Link {
   msgs: ServerMsg[] = []; last: Snapshot | null = null; p!: Player; id = ''; token = ''; bytes = 0; snaps = 0; herd = new Set<number>();
@@ -25,14 +25,16 @@ const nab = (pid: string): void => { const w = r.world as unknown as { capture(a
 const catchAll = (): void => { for (const a of [...r.world.actors.values()]) if (r.phase === 'hunt' && a.role === 'hider' && a.caughtAt < 0) nab(a.pid); };
 const miss = (): void => { const f = r.world.farmer!; f.misses++; f.film--; r.world.onMiss(); };
 let seed = 1;
-beforeEach(() => { r = new Room('TEST', seed++, null, (() => { let n = 0; return () => `tok${seed}-${++n}`; })()); });
+/** `npcs`: a small herd where the herd is not the point. Whole hunts take time. */
+const open = (npcs = 0): void => { r = new Room('TEST', seed++, null, (() => { let n = 0; return () => `tok${seed}-${++n}`; })(), npcs ? { npcs } : undefined); };
+beforeEach(() => open());
 
 describe('rounds', () => {
   it('runs lobby, loading, prep, hunt, results with the right sizes', () => {
-    for (const [n, npcs, secs] of [[2, 16, 90], [3, 24, 135], [5, 24, 135], [6, 32, 180], [8, 32, 180]] as const) expect(sizeRule(n)).toMatchObject({ npcs, huntTicks: T(secs) });
-    const gs = ['An', 'Bình', 'Chi'].map(sit); hunt(gs); expect(r.world.animals.length).toBe(24 + 2);
-    for (let sp = 0; sp < 4; sp++) expect(r.world.animals.some((a) => a.b.sp === sp && !a.owner)).toBe(true);
-    run(T(135) + 1); expect(r.phase).toBe('results'); expect(gs[0].now('result')).toMatchObject({ winner: 'hiders' }); expect(gs[0].now('result').free).toHaveLength(2);
+    const all = [2, 3, 4, 5, 6, 7, 8].map(sizeRule); expect(all.map((q) => q.yard)).toEqual([0, 1, 1, 1, 2, 2, 2]); expect([all[0].npcs, all[6].npcs]).toEqual([50, 100]); for (let i = 1; i < 7; i++) { expect(all[i].npcs).toBeGreaterThan(all[i - 1].npcs); expect(all[i].huntTicks).toBeGreaterThanOrEqual(all[i - 1].huntTicks); }
+    const gs = ['An', 'Bình', 'Chi'].map(sit), rule = sizeRule(3); hunt(gs); expect(r.world.animals.length).toBe(rule.npcs + 2); expect(gs[0].now('phase')).toMatchObject({ yard: 1, done: 0, total: r.world.bar().total });
+    for (const sp of ALL_SPECIES) expect(r.world.animals.filter((a) => a.b.sp === sp && !a.owner).length, String(sp)).toBeGreaterThanOrEqual(2);
+    run(rule.huntTicks - 5); expect(r.phase).toBe('hunt'); run(6); expect(r.phase).toBe('results'); expect(gs[0].now('result')).toMatchObject({ winner: 'farmer', why: 'time' }); expect(gs[0].now('result').free).toHaveLength(2);
   });
   it('the farmer sees and hears nothing during prep', () => {
     const gs = ['An', 'Bình', 'Chi'].map(sit); r.start(); gs.forEach((g) => r.handle(g.p, { t: 'loaded' })); run(3);
@@ -44,16 +46,17 @@ describe('rounds', () => {
     const h = gs.find((g) => r.role(g.p) === 'hider')!; expect(r.phase).toBe('hunt'); expect(h.now('me').animal).toBeGreaterThan(0); expect(h.get('toast').some((t) => t.key === 'autoPick')).toBe(true);
   });
   it('everyone farms once before anyone farms twice, and never twice in a row', () => {
+    open(20);
     const gs = ['A', 'B', 'C', 'D'].map(sit), order: string[] = [];
     for (let i = 0; i < 8; i++) { const { f } = hunt(gs); order.push(f.id); catchAll(); run(T(8) + 1); }
     expect(new Set(order.slice(0, 4)).size).toBe(4); expect(new Set(order.slice(4)).size).toBe(4); for (let i = 1; i < 8; i++) expect(order[i]).not.toBe(order[i - 1]);
   });
   it('three rematches leave one world, one set of bodies, one timer', () => {
-    const gs = ['A', 'B', 'C'].map(sit);
+    open(20); const gs = ['A', 'B', 'C'].map(sit);
     for (let i = 0; i < 4; i++) {
-      hunt(gs); expect(r.world.animals.filter((a) => a.owner).length).toBe(2); expect(r.world.animals.length).toBe(26); expect(r.world.actors.size).toBe(3); expect(r.world.piles.length).toBe(0); expect(r.world.clouds.length).toBe(0);
+      hunt(gs); expect(r.world.animals.filter((a) => a.owner).length).toBe(2); expect(r.world.animals.length).toBe(22); expect(r.world.actors.size).toBe(3); expect([...r.world.props.all()]).toHaveLength(0); expect(r.world.piles.length).toBe(0); expect(r.world.clouds.length).toBe(0);
       const t0 = r.world.tick; run(50); expect(r.world.tick).toBe(t0 + 50); for (const g of gs) expect(g.now('me').cardUsed).toBe(false);
-      const before = gs[0].get('result').length; run(T(135)); expect(gs[0].get('result').length).toBe(before + 1); run(T(8) + 1); expect(r.canRematch).toBe(true);
+      const before = gs[0].get('result').length; run(sizeRule(3).huntTicks); expect(gs[0].get('result').length).toBe(before + 1); run(T(8) + 1); expect(r.canRematch).toBe(true);
     }
   });
   it('holds rematch until the photo has had its eight seconds', () => {
@@ -84,10 +87,11 @@ describe('what it takes to win', () => {
 });
 
 describe('two friends', () => {
-  const play = (gs: Guest[], after: number | null): Guest => { const { f } = hunt(gs); if (after === null) run(T(90) + 1); else { run(after); catchAll(); } expect(r.phase).toBe('results'); run(T(8) + 1); return f; };
+  beforeEach(() => open(12));
+  const play = (gs: Guest[], after: number | null): Guest => { const { f } = hunt(gs); if (after === null) run(sizeRule(2).huntTicks + 1); else { run(after); catchAll(); } expect(r.phase).toBe('results'); run(T(8) + 1); return f; };
   it('one capture wins the pair', () => { const gs = ['A', 'B'].map(sit); const f1 = play(gs, 200); expect(gs[0].now('result').duel).toMatchObject({ done: 1, winner: null }); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 2, winner: f1.id, draw: false }); });
   it('two captures: the faster one wins', () => { const gs = ['A', 'B'].map(sit); play(gs, 900); const f2 = play(gs, 300); expect(gs[0].now('result').duel).toMatchObject({ winner: f2.id }); });
-  it('two escapes are a draw, and the next pair starts clean', () => { const gs = ['A', 'B'].map(sit); play(gs, null); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 2, winner: null, draw: true }); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 1 }); });
+  it('two Farmers with nothing but the clock on their side draw, and the next pair starts clean', () => { const gs = ['A', 'B'].map(sit); play(gs, null); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 2, winner: null, draw: true }); play(gs, null); expect(gs[0].now('result').duel).toMatchObject({ done: 1 }); });
 });
 
 describe('people coming and going', () => {
@@ -120,7 +124,7 @@ describe('people coming and going', () => {
     const gs = ['A', 'B', 'C'].map(sit), { f, hs } = hunt(gs), ends = r.ends, tick = r.world.tick, h = hs[0]; r.detach(f.p, f); run(T(10));
     expect(r.world.tick).toBe(tick); expect(h.now('phase').pause).toBeGreaterThan(20); expect(h.now('phase').pause).toBeLessThanOrEqual(30);
     r.handle(h.p, { t: 'i', s: 99, b: B.move, m: 0, y: 0, p: 0, v: 0, k: -1 }); expect(r.world.actors.get(h.id)!.queue).toHaveLength(0);
-    const again = new Guest(); r.resume(f.token, again); expect(again.now('phase').pause).toBeGreaterThan(0); run(RESUME_TICKS + 2); expect(h.now('phase').pause).toBe(0); expect(r.world.tick).toBeGreaterThan(tick); expect(r.ends).toBe(ends);
+    expect(h.now('phase').done).toBe(0); const again = new Guest(); r.resume(f.token, again); expect(again.now('phase').pause).toBeGreaterThan(0); run(RESUME_TICKS + 2); expect(h.now('phase').pause).toBe(0); expect(r.world.tick).toBeGreaterThan(tick); expect(r.ends).toBe(ends);
     // The second time there is only what the first one left.
     f.p.link = again; r.detach(f.p, again); run(T(21)); expect(r.phase).toBe('lobby'); expect(h.get('toast').at(-1)!.key).toBe('voidFarmer');
   });

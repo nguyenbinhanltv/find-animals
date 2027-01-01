@@ -1,11 +1,12 @@
-// The feed cart with its bell and unflappable driver, and the heaps of feed it leaves behind.
+// The feed carts with their bells and unflappable drivers, and the heaps of feed they leave behind.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CartPose } from '../../shared/collide.ts';
 import { clamp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { Carver } from './farm-kit.ts';
 import { paintMaterial } from './paint.ts';
 
-const WHEELS = ['wheelFL', 'wheelFR', 'wheelBL', 'wheelBR'] as const;
+const WHEELS = [['wheelFL', 'wheelFR'], ['wheelBL', 'wheelBR']] as const;
 
 function standInCart(): THREE.Group {
   const mat = paintMaterial(), root = new THREE.Group();
@@ -18,15 +19,23 @@ function standInCart(): THREE.Group {
     .box(0.06, 0.9, 0.06, 'woodDark', 0.42, 1.2, 0.95).box(0.06, 0.06, 0.26, 'woodDark', 0.42, 1.62, 1.03), 0, 0, 0);
   node('driver', new Carver(8).ball(0.24, 'denim', 0, 0.22, 0, 1.1, 0.03).ball(0.15, 'skin', 0, 0.6, 0.02, 1.05, 0.02).cyl(0.28, 0.3, 0.03, 'hayDark', 0, 0.69, 0, 12).cyl(0.13, 0.17, 0.14, 'hay', 0, 0.76, 0, 10), 0, 1.0, 0.62);
   node('bell', new Carver(9).cyl(0.05, 0.11, 0.15, 'yellow', 0, -0.1, 0, 10).ball(0.03, 'ink', 0, -0.19, 0, 1, 0, 6), 0.42, 1.6, 1.13);
-  for (const [i, n] of WHEELS.entries()) node(n, new Carver(20 + i).add(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 14), '#B9834C', 0, 0, 0, 0, 0, Math.PI / 2).add(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 8), '#565C5C', 0, 0, 0, 0, 0, Math.PI / 2)
+  for (const [i, n] of WHEELS.flat().entries()) node(n, new Carver(20 + i).add(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 14), '#B9834C', 0, 0, 0, 0, 0, Math.PI / 2).add(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 8), '#565C5C', 0, 0, 0, 0, 0, Math.PI / 2)
     .box(0.1, 0.6, 0.07, 'woodDark', 0, 0, 0).box(0.1, 0.07, 0.6, 'woodDark', 0, 0, 0), i % 2 ? 0.6 : -0.6, 0.34, i < 2 ? 0.62 : -0.62);
   return root;
+}
+
+/** The cousin from the far bank bought the same cart in red: whatever was blue trades places with what was warm. */
+function repaint(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = src.clone(), c = g.attributes.color as THREE.BufferAttribute | undefined;
+  for (let i = 0; c && i < c.count; i++) { const r = c.getX(i), b = c.getZ(i); if (b > r * 1.04) c.setXYZ(i, b * 1.1, c.getY(i) * 0.62, r); }
+  return g;
 }
 
 export class CartView {
   readonly root = new THREE.Group();
   /** Everything that rocks on the axles. */
   private readonly sprung = new THREE.Group();
+  /** Left and right wheel of an axle turn together and are drawn together. */
   private readonly wheels: { o: THREE.Object3D; r: number }[] = [];
   private bell: THREE.Object3D | null = null;
   private driver: THREE.Object3D | null = null;
@@ -36,8 +45,8 @@ export class CartView {
   private readonly axis = new THREE.Vector3(1, 0, 0);
   private px = NaN; private pz = 0; private roll = 0; private go = 0; private t = 0;
 
-  constructor(model: THREE.Object3D | null) {
-    const src = model ?? standInCart();
+  constructor(model: THREE.Object3D | null, cousin = false) {
+    const src = model?.clone(true) ?? standInCart();
     this.root.name = 'feed cart';
     this.root.add(this.sprung);
     src.position.set(0, 0, 0);
@@ -46,16 +55,21 @@ export class CartView {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       if (model) mesh.material = paintMaterial({ scale: 1.4 }); else this.own.push(mesh.geometry);
+      if (cousin) { mesh.geometry = repaint(mesh.geometry); this.own.push(mesh.geometry); }
       mesh.castShadow = mesh.receiveShadow = true;
     });
     src.updateMatrixWorld(true);
-    for (const n of WHEELS) {
-      const o = src.getObjectByName(n);
-      if (!o) continue;
-      const b = new THREE.Box3().setFromObject(o);
+    for (const [l, r] of WHEELS) {
+      const a = src.getObjectByName(l) as THREE.Mesh | undefined, b = src.getObjectByName(r) as THREE.Mesh | undefined;
+      if (!a?.isMesh || !b?.isMesh) continue;
+      const box = new THREE.Box3().setFromObject(a);
       // Wheels stay on the ground while the body rocks.
-      this.root.attach(o);
-      this.wheels.push({ o, r: Math.max(0.1, (b.max.y - b.min.y) / 2) });
+      this.root.attach(a); this.root.attach(b);
+      a.updateMatrix(); b.updateMatrix();
+      const pair = mergeGeometries([a.geometry, b.geometry.clone().applyMatrix4(a.matrix.clone().invert().multiply(b.matrix))]);
+      if (pair) { a.geometry = pair; this.own.push(pair); b.removeFromParent(); }
+      this.wheels.push({ o: a, r: Math.max(0.1, (box.max.y - box.min.y) / 2) });
+      if (!pair) this.wheels.push({ o: b, r: this.wheels[this.wheels.length - 1].r });
     }
     this.bell = src.getObjectByName('bell') ?? null;
     if (this.bell) this.rest.copy(this.bell.quaternion);

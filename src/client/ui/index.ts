@@ -83,14 +83,15 @@ export function createUi(root: HTMLElement, actions: UiActions): UiApi {
     net: (n) => net.set(n), netOpen: (on) => net.open(on), hold: (o) => notes.hold(o),
     loading: (p) => loading.set(p),
     waiting: (s) => waiting.set(s),
-    picker(s) { if (s !== null) mode('round'); ui.toggleAttribute('data-picking', s !== null); picker.set(s); },
+    picker(s, helps) { if (s !== null) mode('round'); ui.toggleAttribute('data-picking', s !== null); picker.set(s, helps); },
     darkroom(o) { if (o) mode('round'); dark.set(o); },
     brief(o) { if (o) mode('round'); brief.set(o); },
     hud(s) { card = s && !s.cardUsed ? s.card : null; if (s && (s.phase === 'hunt' || s.phase === 'prep') && ui.dataset.mode !== 'round') mode('round'); hud.update(s); },
-    wheelOpen(c, b) { ui.toggleAttribute('data-wheel', true); wheel.open(c, b); }, wheelMove: (x, y) => wheel.move(x, y),
+    wheelOpen(c, b, helps) { ui.toggleAttribute('data-wheel', true); wheel.open(c, b, helps); }, wheelMove: (x, y) => wheel.move(x, y),
     wheelBlocks: (c, b) => wheel.update(c, b),
     wheelClose(cancel) { ui.toggleAttribute('data-wheel', false); return wheel.close(cancel); },
     print: (p) => prints.print(p), exposed: (p) => prints.exposed(p),
+    trap: (i, image) => hud.trap(i, image), chore: (k, done) => hud.chore(k, done),
     flash() {
       const soft = settings.reducedFlash;
       blink.classList.toggle('soft', soft);

@@ -35,7 +35,7 @@ Same factory (`blender/lib.py`), same rules as above. One script per animal, one
 | nose to tail | 0.75 m | 1.05 m | 2.3 m | 0.95 m | 0.6 m + tail | 0.42 m |
 | body radius | 0.26 | 0.38 | 0.62 | 0.3 | 0.2 | 0.19 |
 | walk / run m/s | 1.35 / 3.6 | 1.4 / 4.2 | 1.15 / 3.6 | 1.7 / 5.0 | 1.5 / 5.2 | 1.5 / 5.6 |
-| hit spheres | `-.16,.34,.24` `.08,.36,.23` `.24,.74,.14` | `-.24,.5,.33` `.12,.52,.33` `.46,.68,.19` | `-.55,.86,.5` `.12,.9,.5` `.86,1.05,.33` | `-.2,.42,.22` `.1,.44,.22` `.36,.6,.18` | `-.12,.22,.15` `.06,.23,.14` `.22,.33,.12` | `-.08,.17,.15` `.05,.19,.14` `.15,.28,.12` |
+| hit spheres | `-.16,.34,.24` `.08,.36,.23` `.23,.77,.13` | `-.24,.5,.33` `.12,.52,.33` `.46,.68,.19` | `-.55,.86,.5` `.12,.9,.5` `.86,1.05,.33` | `-.2,.42,.22` `.1,.44,.22` `.36,.6,.18` | `-.12,.22,.15` `.06,.23,.14` `.22,.33,.12` | `-.08,.17,.15` `.05,.19,.14` `.15,.28,.12` |
 | `Act1` s (peak) | 1.6 (0.8) **hiss**: neck low and long, wings half open | 2.0 (1.3) **graze**, swallowed at the peak | 2.4 (1.5) **chew the cud** from a mouthful of grass, jaw goes sideways | 1.7 (1.0) **eat** off the ground, tail stays busy | 1.8 (1.1) **lap** with great reluctance | 1.6 (1.0) **nibble**, very fast, body still |
 | `Act2` s (peak) | 1.8 (1.0) **graze and sift** with the bill on the ground | 1.4 (0.7) **shake** the whole fleece | 2.6 (1.3) **wallow**: kneel, sink, roll the flank, get up | 1.6 (0.8) **play bow**, then wag | 1.9 (1.0) **wash** a raised hind leg or a paw, maintaining eye contact | 1.5 (0.7) **periscope**: up on the hind legs, ears up, dead still |
 | `Call` s | 1.0 honk, neck up | 1.1 baa, tongue out | 1.5 moo, chin up | 0.8 two barks | 0.9 meow | 0.7 **thump** of a hind foot (the only silent mouth on the farm) |

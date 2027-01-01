@@ -1,8 +1,8 @@
 # Lộ Đuôi! (Barnyard Alibis)
 
-Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một người cầm máy ảnh. Những người còn lại là gà, vịt, heo, dê, và phải sống sao cho giống thú thật.
+Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một người cầm máy ảnh. Những người còn lại chui vào một trong mười loài thú, lẫn giữa cả trăm con thật, và phải làm cho xong việc vặt trước khi bị chụp.
 
-*A 3D hide-and-seek party game for 2–8 friends in the browser. One of you has a camera. Everybody else is poultry.*
+*A 3D hide-and-seek party game for 2–8 friends in the browser. One of you has a camera. Everybody else is livestock with a to-do list.*
 
 | Nông dân | Kẻ trốn |
 |---|---|
@@ -29,13 +29,16 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | Đi, chạy | `WASD`, `Shift` | `WASD`, `Shift` |
 | Việc chính | `1` `2` diễn, `3` kêu | giữ chuột phải để ngắm, chuột trái để chụp |
 | Mẹo | giữ `Q` để đổi loài | `E` rải thóc |
+| Việc vặt, đồ nghề | tới đúng chỗ, giữ `E`, kẹt thì bấm `A` hoặc `D` | `R` lên xe đạp, trèo tháp canh, chỉnh máy bẫy |
 | Thẻ dùng một lần | `F` | `F` |
 | Nói chuyện | giữ `V`, cả phe trốn nghe | giữ `V`, cả trại nghe loa |
 
+- Mỗi kẻ trốn có ba việc riêng, như đẻ trứng, trộm cà rốt, gặm dây cổng, lùa cừu. Việc nào cũng kén loài, nên phải đổi lốt. Làm đủ 75 % số việc của cả phe là phe trốn thắng.
+- Bị chụp rồi thì thành ma: bay khắp trại và làm nốt việc, chậm gấp đôi.
 - Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
 - Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.
 - Chụp nhầm thú thật thì máy kẹt phim 6 giây và mất một kiểu phim.
-- Nông dân thắng khi chụp đủ số kẻ trốn ghi trên bảng: bàn 2 đến 4 người cần một tấm, 5 và 6 người cần hai, 7 và 8 người cần ba. Hết giờ hoặc hết phim trước thì phe trốn thắng.
+- Nông dân thắng khi chụp đủ số kẻ trốn ghi trên bảng: bàn 2 đến 4 người cần một tấm, 5 và 6 người cần hai, 7 và 8 người cần ba. Hết giờ cũng là nông dân thắng. Hết phim thì phe trốn thắng.
 - Game có voice chat sẵn, chạy trên chính máy chủ của mình. Mic tắt cho tới khi bạn bật trong bảng **Nói chuyện**. Nông dân không bao giờ nghe được phe trốn, nhưng lúc bạn nói thì con thú của bạn cũng kêu.
 - Góc màn hình có ping và số khung hình. Giữ `Tab` để xem kỹ hơn.
 
@@ -49,7 +52,7 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | `npm run test:e2e` | Two separate browsers play whole rounds (needs `npm run build` and `npx playwright install chromium`) |
 | `npm run test:rematch` | Three rematches in one room, counting anything that piles up |
 | `npm run typecheck` | TypeScript, strict |
-| `npm run loadtest` | 8 players + 32 NPCs with simulated lag (`-- 25 99`: 25 seconds, 99 NPCs) |
+| `npm run loadtest` | 8 players + 100 animals with simulated lag (`-- 25 50`: 25 seconds, 50 animals) |
 | `npm run balance` | Strategy tournament between bots |
 | `npm run perf` | Frame cost of the busiest scene |
 | `npm run assets` | Rebuild all models from the Blender scripts (Blender 5.x) |

@@ -27,22 +27,49 @@ export const MURMUR_HEAR = 8;
 export const RESUME_TICKS = T(1.5);
 /** Once every guest is ready, an idle host no longer blocks the rematch. */
 export const REMATCH_AUTO_TICKS = T(10);
-export const LOBBY_NPCS = 14;
+export const LOBBY_NPCS = 34;
 
 export interface SizeRule {
-  npcs: number; huntTicks: number; small: boolean;
+  npcs: number; huntTicks: number;
+  /** How much of the farm is open. */
+  yard: 0 | 1 | 2;
+  /** Jobs on every hider's list. All of them done = the hiders have won; time up = the Farmer has. */
+  chores: number;
   /** Photos of hiders that win the round for the Farmer. */
   need: number;
   /** Frames for photos of the wrong animal. With the last one the hiders have won. */
   film: number;
 }
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8];
+/** One column per table size, two players to eight. */
+const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 240, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
-  const i = Math.min(Math.max(players, 2), 8) - 2, goal = { need: NEED[i], film: FILM[i] };
-  if (players <= 2) return { npcs: 16, huntTicks: T(90), small: true, ...goal };
-  if (players <= 5) return { npcs: 24, huntTicks: T(135), small: false, ...goal };
-  return { npcs: 32, huntTicks: T(180), small: false, ...goal };
+  const i = Math.min(Math.max(players, 2), 8) - 2;
+  return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], need: NEED[i], film: FILM[i] };
 }
+
+// --- Chores -----------------------------------------------------------------
+/** Pulling the right way for this long gets a job past a hitch. */
+export const PULL_TICKS = T(0.2);
+/** The two bells have to ring within this time of each other. */
+export const BELL_TICKS = T(3);
+/** How long a flock remembers whom it follows. */
+export const FLOCK_TICKS = T(45);
+export const FLOCK_NEED = 3, FLOCK_RANGE = 9;
+/** The bar is full at this share of all chores: one unlucky list must not lose the evening for everybody. */
+export const BAR_SHARE = 0.75;
+/** A ghost takes this many times as long. */
+export const GHOST_SLOW = 2;
+/** The Farmer's copy of the chore bar is brought up to date this often: the moment it moves would be a pointing finger. */
+export const BAR_EVERY = T(10);
+/** Real animals set out to do this share of all work, traces or not. Some are called away: a good third remains. */
+export const INNOCENT_SHARE = 0.48;
+export const STICK_TICKS = T(30);
+/** The hay wagon takes this long to roll to its other place. */
+export const WAGON_TICKS = T(3.5);
+
+// --- The Farmer's equipment ---------------------------------------------------
+export const TRAP_FIRST = T(10), TRAP_EVERY = T(20), TRAP_RANGE = 17;
+export const USE_REACH = 1.7;
 
 // --- Morphing ---------------------------------------------------------------
 export const MORPH_TICKS = T(0.8);
@@ -61,6 +88,8 @@ export const CART_EVERY = T(30);
 export const CART_TRAVEL = T(13);
 export const SPILL_LIFE = T(21);
 export const CART_SPILLS = [0.2, 0.5, 0.8] as const;
+/** The second cart sets out this much later. */
+export const CART_SHIFT = T(15);
 
 // --- Farmer -----------------------------------------------------------------
 export const EYE = 1.62;
@@ -91,7 +120,7 @@ export const QUIT_RANGE = 12;
 /** Anyone (human or not) who stands still this long sits down. */
 export const REST_TICKS = T(8);
 export const STARTLE_TICKS = T(0.25);
-export const MUD_TICKS = T(25);
+export const MUD_TICKS = T(45);
 export const STARE_TICKS = T(2.6);
 export const CAUGHT_LINGER = T(5);
 

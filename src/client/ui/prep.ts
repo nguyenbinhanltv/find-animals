@@ -1,10 +1,12 @@
 // Everything between "Start" and the hunt: barn-door loading curtain, disguise rack, the
 // hiders' note, the farmer's darkroom, and the slip for people who arrive mid-round.
+import type { ChoreKind } from '../../shared/chores.ts';
 import type { CardId } from '../../shared/protocol.ts';
 import { ALL_SPECIES, type Species } from '../../shared/species.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setText } from './dom.ts';
-import { CARD, PIN, SPECIES_HEAD } from './icons.ts';
+import { whoCan } from './errands.ts';
+import { CARD, CHORE, LIST, PIN, SPECIES_HEAD } from './icons.ts';
 import type { Key } from './i18n.ts';
 import { BATH, FAILED_PRINTS, LAMP } from './darkart.ts';
 
@@ -55,30 +57,37 @@ export function createWaiting(ctx: Ctx): Waiting {
 }
 
 // ---------------------------------------------------------------- disguise rack
-export interface Picker extends View { set(seconds: number | null): void }
+export interface Picker extends View { set(seconds: number | null, helps?: number): void }
 export function createPicker(ctx: Ctx): Picker {
   const title = h('h2'), secs = h('b', { class: 'num secs' }), said = h('p', { class: 'said' });
-  let chosen: Species | null = null, last: number | null = null;
+  /** `over`: the one under the mouse. Ten habits at once are nine too many, so only that one is spelled out. */
+  let chosen: Species | null = null, over: Species | null = null, last: number | null = null, helps = 0;
   const choose = (sp: Species): void => { chosen = sp; mark(); ctx.actions.pick(sp); };
   const racks = ALL_SPECIES.map((sp) => {
-    const name = h('strong'), blurb = h('span');
-    return { name, blurb, el: h('button', { class: 'disguise', attrs: { type: 'button', 'aria-pressed': 'false' }, on: { click: () => choose(sp) } }, h('i', { class: 'peg', html: PIN }), key(String(sp + 1)), icon(SPECIES_HEAD[sp]), name, blurb) };
+    const name = h('strong'), look = (on: boolean) => (): void => { over = on ? sp : over === sp ? null : over; say(); };
+    return { name, el: h('button', { class: 'disguise', attrs: { type: 'button', 'aria-pressed': 'false' }, on: { click: () => choose(sp), pointerenter: look(true), pointerleave: look(false), focus: look(true), blur: look(false) } }, h('i', { class: 'peg', html: PIN }), key(String((sp + 1) % 10)), icon(SPECIES_HEAD[sp]), name, icon(LIST, 'helps')) };
   });
   const el = h('section', { class: 'picker', attrs: { hidden: true } }, h('div', { class: 'ask' }, title, secs), h('div', { class: 'rack' }, h('i', { class: 'line' }), ...racks.map((r) => r.el)), said);
-  const mark = (): void => { racks.forEach((r, i) => r.el.setAttribute('aria-pressed', String(i === chosen))); setText(said, chosen === null ? '' : ctx.t('picked')); el.classList.toggle('chosen', chosen !== null); };
-  const text = (): void => { setText(title, ctx.t('pick')); racks.forEach((r, i) => { setText(r.name, ctx.t(`sp.${i}` as Key)); setText(r.blurb, ctx.t(`blurb.${i}` as Key)); }); mark(); };
+  function say(): void {
+    const sp = over ?? chosen;
+    said.replaceChildren(...(sp !== null ? [h('b', { text: ctx.t(`sp.${sp}` as Key) }), h('span', { text: ctx.t(`blurb.${sp}` as Key) })] : []), ...(sp === null ? helps : helps & (1 << sp)) ? [h('em', {}, icon(LIST), ctx.t('pickHelp'))] : []);
+  }
+  const mark = (): void => { racks.forEach((r, i) => { r.el.setAttribute('aria-pressed', String(i === chosen)); r.el.classList.toggle('can', (helps & (1 << i)) !== 0); }); el.classList.toggle('chosen', chosen !== null); say(); };
+  const text = (): void => { setText(title, ctx.t('pick')); racks.forEach((r, i) => setText(r.name, ctx.t(`sp.${i}` as Key))); mark(); };
 
   addEventListener('keydown', (e) => {
     if (el.hidden || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
-    const i = Number(e.code.replace('Digit', '').replace('Numpad', '')) - 1;
-    if (Number.isInteger(i) && i >= 0 && i < ALL_SPECIES.length) { choose(ALL_SPECIES[i]); ctx.actions.click(); }
+    // The tenth hangs on 0, as on the keyboard.
+    const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    if (d) { choose(ALL_SPECIES[(Number(d[1]) + 9) % 10]); ctx.actions.click(); }
   });
   return {
     el,
-    set(s) {
-      if (s === last) return;
+    set(s, can = 0) {
+      if (s === last && can === helps) return;
       if (s === null) { last = null; el.hidden = true; return; }
-      if (last === null) { chosen = null; el.hidden = false; text(); }
+      if (last === null) { chosen = over = null; helps = can; el.hidden = false; text(); }
+      if (can !== helps) { helps = can; mark(); }
       last = s;
       setText(secs, String(s));
       secs.classList.toggle('late', s <= 3);
@@ -88,7 +97,7 @@ export function createPicker(ctx: Ctx): Picker {
 }
 
 // ---------------------------------------------------------------- note for hiders
-export interface BriefOpts { card: CardId | null; farmerName: string; need: number; film: number }
+export interface BriefOpts { card: CardId | null; farmerName: string; need: number; film: number; total: number; chores: readonly ChoreKind[] }
 export interface Brief extends View { set(o: BriefOpts | null): void }
 export function createBrief(ctx: Ctx): Brief {
   const el = h('aside', { class: 'brief', attrs: { hidden: true, 'aria-live': 'polite' } });
@@ -96,36 +105,38 @@ export function createBrief(ctx: Ctx): Brief {
   function draw(): void {
     el.hidden = !o;
     if (!o) return;
-    el.replaceChildren(h('i', { class: 'tape' }), h('p', { text: ctx.t('brief', { n: o.farmerName }) }), h('p', { class: 'goal', text: ctx.t('briefGoal', { n: o.need, m: o.film }) }),
+    el.replaceChildren(h('i', { class: 'tape' }), h('p', { text: ctx.t('brief', { n: o.farmerName }) }), h('p', { class: 'goal', text: ctx.t('briefGoal', { n: o.need, t: o.total }) }),
+      // Only while the costume is being chosen: afterwards the same list hangs at the edge, with arrows.
+      ...(o.chores.length ? [h('ul', { class: 'jobs' }, ...o.chores.map((k) => h('li', {}, icon(CHORE[k]), h('div', {}, h('b', { text: ctx.t(`job.${k}` as Key) }), whoCan(ctx, k)))))] : []),
       ...(o.card ? [h('div', { class: 'perk' }, icon(CARD[o.card]), h('p', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), ' ', ctx.t(`cardx.${o.card}` as Key)), key('F'))] : []));
   }
-  return { el, set(next) { if (next?.card === o?.card && next?.farmerName === o?.farmerName && next?.need === o?.need && !next === !o) return; o = next; draw(); }, relang: draw };
+  return { el, set(next) { if (next?.card === o?.card && next?.farmerName === o?.farmerName && next?.need === o?.need && next?.total === o?.total && next?.chores.join() === o?.chores.join() && !next === !o) return; o = next; draw(); }, relang: draw };
 }
 
 // ---------------------------------------------------------------- darkroom
-export interface DarkOpts { seconds: number; card: CardId | null; hiders: number; need: number; film: number }
+export interface DarkOpts { seconds: number; card: CardId | null; hiders: number; need: number; film: number; total: number }
 export interface Darkroom extends View { set(o: DarkOpts | null): void }
 export function createDarkroom(ctx: Ctx): Darkroom {
-  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), goal = h('p', { class: 'goal' }), card = h('div', { class: 'perk' }), cardHead = h('h3'), joke = h('p', { class: 'joke' });
+  const secs = h('b', { class: 'num' }), door = h('span'), title = h('h2'), sub = h('p'), goal = h('p', { class: 'goal' }), race = h('p', { class: 'goal' }), card = h('div', { class: 'perk' }), cardHead = h('h3'), joke = h('p', { class: 'joke' });
   const el = h('section', { class: 'dark', attrs: { hidden: true } },
     h('div', { class: 'lamp', html: LAMP }),
     h('div', { class: 'wire' }, h('i', { class: 'line' }), ...FAILED_PRINTS.map((art) => h('div', { class: 'hung' }, h('i', { class: 'peg', html: PIN }), h('div', { class: 'neg', html: art })))),
     h('div', { class: 'bench', html: BATH }),
-    h('header', {}, title, sub, goal),
+    h('header', {}, title, sub, goal, race),
     h('div', { class: 'egg' }, secs, door),
     h('div', { class: 'clip' }, cardHead, card),
     joke);
   let o: DarkOpts | null = null, j = 0;
   function text(): void {
     if (!o) return;
-    setText(title, ctx.t('dark')); setText(sub, ctx.t('darkSub', { n: o.hiders })); setText(goal, ctx.t('darkGoal', { n: o.need, m: o.film })); setText(door, ctx.t('darkDoor')); setText(cardHead, ctx.t('darkCard')); setText(joke, ctx.t(`joke.${j}` as Key));
+    setText(title, ctx.t('dark')); setText(sub, ctx.t('darkSub', { n: o.hiders })); setText(goal, ctx.t('darkGoal', { n: o.need, m: o.film })); race.hidden = !o.total; setText(race, ctx.t('darkChores', { t: o.total })); setText(door, ctx.t('darkDoor')); setText(cardHead, ctx.t('darkCard')); setText(joke, ctx.t(`joke.${j}` as Key));
     card.replaceChildren(...(o.card ? [icon(CARD[o.card]), h('div', {}, h('b', { text: ctx.t(`card.${o.card}` as Key) }), h('p', { text: ctx.t(`cardx.${o.card}` as Key) })), key('F')] : [h('p', { text: ctx.t('darkNoCard') })]));
   }
   return {
     el,
     set(next) {
       if (!next) { if (o) { o = null; el.classList.add('open'); setTimeout(() => { if (!o) el.hidden = true; }, 420); } return; }
-      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders || next.need !== o?.need, tick = next.seconds !== o?.seconds;
+      const fresh = !o, changed = fresh || next.card !== o?.card || next.hiders !== o?.hiders || next.need !== o?.need || next.total !== o?.total, tick = next.seconds !== o?.seconds;
       if (fresh) { j = Math.floor(Math.random() * JOKES); el.classList.remove('open'); el.hidden = false; }
       o = { ...next };
       if (changed) text();

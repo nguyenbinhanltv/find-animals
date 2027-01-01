@@ -1,18 +1,19 @@
 # Play-test notes
 
-Measured on 1 January 2027. Every number comes from a script in this repository, so it can be repeated. Everything here was played by scripts and bots. **No group of friends has played it yet.**
+Measured on 2 January 2027, with the big farm, ten species and chores. Every number comes from a script in this repository, so it can be repeated. Everything here was played by scripts and bots. **No group of friends has played it yet.**
 
-**Machine:** Intel i5-12400F, GeForce RTX 3060 Ti, 32 GB, Windows 11, Node 24, Chromium from Playwright. Other programs kept the processor at 96–100 % during all measurements, so timings are on the pessimistic side and vary between runs. This is a desktop, not the mid-range laptop the targets are about.
+**Machine:** Intel i5-12400F, GeForce RTX 3060 Ti, 32 GB, Windows 11, Node 24, Chromium from Playwright. Other programs were busy during all measurements, so timings are on the pessimistic side and vary between runs. This is a desktop, not the mid-range laptop the targets are about.
 
 ## What was run
 
 | Check | Command | Result |
 |---|---|---|
-| Rules, rooms, prediction, who hears whom, real server over sockets | `npm test` | 112 of 112 passed |
+| Rules, rooms, prediction, who hears whom, real server over sockets | `npm test` | 245 of 245 passed |
 | Two people in two separate browser processes, three stories | `npm run test:e2e` | all three passed |
 | Three rematches in one room, counting leftovers | `npm run test:rematch` | nothing piled up |
 | Broken lines: a tab without network, a farmer who comes back, a new server | `line.ts` and `move.ts` in `tests/e2e` | passed |
 | Four people with (simulated) microphones, one of them refused | `node --import tsx tests/e2e/talk.ts` | the hiders heard each other, the Farmer received not one packet |
+| A chore from the list, the photograph, life as a ghost, bicycle, tower and field glasses, with real keys | `node --import tsx tests/e2e/farm.ts` | passed |
 | Awkward moments: double clicks, dropped line, late arrival, server gone | `node --import tsx tests/e2e/ui.ts` | passed |
 | Real mouse capture (pointer lock) | `node --import tsx tests/e2e/pointer.ts` | passed |
 
@@ -20,39 +21,40 @@ The three stories cover: create a room, join by link, a catch, results, switched
 
 ## Frame rate
 
-`npm run perf`: 8 players and 32 NPCs, whole yard in view, 1920×1080, seen by a hider.
+`npm run perf`: 107 animals on the largest farm, 1920×1080, seen by a hider.
 
 | quality | processor | FPS | slowest 5 % of frame gaps | script per frame, median / p95 | draw calls | triangles |
 |---|---|---|---|---|---|---|
-| high | full | 118 | 8.4 ms | 3.6 / 6.0 ms | 90 | 278k |
-| medium | full | 81 | 8.6 ms | 3.8 / 9.2 ms | 80 | 247k |
-| low | full | 116 | 8.5 ms | 2.6 / 6.0 ms | 26 | 89k |
-| high | 4× slower | 41 | 58 ms | 17.7 / 51.4 ms | 91 | 283k |
-| medium | 4× slower | 44 | 58 ms | 15.5 / 49.8 ms | 78 | 260k |
-| low | 4× slower | 33 | 67 ms | 17.8 / 52.5 ms | 25 | 88k |
+| high | full | 119 | 8.5 ms | 2.6 / 3.9 ms | 34 | 187k |
+| medium | full | 120 | 8.4 ms | 2.4 / 3.0 ms | 20 | 117k |
+| low | full | 119 | 8.5 ms | 2.1 / 2.7 ms | 15 | 67k |
+| high | 4× slower | 42 | 92 ms | 9.5 / 68.8 ms | 31 | 180k |
+| medium | 4× slower | 28 | 117 ms | 16.2 / 97.3 ms | 30 | 166k |
+| low | 4× slower | 67 | 25 ms | 11.3 / 20.3 ms | 13 | 63k |
+
+- Calls and triangles depend on where the hider happens to stand. Looking over the whole farm they reach 155 calls and 605k triangles, and the machine still holds 113 FPS.
 
 - The screen runs at 120 Hz, so about 118 is the ceiling.
-- Medium below high at full speed, and low below medium on the slowed processor, make no sense as a property of the settings. Both are most likely the other programs on the machine.
+- Medium below high on the slowed processor makes no sense as a property of the settings. It is most likely the other programs on the machine.
 - The slowed rows only slow the processor. The graphics card stays a 3060 Ti, so they say nothing about integrated graphics.
 - **The 60 FPS laptop target is not proven.** It needs a run on a real laptop.
 
-Initial load: **1.54 MB** over the wire in 22 requests (target: under 15 MB).
+Initial load: **2.92 MB** over the wire in 30 requests (target: about 3 MB). The next models have to load later.
 
 ## Network
 
-`npm run loadtest`: 8 players over real sockets with added delay.
+`npm run loadtest`: 8 players and 100 real animals over real sockets with added delay.
 
-| animals | line | down | server load, peak |
-|---:|---|---:|---:|
-| 39, everything sent (before) | 15 ± 4 ms | 13.7 KB/s | 4 % |
-| 39, only the news | 15 ± 4 ms | 7.1 KB/s | 6 % |
-| 39, only the news | 60 ± 35 ms with 220 ms stalls | 6.5 KB/s | 6 % |
-| 106, only the news | 15 ± 4 ms | 13.3 KB/s | 16 % |
-| 106, only the news | 60 ± 35 ms with 220 ms stalls | 13.3 KB/s | 16 % |
+| line | down | corrections of one's own body, p95 | jumps of other animals, per minute |
+|---|---:|---:|---:|
+| 15 ± 4 ms | 13.7 KB/s | 0 cm | 0 |
+| 60 ± 35 ms with 220 ms stalls | 13.3 KB/s | 0 cm, worst 20 cm | 68 |
 
-The last four were measured while other programs kept the processor at 100 %, so the server load is too high and messages came up to half a second late. Whether sending less shows on screen was therefore checked in simulated time, where the machine does not matter: the same yard was drawn from complete and from thinned-out messages side by side. Both showed no jump in a minute on a fibre line and none on the bad Wi-Fi line above. On a terrible line (60 ± 60 ms, 400 ms stalls every three seconds) it was 28 against 32.
+The server used at most 5 % of its time budget on one core.
 
-**Does a bad line give a player away?** A body that hesitates while walking would. NPCs hesitate on purpose 8.4 times per minute of walking; players on either line did so at most 1.3 times. Stutter therefore does not mark the players. The reverse is worth watching for: somebody who never hesitates could stand out to a very patient farmer.
+Jumps are counted over the whole herd. On the bad line most of them are small and happen in the moment after a stall, when about 45 walking animals are put right. In simulated time, where the speed of this machine does not matter, the same line gives 14 a minute.
+
+**Does a bad line give a player away?** A body that hesitates while walking would. NPCs hesitate on purpose 4 times per minute of walking; players on either line did not once in this run, and at most 1.3 times in earlier ones. Stutter therefore does not mark the players. The reverse is worth watching for: somebody who never hesitates could stand out to a very patient farmer.
 
 **Voices.** With eight people talking without a pause, each listener received 19 KB/s of voices on average and 22 KB/s at most, 153 KB/s for the whole table. People who take turns cost a fraction of that, because silence is not sent. Measured with `npm run loadtest -- 25 0 8` on one machine, so it says nothing about how a bad line sounds.
 

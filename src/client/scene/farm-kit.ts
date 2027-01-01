@@ -1,4 +1,4 @@
-// Turns kit.glb nodes into plain geometry, and carves a wooden stand-in for any node that is missing.
+// Turns the nodes of the three kits into plain geometry, and carves a wooden stand-in for any node that is missing.
 import * as THREE from 'three';
 import { KINDS, type Kind, type KindDef } from '../../shared/map.ts';
 import { Rng, TAU } from '../../shared/math.ts';
@@ -118,7 +118,18 @@ function standIn(name: PartName): THREE.BufferGeometry {
     case 'lilypad': k.add(new THREE.CylinderGeometry(0.32, 0.3, 0.02, 14, 1, false, 0.3, TAU - 0.6), C.leaf, 0, 0.01, 0); break;
     case 'stone': k.ball(0.22, 'stone', 0, 0.08, 0, 0.6, 0.14, 7); break;
     case 'farmhouse': k.box(7, 4, 5, 'cream', 0, 2, 0).box(7.6, 0.2, 3.6, 'roof', 0, 5.1, 1.5, 0.7).box(7.6, 0.2, 3.6, 'roof', 0, 5.1, -1.5, -0.7).box(0.8, 2, 0.8, 'stone', 2, 6, 0).box(1, 1.1, 0.1, 'ink', -1.8, 2.3, 2.52).box(1, 1.1, 0.1, 'ink', 1.8, 2.3, 2.52); break;
+    case 'corn': for (let i = 0; i < 16; i++) { const x = -1.87 + i * 0.25, z = (i % 2 - 0.5) * 0.3, h = 1.75 + (i * 7 % 5) * 0.08; k.cyl(0.02, 0.035, h, 'leafLight', x, h / 2, z, 5).ball(0.07, 'sun', x + 0.05, h * 0.55, z + 0.05, 2, 0, 5); for (let j = 0; j < 4; j++) k.add(new THREE.BoxGeometry(0.5, 0.02, 0.09), j % 2 ? C.leaf : C.leafLight, x, 0.4 + j * 0.4, z, 0, i + j * 1.7, 0.5); } break;
+    case 'bridge': k.box(3, 0.1, 6.4, 'wood', 0, -0.03, 0); for (const x of [-1.5, 1.5]) { k.box(0.1, 0.1, 6.4, 'woodLight', x, 0.8, 0); for (const z of [-3, -1, 1, 3]) k.box(0.14, 1.7, 0.14, 'woodDark', x, 0, z); } break;
+    case 'windmill': k.cyl(1.35, 2.1, 6.6, 'cream', 0, 3.3, 0, 14).cyl(0.2, 1.6, 1.9, 'turq', 0, 7.5, 0, 14).box(0.9, 1.8, 0.2, 'woodDark', 0, 0.9, 2); break;
+    case 'watchtower': for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) k.box(0.2, 5, 0.2, 'wood', x, 2.5, z); k.box(2.6, 0.12, 2.6, 'woodLight', 0, 2.95, 0).box(2.9, 0.12, 2.9, 'roof', 0, 5.1, 0).box(0.6, 3, 0.08, 'woodDark', 0, 1.5, 1.35); break;
     case 'weathervane': k.cyl(0.03, 0.03, 0.9, 'ink', 0, 0.45, 0, 5).box(0.9, 0.05, 0.04, 'ink', 0, 0.8, 0).ball(0.16, 'ink', -0.05, 0.98, 0, 0.8, 0, 7).box(0.16, 0.2, 0.04, 'ink', -0.3, 1.02, 0); break;
+    // Anything newer: the shape it is bumped into as, or a flat something.
+    default: {
+      const def: KindDef | undefined = KINDS[name];
+      if (def?.circle) k.cyl(def.circle[0] * 0.9, def.circle[0], def.circle[1], 'wood', 0, def.circle[1] / 2, 0, 10);
+      else if (def?.boxes) for (const [x, z, w, d, h] of def.boxes) k.box(w, h, d, 'wood', x, h / 2, z);
+      else k.cyl(0.3, 0.38, 0.12, 'straw', 0, 0.06, 0, 12);
+    }
   }
   return k.done();
 }
@@ -158,15 +169,20 @@ function extract(node: THREE.Object3D): THREE.BufferGeometry | null {
   return out;
 }
 
+/** The roof of the tower was built for a shorter man: his eyes are at 4.62 m, its ceiling at 4.4. Everything above the rail goes up. */
+const LIFT: Partial<Record<PartName, readonly [from: number, by: number]>> = { watchtower: [4.07, 0.85] };
+
 export class Kit {
   private readonly parts = new Map<PartName, Part>();
-  constructor(private readonly root: THREE.Object3D | null) {}
+  constructor(private readonly roots: readonly (THREE.Object3D | null)[]) {}
 
   get(name: PartName): Part {
     const hit = this.parts.get(name);
     if (hit) return hit;
-    const node = this.root?.getObjectByName(name), got = node ? extract(node) : null;
-    const geo = got ?? standIn(name);
+    let got: THREE.BufferGeometry | null = null;
+    for (const r of this.roots) { const node = got ? null : r?.getObjectByName(name); if (node) got = extract(node); }
+    const geo = got ?? standIn(name), lift = LIFT[name];
+    if (lift) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > lift[0]) p.setY(i, p.getY(i) + lift[1]); }
     geo.computeBoundingBox();
     const part: Part = { geo, tris: geo.index!.count / 3, box: geo.boundingBox!.clone(), real: !!got };
     this.parts.set(name, part);

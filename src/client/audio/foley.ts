@@ -6,7 +6,7 @@ import type { Buf } from './dsp.ts';
 import { sing } from './voice.ts';
 
 type Make = (v: number, r: Rng) => Buf;
-const one = (d: number, f: (o: Buf, r: Rng, v: number) => void): Make => (v, r) => { const o = secs(d); f(o, r, v); return o; };
+export const one = (d: number, f: (o: Buf, r: Rng, v: number) => void): Make => (v, r) => { const o = secs(d); f(o, r, v); return o; };
 
 // ---------------------------------------------------------------- steps
 /** Two toes, hard ground. */

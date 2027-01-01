@@ -94,6 +94,23 @@ export function stamp(v: number, r: Rng): Buf {
   return o;
 }
 
+/** A bar over a hollow: the wood from above, given time to finish its sentence. */
+const bar = (o: Buf, r: Rng, t: number, f: number, tau: number, g: number): void => {
+  modal(o, t, [[f, tau, 1], [f * 3.93, tau * 0.22, 0.2], [f * 9.2, tau * 0.05, 0.07]], g, 0.0015);
+  noise(o, r, { t, dur: 0.014, f: 1100, q: 0.7, g: 0.16 * g });
+};
+/** Part of a job: a step up, and the door left open. */
+export function choreStep(_v: number, r: Rng): Buf { const o = secs(0.75); bar(o, r, 0.001, 440, 0.13, 0.75); bar(o, r, 0.1, 587.3, 0.17, 0.9); return o; }
+/** A whole one: the win, played by somebody who does not want to be overheard. */
+export function choreDone(_v: number, r: Rng): Buf {
+  const o = secs(1.5);
+  for (const [t, f, g] of [[0.001, 293.7, 0.55], [0.002, 440, 0.6], [0.11, 587.3, 0.75], [0.22, 740, 0.8], [0.36, 880, 0.95]] as const) bar(o, r, t, f, t > 0.3 ? 0.26 : 0.17, g);
+  mix(o, pluck(62, r, 0.9, 0.42), 0.36, 0.35);
+  return o;
+}
+/** Somebody, somewhere, has done something. Two low bars, and no more about it. */
+export function barUp(_v: number, r: Rng): Buf { const o = secs(0.9); bar(o, r, 0.001, 293.7, 0.19, 0.9); bar(o, r, 0.075, 370, 0.21, 0.75); return o; }
+
 // ---------------------------------------------------------------- stings
 type Hit = readonly [number, number, number];
 const strings = (o: Buf, r: Rng, hits: readonly Hit[], ring = 1.1): void => { for (const [t, m, g] of hits) mix(o, pluck(m, r, ring), t, g); };

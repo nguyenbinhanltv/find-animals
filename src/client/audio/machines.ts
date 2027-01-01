@@ -3,6 +3,7 @@ import { TAU } from '../../shared/math.ts';
 import type { Rng } from '../../shared/math.ts';
 import { crackle, key, loopify, modal, noise, osc, secs, SR, Svf, swell, thud } from './dsp.ts';
 import type { Buf } from './dsp.ts';
+import { sing } from './voice.ts';
 
 export function shutter(v: number, r: Rng): Buf {
   const o = secs(0.42), p = [1, 0.96, 1.05][v];
@@ -125,5 +126,70 @@ export function dry(v: number, r: Rng): Buf {
   noise(o, r, { t: 0.001, dur: 0.01, f: 2400, q: 0.7, g: 0.5 });
   modal(o, 0.07, [[545 * p, 0.012, 1], [1120 * p, 0.007, 0.6]], 0.55);
   modal(o, 0.072, [[405, 0.045, 0.14]], 1);
+  return o;
+}
+
+// ---------------------------------------------------------------- the trap camera on its post
+/** An old flash bulb: pop, tinkle, and the long whine of something charging up for next time. */
+export function flash(v: number, r: Rng): Buf {
+  const o = secs(1.75), p = [1, 0.94][v];
+  modal(o, 0.002, [[1720, 0.008, 1], [3150, 0.005, 0.7], [690, 0.014, 0.6]], 0.7);
+  noise(o, r, { t: 0.03, dur: 0.11, f: (u) => 4200 - 3000 * u, q: 0.45, g: 2.4, env: (u) => (1 - u) ** 2.5 }); thud(o, 0.03, 330 * p, 92, 0.045, 1.3);
+  crackle(o, r, { t: 0.05, dur: 0.34, n: 42, f: [3000, 9000], tau: [0.0006, 0.003], g: 0.45, skew: 2 });
+  for (const [t, f] of [[0.09, 3350], [0.15, 4480], [0.24, 3900]] as const) modal(o, t, [[f * p, 0.05, 1], [f * 1.58 * p, 0.03, 0.5]], 0.14);
+  const i0 = Math.round(0.16 * SR), n = Math.round(1.5 * SR);
+  let ph = 0, f = 0, a = 0;
+  for (let i = 0; i < n && i0 + i < o.length; i++) {
+    if (i % 32 === 0) { const u = i / n; f = p * (900 + 4700 * (1 - Math.exp(-2.6 * u))) * (1 + 0.006 * osc(23 * i / SR)); a = 0.3 * key(u, [0, 0, 0.12, 1, 0.55, 0.6, 1, 0]); }
+    ph += f / SR;
+    o[i0 + i] += (osc(ph) + 0.3 * osc(2 * ph) + 0.35 * osc(0.5 * ph)) * a;
+  }
+  return o;
+}
+/** A dry pivot. `to` < 1 turns away, > 1 comes back. */
+const swivel = (o: Buf, r: Rng, t: number, d: number, f: number, to: number, g: number): void => sing(o, t, {
+  dur: d,
+  at(s, v) {
+    const u = s / d;
+    v.f0 = f * (1 + (to - 1) * u) * (1 + 0.05 * Math.sin(u * 31)); v.amp = key(u, [0, 0, 0.12, 1, 0.8, 0.7, 1, 0]); v.buzz = 0.9; v.rough = 0.25; v.jitter = 0.05; v.breath = 0.08; v.flutter = 1; v.tilt = 9000; v.low = 0;
+    v.F[0] = 1150; v.F[1] = 2250; v.F[2] = 3400; v.F[3] = 4800; v.B[0] = 90; v.B[1] = 110; v.B[2] = 180; v.B[3] = 300; v.G[0] = 0.6; v.G[1] = 1; v.G[2] = 0.5; v.G[3] = 0.2;
+  },
+}, r, g);
+const tin = (o: Buf, r: Rng, t: number, p: number, g: number): void => { modal(o, t, [[388 * p, 0.035, 1], [742 * p, 0.028, 0.8], [1310 * p, 0.018, 0.6], [2480 * p, 0.009, 0.4]], g); noise(o, r, { t, dur: 0.02, f: 2100, q: 0.6, g: 0.8 * g }); };
+/** Head against tin box: it looks the other way now. */
+export function knock(v: number, r: Rng): Buf {
+  const o = secs(0.95), p = [1, 0.93, 1.06][v];
+  thud(o, 0.002, 180 * p, 84, 0.03, 1); tin(o, r, 0.002, p, 1); swivel(o, r, 0.07, 0.34, 330 * p, 0.62, 0.5);
+  tin(o, r, 0.45, p * 0.9, 0.55); tin(o, r, 0.56, p * 0.93, 0.3); tin(o, r, 0.63, p * 0.95, 0.16);
+  return o;
+}
+/** Back, click by click, and a pat on the head. */
+export function mend(v: number, r: Rng): Buf {
+  const o = secs(1.05), p = [1, 1.06][v];
+  swivel(o, r, 0.002, 0.36, 215 * p, 1.5, 0.45);
+  for (let i = 0; i < 5; i++) { const t = 0.05 + i * 0.075; modal(o, t, [[1180 * p * (1 + 0.03 * i), 0.009, 1], [2410 * p, 0.005, 0.6], [560 * p, 0.013, 0.5]], 0.5 + 0.06 * i); noise(o, r, { t, dur: 0.008, f: 3000, q: 0.7, g: 0.3 }); }
+  modal(o, 0.48, [[1480, 0.05, 1], [2960, 0.02, 0.3]], 0.2);
+  for (const [t, g] of [[0.6, 0.8], [0.75, 1]] as const) { tin(o, r, t, p * 1.12, 0.6 * g); thud(o, t, 200, 110, 0.02, 0.8 * g); }
+  return o;
+}
+
+// ---------------------------------------------------------------- the bicycle
+/** Stand up, chain tight, and a saddle that has carried heavier things, but not gladly. */
+export function mount(v: number, r: Rng): Buf {
+  const o = secs(0.95), p = [1, 0.94][v];
+  modal(o, 0.002, [[640 * p, 0.05, 1], [1180 * p, 0.035, 0.8], [2050 * p, 0.022, 0.5], [3300 * p, 0.012, 0.35]], 0.9); noise(o, r, { t: 0.002, dur: 0.02, f: 2800, q: 0.6, g: 0.7 }); thud(o, 0.002, 190, 100, 0.02, 0.5);
+  for (let i = 0; i < 6; i++) modal(o, 0.13 + i * 0.035 + 0.01 * r.next(), [[2700 * p * (1 + 0.1 * r.next()), 0.007, 1], [4150 * p, 0.004, 0.6]], 0.34);
+  swivel(o, r, 0.33, 0.2, 265 * p, 0.7, 0.5); swivel(o, r, 0.56, 0.13, 220 * p, 1.35, 0.32);
+  thud(o, 0.35, 125 * p, 66, 0.04, 0.9); crackle(o, r, { t: 0.6, dur: 0.28, n: 30, f: [1000, 4200], tau: [0.001, 0.004], g: 0.35, skew: 1.3 });
+  return o;
+}
+/** Thumb, twice: trrring-trrring. */
+export function bikeBell(v: number, r: Rng): Buf {
+  const o = secs(1.55), f = [2217.5, 2093][v];
+  for (const [t0, n] of [[0.002, 6], [0.3, 7]] as const) for (let i = 0; i < n; i++) {
+    const t = t0 + i * 0.031, g = key(i / n, [0, 0.6, 0.4, 1, 1, 0.7]);
+    modal(o, t, [[f, 0.27, 1], [f * 1.007, 0.24, 0.7], [f * 2.71, 0.09, 0.5], [f * 4.6, 0.03, 0.25]], 0.24 * g, 0.0003);
+    noise(o, r, { t, dur: 0.006, f: 5200, q: 0.7, g: 0.35 * g });
+  }
   return o;
 }

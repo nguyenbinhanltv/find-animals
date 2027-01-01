@@ -1,63 +1,162 @@
 // Every animal on screen, human or not, goes through this one code path.
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { DT, EMERGE_TICKS, MORPH_TICKS, MURMUR_HEAR, STARTLE_TICKS } from '../shared/constants.ts';
-import { inMud } from '../shared/map.ts';
-import { clamp } from '../shared/math.ts';
+import { buried } from '../shared/body.ts';
+import { WORK } from '../shared/chores.ts';
+import { DT, EMERGE_TICKS, MORPH_TICKS, MURMUR_HEAR, STARTLE_TICKS, T, TICK_RATE } from '../shared/constants.ts';
+import { getMap, inMud, type SpotKind } from '../shared/map.ts';
+import { clamp, lerp, smooth, TAU } from '../shared/math.ts';
 import type { PhotoAnimal } from '../shared/protocol.ts';
-import { Act, CHICKEN, DUCK, GOAT, HOP_TICKS, hushTicks, PIG, SPEC, SPECIES_KEYS, type Species } from '../shared/species.ts';
+import { Act, bit, BUFFALO, BURROW_IN, BURROW_OUT, BURROW_TICKS, CAT, CHICKEN, COATS, DOG, DUCK, GOAT, GOOSE, HOP_TICKS, HOP_WIND, hushTicks, isWork, PIG, RABBIT, SHEEP, SPEC, SPECIES_KEYS, type Species } from '../shared/species.ts';
 import type { AudioApi, CueKind, Sfx } from './contracts.ts';
 import type { Assets, Gait } from './assets.ts';
 import { skinnedMeshes } from './assets.ts';
-import { Rig } from './rig.ts';
-import type { Fx } from './scene/fx.ts';
+import { remix, Rig, type Remix } from './rig.ts';
+import type { Fx, PuffKind } from './scene/fx.ts';
 import { paintMaterial } from './scene/paint.ts';
 import type { RenderAnimal } from './timeline.ts';
 
 export interface Stage { fx: Fx; audio: AudioApi; ear: THREE.Vector3; cue(kind: CueKind, x: number, z: number, reach: number, id?: number): void }
 
-interface Kit { scene: THREE.Object3D; clips: THREE.AnimationClip[]; call?: THREE.AnimationClip; coats: THREE.BufferGeometry[]; gait: Gait }
-const HEAD = /^(neck|head|jaw|ear)/i;
+// ------------------------------------------------------------------ ten kinds of body
+const is = (set: number, sp: number): boolean => (set & (1 << sp)) !== 0;
+const BIRDS = bit(CHICKEN, DUCK, GOOSE), WALLOWS = bit(PIG, BUFFALO), HOOFED = bit(PIG, GOAT, SHEEP, BUFFALO);
+/** How much of everything: gold when it changes, dust when it lands. A chicken is a bit less than one, a buffalo nearly two. */
+const bulk = (sp: Species): number => 0.5 + SPEC[sp].radius * 1.9;
+interface Make {
+  /** Contact shadow: length for width. */
+  long: number;
+  /** Footfall: sound, loudness at a walk, pitch. */
+  step: Sfx; loud: number; pitch: number;
+  /** What a gallop looks like to somebody who cannot hear it, and how far it carries. */
+  cue: CueKind; carry: number;
+}
+const MAKE: readonly Make[] = [
+  { long: 1.2, step: 'pad', loud: 0.5, pitch: 1.1, cue: 'flap', carry: 9 }, { long: 1.25, step: 'pad', loud: 0.55, pitch: 0.95, cue: 'flap', carry: 8 },
+  { long: 1.55, step: 'hoof', loud: 0.5, pitch: 0.95, cue: 'hooves', carry: 9 }, { long: 1.5, step: 'hoof', loud: 0.5, pitch: 1.12, cue: 'hooves', carry: 9 },
+  { long: 1.3, step: 'pad', loud: 0.6, pitch: 0.85, cue: 'flap', carry: 9 }, { long: 1.35, step: 'hoof', loud: 0.45, pitch: 1.05, cue: 'hooves', carry: 9 },
+  { long: 1.6, step: 'hoof', loud: 0.9, pitch: 0.62, cue: 'hooves', carry: 12 }, { long: 1.4, step: 'pad', loud: 0.5, pitch: 0.8, cue: 'hooves', carry: 8 },
+  // Nobody has ever heard a cat arrive.
+  { long: 1.35, step: 'pad', loud: 0.2, pitch: 1.25, cue: 'hooves', carry: 4 }, { long: 1.15, step: 'pad', loud: 0.35, pitch: 0.9, cue: 'hooves', carry: 5 },
+];
+
+/** One moment of a performance: the sound begins, or something flies. `ahead`: metres in front; unset = at the mouth. */
+interface Beat { at: number; say?: Sfx; puff?: PuffKind; n?: number; ahead?: number; up?: number; back?: boolean }
+const at = (seconds: number, b: Omit<Beat, 'at'>): Beat => ({ at: T(seconds), ...b });
+/** Act1 and Act2 of every species. The times are those of the clips in blender/<species>.py. */
+const BEATS: readonly (readonly [readonly Beat[], readonly Beat[]])[] = [
+  [[at(0.4, { say: 'peck' }), at(0.73, { say: 'peck' }), at(1.1, { say: 'peck' })], [at(0.8, { say: 'scratch' }), at(0.9, { puff: 'dirt', n: 9, ahead: -0.15, back: true })]],
+  [[at(0.9, { say: 'preen' })], [at(0.7, { say: 'dip' })]],
+  [[at(0.45, { say: 'root' }), at(0.6, { puff: 'dirt', n: 3 }), at(1.15, { puff: 'dirt', n: 7 })], [at(0.95, { say: 'roll' })]],
+  [[at(0.6, { puff: 'grass', n: 4, up: 0.12 }), at(0.78, { say: 'chew' })], [at(0.7, { say: 'thump', puff: 'dust', n: 3, ahead: 0 })]],
+  [[at(0.48, { say: 'hiss' })], [at(0.65, { say: 'nibble' }), at(0.95, { puff: 'grass', n: 2 })]],
+  [[at(0.6, { puff: 'grass', n: 4 }), at(0.9, { say: 'chew' })], [at(0.2, { say: 'shake' }), at(0.5, { puff: 'dust', n: 4, ahead: 0, up: 0.55 }), at(0.7, { puff: 'dust', n: 4, ahead: 0, up: 0.55 })]],
+  [[at(0.7, { puff: 'grass', n: 7 }), at(0.95, { say: 'cud' })], [at(0.75, { puff: 'dust', n: 5, ahead: 0 }), at(0.95, { say: 'roll' })]],
+  [[at(0.3, { say: 'gulp' })], [at(0.35, { say: 'pant', puff: 'dust', n: 3, ahead: 0.25 })]],
+  [[at(0.65, { say: 'lap' })], [at(0.6, { say: 'lick' })]],
+  [[at(0.3, { say: 'nibble' }), at(0.5, { puff: 'grass', n: 1 })], [at(0.3, { say: 'sniff' })]],
+];
+
+// ------------------------------------------------------------------ new tricks for old bones
+const HEAD = /^(neck|head|jaw|ear)/i, FACE = /^(neck|head|jaw|ear|comb|wattle|eye|lid)/;
 /** Frozen for this many ticks before the stiff topple. */
 const FREEZE = 15;
-const CALL_SFX: readonly Sfx[] = ['chicken', 'duck', 'pig', 'goat'];
-const ACT_SFX: readonly (readonly [Sfx, Sfx])[] = [['peck', 'scratch'], ['preen', 'dip'], ['root', 'roll'], ['chew', 'thump']];
+const wave = (k: number, n: number, ph = 0): number => Math.sin((k * n + ph) * TAU);
+/** There and back, slower at both ends. */
+const between = (a: number, b: number, n = 1) => (k: number): number => lerp(a, b, 0.5 - 0.5 * Math.cos(k * n * TAU));
+/** The part of the meal during which the nose is down: from, to, and how long a round of it lasts at work. */
+const MEAL: Partial<Record<Species, readonly [number, number, number]>> = { [PIG]: [0.58, 1.24, 1], [GOAT]: [0.4, 0.6, 0.5], [DOG]: [0.34, 0.78, 0.7], [CAT]: [0.66, 1.08, 0.8], [RABBIT]: [0.4, 0.72, 0.55] };
+
+/** Jobs are not in the Blender files. They are cut from what an animal does anyway, so nobody at work looks like somebody at work. */
+function jobs(sp: Species, clips: readonly THREE.AnimationClip[]): THREE.AnimationClip[] {
+  const long = (n: string): number => clips.find((c) => c.name === n)?.duration ?? 1, out: Remix[] = [], does = (k: SpotKind): boolean => is(WORK[k]?.who ?? 0, sp), bird = is(BIRDS, sp), meal = MEAL[sp];
+  // Shoulder to it, feet treading. The legs stay upright while the body leans.
+  const w = long('Walk'), lean = bird ? 11 : sp === BUFFALO ? 2 : 3.4, tilt = (k: number): number => lean * (1 + 0.5 * wave(k, 1)), legs = bird ? ['legL', 'legR'] : ['legFL', 'legFR', 'legBL', 'legBR'];
+  out.push({ name: 'Heave', dur: clamp(w * 2.6, 0.9, 1.5), from: 'Walk', at: (k) => k * w, turn: { body: (k) => [tilt(k)], ...Object.fromEntries(legs.map((l) => [l, (k: number) => [-tilt(k)] as const])), neck: (k) => [(is(HOOFED, sp) ? 24 : 8) - 4 * wave(k, 1)], head: () => [is(HOOFED, sp) ? 10 : -6] } });
+  if (does('nest')) {
+    // At home, and awake: the body of a sleeper, the head of somebody waiting for a tram.
+    const d = long('Rest'), i = long('Idle'), fuss = (k: number): number => Math.max(0, 1 - Math.abs(k - 0.2) / 0.12, 1 - Math.abs(k - 0.7) / 0.12);
+    out.push({ name: 'Sit', dur: d, from: 'Rest', at: (k) => k * d, take: [{ bones: FACE, from: 'Idle', at: (k) => k * i }], turn: { body: (k) => [0, 8 * fuss(k) * wave(k, 16), 5 * fuss(k) * wave(k, 16, 0.2)], tail: (k) => [0, 14 * fuss(k) * wave(k, 32)] } });
+  }
+  if (meal) {
+    const [a, b, d] = meal;
+    out.push({ name: 'Gnaw', dur: d, from: 'Act1', at: between(a, b), turn: { neck: (k) => [3 + 3 * wave(k, 2), 4 * wave(k, 1)] } });
+    if (does('dig') && sp !== PIG) out.push({ name: 'Dig', dur: 1, from: 'Act1', at: between(a, a + 0.1), take: [{ bones: /^tail/, from: 'Act1', at: between(a, b) }], turn: { body: (k) => [3 * wave(k, 4)], neck: (k) => [-10 - 4 * wave(k, 4), 8 * wave(k, 1)], legFL: (k) => [-18 - 30 * wave(k, 4)], legFR: (k) => [-18 + 30 * wave(k, 4)] } });
+    // Something hangs there. The rabbit has to stand up for it.
+    if (does('rope') || does('porch')) out.push({ name: 'Nip', dur: 0.9, from: sp === RABBIT ? 'Act2' : 'Idle', at: () => (sp === RABBIT ? 0.7 : 0), turn: { neck: (k) => [(sp === GOAT ? 26 : -10) + 3 * wave(k, 2), 5 * wave(k, 1)], head: (k) => [sp === GOAT ? 8 : -4, 0, 7 * wave(k, 1, 0.25)], jaw: (k) => [9 + 9 * wave(k, 4)], tail: (k) => [0, (sp === DOG ? 26 : 4) * wave(k, 3)] } });
+  }
+  if (does('high') || does('herd')) out.push({ name: 'Guard', dur: 5.2, from: 'Stare', at: (k) => (k * 5.2) % long('Stare'), turn: { neck: (k) => [-5, 26 * clamp(1.7 * wave(k, 1), -1, 1)], head: (k) => [-2, 8 * clamp(1.7 * wave(k, 1), -1, 1)] } });
+  if (does('deep')) out.push({ name: 'Dive', dur: 1, from: 'Swim', at: (k) => k * long('Swim'), take: [{ bones: FACE, from: 'Act2', at: between(0.76, 0.98) }], turn: { tail: (k) => [0, 16 * wave(k, 3)], neck: (k) => [0, 7 * wave(k, 1)] } });
+  return out.flatMap((r) => remix(clips, r) ?? []);
+}
+/** Strokes of work in one round of a clip. */
+const STROKES: Record<string, number> = { Gnaw: 1, Dig: 2, Nip: 2, Heave: 1, Dive: 1, Sit: 2 };
+/** What kind of job is done here? Everybody can see where it stands, so this is no secret. Places are the same in every yard. */
+function placeOf(act: number, x: number, z: number): SpotKind | null {
+  let best: SpotKind | null = null, bd = 2;
+  for (const s of getMap(2).spots) if (WORK[s.kind]?.act === act) { const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s.kind; } }
+  return best;
+}
+
+/** Mud sits thickest where the mud was. Lighter than a black buffalo, darker than a pink pig. */
+function muddied(src: THREE.BufferGeometry, color: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
+  const p = src.getAttribute('position'), out = new Float32Array(p.count * 3), c = new THREE.Color(), wet = new THREE.Color('#49342a'), dry = new THREE.Color('#77604c'); src.computeBoundingBox(); const h = src.boundingBox!.max.y;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i) / h, z = p.getZ(i), blot = Math.sin(x * 17 + z * 9) * Math.sin(z * 13 - y * 11) * Math.sin(y * 9 + x * 7 + 1), k = clamp(1.02 - y * 0.42 + blot * 0.5, 0.25, 0.95);
+    c.fromBufferAttribute(color, i).lerp(blot > 0.1 ? dry : wet, k).toArray(out, i * 3);
+  }
+  return new THREE.BufferAttribute(out, 3);
+}
+
+interface Kit { scene: THREE.Object3D; clips: THREE.AnimationClip[]; call?: THREE.AnimationClip; coats: THREE.BufferGeometry[]; mud: THREE.BufferGeometry[]; gait: Gait }
+/** Where the teeth meet, from the hinge of the jaw, and the size of a stick and of the key in that mouth. The key is larger than life: it has to be seen. */
+const BITE: Partial<Record<Species, readonly [up: number, ahead: number, stick: number, key: number]>> = { [DOG]: [0.012, 0.085, 1, 1.7], [CAT]: [0.004, 0.062, 0.62, 1.45] };
+const COLORS = [0xf3ead6, 0xd8c27a, 0xe3a294, 0xb9a88c, 0xf4f0e4, 0xe9dfc8, 0x6d6a70, 0xc99a5f, 0xd98f4a, 0x9c7f63];
 
 function standIn(sp: Species): THREE.Object3D {
-  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: [0xf3ead6, 0xd8c27a, 0xe3a294, 0xb9a88c][sp] });
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: COLORS[sp] });
   for (const [f, u, r] of SPEC[sp].hit) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m); s.position.set(0, u, f); g.add(s); }
   return g;
 }
 
 export class AnimalKits {
   private kits: (Kit | null)[];
+  private readonly loads: (THREE.Object3D | null)[];
   constructor(a: Assets) {
+    this.loads = [null, a.kit3?.scene.getObjectByName('stick') ?? null, a.kit3?.scene.getObjectByName('key') ?? null];
     this.kits = a.animals.map((g, i) => {
       if (!g) return null;
       const mesh = skinnedMeshes(g.scene)[0];
-      const coats: THREE.BufferGeometry[] = [];
-      if (mesh) for (let c = 0; c < 4; c++) {
+      const coats: THREE.BufferGeometry[] = [], mud: THREE.BufferGeometry[] = [];
+      if (mesh) for (let c = 0; c < COATS; c++) {
         const src = mesh.geometry, geo = new THREE.BufferGeometry();
         geo.setIndex(src.index);
         for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) { const at = src.getAttribute(k); if (at) geo.setAttribute(k, at); }
         geo.setAttribute('color', src.getAttribute(c ? `color_${c}` : 'color') ?? src.getAttribute('color'));
         coats.push(geo);
+        if (is(WALLOWS, i)) { const m = geo.clone(); for (const k of Object.keys(geo.attributes)) m.setAttribute(k, geo.attributes[k]); m.setIndex(geo.index); m.setAttribute('color', muddied(geo, geo.getAttribute('color'))); mud.push(m); }
       }
       const callSrc = g.animations.find((c) => c.name === 'Call');
       const call = callSrc ? new THREE.AnimationClip('CallHead', callSrc.duration, callSrc.tracks.filter((t) => HEAD.test(t.name.split('.')[0]))) : undefined;
-      return { scene: g.scene, clips: g.animations, call, coats, gait: a.gait[SPECIES_KEYS[i]] ?? { walk: SPEC[i].walk, run: SPEC[i].run } };
+      return { scene: g.scene, clips: [...g.animations, ...jobs(i as Species, g.animations)], call, coats, mud, gait: a.gait[SPECIES_KEYS[i]] ?? { walk: SPEC[i].walk, run: SPEC[i].run } };
     });
   }
-  make(sp: Species, coat: number): { model: THREE.Object3D; rig: Rig | null; gait: Gait; meshes: THREE.Mesh[] } {
+  make(sp: Species, coat: number): { model: THREE.Object3D; rig: Rig | null; gait: Gait; meshes: THREE.Mesh[]; coats: readonly [clean?: THREE.BufferGeometry, muddy?: THREE.BufferGeometry] } {
     const k = this.kits[sp];
-    if (!k) { const model = standIn(sp); return { model, rig: null, gait: { walk: 1, run: 1 }, meshes: [] }; }
+    if (!k) { const model = standIn(sp); return { model, rig: null, gait: { walk: 1, run: 1 }, meshes: [], coats: [] }; }
     const model = clone(k.scene), meshes = skinnedMeshes(model);
     for (const m of meshes) {
       if (k.coats[coat]) m.geometry = k.coats[coat];
       m.material = paintMaterial(); m.castShadow = true; m.receiveShadow = false;
-      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.5);
+      m.boundingSphere = sp === BUFFALO ? new THREE.Sphere(new THREE.Vector3(0, 0.75, 0), 2.1) : new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.5);
     }
-    return { model, rig: new Rig(model, k.clips, k.call), gait: k.gait, meshes };
+    return { model, rig: new Rig(model, k.clips, k.call), gait: k.gait, meshes, coats: [k.coats[coat], k.mud[coat]] };
+  }
+  /** 1 = a stick, 2 = the key, as it lies across the mouth. */
+  load(what: number, sp: Species): THREE.Object3D {
+    const src = this.loads[what], o = src ? src.clone() : new THREE.Mesh(new THREE.BoxGeometry(what === 1 ? 0.5 : 0.2, 0.035, 0.035), new THREE.MeshLambertMaterial({ color: what === 1 ? 0x7c5634 : 0xd9a53a })), [up, ahead, ...size] = BITE[sp] ?? [0, 0.06, 0.8, 1.5];
+    if (src) o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = paintMaterial({ scale: 2.4 }); });
+    o.position.set(0, up, ahead); o.scale.setScalar(size[what - 1]); return o;
   }
 }
 
@@ -72,12 +171,14 @@ const frameGeo = ((): THREE.BufferGeometry => {
 export class AnimalView {
   readonly root = new THREE.Group();
   private readonly squash = new THREE.Group();
-  private model!: THREE.Object3D; private rig: Rig | null = null; private gait!: Gait; private meshes: THREE.Mesh[] = [];
+  private model!: THREE.Object3D; private rig: Rig | null = null; private gait!: Gait; private meshes: THREE.Mesh[] = []; private coats: readonly (THREE.BufferGeometry | undefined)[] = [];
   sp: Species; readonly coat: number;
-  private act = -1; private call = 0; private hush = 0; private lastActF = 0; private lastSpeed = 0; private skid = 0; private foot = 0;
+  private act = -1; private call = 0; private hush = 0; private said = 0; private lastActF = 0; private lastSpeed = 0; private skid = 0; private foot = 0;
   private muddy = false; private wet = false; private hopAir = false;
+  /** Kind of place where it works, how far round the clip was, how far it has tipped over, what it carries, and whether it is down a hole. */
+  private place$: SpotKind | null = null; private stroke = 0; private tip = 0; private held = 0; private load: THREE.Object3D | null = null; private under = false;
   private frame: THREE.Mesh | null = null;
-  private track = 0; private puff = 0;
+  private track = 0; private side = 1; private puff = 0;
   private state: RenderAnimal | null = null;
   /** Frame time its skeleton has not seen yet, and whether anybody can see it at all. */
   private owed = 0; private hidden = false; private shadowed = true;
@@ -97,7 +198,7 @@ export class AnimalView {
     if (this.model) { this.squash.remove(this.model); this.release(); }
     this.sp = sp;
     const k = this.kits.make(sp, this.coat);
-    this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.muddy = false; this.shadowed = true;
+    this.model = k.model; this.rig = k.rig; this.gait = k.gait; this.meshes = k.meshes; this.coats = k.coats; this.muddy = false; this.shadowed = true; this.held = 0; this.load = null;
     this.squash.add(this.model);
   }
 
@@ -110,11 +211,18 @@ export class AnimalView {
   private tint(muddy: boolean): void {
     if (muddy === this.muddy) return;
     this.muddy = muddy;
-    for (const m of this.meshes) m.material = muddy ? paintMaterial({ tint: '#8f6c4e' }) : paintMaterial();
+    const g = this.coats[muddy ? 1 : 0];
+    if (g) for (const m of this.meshes) m.geometry = g;
+  }
+  private carry(what: number): void {
+    if (what === this.held) return;
+    this.held = what; this.load?.removeFromParent(); this.load = null;
+    const jaw = what ? this.model.getObjectByName('jaw') : null;
+    if (jaw) jaw.add((this.load = this.kits.load(what, this.sp)));
   }
 
-  /** Which clip, where in it. Pure function of the public state. */
-  private pose(s: { sp: Species; act: number; actF: number; speed: number; swim: boolean }, skid: boolean): void {
+  /** Which clip, where in it. Pure function of the public state. `call`: how far into a call, 0..1, or below zero. */
+  private pose(s: { sp: Species; act: number; actF: number; speed: number; swim: boolean }, skid: boolean, call = -1): void {
     const r = this.rig;
     if (!r) return;
     const spec = SPEC[s.sp], t = s.actF;
@@ -127,45 +235,59 @@ export class AnimalView {
       case Act.Stare: r.loop('Stare', 1, 0); return;
       case Act.Caught: if (t > FREEZE) r.scrub('Caught', ((t - FREEZE) * DT) / r.duration('Caught')); return;
       case Act.Morph: r.scrub('Startle', Math.min(1, t / 5)); return;
+      // Head first down the hole; on the other side first the ears, then the question whether it was worth it.
+      case Act.Burrow: if (t < BURROW_IN) r.scrub('Burrow', t / BURROW_IN); else r.scrub('Act2', lerp(0.46, 0.95, clamp((t - BURROW_OUT) / (BURROW_TICKS - BURROW_OUT), 0, 1))); return;
+      case Act.Sit: r.loop('Sit', 1, this.voice); return;
+      case Act.Heave: r.loop('Heave', 1, 0); return;
+      case Act.Dive: r.loop('Dive', 1, 0); return;
+      case Act.Guard: r.loop(r.has('Guard') ? 'Guard' : 'Stare', 1, 0); return;
+      case Act.Gnaw: { const p = this.place$, n = p === 'rope' || p === 'porch' || p === 'latch' ? 'Nip' : p === 'dig' ? 'Dig' : 'Gnaw'; r.loop(r.has(n) ? n : 'Gnaw', 1, 0); return; }
     }
-    if (s.swim && s.sp === DUCK) { r.loop('Swim', 0.5 + s.speed * 0.45, this.voice); return; }
+    if (s.swim && r.has('Swim')) { r.loop('Swim', 0.5 + s.speed * 0.45, this.voice); return; }
     if (skid) { r.loop('Skid', 1, 0); return; }
     const walk = this.gait.walk * this.size, run = this.gait.run * this.size;
-    if (s.speed < 0.08) r.loop('Idle', 1, this.voice);
+    // On its feet and with time on its hands, it calls with everything it has. Otherwise only the head does.
+    if (s.speed < 0.08) { if (call >= 0) r.scrub('Call', call); else r.loop('Idle', 1, this.voice); }
     else if (s.speed < spec.walk * 1.3) r.loop('Walk', clamp(s.speed / walk, 0.25, 2.2), this.voice);
     else r.loop('Run', clamp(s.speed / run, 0.4, 1.6), this.voice);
   }
 
   /** `every`: the skeleton moves only each so many frames; 0 = not at all. */
   update(s: RenderAnimal, dt: number, stage: Stage | null, far: boolean, every = 1, turn = 0, seen = true, shadow = true): void {
-    const spec = SPEC[s.sp];
+    const spec = SPEC[s.sp], out = this.under;
+    this.under = buried(s.act, s.actF); if (this.under) seen = false;
     this.hidden = !seen; this.root.visible = seen; this.state = s;
     if (shadow !== this.shadowed) { this.shadowed = shadow; for (const m of this.meshes) m.castShadow = shadow; }
     // --- Species change: old body lingers as a golden outline. The pop comes from the morph event, so a faked one sounds the same. ---
     if (s.sp !== this.sp) {
-      if (stage) { const g = this.bake(); if (g) stage.fx.ghost(g); stage.fx.burst(s.x, s.y, s.z, s.sp >= PIG || this.sp >= PIG ? 1.25 : 0.85); }
+      if (stage) { const g = this.bake(); if (g) stage.fx.ghost(g); stage.fx.burst(s.x, s.y, s.z, Math.max(bulk(s.sp), bulk(this.sp))); }
       this.build(s.sp);
     }
     if (s.act !== this.act) this.enter(s, stage);
-    if (s.call > this.call && stage) { stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice }); stage.cue('call', s.x, s.z, 20, this.id); }
+    if (s.call > this.call) this.said = 0;
+    if (s.call > this.call && stage) { stage.audio.play(SPECIES_KEYS[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice }); stage.cue('call', s.x, s.z, 20, this.id); }
     this.call = s.call;
     // Under its breath: the same voice, but only for those who stand close.
-    if (s.hush > this.hush && stage) { const d = Math.hypot(stage.ear.x - s.x, stage.ear.z - s.z); if (d < MURMUR_HEAR) stage.audio.play(CALL_SFX[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice, gain: 0.3 * (1 - (d / MURMUR_HEAR) ** 2), rate: 1.06 + this.voice * 0.14 }); }
+    if (s.hush > this.hush && stage) { const d = Math.hypot(stage.ear.x - s.x, stage.ear.z - s.z); if (d < MURMUR_HEAR && !this.under) stage.audio.play(SPECIES_KEYS[s.sp], { x: s.x, y: s.y + spec.camY, z: s.z, voice: this.voice, gain: 0.3 * (1 - (d / MURMUR_HEAR) ** 2), rate: 1.06 + this.voice * 0.14 }); }
+    if (s.hush > this.hush) this.said = 0;
     this.hush = s.hush;
+    // The count comes in whole ticks; the mouth moves in between.
+    const all = s.call > 0 ? spec.callTicks : hushTicks(s.sp), left = s.call || s.hush; this.said = clamp(this.said + dt * TICK_RATE, all - left, all - left + 1);
 
     const drop = (this.lastSpeed - s.speed) / Math.max(dt, 1e-3);
     if (s.sp === PIG) { if (drop > 1.5 && s.speed > 1.6) { if (this.skid <= 0 && stage && this.near(stage, 16)) stage.audio.play('skid', { x: s.x, y: 0, z: s.z }); this.skid = 0.22; } else this.skid -= dt; if (s.speed < 0.5) this.skid = 0; }
     this.lastSpeed += (s.speed - this.lastSpeed) * Math.min(1, dt * 12);
 
     this.owed = Math.min(0.5, this.owed + dt);
-    if (this.rig && every && (turn + this.id) % every === 0) {
-      const dt = this.owed; this.owed = 0;
-      this.pose(s, this.skid > 0 && s.act === Act.None);
-      this.rig.call(s.act === Act.Caught ? -1 : s.call > 0 ? 1 - s.call / spec.callTicks : s.hush > 0 ? 1 - s.hush / hushTicks(s.sp) : -1, s.call > 0 ? 1 : 0.55);
+    if (this.rig && every && !this.under && (turn + this.id) % every === 0) {
+      const dt = this.owed, k = left ? this.said / all : -1; this.owed = 0;
+      this.pose(s, this.skid > 0 && s.act === Act.None, s.call > 0 ? k : -1);
+      this.rig.call(s.act === Act.Caught ? -1 : k, s.call > 0 ? 1 : 0.55);
       // The instant of the photograph: nothing moves at all.
-      if (!(s.act === Act.Caught && s.actF <= FREEZE)) this.rig.update(dt, s.act === Act.None || s.act === Act.Rest ? 0.16 : 0.08);
+      if (!(s.act === Act.Caught && s.actF <= FREEZE)) this.rig.update(dt, out ? 0 : isWork(s.act) ? 0.22 : s.act === Act.None || s.act === Act.Rest ? 0.16 : 0.08);
     }
-    this.tint(s.mud && s.sp === PIG);
+    this.tint(s.mud && is(WALLOWS, s.sp)); this.carry(s.mouth);
+    this.tip = clamp(this.tip + (s.act === Act.Dive ? dt : -dt) / 0.4, 0, 1);
     this.place(s);
     if (stage && !far) this.effects(s, dt, stage);
     this.lastActF = s.actF;
@@ -173,49 +295,59 @@ export class AnimalView {
 
   /** Somebody else's camera is about to look: be there, in today's pose. Until the next update(). */
   wake(): void {
+    if (this.under) return;
     this.hidden = false; this.root.visible = true;
     if (this.owed > 0 && this.state && this.rig) { this.pose(this.state, false); this.rig.update(this.owed, 0.08); this.owed = 0; }
   }
 
   private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean }): void {
     this.x = s.x; this.y = s.y; this.z = s.z;
-    this.root.position.set(s.x, s.y + (s.swim ? Math.sin(performance.now() * 0.0021 + this.voice * 9) * 0.012 : 0), s.z);
+    // On the way down the clip does the falling.
+    const y = s.act === Act.Burrow && s.actF < BURROW_IN ? Math.max(0, s.y) : s.y;
+    this.root.position.set(s.x, y + (s.swim ? Math.sin(performance.now() * 0.0021 + this.voice * 9) * 0.012 : 0), s.z);
     this.root.rotation.y = s.yaw;
     let sy = this.size, sx = this.size, shake = 0;
     if (s.act === Act.Morph) { const k = clamp(s.actF / MORPH_TICKS, 0, 1), e = k * k; sy *= 1 - 0.5 * e; sx *= 1 + 0.34 * e; shake = Math.sin(s.actF * 9) * 0.05 * k; }
     else if (s.act === Act.Emerge) { const k = clamp(s.actF / EMERGE_TICKS, 0, 1), b = 1 + Math.sin(k * Math.PI * 2.5) * 0.3 * (1 - k) - 0.45 * (1 - k) ** 4; sy *= b; sx *= 1 / Math.sqrt(Math.max(0.4, b)); }
     this.squash.scale.set(sx, sy, sx); this.squash.rotation.z = shake;
+    // Bottoms up: over the middle of the hull, not over the feet.
+    const p = smooth(this.tip) * 1.25, c = SPEC[this.sp].hit[0][1] * this.size;
+    this.squash.rotation.x = p; this.squash.position.set(0, c - c * Math.cos(p) - 0.11 * smooth(this.tip), -c * Math.sin(p));
   }
 
   private near(st: Stage, r: number): boolean { return (st.ear.x - this.x) ** 2 + (st.ear.z - this.z) ** 2 < r * r; }
 
   private enter(s: RenderAnimal, st: Stage | null): void {
-    const was = this.act; this.act = s.act; this.hopAir = false; this.lastActF = -1;
+    const was = this.act; this.act = s.act; this.hopAir = false; this.stroke = 0;
+    // Somebody met in the middle of something: what has happened is over, and not worth a sound.
+    this.lastActF = was < 0 ? s.actF : -1; this.place$ = isWork(s.act) ? placeOf(s.act, s.x, s.z) : null;
     if (!st || was < 0) return;
-    if (s.act === Act.Morph) st.fx.gather(s.x, s.y, s.z, s.sp >= PIG ? 1.2 : 0.8);
-    if (s.act === Act.Startle && this.near(st, 14)) { st.audio.play('startle', { x: s.x, y: s.y + 0.4, z: s.z, voice: this.voice }); if (s.sp === CHICKEN) st.fx.puff(s.x, 0.4, s.z, 'feather', 3); }
+    if (s.act === Act.Morph) st.fx.gather(s.x, s.y, s.z, bulk(s.sp) * 0.95);
+    if (s.act === Act.Startle && this.near(st, 14)) { st.audio.play('startle', { x: s.x, y: s.y + 0.4, z: s.z, voice: this.voice }); if (is(BIRDS, s.sp)) st.fx.puff(s.x, s.y + 0.4, s.z, 'feather', s.sp === CHICKEN ? 3 : 1); }
   }
 
   /** Dust, feathers, footfalls: all derived from what is visible anyway. */
   private effects(s: RenderAnimal, dt: number, st: Stage): void {
     const at = { x: s.x, y: s.y + 0.2, z: s.z, voice: this.voice }, close = this.near(st, 12);
-    const spec = SPEC[s.sp];
+    const spec = SPEC[s.sp], make = MAKE[s.sp];
     const passed = (tick: number): boolean => this.lastActF < tick && s.actF >= tick;
-    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), nose = spec.hit[2][0] * this.size;
+    const puff = (kind: PuffKind, n: number, ahead = nose, up = 0.06, back = false): void => st.fx.puff(s.x + fx * ahead, s.y + up, s.z + fz * ahead, kind, n, back ? s.yaw + Math.PI : undefined);
     if (s.act === Act.Act1 || s.act === Act.Act2) {
-      const a = s.act === Act.Act1 ? spec.act1 : spec.act2, i = s.act === Act.Act1 ? 0 : 1;
-      if (close) {
-        if (s.sp === CHICKEN && i === 0) { for (const k of [0.38, 0.68, 1]) if (passed(a.peak * k)) st.audio.play('peck', at); }
-        else if (passed(a.peak * (s.sp === GOAT && i === 0 ? 0.6 : s.sp === PIG && i === 0 ? 0.35 : 0.8))) st.audio.play(ACT_SFX[s.sp][i], at);
+      const i = s.act === Act.Act1 ? 0 : 1;
+      for (const b of BEATS[s.sp][i]) if (passed(b.at)) {
+        if (b.say && close) st.audio.play(s.swim && b.say === 'nibble' ? 'dip' : b.say, at);
+        if (b.puff && !s.swim) puff(b.puff, b.n!, b.ahead, b.up, b.back);
       }
-      if (passed(Math.round(a.peak * 0.9))) {
-        const n = spec.hit[2][0] * this.size;
-        if (s.sp === CHICKEN && i === 1) st.fx.puff(s.x - fx * 0.15, 0.05, s.z - fz * 0.15, 'dirt', 9, s.yaw + Math.PI);
-        else if (s.sp === PIG && i === 0) st.fx.puff(s.x + fx * n, 0.08, s.z + fz * n, 'dirt', 7);
-        else if (s.sp === PIG && i === 1) { const mud = inMud(s.x, s.z); st.fx.puff(s.x, 0.15, s.z, mud ? 'mud' : 'dust', 8); if (mud && close) st.audio.play('squelch', at); }
-        else if (s.sp === GOAT && i === 0) st.fx.puff(s.x + fx * n, 0.5, s.z + fz * n, 'grass', 4);
-        else if (s.sp === DUCK && i === 1 && s.swim) st.fx.splash(s.x + fx * 0.25, s.z + fz * 0.25, 0.4);
-      }
+      if (i && s.swim && passed(T(0.9))) st.fx.splash(s.x + fx * 0.25, s.z + fz * 0.25, 0.4);
+      if (i && is(WALLOWS, s.sp) && passed(spec.act2.peak - 2)) { const mud = inMud(s.x, s.z); puff(mud ? 'mud' : 'dust', s.sp === PIG ? 8 : 14, 0, 0.15); if (mud && close) st.audio.play('squelch', at); }
+    }
+    if (s.act === Act.Dive && passed(5)) st.fx.dive(s.x + fx * 0.2, s.z + fz * 0.2);
+    if (isWork(s.act)) this.toil(s, st, at, puff);
+    if (s.act === Act.Burrow) {
+      // Two holes, two handfuls of earth. What lies between them is nobody's business.
+      if (passed(BURROW_IN - 2)) { st.fx.burrow(s.x, s.z, s.yaw + Math.PI, false); if (this.near(st, 14)) st.audio.play('burrow', at); }
+      if (passed(BURROW_OUT)) { st.fx.burrow(s.x, s.z, s.yaw, true); if (this.near(st, 14)) st.audio.play('burrow', { ...at, rate: 1.12 }); }
     }
     if (s.act === Act.Hop) {
       if (!this.hopAir && s.actF > 5) this.hopAir = true;
@@ -231,23 +363,47 @@ export class AnimalView {
       const half = ph < 0.5 ? 0 : 1;
       if (half !== this.foot) {
         this.foot = half;
-        if (close) { st.audio.play(s.sp >= PIG ? 'hoof' : 'pad', { ...at, gain: clip === 'Run' ? 0.9 : 0.5 }); if (s.sp === CHICKEN && clip === 'Run') { st.audio.play('flap', at); } }
-        if (clip === 'Run') { st.cue(s.sp === CHICKEN ? 'flap' : 'hooves', s.x, s.z, 9, this.id); st.fx.puff(s.x - fx * 0.2, 0.05, s.z - fz * 0.2, 'dust', 2); if (s.sp === CHICKEN && Math.random() < 0.2) st.fx.puff(s.x, 0.4, s.z, 'feather', 1); }
+        if (close) { st.audio.play(make.step, { ...at, gain: make.loud * (clip === 'Run' ? 1.7 : 1), rate: make.pitch }); if (is(BIRDS, s.sp) && clip === 'Run') st.audio.play('flap', at); }
+        if (clip === 'Run') { st.cue(make.cue, s.x, s.z, make.carry, this.id); puff('dust', s.sp === BUFFALO ? 4 : s.sp >= CAT ? 1 : 2, -spec.radius, 0.05); if (is(BIRDS, s.sp) && Math.random() < (s.sp === CHICKEN ? 0.2 : 0.07)) puff('feather', 1, 0, 0.4); }
       }
     }
-    if (s.mud && s.sp === PIG && s.speed > 0.2 && !inMud(s.x, s.z)) { this.track += s.speed * dt; if (this.track > 0.34) { this.track = 0; st.fx.track(s.x, s.z, s.yaw); } }
+    if (s.mud && is(WALLOWS, s.sp) && s.speed > 0.2 && !inMud(s.x, s.z)) {
+      this.track += s.speed * dt;
+      if (this.track > spec.radius * 0.85) { this.track = 0; const w = s.sp === PIG ? 0 : (this.side = -this.side) * 0.2; st.fx.track(s.x + fz * w, s.z - fx * w, s.yaw); }
+    }
     if (this.skid > 0) { this.puff -= dt; if (this.puff < 0) { this.puff = 0.06; st.fx.puff(s.x + fx * 0.3, 0.05, s.z + fz * 0.3, 'dust', 2); } }
+  }
+
+  /** Strokes of work, heard and seen only from close by. In step with the clip, which has no idea whose head it is moving. */
+  private toil(s: RenderAnimal, st: Stage, at: { x: number; y: number; z: number; voice: number }, puff: (kind: PuffKind, n: number, ahead?: number, up?: number, back?: boolean) => void): void {
+    const r = this.rig, ph = r?.phase(r.current) ?? -1, n = STROKES[r?.current ?? ''] ?? 0, was = this.stroke;
+    if (ph < 0) return;
+    this.stroke = ph;
+    if (!n || (ph >= was && Math.floor(ph * n) === Math.floor(was * n))) return;
+    if (!this.near(st, 10)) return;
+    const say = (name: Sfx, gain = 1): void => st.audio.play(name, { ...at, gain }), nose = SPEC[s.sp].hit[2][0] * this.size, p = this.place$;
+    switch (s.act) {
+      case Act.Sit: say('hay', 0.35); puff('straw', 2, 0, 0.16); break;
+      case Act.Gnaw:
+        if (p === 'dig' || p === 'bed') { say('dig', s.sp === RABBIT ? 0.7 : 1); puff('earth', p === 'dig' ? 4 : 2, nose * 0.9, 0.04, r!.current === 'Dig'); }
+        else if (p === 'rope') { say('gnaw'); puff('straw', 1, nose, SPEC[s.sp].hit[2][1]); }
+        else say('gnaw', 0.5);
+        break;
+      case Act.Heave: say('shove', p === 'bell' || p === 'trap' ? 0.45 : 1); if (p === 'post') { puff('earth', 3, nose + 0.2); puff('chip', 1, nose + 0.2, 0.5); } else if (p !== 'bell' && p !== 'trap') puff('straw', 3, nose + 0.3, 1); break;
+      case Act.Dive: say('dip', 0.55); st.fx.bubbles(s.x + Math.sin(s.yaw) * 0.2, s.z + Math.cos(s.yaw) * 0.2, 2); break;
+    }
   }
 
   /** The unmistakable capture look: stuck inside a print, drained of colour. */
   snapFrame(camX: number, camZ: number): void {
     if (this.frame) return;
-    const big = this.sp >= PIG, s = (big ? 1.35 : 0.92) * this.size;
+    // Large enough for the whole animal, standing on the ground.
+    const h = SPEC[this.sp].hit, half = Math.max(...h.map(([f, , r]) => Math.abs(f) + r)), s = (0.5 + Math.max(half * 1.2, (h[2][1] + h[2][2]) * 0.62)) * this.size;
     const f = (this.frame = new THREE.Mesh(frameGeo, new THREE.MeshBasicMaterial({ color: '#fbf4e4', side: THREE.DoubleSide })));
     f.scale.setScalar(s);
-    const yaw = Math.atan2(camX - this.x, camZ - this.z), d = big ? 0.62 : 0.36;
+    const yaw = Math.atan2(camX - this.x, camZ - this.z);
     // Child of root, so undo its yaw.
-    const g = new THREE.Group(); g.rotation.y = yaw - this.root.rotation.y; f.position.set(0, big ? 0.72 : 0.5, d); f.rotation.z = (this.voice - 0.5) * 0.14; g.add(f); this.root.add(g);
+    const g = new THREE.Group(); g.rotation.y = yaw - this.root.rotation.y; f.position.set(0, s * 0.53, SPEC[this.sp].radius * 1.5 + 0.05); f.rotation.z = (this.voice - 0.5) * 0.14; g.add(f); this.root.add(g);
     for (const m of this.meshes) m.material = paintMaterial({ tint: '#e9dcc0' });
   }
 
@@ -267,9 +423,10 @@ export class AnimalView {
   /** Jump straight to a recorded pose (end-of-round photo). */
   freeze(p: PhotoAnimal): void {
     const s = { sp: p.sp, act: p.act, actF: p.act === Act.Caught ? 0 : p.actT, speed: p.speed, swim: p.swim };
+    this.under = buried(p.act, p.actT); this.root.visible = !this.under; this.place$ = isWork(p.act) ? placeOf(p.act, p.x, p.z) : null; this.tip = p.act === Act.Dive ? clamp((p.actT * DT) / 0.4, 0, 1) : 0;
     if (p.act !== Act.Caught) this.pose(s, false);
     this.rig?.update(this.voice * 0.9 + 0.05, 0);
-    this.tint(p.mud && p.sp === PIG);
+    this.tint(p.mud && is(WALLOWS, p.sp)); this.carry(p.mouth);
     this.place({ ...p, actF: p.actT });
   }
   dispose(): void { this.release(); (this.frame?.material as THREE.Material | undefined)?.dispose(); this.root.removeFromParent(); }
@@ -298,6 +455,8 @@ export class AnimalSet {
   update(list: readonly RenderAnimal[], dt: number, stage: Stage, cam: THREE.Camera, extra: { x: number; z: number } | null): void {
     this.frame++;
     cam.updateMatrixWorld(); this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices((cam as THREE.PerspectiveCamera).projectionMatrix, cam.matrixWorldInverse));
+    // Through binoculars a far animal is a near one.
+    const zoom = Math.max(1, 0.6 / Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360)) ** -2;
     let n = 0;
     for (const a of list) {
       let v = this.views.get(a.id);
@@ -307,15 +466,17 @@ export class AnimalSet {
       // Wide enough for the shadow and for whatever the next frame turns to.
       this.ball.center.set(a.x, a.y + 0.6, a.z); this.ball.radius = 3.2;
       const seen = this.frustum.intersectsSphere(this.ball);
-      v.update(a, dt, stage, d2 > 900, seen ? (d2 < NEAR2 ? 1 : d2 < MID2 ? 3 : 5) : d2 < EAR2 ? 3 : 0, this.frame, seen, d2 < SHADOW2);
+      v.update(a, dt, stage, d2 > 900, seen ? (d2 * zoom < NEAR2 ? 1 : d2 * zoom < MID2 ? 3 : 5) : d2 < EAR2 ? 3 : 0, this.frame, seen, d2 < SHADOW2);
       // Walking through somebody's picture frame should not fill the lens with cardboard.
       v.showFrame(d2 > 2.6);
-      if (n < MAX - 1 && !a.swim) n = this.blob(n, a.x, a.y, a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size * (1 - Math.min(0.5, (a.y > 0 && a.act === Act.Hop ? 0.4 : 0))), a.sp >= PIG ? 1.55 : 1.2);
+      if (n < MAX - 1 && !a.swim && !buried(a.act, a.actF)) n = this.under(n, a, a.act === Act.Hop ? 1 - 0.95 * Math.sin(clamp((a.actF - HOP_WIND) / (HOP_TICKS - HOP_WIND), 0, 1) * Math.PI) : 1);
     }
     for (const [id, v] of this.views) if (v.seen !== this.frame) { v.dispose(); this.views.delete(id); }
     if (extra) n = this.blob(n, extra.x, 0, extra.z, 0, 0.95, 1);
     this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
   }
+  /** The dark spot an animal stands on. It goes down a hole together with its owner. */
+  private under(n: number, a: { sp: Species; x: number; y: number; z: number; yaw: number; size: number }, k = 1): number { return this.blob(n, a.x, Math.max(0, a.y), a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size * k * clamp(1 + a.y / 0.7, 0, 1), MAKE[a.sp].long); }
   private blob(n: number, x: number, y: number, z: number, yaw: number, w: number, long: number): number {
     this.q.setFromAxisAngle(this.v.set(0, 1, 0), yaw); this.m.compose(this.v.set(x, y + 0.025, z), this.q, this.s.set(w, 1, w * long)); this.blobs.setMatrixAt(n, this.m);
     return n + 1;
@@ -325,7 +486,7 @@ export class AnimalSet {
   /** Contact shadows for a rebuilt moment instead of the live one. The next update() puts the live ones back. */
   shade(list: readonly PhotoAnimal[]): void {
     let n = 0;
-    for (const a of list) if (n < MAX && a.y > -0.05) n = this.blob(n, a.x, a.y, a.z, a.yaw, SPEC[a.sp].radius * 2.5 * a.size, a.sp >= PIG ? 1.55 : 1.2);
+    for (const a of list) if (n < MAX && a.y > -0.05) n = this.under(n, a);
     this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
   }
   clear(): void { for (const v of this.views.values()) v.dispose(); this.views.clear(); this.blobs.count = 0; }

@@ -2,6 +2,43 @@
 // one-shots are scrubbed by the simulation clock so every screen shows the same pose.
 import * as THREE from 'three';
 
+/** Degrees, in terms of the animal at rest: + pitch = nose down, + yaw = to its left, + roll = onto its right side. */
+type Turn = (k: number) => readonly [pitch: number, yaw?: number, roll?: number];
+export interface Remix {
+  name: string; /** Seconds of one round. */ dur: number;
+  /** The clip it is cut from, and which second of it is shown at 0..1 of the round. */
+  from: string; at(k: number): number;
+  /** On top of that, by bone. */
+  turn?: Record<string, Turn>;
+  /** Bones that come from somewhere else. */
+  take?: readonly { bones: RegExp; from: string; at(k: number): number }[];
+}
+
+/** A new looping clip cut out of the ones an animal already knows. Costs nothing afterwards: the mixer cannot tell. */
+export function remix(clips: readonly THREE.AnimationClip[], r: Remix): THREE.AnimationClip | null {
+  const find = (n: string): THREE.AnimationClip | undefined => clips.find((c) => c.name === n), base = find(r.from);
+  if (!base) return null;
+  const n = Math.max(8, Math.ceil(r.dur * 24)), times = Float32Array.from({ length: n + 1 }, (_, i) => (i / n) * r.dur), out: THREE.KeyframeTrack[] = [], turns = new Map(Object.entries(r.turn ?? {}));
+  const q = new THREE.Quaternion(), d = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), twist = (v: Float32Array, turn: Turn): void => { for (let i = 0; i <= n; i++) { const [p, y = 0, o = 0] = turn(i / n); q.fromArray(v, i * 4).premultiply(d.setFromEuler(e.set(p * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, o * THREE.MathUtils.DEG2RAD))).toArray(v, i * 4); } };
+  const copy = (src: THREE.AnimationClip, at: (k: number) => number, mine: (bone: string) => boolean): void => {
+    for (const t of src.tracks) {
+      const [bone, what] = t.name.split('.');
+      if (!mine(bone)) continue;
+      const read = (t as unknown as { createInterpolant(): { evaluate(t: number): ArrayLike<number> } }).createInterpolant(), w = t.getValueSize(), v = new Float32Array((n + 1) * w), end = t.times[t.times.length - 1];
+      for (let i = 0; i <= n; i++) v.set(read.evaluate(Math.min(end, Math.max(0, at(i / n)))) as Float32Array, i * w);
+      const turn = what === 'quaternion' ? turns.get(bone) : undefined;
+      if (turn) { twist(v, turn); turns.delete(bone); }
+      out.push(new (t.constructor as new (n: string, t: Float32Array, v: Float32Array) => THREE.KeyframeTrack)(t.name, times, v));
+    }
+  };
+  const taken = r.take ?? [];
+  copy(base, r.at, (b) => !taken.some((t) => t.bones.test(b)));
+  taken.forEach((t, i) => { const src = find(t.from); if (src) copy(src, t.at, (b) => t.bones.test(b) && !taken.slice(0, i).some((u) => u.bones.test(b))); });
+  // A bone that kept still in the original.
+  for (const [bone, turn] of turns) { const v = new Float32Array((n + 1) * 4); for (let i = 0; i <= n; i++) v[i * 4 + 3] = 1; twist(v, turn); out.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times as unknown as number[], v as unknown as number[])); }
+  return new THREE.AnimationClip(r.name, r.dur, out);
+}
+
 interface Track { a: THREE.AnimationAction; w: number; loop: boolean }
 
 export class Rig {

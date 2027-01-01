@@ -10,10 +10,11 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 |---|---|---|---|
 | **A** | Ping, dropped connections, limited film, load test with 107 animals | M | Done |
 | **B** | Voice chat, self-hosted | M | Done |
-| **C** | Bigger farm, bigger herd, ten species | L | Models in progress, code designed |
-| **D** | Tasks, new win rules, ghosts | L | Designed. Ships together with C |
-| **E** | Ten events | L | Specified |
-| **F** | Photo strip, match scoring, new cards, tutorial | M | Specified |
+| **C** | Bigger farm, bigger herd, ten species | L | Done |
+| **D** | Tasks, new win rules, ghosts | L | Done, together with C |
+| **E** | Ten events | L | Rules done, screen and sound to do |
+| **F** | Photo strip, match scoring, new cards, tutorial | M | Rules done, screen to do |
+| **G** | Four seasons | L | Researched and planned, nothing built |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -181,13 +182,17 @@ The biggest change: **when time runs out, the Farmer wins**. Sitting still is no
 
 | Players | Chores each | Photos needed | Film (wrong photos allowed) | Hunt |
 |---:|---:|---|---:|---:|
-| 2 | 4 | 1 of 1 | 3 | 120 s |
-| 3 | 4 | 1 of 2 | 3 | 200 s |
-| 4 | 4 | 1 of 3 | 4 | 200 s |
-| 5 | 3 | 2 of 4 | 5 | 220 s |
-| 6 | 3 | 2 of 5 | 6 | 220 s |
+| 2 | 3 | 1 of 1 | 3 | 220 s |
+| 3 | 3 | 1 of 2 | 3 | 240 s |
+| 4 | 3 | 1 of 3 | 4 | 240 s |
+| 5 | 3 | 2 of 4 | 5 | 240 s |
+| 6 | 3 | 2 of 5 | 6 | 240 s |
 | 7 | 3 | 3 of 6 | 7 | 240 s |
 | 8 | 3 | 3 of 7 | 8 | 240 s |
+
+These are the tuned numbers. The first draft had four chores each for small groups and hunts from 120 seconds. Bots on both sides showed that nobody finishes that.
+
+**The bar is full before every list is.** One unlucky list must not lose the evening for everybody, so 75 % of all chores are enough. With the events of wave E switched on it is 60 %, because every half minute something else has to be done.
 
 Wave A uses the photo and film columns with today's hunt times and without chores. Running out of time then still means that the hiders win. Two-player rounds stay a pair with swapped roles.
 
@@ -251,7 +256,115 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | F5 | **The first minute:** practise eating, changing and one chore in the lobby | M |
 | F6 | **Host board:** cards, voice, "talking is calling", bots for missing players | M |
 
-## 8. Not included
+## 8. Wave G: four seasons
+
+**The idea:** the same farm and the same rules, in another coat every round. The season is obvious at first sight, and the animals live differently in it. Hiders have to live by the season like everybody else.
+
+**Size:** L, in two releases. Release 1 changes how the farm looks and no rule. Release 2 adds habits and rules.
+
+### Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Who picks the season? | By default it goes round: **summer, autumn, winter, spring**, one per round. The host can fix one | Seasons tied to the real calendar lock people out. Summer comes first because today's balance was measured in that setting |
+| Change during a round? | No | Four minutes are too short to learn the rules again |
+| The two legs of a duel | Same season | The times have to be comparable |
+| Is winter snow or frost? | **Hoar frost:** white roofs, hay and grass tips. Yard, roads and the ground under trees stay bare | Closer to northern Vietnam. On an all-white farm white coats vanish and dark ones stand out |
+| Can the frozen lake be walked on? | Not yet. Thin ice and mist at the rim only | It needs new walking maps and new braking for every animal, and takes the diving chore from ducks and geese |
+| What if a season upsets the balance? | Its rule is switched off, its look stays | Look and rule have separate switches |
+
+### Look and sound
+
+| | Spring | Summer | Autumn | Winter |
+|---|---|---|---|---|
+| **Light** | Soft morning, drizzle | Noon, green and clear | Golden afternoon, as today | Early morning, bluish, thin mist |
+| **Plants** | Peach and plum blossom, a red cotton tree at the gate | Dark green crowns, lotus on the lake, a flame tree | Orange crowns, leaves on the ground, yellow daisies | Bare branches, one red-leaved almond tree, rows of mustard |
+| **Props** | A cake pot on a wood fire, a stall with peach branches and kumquats | Straw drying on the paths, a water jar with a coconut ladle | Star lanterns at the market, rice sheaves | Smouldering husk heaps, full hay racks |
+| **In the air** | Petals, drizzle | Nothing, clear sky | Leaves | Frost dust, flakes when it snows |
+| **Sound** | Light rain, dripping eaves, frogs | Cicadas that all stop at once | Crickets, dry leaves, wild geese passing | No insects, low wind, a crackling fire |
+| **On the briefing** | Watch who runs from the rain. | Find some shade. | Any heap of leaves may be breathing. | Do not lie alone. |
+
+The corn keeps its height and its cover in every season and only changes colour. It hides the whole south of the farm, and the balance depends on it.
+
+### Animals by season
+
+No species gets a new key. A season only changes **where animals rest, where they stand, and when**.
+
+| Species | Spring | Summer | Autumn | Winter |
+|---|---|---|---|---|
+| Chicken | Scratches wet soil | Dust bath in the shade | Picks grain from the straw | Lies close together on straw |
+| Duck | Preens in the rain | On the water at noon | Single file to the stubble | Circles in the open water |
+| Goose | Guards the nest | Along the shore | Everybody looks up when wild geese pass | In a group by the ice |
+| Pig | Roots in soft earth | Wallows, then rests in the shade | Roots under the trees | Piles up in the barn |
+| Goat | Runs from the rain | High up where there is a breeze | Eats the leaf heaps | Stays on the bales |
+| Sheep | Under a roof when it rains | All under one tree | Spreads out to graze | Tight together at the hay |
+| Buffalo | Ignores the rain | Long wallow, hardly walks | Chews by the sheaves | Lies by the husk heap |
+| Dog | Chases about, muddy | Lies under a tree | Carries sticks, rolls in leaves | Runs in circles |
+| Cat | Under the eaves | Stretched out on cool stone | In the sun on a tray | Curled up by the husk heap |
+| Rabbit | Nibbles shoots | In the burrow at noon | Near the vegetables | Livelier, digs more |
+
+Starting values: 70 % of the animals choose a seasonal place to rest, at most 45 % of the herd is there at once, and at least 20 % of each species ignore the season. Behaving differently is therefore suspicious and never proof.
+
+### Rules by season
+
+At most one rule each. Every rule gives both sides something.
+
+| Season | Rule | For the hiders | For the Farmer |
+|---|---|---|---|
+| **Summer** | None. It is the base for comparison | | |
+| **Winter** | **Marks in the frost.** Whoever crosses white grass leaves a dark scuff for 20 seconds, boots included | They see where the Farmer has just been. Marks get lost in the herd, and bare ground keeps none | Follows marks away from a place where something has just happened |
+| **Autumn** | **Leaf piles.** Small animals inside cannot be seen from far away | New places to hide | Sees them from 2–4 m. Real animals lie in leaves too |
+| **Spring** | **Showers.** About 18 seconds in every minute, with thunder first. Changes, growls and footsteps carry only 60 % as far | A change in the rain is rarely heard | Real animals run for shelter, except duck, goose, pig and buffalo. Whoever stands in the wrong place shows |
+
+**How the marks stay fair**
+- Every species leaves **the same mark at the same spacing**. A goat trail that turns into a chicken trail would be proof.
+- Marks follow from positions that everybody can see. The server sends nothing extra, and the list of marks holds no animal id.
+- About 1.5 m around every change of costume, and around every animal that has rested for a while, stays free of marks.
+- Snowfall of 12 seconds replaces the sprinklers and covers all marks.
+
+First simulation, one run per farm: 45–48 % of the herd is moving and leaves 82–149 marks a second. A simple tracker that starts 6 seconds after an animal has left finds the right one about 60 % of the time, and about half the time after 12 seconds. A trail is a hint and not the answer. People may track better than that.
+
+### Steps
+
+**First, a hole to close (done with waves C and D).** Ids and starting places came from a 32-bit seed. A modified client could try all seeds and learn who was added last, which are the people. Real rooms now throw dice from the operating system (`src/server/dice.ts`).
+
+**Release 1: the year is visible**
+
+| # | Step | Size | Needs | Accepted when |
+|---|---|---|---|---|
+| G1 | **The season number.** `src/shared/season.ts`, one field each in the phase message, the host board and the round report. The results screen names the next season | S | C–F | Two rooms in different seasons do not mix in one process. A late joiner gets the right season. The same seed plays the same round in all four |
+| G2 | **Trees, grass, light.** Recoloured in the shader by a colour key, without repainting the ground. Crowns become a mesh of their own so that winter can drop them. Sky, fog and light from a table | M | G1 | No new shader program and no frame over 20 ms at a change. Within 5 % of today's frame time per season. A tap on the host board recolours the lobby at once |
+| G3 | **Winter surface.** White on what looks up, not under roofs. Bare ground comes from one shared map. Ice at the rim is a picture only | M | G2 | White no lighter than about `#C9D6E4`. All 40 coats pass a contrast limit on four grounds at 10 and 30 m |
+| G4 | **Air.** One mesh for petals, drizzle, leaves and flakes, driven by the clock | S | G2 | One draw call. The same amount near the animals at every quality |
+| G5 | **Sound, words and two props per season** | M | G1 | Growls as audible as today. Shown a picture without text, 9 of 10 people name the season. At most 150 KB per season, and the first download does not grow |
+
+The first download is about 2.9 MB today, just under the limit of 3 MB. The fox and all seasonal props therefore load after the title screen.
+
+**Release 2: the year is played.** It should start after one real evening with chores and events.
+
+| # | Step | Size | Needs | Accepted when |
+|---|---|---|---|---|
+| G6 | **Habits.** Seasonal rest places per yard as data, and a wider search for them | M | G1 | Nobody gets stuck. Each chore's share of traces from real animals stays within 25 % of today |
+| G7 | **Bots that read traces.** `balance.ts` takes a season, and each side can be told to ignore it | M | G6 | A base of 400 rounds per table size without season rules |
+| G8 | **Marks in the frost.** `src/shared/tracks.ts`, 20 s, about half the yard, cleared when the hunt starts. A mesh of its own with room for 4,096 | M | G3, G7 | No extra bytes. A person and an animal on the same path leave the same marks. A Farmer who only follows marks wins under 50 % |
+| G9 | **Leaf piles.** 5, 9 or 14 per farm, never beside a chore. Start with radius 1.1 m, height 0.7 m and 0.7 m of see-through depth | M | G6, G7 | Every small animal can be photographed from 1.5 m and is hidden from 6 m. A hider who lies in one all round wins under 10 % |
+| G10 | **Showers** | S–M | G6, G7 | Both sides hear equally far, and the signs for people who cannot hear shrink as well. No shower starts within 4 s of an event that needs ears |
+| G11 | **Verdict.** 150 rounds per cell as a first look, then 400 per season and table size | M | G8–G10 | The Farmer wins 35–65 % in every season. No two seasons are more than 10 points apart at the same table size |
+
+Winter comes before autumn and spring because it is the riskiest and the most wanted. If time runs short, release 1 plus G6 already gives the farm four real seasons.
+
+### Later, and never
+
+- **Later:** a sack coat for the buffalo (real: below 12 °C they are dressed in sacks or blankets), rice fields that change colour outside the fence, ice that can be walked on.
+- **Never:** seasons by the real calendar, a change in mid-round, footprints per species, animals that pant in the sun (only people at work would), snowfall that blocks the view (only honest screens would go blind), firecrackers, altars, Santa.
+
+### Not known yet
+
+- Nobody has rendered a season. The expected cost of 0.2–0.5 ms per frame is an estimate.
+- Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not, so it also needs a contrast test on pictures, and people.
+- How well people follow marks, and whether they enjoy it.
+
+## 9. Not included
 
 | What | Why |
 |---|---|
@@ -260,7 +373,7 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | Grabbing and struggling | It would replace the photograph, which is what this game is about |
 | A round-up of all species at once, fainting goats, dogs playing dead, backfiring tractors | Signature features of the other game |
 
-## 9. Technical design
+## 10. Technical design
 
 **Kept from version 1**
 - One deterministic simulation in `src/shared` runs on the server, in practice mode in the browser, and ahead of the server for your own animal.
@@ -279,15 +392,15 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | Rendering | Shared simplified meshes for distant animals, no animation outside the picture |
 | Server | `/voice` beside `/ws`. When told to stop it finishes running rounds first |
 
-## 10. Risks
+## 11. Risks
 
 1. **Weak computers.** 107 animals are almost three times as many as today. The load test in wave A answers this before the new species go in.
-2. **Too much to remember.** Ten species, twelve chores and ten events are a lot for newcomers. The first round of every group uses only the four easy species and four events.
+2. **Too much to remember.** Ten species, twelve chores and ten events are a lot for newcomers. The first round of every group has only the five easiest events: what they ask for can be seen in the yard.
 3. **Balance starts over.** Old win rates no longer apply. Bots have to learn chores, species and events, or practice mode breaks as well.
 4. **Secrets.** Chores, voice, ghosts and ping could each give a player away.
 5. **Voice over TCP.** It is the simplest way to host it ourselves and may stutter on bad Wi-Fi. If a real group finds it poor, the fallback is Cloudflare's relay.
 
-## 11. Release targets
+## 12. Release targets
 
 - Each side wins 35–65 % of rounds at every group size, measured over at least 150 bot rounds per size.
 - A Farmer who observes clearly beats one who photographs at random.
@@ -306,3 +419,14 @@ Bots cannot tell whether it is fun. That needs a real group of friends, and how 
 3. [Cloudflare Realtime pricing](https://developers.cloudflare.com/realtime/sfu/platform/pricing/)
 4. [LiveKit: ports to open](https://docs.livekit.io/transport/self-hosting/ports-firewall/)
 5. [LiveKit pricing](https://livekit.com/pricing)
+
+**Four seasons,** read on 2 January 2027. Only sources that were opened:
+1. [PUBG: eye strain from white snow, and the cure](https://www.pubg.com/en-asia/news/1357)
+2. [Project Winter: a player used footprints to frame somebody else](https://wccftech.com/review/project-winter-paranoia-keep-you-warm/)
+3. [Hunt: Showdown: rain covers steps for both sides](https://huntshowdown.com/news/behind-the-storm-technical-design-of-thundershower-in-hunt-showdown)
+4. [Don't Starve Together: the host picks the season](https://dontstarve.wiki.gg/wiki/World_Customization/Don't_Starve_Together)
+5. [Company of Heroes 2: random blizzards and deep snow are disliked](https://www.coh2.org/topic/41297/title/post/402254)
+6. [HNUE Journal of Science: frost days in Sơn La over 40 years](https://vjol.info.vn/DHSPHN/article/download/83331/71777/)
+7. [Đại Đoàn Kết: coats for buffalo below 12 °C](https://daidoanket.vn/nhung-ngay-gia-ret-10174915.html)
+8. [VTC News: flowers of Hanoi by month](https://vtcnews.vn/12-mua-hoa-ruc-ro-o-ha-noi-ar899990.html)
+9. [RSPCA: rabbits are often livelier in winter](https://www.rspca.org.uk/adviceandwelfare/pets/rabbits/winter)

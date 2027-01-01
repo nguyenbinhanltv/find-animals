@@ -1,24 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EYE, FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
-import { getMap, POND } from '../../src/shared/map.ts';
+import { FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
+import { POND } from '../../src/shared/map.ts';
 import { yawTo } from '../../src/shared/math.ts';
-import { B, type CardId, type InputMsg, type WorldEvent } from '../../src/shared/protocol.ts';
-import { Act, CHICKEN, DUCK, GOAT, PIG, SPEC, type Species } from '../../src/shared/species.ts';
-import { World, type Actor, type Animal } from '../../src/shared/world.ts';
+import { B, type CardId } from '../../src/shared/protocol.ts';
+import { Act, CHICKEN, DUCK, GOAT, PIG } from '../../src/shared/species.ts';
+import type { Actor } from '../../src/shared/world.ts';
+import { Stage } from './kit.ts';
 
-/** A tiny scripted stage: one farmer, hand-placed animals, no herd unless asked. */
-class Stage {
-  w = new World(getMap(false), 1); seq = new Map<string, number>(); log: WorldEvent[] = []; f: Actor; caught: string[] = [];
-  constructor() { this.f = this.w.addActor('f', 'Farmer', 'farmer', false); this.w.onCaught = (a) => this.caught.push(a.pid); }
-  hider(pid: string, sp: Species, x: number, z: number, yaw = 0): Animal { const a = this.w.addActor(pid, pid, 'hider', false), n = this.w.spawn(a, sp); Object.assign(n.b, { x, z, yaw }); n.size = 1; return n; }
-  npc(sp: Species, x: number, z: number, yaw = 0): Animal { this.w.populate(0); const a = (this.w as any).add(sp, x, z, { think: () => ({ mx: 0, mz: 0, run: false, act1: false, act2: false, call: false, morph: -1 }), notice() {}, interrupt() {}, tail() {} }, null) as Animal; a.b.yaw = yaw; a.size = 1; return a; }
-  send(pid: string, p: Partial<InputMsg>): void { const s = (this.seq.get(pid) ?? 0) + 1; this.seq.set(pid, s); this.w.input(pid, { t: 'i', s, b: 0, m: 0, y: 0, p: 0, v: this.w.tick, k: -1, ...p }); }
-  tick(n = 1, each?: () => void): void { for (let i = 0; i < n; i++) { each?.(); this.w.step(); this.log.push(...this.w.drain().map((e) => e.ev)); } }
-  place(x: number, z: number): void { Object.assign(this.w.farmer!.b, { x, z, vx: 0, vz: 0 }); }
-  aimAt(a: Animal, extra = 0): void { const f = this.w.farmer!.b, h = SPEC[a.b.sp].hit[1], d = Math.hypot(a.b.x - f.x, a.b.z - f.z); this.send('f', { b: B.aim | extra, y: yawTo(f.x, f.z, a.b.x, a.b.z), p: Math.atan2(a.b.y + h[1] - EYE, d), v: this.w.tick + 1 }); }
-  shoot(a: Animal): void { this.tick(FOCUS_TICKS + 1, () => this.aimAt(a)); this.tick(1, () => this.aimAt(a, B.shoot)); }
-  shots(): Extract<WorldEvent, { e: 'shot' }>[] { return this.log.filter((e) => e.e === 'shot') as never; }
-}
 let s: Stage;
 beforeEach(() => { s = new Stage(); });
 
@@ -91,7 +79,7 @@ describe('changing species', () => {
   it('refuses bad terrain for free: pond, and bodies that do not fit', () => {
     const d = s.hider('d', DUCK, POND.x, POND.z); s.w.startHunt(); s.tick(2); s.send('d', { k: PIG }); s.tick(2);
     expect(d.b.sp).toBe(DUCK); expect(d.b.act).not.toBe(Act.Morph); expect(d.b.morphCd).toBe(0);
-    const g = s.w.map.objects.find((o) => o.kind === 'fenceGap' && Math.abs(o.x) < 13 && Math.abs(o.z) < 15)!, c = s.hider('c', CHICKEN, g.x, g.z);
+    const g = s.w.map.objects.find((o) => o.kind === 'fenceGap' && Math.abs(o.x) < 30 && Math.abs(o.z) < 25)!, c = s.hider('c', CHICKEN, g.x, g.z);
     s.tick(2); s.send('c', { k: GOAT }); s.tick(2); expect(c.b.sp).toBe(CHICKEN); expect(c.b.act).not.toBe(Act.Morph); expect(c.b.morphCd).toBe(0);
   });
 });

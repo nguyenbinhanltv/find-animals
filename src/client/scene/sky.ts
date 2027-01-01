@@ -223,7 +223,7 @@ export class Sky {
         spots.push({ x: Math.cos(t) * r, y: crest(g, t) * lerp(0.84, 0.98, clamp((r - g.r + 5) / 6, 0, 1)) - 1.6, z: Math.sin(t) * r, h: rng.range(h0, h1), c: tone() });
       }
     }
-    for (const [x, z, n] of [[-52, -64, 6], [30, -58, 4], [62, -40, 5], [-58, 4, 5], [56, 34, 6], [-44, 54, 5], [26, 62, 5], [-16, -78, 5]] as const) {
+    for (const [x, z, n] of [[-58, -74, 6], [40, -68, 4], [80, -46, 5], [-76, 4, 5], [76, 40, 6], [-56, 66, 5], [34, 72, 5], [-16, -84, 5], [-82, -30, 4], [84, 6, 4]] as const) {
       for (let i = 0; i < n; i++) { const px = x + rng.range(-7, 7), pz = z + rng.range(-3, 3); spots.push({ x: px, y: groundY(px, pz) - 0.2, z: pz, h: rng.range(4, 7), c: tone() }); }
     }
     const mesh = new THREE.InstancedMesh(part.geo, mat, spots.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();

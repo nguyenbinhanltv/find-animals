@@ -5,9 +5,11 @@
 //   yard, darkroom ───────────────── ambience ───┼ master → limiter → ceiling → out
 //   music → duck ─────────────────────── music ──┘
 import { clamp, smooth } from '../../shared/math.ts';
+import { SPECIES_KEYS } from '../../shared/species.ts';
 import type { AudioApi, AudioScene, Sfx, SfxOpts } from '../contracts.ts';
 import { createAmbience } from './ambience.ts';
 import type { Ambience } from './ambience.ts';
+import { hybridTake } from './bank.ts';
 import { Loader, Shuffle } from './loader.ts';
 import { Music } from './music.ts';
 import { edge, heard, RANGE } from './ranges.ts';
@@ -19,6 +21,8 @@ const SPARE = 6;
 const EAR_Y = 1.5, SOURCE_Y = 0.4;
 /** A sound that is still being synthesised may arrive this late (ms) and be played anyway. */
 const LATE = 180;
+/** What the game depends on is worth hearing even this late. */
+const VITAL = 500;
 /** Two sounds closer than this (m) come from one running animal. */
 const SAME_BODY = 1.7;
 
@@ -194,15 +198,16 @@ export class Engine implements AudioApi {
     }
     if (positional && (SCENES[this.where].world === 0 || this.range(opts) > RANGE[name].gone)) { this.stats.culled++; return; }
     if ((opts?.gain ?? 1) <= 0) return;
-    let take: number;
+    let take: number, used: (() => void) | undefined;
     if (name === 'hybrid') {
       const a = opts?.a ?? 0, b = opts?.b ?? 0;
-      if (a === b) { this.play((['chicken', 'duck', 'pig', 'goat'] as const)[a], opts); return; }
-      take = this.deck.hybrid(a, b);
+      if (a === b) { this.play(SPECIES_KEYS[a], opts); return; }
+      const v = this.deck.hybrid(a, b);
+      take = hybridTake(a, b, v); used = () => this.bank.heard(a, b, v);
     } else take = this.deck.take(name);
-    const t0 = performance.now(), ready = this.bank.get(name, take);
-    if (ready) { this.sound(name, ready, opts, positional); return; }
-    this.bank.want(name, take, (b) => { if (performance.now() - t0 < LATE && ctx.state === 'running') this.sound(name, b, opts, positional); else this.stats.missed++; });
+    const t0 = performance.now(), late = RANGE[name].prio === 3 ? VITAL : LATE, ready = this.bank.get(name, take);
+    if (ready) { this.sound(name, ready, opts, positional); used?.(); return; }
+    this.bank.want(name, take, (b) => { if (performance.now() - t0 < late && ctx.state === 'running') this.sound(name, b, opts, positional); else this.stats.missed++; used?.(); });
   }
   private range(o: SfxOpts): number { return Math.hypot((o.x ?? 0) - this.ears.x, (o.z ?? 0) - this.ears.z); }
 

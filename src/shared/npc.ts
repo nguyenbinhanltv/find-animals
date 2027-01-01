@@ -1,23 +1,32 @@
 // Animal minds. An NPC only ever produces the same inputs a player can press.
-import { T } from './constants.ts';
+import { FLOCK_NEED, T } from './constants.ts';
 import { NO_INPUT, type AnimalInput } from './body.ts';
-import { BARN_DOOR, MUD, POND, type FoodSpot } from './map.ts';
+import { hitch, HERD_SPOT, WORK } from './chores.ts';
+import { BARN_DOOR, MUD, POND, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
-import { dist, Rng, wrap, yawTo } from './math.ts';
-import { Act, CHICKEN, DUCK, GOAT, PIG, SPEC } from './species.ts';
+import { dist, Rng, wrap, yawTo, type Seed } from './math.ts';
+import { Act, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
 import type { Animal, World } from './world.ts';
 
 export type Stimulus = 'bell' | 'spill' | 'grain' | 'scatter' | 'quit';
 
-type Task =
+export type Task =
   | { k: 'wait'; n: number }
   | { k: 'go'; x: number; z: number; run: boolean; stop: number; path?: P2[] | null; i: number; stuck: number; t: number; /** tick at which to give up */ until?: number }
   | { k: 'face'; x: number; z: number; n: number }
   | { k: 'act'; w: 1 | 2; started: boolean; n: number }
   | { k: 'call' }
   | { k: 'follow'; id: number; /** ticks, detours included */ n: number; gap: number; side: number; eager?: boolean; end?: number; sp?: number }
+  /** Trots after the boots. */
+  | { k: 'heel'; n: number; gap: number; end?: number }
+  | { k: 'work'; at: Spot; n: number; started: boolean; /** how long it takes to see which way to pull */ lag: number; /** loses interest at this point */ quit: number }
   | { k: 'dash'; yaw: number; n: number }
   | { k: 'steer'; yaw: number; n: number; turn: number };
+
+/** How many keep together: at least, and up to so many more. By species. */
+export const HERDS: readonly (readonly [number, number])[] = [[2, 3], [2, 4], [1, 3], [1, 3], [2, 3], [4, 4], [1, 2], [1, 1], [1, 1], [2, 3]];
+/** How tempting a handful of grain is. */
+const KEEN = [0.88, 0.72, 0.68, 0.42, 0.7, 0.5, 0.3, 0.75, 0, 0.35];
 
 /** One input object per mind: nothing is allocated in the hot loop. */
 const blank = (): AnimalInput => ({ ...NO_INPUT });
@@ -30,9 +39,12 @@ export class Mind {
   /** Personality. */
   readonly energy: number; readonly greed: number; readonly loyal: number; readonly odd: number;
   friend = 0;
+  /** Where it lives. */
+  home: Zone | null = null;
   private lastSpot = -1;
+  get heeling(): boolean { return this.q[0]?.k === 'heel'; }
 
-  constructor(seed: number) {
+  constructor(seed: Seed) {
     this.rng = new Rng(seed);
     this.energy = this.rng.range(0.6, 1.4); this.greed = this.rng.range(0.6, 1.4);
     this.loyal = this.rng.next(); this.odd = this.rng.next();
@@ -40,7 +52,7 @@ export class Mind {
 
   think(w: World, a: Animal): AnimalInput {
     const inp = this.inp;
-    inp.mx = inp.mz = 0; inp.run = inp.act1 = inp.act2 = inp.call = false; inp.morph = -1;
+    inp.mx = inp.mz = 0; inp.run = inp.act1 = inp.act2 = inp.call = false; inp.morph = -1; inp.use = false; inp.pull = 0;
     if (this.pending && w.tick >= this.pending.at) { this.q = this.pending.tasks(); this.pending = null; }
     for (let guard = 0; guard < 4; guard++) {
       if (!this.q.length) this.choose(w, a);
@@ -58,25 +70,36 @@ export class Mind {
       if (this.pending && this.pending.weight > weight) return;
       this.pending = { at: w.tick + T(r.range(lo, hi)), tasks, weight };
     };
+    // A flock on the move lets the cart ring. Otherwise every other one is gone before it gets anywhere.
+    if ((what === 'bell' || what === 'spill') && this.q.some((t) => t.k === 'follow' && t.eager)) return;
+    // A rabbit's first thought is not to have been noticed.
+    if (sp === RABBIT && what !== 'quit' && d < 15 && r.chance(what === 'scatter' ? 0.55 : 0.85)) {
+      const snack = (what === 'grain' || what === 'spill') && d < 8 && r.chance(0.4);
+      later(() => [{ k: 'wait', n: T(r.range(1.8, 4.5)) }, ...(snack ? this.feast(w, a, x, z, false) : [])], 0.05, 0.4, 5);
+      return;
+    }
+    // Cats have heard it all before.
+    if (sp === CAT && (what === 'spill' || what === 'grain' || what === 'bell') && !r.chance(0.12)) return;
     switch (what) {
       case 'bell': {
         if (d > 19 || !r.chance((a.b.act === Act.Rest ? 0.45 : 0.84) * (0.75 + this.greed * 0.25))) return;
         later(() => {
           const look: Task[] = [this.face(x, z, 14)];
-          if (sp === DUCK) { const ahead = this.ahead(w, a, x, z); if (ahead) return [...look, { k: 'follow', id: ahead.id, n: T(r.range(4, 8)), gap: 0.62, side: 0 }]; }
-          if (sp === GOAT && r.chance(0.55)) { const p = this.perch(w, a); if (p) return [...look, ...p, { k: 'wait', n: T(r.range(4, 9)) }]; }
+          if (sp === DUCK || sp === GOOSE) { const ahead = this.ahead(w, a, x, z); if (ahead) return [...look, { k: 'follow', id: ahead.id, n: T(r.range(4, 8)), gap: 0.62, side: 0 }]; }
+          if (sp === DOG && r.chance(0.6)) look.push({ k: 'call' });
+          if (SPEC[sp].climbs && r.chance(0.55)) { const p = this.perch(w, a); if (p) return [...look, ...p, { k: 'wait', n: T(r.range(4, 9)) }]; }
           const q = this.around(w, a, x, z, 1.6, 4.5);
-          return q ? [...look, this.go(q.x, q.z, sp === CHICKEN ? r.chance(0.7) : r.chance(0.35))] : look;
+          return q ? [...look, this.go(q.x, q.z, sp === CHICKEN || sp === DOG ? r.chance(0.7) : sp === BUFFALO ? false : r.chance(0.35))] : look;
         });
         return;
       }
       case 'spill':
-        if (d > 12 || !r.chance(0.8 * Math.min(1.1, this.greed + 0.25)) || (a.b.act === Act.Rest && r.chance(0.5)) || (sp === GOAT && a.b.y > 0.1 && r.chance(0.6))) return;
+        if (d > 12 || !r.chance(0.8 * Math.min(1.1, this.greed + 0.25)) || (a.b.act === Act.Rest && r.chance(0.5)) || (a.b.y > 0.1 && r.chance(0.6)) || sp === CAT) return;
         later(() => this.feast(w, a, x, z, sp === DUCK), 0.4, 2, 2);
         return;
       case 'grain': {
         if (d > 9) return;
-        const keen = [0.88, 0.72, 0.68, 0.42][sp] * (a.b.act === Act.Rest ? 0.5 : 1);
+        const keen = KEEN[sp] * (a.b.act === Act.Rest ? 0.5 : 1);
         if (r.chance(keen)) later(() => this.feast(w, a, x, z, false), 0.4, 1.7, 2);
         else if (r.chance(0.6)) later(() => [this.face(x, z, 16), { k: 'wait', n: T(r.range(1, 3)) }], 0.4, 1.5);
         return;
@@ -84,7 +107,7 @@ export class Mind {
       case 'scatter': {
         const away = yawTo(x, z, a.b.x, a.b.z) + r.range(-0.6, 0.6);
         // Some just look up, and nobody is quicker than a person could be.
-        if (r.chance(a.b.act === Act.Rest ? 0.35 : 0.14)) later(() => [this.face(x, z, 16), { k: 'wait', n: T(r.range(0.8, 2.5)) }], 0.3, 1.3, 5);
+        if (r.chance((a.b.act === Act.Rest ? 0.35 : 0.14) + (sp === BUFFALO ? 0.35 : sp === CAT || sp === GOOSE ? 0.2 : 0))) later(() => [this.face(x, z, 16), { k: 'wait', n: T(r.range(0.8, 2.5)) }], 0.3, 1.3, 5);
         else later(() => [{ k: 'dash', yaw: away, n: T(r.range(0.9, 2)) }, { k: 'wait', n: T(r.range(0.6, 2.2)) }], 0.1, 0.95, 5);
         return;
       }
@@ -98,10 +121,10 @@ export class Mind {
     }
   }
 
-  /** Entourage card: tag along with somebody for a while. */
-  tail(id: number, ticks: number, slot: number): void {
+  /** Entourage card, or a flock on the move: tag along with somebody for a while. */
+  tail(id: number, ticks: number, slot: number, gap = 0.55 + slot * 0.12): void {
     this.pending = null;
-    this.q = [{ k: 'follow', id, n: ticks, gap: 0.55 + slot * 0.12, side: (slot - 1) * 0.55, eager: true }, { k: 'wait', n: T(1) }];
+    this.q = [{ k: 'follow', id, n: ticks, gap, side: ((slot % 3) - 1) * (gap > 0.9 ? 0.8 : 0.55), eager: true }, { k: 'wait', n: T(1) }];
   }
   interrupt(): void { this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 1.5)) }]; this.pending = null; }
 
@@ -127,7 +150,7 @@ export class Mind {
     const mine = dist(a.b.x, a.b.z, x, z);
     let best: Animal | null = null, bd = -1;
     for (const o of w.animals) {
-      if (o === a || o.b.sp !== DUCK || o.caughtAt >= 0) continue;
+      if (o === a || o.b.sp !== a.b.sp || o.caughtAt >= 0) continue;
       const d = dist(o.b.x, o.b.z, x, z);
       if (d < mine - 0.1 && d > bd && dist(o.b.x, o.b.z, a.b.x, a.b.z) < 9) { bd = d; best = o; }
     }
@@ -152,10 +175,42 @@ export class Mind {
   }
 
   protected perch(w: World, a: Animal): Task[] | null {
-    const spots = w.map.objects.filter((o) => o.kind === 'bale' && dist(o.x, o.z, a.b.x, a.b.z) < 13 && !w.animals.some((n) => n.b.y > 0.1 && dist(n.b.x, n.b.z, o.x, o.z) < 1));
+    const climbs = SPEC[a.b.sp].climbs ?? 0;
+    const spots = w.map.colliders.filter((o) => o.perch > 0 && o.perch <= climbs && dist(o.x, o.z, a.b.x, a.b.z) < 13 && !w.animals.some((n) => n.b.y > 0.1 && dist(n.b.x, n.b.z, o.x, o.z) < 1));
     if (!spots.length) return null;
     const o = this.rng.pick(spots), p = this.around(w, a, o.x, o.z, 1.15, 1.6);
     return p ? [this.go(p.x, p.z), this.face(o.x, o.z, 20), { k: 'act', w: 2, started: false, n: 0 }] : null;
+  }
+
+  /** Walk over there and do what there is to do. Null = not somebody of this kind, or no way in. */
+  protected labour(w: World, a: Animal, s: Spot, careful = false): Task[] | null {
+    const def = WORK[s.kind], r = this.rng;
+    if (!def || !(def.who & (1 << a.b.sp))) return null;
+    const work: Task = { k: 'work', at: s, n: 0, started: false, lag: T(r.range(0.15, 0.7)), quit: !careful && r.chance(0.12) ? r.int(def.ticks) : Infinity };
+    if (s.lvl > (SPEC[a.b.sp].climbs ?? 0)) return null;
+    if (s.kind === 'high') {
+      const p = a.b.y > 0.45 && dist(a.b.x, a.b.z, s.x, s.z) < 0.8 ? [] : this.around(w, a, s.x, s.z, 1.1, 1.7);
+      return !p ? null : p instanceof Array ? [work] : [this.go(p.x, p.z), this.face(s.x, s.z, 20), { k: 'act', w: 2, started: false, n: 0 }, work];
+    }
+    const at = s.kind === 'wagon' ? w.props.wagon(w.tick) : s, rr = SPEC[a.b.sp].radius;
+    if (!at) return null;
+    const solid = s.kind === 'post' || s.kind === 'bell' || s.kind === 'trap' || s.kind === 'rope' || s.kind === 'wagon' || s.kind === 'latch';
+    const p = this.around(w, a, at.x, at.z, solid ? rr + (s.kind === 'wagon' ? 1.1 : 0.2) : 0, Math.max(rr + 0.3, s.r - 0.15));
+    return p ? [this.go(p.x, p.z, this.hurry(w, a, p), 0.15), this.face(at.x, at.z, 20), work] : null;
+  }
+  protected mouthfuls(): number { return 2 + this.rng.int(5); }
+  protected hurry(_w: World, _a: Animal, _to: P2): boolean { return false; }
+  /** It is a real animal's turn to lay an egg, to call the flock or to look out from a bale. */
+  private errand(w: World, a: Animal): Task[] | null {
+    const { sp, x, z, mouth } = a.b;
+    for (const k of w.errands) {
+      if (!(WORK[k]!.who & (1 << sp)) || (k === 'latch' && !mouth) || (k === 'porch' && mouth)) continue;
+      let t: Task[] | null = null;
+      if (k === 'herd') { if (w.animals.filter((o) => o !== a && o.b.sp === sp && o.caughtAt < 0 && dist(o.b.x, o.b.z, x, z) < 7).length >= FLOCK_NEED) t = [{ k: 'work', at: HERD_SPOT, n: 0, started: false, lag: T(this.rng.range(0.15, 0.7)), quit: Infinity }]; }
+      else for (const s of this.rng.shuffle(w.map.spots.filter((o) => o.kind === k && dist(o.x, o.z, x, z) < 24)).slice(0, 4)) if ((t = this.labour(w, a, s))) break;
+      if (t) { w.errands.splice(w.errands.indexOf(k), 1); return t; }
+    }
+    return null;
   }
 
   protected pickFood(w: World, a: Animal, avoid = -1, reach = 16): FoodSpot | null {
@@ -177,25 +232,32 @@ export class Mind {
     const solid = f.kind === 'trough';
     const p = this.around(w, a, f.x, f.z, solid ? 0.75 : 0.1, f.r - 0.3);
     if (!p) return [];
-    const out: Task[] = [this.go(p.x, p.z)];
+    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p))];
     if (solid || f.kind === 'tray' || this.rng.chance(0.4)) out.push(this.face(f.x, f.z));
-    this.meal(out, a, 2 + this.rng.int(5));
+    this.meal(out, a, this.mouthfuls());
     return out;
   }
 
   // ------------------------------------------------------------ what next?
   protected choose(w: World, a: Animal): void {
     const r = this.rng, sp = a.b.sp, q = this.q;
+    if (w.errands.length && !a.owner) { const g = this.errand(w, a); if (g) { q.push(...g, { k: 'wait', n: T(r.range(0.5, 4)) }); return; } }
     let roll = r.next();
     const take = (p: number): boolean => { if (roll < p) return true; roll -= p; return false; };
 
     // Most animals notice their stomach before the neighbours do.
-    if (w.tick - a.ate > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
+    if ((w.tick - a.ate) / (SPEC[sp].full ?? 1) > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
     if (a.b.y > 0.1 && r.chance(0.55)) { q.push({ k: 'wait', n: T(r.range(3, 9)) }); return; }
+    // Home is where the others are. Now and then somebody moves.
+    const home = this.home;
+    if (home && !a.owner && dist(a.b.x, a.b.z, home.x, home.z) > home.r + 5 && r.chance(0.4)) { const p = this.around(w, a, home.x, home.z, 0, home.r * 0.7); if (p) { q.push(this.go(p.x, p.z)); return; } }
+    if (home && !a.owner && r.chance(0.02)) { const other = w.map.zones.filter((z) => z !== home && z.who & (1 << sp)); if (other.length) this.home = r.pick(other); }
+    const habit = this.habit(w, a);
+    if (habit) { q.push(...habit); return; }
     if (take(0.34 * this.greed)) { q.push(...this.graze(w, a), { k: 'wait', n: T(r.chance(0.35) ? r.range(6, 14) : r.range(0.8, 5)) }); return; }
     if (take(0.27 / this.energy)) {
-      const near = w.map.rests.filter((p) => dist(p.x, p.z, a.b.x, a.b.z) < 9);
-      if (near.length && r.chance(0.6)) { const c = r.pick(near), p = this.around(w, a, c.x, c.z, 0, 1.8); if (p) q.push(this.go(p.x, p.z)); }
+      const near = sp === CAT ? w.map.objects.filter((o) => o.kind === 'cushion' && dist(o.x, o.z, a.b.x, a.b.z) < 15) : w.map.rests.filter((p) => dist(p.x, p.z, a.b.x, a.b.z) < 9);
+      if (near.length && r.chance(0.6)) { const c = r.pick(near), p = this.around(w, a, c.x, c.z, 0, sp === CAT ? 0.4 : 1.8); if (p) q.push(this.go(p.x, p.z)); }
       q.push({ k: 'wait', n: T(r.range(12, 32)) });
       return;
     }
@@ -204,7 +266,8 @@ export class Mind {
       if (!f || f.caughtAt >= 0 || f.b.sp !== sp || f === a) this.friend = this.meet(w, a);
       const o = w.byId(this.friend);
       if (o) {
-        if (sp === DUCK || r.chance(0.35)) q.push({ k: 'follow', id: o.id, n: T(r.range(5, 14)), gap: sp === DUCK ? 0.62 : SPEC[sp].radius * 2 + 0.5, side: sp === DUCK ? 0 : r.range(-0.6, 0.6) });
+        const file = sp === DUCK || sp === GOOSE;
+        if (file || r.chance(0.35)) q.push({ k: 'follow', id: o.id, n: T(r.range(5, 14)), gap: sp === DUCK ? 0.62 : sp === GOOSE ? 0.74 : SPEC[sp].radius * 2 + 0.5, side: file ? 0 : r.range(-0.6, 0.6) });
         else { const p = this.around(w, a, o.b.x, o.b.z, 0.7, 1.7); if (p) q.push(this.go(p.x, p.z), { k: 'wait', n: T(r.range(1, 5)) }); }
         if (r.chance(0.3)) q.push({ k: 'call' });
         return;
@@ -219,9 +282,41 @@ export class Mind {
     if (r.chance(0.2)) q.push({ k: 'call' });
   }
 
-  private meet(w: World, a: Animal): number {
+  protected meet(w: World, a: Animal): number {
     const near = w.animals.filter((o) => o !== a && o.b.sp === a.b.sp && o.caughtAt < 0).sort((p, q) => dist(p.b.x, p.b.z, a.b.x, a.b.z) - dist(q.b.x, q.b.z, a.b.x, a.b.z));
     return near.length ? near[Math.min(near.length - 1, this.rng.int(3))].id : 0;
+  }
+
+  /** What everybody knows about their kind. Whoever wears the costume had better know it too. */
+  private habit(w: World, a: Animal): Task[] | null {
+    const r = this.rng, b = a.b, f = w.farmer && w.farmerOut && w.farmer.b.up < 1 ? w.farmer.b : null, df = f ? dist(f.x, f.z, b.x, b.z) : Infinity;
+    switch (b.sp) {
+      case GOOSE: // The yard is hers.
+        if (f && df < 12 && !f.ride && r.chance(0.34)) { const p = this.around(w, a, f.x, f.z, 1.2, 2.2); if (p) return [this.go(p.x, p.z, r.chance(0.3), 0.3), this.face(f.x, f.z, 16), { k: 'act', w: 1, started: false, n: 0 }, ...(r.chance(0.5) ? [{ k: 'act', w: 1, started: false, n: 0 } as Task] : [{ k: 'call' } as Task]), { k: 'wait', n: T(r.range(0.5, 2.5)) }]; }
+        return null;
+      case SHEEP: {
+        if (!r.chance(0.42)) return null;
+        const o = w.byId(this.meet(w, a));
+        if (!o) return null;
+        const d = dist(o.b.x, o.b.z, b.x, b.z);
+        if (d < 2.4) return r.chance(0.4) ? [{ k: 'follow', id: o.id, n: T(r.range(5, 16)), gap: 1 + r.next(), side: r.range(-0.9, 0.9) }] : null;
+        const p = this.around(w, a, o.b.x, o.b.z, 0.9, 2);
+        return p ? [this.go(p.x, p.z, d > 8 && r.chance(0.5)), ...(r.chance(0.3) ? [{ k: 'call' } as Task] : []), { k: 'wait', n: T(r.range(1, 5)) }] : null;
+      }
+      case DOG: {
+        if (f && df < 30 && r.chance(0.3 + this.loyal * 0.4) && w.animals.filter((o) => o.mind?.heeling).length < 2) return [{ k: 'heel', n: T(r.range(7, 18)), gap: r.range(1.6, 2.8) }, { k: 'act', w: 2, started: false, n: 0 }, ...(r.chance(0.5) ? [{ k: 'call' } as Task] : [])];
+        if (b.mouth || !r.chance(0.3)) return null;
+        const s = w.map.spots.filter((p) => p.kind === 'stick' && dist(p.x, p.z, b.x, b.z) < 16);
+        return s.length ? this.labour(w, a, r.pick(s)) : null;
+      }
+      case CAT: {
+        if (b.y > 0.45 && r.chance(0.5)) return [{ k: 'wait', n: T(r.range(8, 26)) }];
+        if (r.chance(0.12)) return this.perch(w, a);
+        return null;
+      }
+      case BUFFALO: return r.chance(0.25) ? [{ k: 'act', w: 1, started: false, n: 0 }, { k: 'act', w: 1, started: false, n: 0 }, { k: 'wait', n: T(r.range(4, 14)) }] : null;
+      default: return null;
+    }
   }
 
   /** Species hobbies. */
@@ -229,14 +324,20 @@ export class Mind {
     const r = this.rng, b = a.b;
     switch (b.sp) {
       case CHICKEN: return [{ k: 'act', w: 2, started: false, n: 0 }, { k: 'steer', yaw: b.yaw, n: 6, turn: 0 }, { k: 'act', w: 1, started: false, n: 0 }];
-      case DUCK: {
+      case DUCK: case GOOSE: {
         if (dist(b.x, b.z, POND.x, POND.z) > 17) return [{ k: 'act', w: 1, started: false, n: 0 }];
         const out: Task[] = [];
         for (let i = 1 + r.int(3); i > 0; i--) { const t = r.range(0, 6.28), k = r.range(0.2, 0.8); out.push(this.go(POND.x + Math.sin(t) * POND.rx * k, POND.z + Math.cos(t) * POND.rz * k)); if (r.chance(0.5)) out.push({ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }); }
         out.push({ k: 'wait', n: T(r.range(1, 5)) });
         return out;
       }
-      case PIG: {
+      case RABBIT: {
+        const h = w.props.holes.filter((o) => dist(o.x, o.z, b.x, b.z) < 14);
+        if (h.length && r.chance(0.4)) { const o = r.pick(h); return [this.go(o.x + Math.sin(o.yaw) * 0.75, o.z + Math.cos(o.yaw) * 0.75, r.chance(0.5)), this.face(o.x, o.z, 14), { k: 'act', w: 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(1, 4)) }]; }
+        return [{ k: 'act', w: 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(0.5, 2)) }, ...(r.chance(0.4) ? [{ k: 'call' } as Task] : [])];
+      }
+      case SHEEP: case DOG: return [{ k: 'act', w: 2, started: false, n: 0 }];
+      case PIG: case BUFFALO: {
         if (r.chance(0.6) && dist(b.x, b.z, MUD.x, MUD.z) < 20) { const p = this.around(w, a, MUD.x, MUD.z, 0.2, 1.8); if (p) return [this.go(p.x, p.z), { k: 'act', w: 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(1, 6)) }, { k: 'act', w: 2, started: false, n: 0 }]; }
         return [{ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }];
       }
@@ -271,7 +372,7 @@ export class Mind {
       case 'act':
         if (!t.started) {
           if (b.act === Act.None || b.act === Act.Rest) { if (b.speed < 0.25) { if (t.w === 1) inp.act1 = true; else inp.act2 = true; } if (++t.n > 30) return true; if (b.act !== Act.Rest && b.speed < 0.25 && b.lock === 0) t.started = true; }
-          else if (b.act === Act.Act1 || b.act === Act.Act2 || b.act === Act.Hop) t.started = true;
+          else if (b.act === Act.Act1 || b.act === Act.Act2 || b.act === Act.Hop || b.act === Act.Burrow) t.started = true;
           else if (++t.n > 30) return true;
           return false;
         }
@@ -280,6 +381,25 @@ export class Mind {
         const diff = wrap(yawTo(b.x, b.z, t.x, t.z) - b.yaw);
         if (Math.abs(diff) < 0.3 || --t.n <= 0) return true;
         this.steer(w, a, yawTo(b.x, b.z, t.x, t.z), false, false);
+        return false;
+      }
+      case 'work': {
+        if (b.work) t.started = true;
+        else if (t.started || ++t.n > 24) return true;
+        if (b.workT >= t.quit) return true;
+        inp.use = true;
+        const way = b.work ? hitch(WORK[t.at.kind]!, b.work, b.sp, b.workT) : 0;
+        if (way && --t.lag < 0) { inp.pull = way; } else if (!way && t.lag < 0) t.lag = T(this.rng.range(0.15, 0.7));
+        return false;
+      }
+      case 'heel': {
+        const f = w.farmer?.b;
+        t.end ??= w.tick + t.n;
+        if (!f || w.tick >= t.end || f.up > 0) return true;
+        const gx = f.x - Math.sin(f.yaw) * t.gap, gz = f.z - Math.cos(f.yaw) * t.gap, d = dist(b.x, b.z, f.x, f.z);
+        if (d > 7) { this.q.unshift({ ...this.go(gx, gz, true, 1.5), until: Math.min(t.end, w.tick + T(1.2)) } as Task); return false; }
+        if (d > t.gap + 0.4) this.steer(w, a, yawTo(b.x, b.z, gx, gz), d > t.gap + 1.4, true); else if (d < t.gap - 0.6) this.steer(w, a, yawTo(f.x, f.z, b.x, b.z), false, false);
+        this.chatter();
         return false;
       }
       case 'steer': t.yaw += t.turn; this.steer(w, a, t.yaw, false, true); return --t.n <= 0;
@@ -324,7 +444,7 @@ export class Mind {
       const b = a.b, r = SPEC[b.sp].radius, sx = Math.sin(yaw), sz = Math.cos(yaw);
       let bend = 0;
       for (const o of w.animals) {
-        if (o === a || o.caughtAt >= 0) continue;
+        if (o === a || o.caughtAt >= 0 || SPEC[o.b.sp].radius < r * 0.6) continue;
         const dx = o.b.x - b.x, dz = o.b.z - b.z, rr = r + SPEC[o.b.sp].radius + 0.35;
         if (dx * dx + dz * dz > (rr + 0.4) ** 2) continue;
         const f = dx * sx + dz * sz;

@@ -1,27 +1,28 @@
 // Movement resolution and ray tests over the shared obstacle list.
-import { CART, cartPoint, makeCollider, POND, type Collider, type FarmMap } from './map.ts';
+import { byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
 import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
 import { smooth } from './math.ts';
 
 export interface CartPose { x: number; z: number; yaw: number; moving: boolean; run: number; k: number }
 
-/** The cart is a pure function of time since the bell clock started, so nobody has to send it. */
-export function cartPose(t: number): CartPose {
+/** A cart is a pure function of time since its bell clock started, so nobody has to send it. */
+export function cartPose(road: Route, t: number): CartPose {
   const first = CART_FIRST;
-  if (t < first) return { ...cartPoint(0), moving: false, run: -1, k: 0 };
+  if (t < first) return { ...cartPoint(road, 0), moving: false, run: -1, k: 0 };
   const run = Math.floor((t - first) / CART_EVERY);
   const k = Math.min(1, (t - first - run * CART_EVERY) / CART_TRAVEL);
   const back = run % 2 === 1;
   // Ease only the ends so the cart keeps a steady trundle.
   const e = k < 0.1 ? smooth(k / 0.1) * 0.05 + k * 0.5 : k > 0.9 ? 1 - (smooth((1 - k) / 0.1) * 0.05 + (1 - k) * 0.5) : 0.1 + (k - 0.1) * (0.8 / 0.8);
-  const p = cartPoint(back ? 1 - e : e);
+  const p = cartPoint(road, back ? 1 - e : e);
   return { x: p.x, z: p.z, yaw: back ? p.yaw + Math.PI : p.yaw, moving: k < 1, run, k };
 }
 
 export const newCart = (): Collider => makeCollider(0, 0, 0, CART.hw * 2, CART.hd * 2, CART.h, { sight: true });
-const shared = newCart();
-/** Writes into `into`, so that nobody allocates per tick. Anyone who keeps the result brings their own. */
-export function cartCollider(p: CartPose, into: Collider = shared): Collider {
+/** Nothing big is about. */
+export const NO_SOLIDS: readonly Collider[] = [];
+/** Writes into `into`, so that nobody allocates per tick. */
+export function cartCollider(p: CartPose, into: Collider): Collider {
   into.x = p.x; into.z = p.z; into.cos = Math.cos(p.yaw); into.sin = Math.sin(p.yaw);
   return into;
 }
@@ -63,7 +64,7 @@ function pushOut(p: Pt, r: number, c: Collider): boolean {
 
 // --- Broad phase: colliders bucketed by 3 m cell, with room for the widest body. ---
 const CELL = 3, MARGIN = 0.75;
-interface Buckets { x0: number; z0: number; w: number; h: number; cells: Collider[][]; /** only what blocks the eye */ opaque: Collider[] }
+interface Buckets { x0: number; z0: number; w: number; h: number; cells: Collider[][]; /** only what blocks the eye */ opaque: Collider[]; /** corn: blocks the eye by and by */ soft: Collider[]; solid: Collider[] }
 const index = new WeakMap<FarmMap, Buckets>();
 function buckets(map: FarmMap): Buckets {
   let b = index.get(map);
@@ -72,11 +73,12 @@ function buckets(map: FarmMap): Buckets {
   const w = Math.ceil((r.x1 - x0) / CELL) + 1, h = Math.ceil((r.z1 - z0) / CELL) + 1;
   const cells: Collider[][] = Array.from({ length: w * h }, () => []);
   for (const c of map.colliders) {
+    if (c.soft) continue;
     const ex = (c.box ? Math.abs(c.hw * c.cos) + Math.abs(c.hd * c.sin) : c.r) + MARGIN, ez = (c.box ? Math.abs(c.hw * c.sin) + Math.abs(c.hd * c.cos) : c.r) + MARGIN;
     for (let j = Math.max(0, Math.floor((c.z - ez - z0) / CELL)); j <= Math.min(h - 1, Math.floor((c.z + ez - z0) / CELL)); j++)
       for (let i = Math.max(0, Math.floor((c.x - ex - x0) / CELL)); i <= Math.min(w - 1, Math.floor((c.x + ex - x0) / CELL)); i++) cells[j * w + i].push(c);
   }
-  index.set(map, (b = { x0, z0, w, h, cells, opaque: map.colliders.filter((c) => c.sight) }));
+  index.set(map, (b = { x0, z0, w, h, cells, opaque: map.colliders.filter((c) => c.sight && !c.soft), soft: map.colliders.filter((c) => c.soft), solid: map.colliders.filter((c) => !c.soft) }));
   return b;
 }
 const NONE: Collider[] = [];
@@ -85,20 +87,24 @@ function nearby(map: FarmMap, x: number, z: number): readonly Collider[] {
   return i < 0 || j < 0 || i >= b.w || j >= b.h ? NONE : b.cells[j * b.w + i];
 }
 
-const skip = (c: Collider, r: number, y: number): boolean => r <= c.passR || y >= c.h - 0.06;
+const skip = (c: Collider, r: number, y: number): boolean => r <= c.passR || y >= c.h - 0.06 || (c.over && y < -0.1);
 
 /** Resolve a body against walls, water and bounds. Returns true on any contact. */
-export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: boolean, wades: boolean, extra: Collider | null): boolean {
+export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: boolean, wades: boolean, extra: readonly Collider[]): boolean {
   let hit = false;
   for (let it = 0; it < 3; it++) {
     let any = false;
     for (const c of nearby(map, p.x, p.z)) if (!skip(c, r, y) && pushOut(p, r, c)) any = true;
-    if (extra && pushOut(p, r, extra)) any = true;
+    for (const c of extra) if (pushOut(p, r, c)) any = true;
     if (!swims && !wades) {
       const gx = POND.rx + r * 0.6, gz = POND.rz + r * 0.6;
       const ux = (p.x - POND.x) / gx, uz = (p.z - POND.z) / gz;
       const d = Math.hypot(ux, uz);
       if (d < 1) { const k = 1 / (d || 1e-6); p.x = POND.x + ux * k * gx; p.z = POND.z + uz * k * gz; any = true; }
+      if (byStream(p.x) && !onBridge(p.x, p.z)) {
+        const s = streamAt(p.x, p.z), gap = STREAM_HW + r * 0.6;
+        if (s.d < gap) { const q = gap / (s.d || 1e-6); p.x = s.x + (p.x - s.x) * q; p.z = s.z + (p.z - s.z) * q; any = true; }
+      }
     }
     const b = map.bounds;
     if (p.x < b.x0 + r) { p.x = b.x0 + r; any = true; } else if (p.x > b.x1 - r) { p.x = b.x1 - r; any = true; }
@@ -110,7 +116,7 @@ export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: bo
 }
 
 /** Would a body of this radius stand here without being shoved? */
-export function fits(map: FarmMap, x: number, z: number, r: number, y: number, swims: boolean, wades: boolean, extra: Collider | null): boolean {
+export function fits(map: FarmMap, x: number, z: number, r: number, y: number, swims: boolean, wades: boolean, extra: readonly Collider[]): boolean {
   const p = { x, z };
   resolveMove(map, p, r, y, swims, wades, extra);
   return Math.hypot(p.x - x, p.z - z) < 0.06;
@@ -129,12 +135,12 @@ export function groundAt(map: FarmMap, x: number, z: number, y: number): number 
   return g;
 }
 
-/** Closest perch a goat can hop to. */
-export function perchAhead(map: FarmMap, x: number, z: number, yaw: number, y: number, reach: number): { x: number; z: number; h: number } | null {
+/** Closest perch ahead that somebody who climbs this well can hop to. */
+export function perchAhead(map: FarmMap, x: number, z: number, yaw: number, y: number, reach: number, climbs: number): { x: number; z: number; h: number } | null {
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   let best: { x: number; z: number; h: number } | null = null, bd = reach;
   for (const c of map.colliders) {
-    if (!c.perch) continue;
+    if (!c.perch || c.perch > climbs) continue;
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
     if (d < 0.5 || d > bd) continue;
     if (y > 0.1 && localInside(c, x, z)) continue;
@@ -189,26 +195,49 @@ export function raySphere(cx: number, cy: number, cz: number, r: number, ox: num
 
 export interface Cloud { x: number; z: number; until: number }
 
-/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences (for the camera boom). */
-export function raycast(map: FarmMap, cart: Collider | null, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
+/** So much corn can be seen through (m). */
+const CORN_SEE = 1.5;
+const spans: [number, number][] = [];
+/** Where a ray gets lost among the stalks, or `max`. */
+function throughCorn(soft: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
+  spans.length = 0;
+  for (const c of soft) {
+    const rx = c.x - ox, rz = c.z - oz, reach = max + c.br;
+    if (rx * rx + rz * rz > reach * reach) continue;
+    const t0 = rayCollider(c, ox, oy, oz, dx, dy, dz);
+    if (t0 >= max) continue;
+    // The far side is the near side seen from the other end.
+    const t1 = max - rayCollider(c, ox + dx * max, oy + dy * max, oz + dz * max, -dx, -dy, -dz);
+    if (t1 > t0) spans.push([t0, t1]);
+  }
+  if (!spans.length) return max;
+  spans.sort((a, b) => a[0] - b[0]);
+  let sum = 0, end = 0;
+  for (const [a, b] of spans) { const s = Math.max(a, end); if (b <= s) continue; if (sum + b - s > CORN_SEE) return s + CORN_SEE - sum; sum += b - s; end = b; }
+  return max;
+}
+
+/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences, but no corn (for the camera boom). */
+export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
   let best = max;
-  for (const c of solid ? map.colliders : buckets(map).opaque) {
+  const b = buckets(map);
+  for (const c of solid ? b.solid : b.opaque) {
     const rx = c.x - ox, rz = c.z - oz, reach = best + c.br;
     if (rx * rx + rz * rz > reach * reach) continue;
     const t = rayCollider(c, ox, oy, oz, dx, dy, dz);
     if (t < best) best = t;
   }
-  if (cart) { const t = rayCollider(cart, ox, oy, oz, dx, dy, dz); if (t < best) best = t; }
-  return best;
+  for (const c of extra) { const t = rayCollider(c, ox, oy, oz, dx, dy, dz); if (t < best) best = t; }
+  return solid || !b.soft.length ? best : throughCorn(b.soft, ox, oy, oz, dx, dy, dz, best);
 }
 
 /** Straight line of sight between two points, including dust. */
-export function clearLine(map: FarmMap, cart: Collider | null, clouds: readonly Cloud[], dustR: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+export function clearLine(map: FarmMap, extra: readonly Collider[], clouds: readonly Cloud[], dustR: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   let dx = bx - ax, dy = by - ay, dz = bz - az;
   const len = Math.hypot(dx, dy, dz);
   if (len < 1e-6) return true;
   dx /= len; dy /= len; dz /= len;
-  if (raycast(map, cart, ax, ay, az, dx, dy, dz, len) < len - 1e-4) return false;
+  if (raycast(map, extra, ax, ay, az, dx, dy, dz, len) < len - 1e-4) return false;
   for (const c of clouds) if (raySphere(c.x, 0.7, c.z, dustR, ax, ay, az, dx, dy, dz) < len) return false;
   return true;
 }

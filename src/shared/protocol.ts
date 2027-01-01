@@ -1,9 +1,11 @@
 // Wire format. Control messages are JSON; world snapshots are compact binary.
-import type { AnimalBody, FarmerBody } from './body.ts';
+import type { AnimalBody, FarmerBody, GhostBody } from './body.ts';
+import type { ChoreKind } from './chores.ts';
+import type { Trace } from './props.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting';
@@ -14,8 +16,9 @@ export type Lang = 'vi' | 'en';
 export interface PlayerInfo { id: string; name: string; host: boolean; connected: boolean; bot: boolean; ready: boolean; wins: number; /** In the yard this round, or waiting for the next. */ waiting: boolean; /** Seat number, by which voices are told apart. */ n: number }
 
 // --- Client → server ---------------------------------------------------------
-/** Input bits. */
-export const B = { run: 1, act1: 2, act2: 4, call: 8, aim: 16, shoot: 32, move: 64 } as const;
+/** Input bits. `use`: paws busy (held), or the Farmer's hands (pressed). */
+export const B = { run: 1, act1: 2, act2: 4, call: 8, aim: 16, shoot: 32, move: 64, use: 128 } as const;
+export const INPUT_BITS = 256;
 export interface InputMsg {
   t: 'i';
   /** sequence */ s: number;
@@ -41,12 +44,16 @@ export type ClientMsg =
   | { t: 'voice'; on: boolean }
   | { t: 'ping'; c: number; /** the previous round trip, as the client measured it */ ms?: number };
 
+/** Which way the keys pull, seen from behind: -1 left, 1 right. */
+export function pullOf(m: InputMsg): number { const s = m.b & B.move ? Math.sin(m.m - m.y) : 0; return s < -0.5 ? 1 : s > 0.5 ? -1 : 0; }
+
 // --- Server → client ---------------------------------------------------------
 export interface PhaseMsg {
   t: 'phase'; phase: Phase; round: number;
   /** Server tick now / at which the phase ends (0 = open-ended). */
   tick: number; ends: number;
-  small: boolean;
+  /** How much of the farm is open. */
+  yard: 0 | 1 | 2;
   /** Tick from which the cart clock counts. */
   epoch: number;
   hiders: number; left: number;
@@ -54,12 +61,15 @@ export interface PhaseMsg {
   need: number; got: number;
   /** Frames left for mistakes, and at the start. */
   film: number; filmMax: number;
+  /** The chore bar: jobs done and to do, all hiders together. The Farmer's copy runs a few seconds late. */
+  done: number; total: number;
   /** The yard stands still because its Farmer is gone: seconds until it goes on or is given up. 0 = running. */
   pause: number;
   role: Role;
   farmer: string; farmerName: string;
   practice: boolean;
 }
+export interface JobView { k: ChoreKind; /** ids of the places where it goes on */ at: number[]; left: number; of: number; done: boolean }
 /** Only ever sent to its owner. */
 export interface MeMsg {
   t: 'me';
@@ -73,6 +83,8 @@ export interface MeMsg {
   food: 0 | 1 | 2;
   jamUntil: number; /** full length of the current jam */ jamLen: number; shotAt: number; grainAt: number;
   entourage: number;
+  /** A hider's own list. */
+  jobs: JobView[];
 }
 export interface CamPose { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
 export type WorldEvent =
@@ -83,14 +95,18 @@ export type WorldEvent =
   | { e: 'grain'; id: number; x: number; z: number; fx: number; fz: number; until: number }
   | { e: 'spill'; id: number; x: number; z: number; until: number }
   | { e: 'eaten'; id: number }
-  | { e: 'bell' }
+  | { e: 'bell'; i: number }
   | { e: 'quit'; x: number; z: number }
   | { e: 'fixed' }
+  /** Something in the yard has changed for good. */
+  | ({ e: 'trace' } & Trace)
+  /** A trap camera goes off. */
+  | { e: 'flash'; i: number }
   | { e: 'shot'; ok: boolean; id: number; sp: Species; cam: CamPose; /** caption index */ c: number; name: string; left: number };
 
-export interface PhotoAnimal { id: number; sp: Species; coat: number; size: number; x: number; y: number; z: number; yaw: number; act: number; actT: number; speed: number; mud: boolean; swim: boolean }
+export interface PhotoAnimal { id: number; sp: Species; coat: number; size: number; x: number; y: number; z: number; yaw: number; act: number; actT: number; speed: number; mud: boolean; swim: boolean; mouth: number }
 export interface PhotoRecord {
-  kind: 'wrong' | 'caught' | 'survivor';
+  kind: 'wrong' | 'caught' | 'survivor' | 'trap';
   cam: CamPose; tick: number; epoch: number;
   subject: number; animals: PhotoAnimal[];
   /** Released only after the round. */
@@ -100,13 +116,14 @@ export interface PhotoRecord {
 export interface DuelState { done: number; runs: { farmer: string; name: string; /** ms from hunt start, or null for an escape */ ms: number | null }[]; winner: string | null; draw: boolean }
 export interface ResultMsg {
   t: 'result'; winner: 'farmer' | 'hiders';
-  /** What ended it: enough photos, the clock, the last frame, or nobody left to look for. */
-  why: 'photos' | 'time' | 'film' | 'empty';
+  /** What ended it: enough photos, the clock, the last frame, all chores done, or nobody left to look for. */
+  why: 'photos' | 'time' | 'film' | 'chores' | 'empty';
   need: number; got: number;
   farmer: string; farmerName: string;
   caught: { name: string; ms: number; sp: Species; gone: boolean }[];
   free: { name: string; sp: Species }[];
   shots: number; misses: number;
+  done: number; total: number;
   photo: PhotoRecord | null;
   duel: DuelState | null;
 }
@@ -123,6 +140,10 @@ export type ServerMsg =
   | { t: 'react'; from: string; r: number }
   | { t: 'toast'; key: ToastKey; name?: string }
   | { t: 'tags'; list: { id: number; name: string }[] }
+  /** To the Farmer: what trap camera i saw. null = nothing but sky, somebody has turned it. */
+  | { t: 'trap'; i: number; photo: PhotoRecord | null }
+  /** To a hider: a job, or a part of it, is done. */
+  | { t: 'chore'; k: ChoreKind; done: boolean }
   | { t: 'pong'; c: number }
   | { t: 'err'; key: ErrKey };
 export type ToastKey = 'moving' | 'joined' | 'left' | 'dropped' | 'back' | 'voidFarmer' | 'voidEmpty' | 'cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood' | 'newHost' | 'needPlayers' | 'autoPick';
@@ -136,8 +157,10 @@ export interface SnapAnimal {
   /** Ticks left of a murmur: the mouth moves, and it is heard close by. Every animal does it, talking people more. */
   hush: number;
   mud: boolean; swim: boolean;
+  /** 1 = a stick, 2 = the key. */
+  mouth: number;
 }
-export interface SnapFarmer { x: number; z: number; yaw: number; pitch: number; speed: number; aim: boolean; jam: boolean; throwT: number }
+export interface SnapFarmer { x: number; z: number; yaw: number; pitch: number; speed: number; aim: boolean; jam: boolean; throwT: number; ride: boolean; /** metres up the tower */ up: number }
 export interface Snapshot {
   tick: number;
   /** Last input consumed for the recipient, and how many wait in its queue. */
@@ -147,6 +170,7 @@ export interface Snapshot {
   animals: SnapAnimal[];
   selfAnimal: AnimalBody | null;
   selfFarmer: FarmerBody | null;
+  selfGhost: GhostBody | null;
   /** Farmer only: focus target and progress. */
   focusId: number; focusT: number;
 }
@@ -155,7 +179,7 @@ const MAX = 4096;
 const buf = new ArrayBuffer(MAX);
 const dv = new DataView(buf);
 const ANIMAL_F: readonly (keyof AnimalBody)[] = ['x', 'y', 'z', 'yaw', 'speed', 'vx', 'vz', 'vy', 'hx', 'hy', 'hz', 'tx', 'ty', 'tz'];
-const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'then', 'morphCd', 'morphTo', 'mud'];
+const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'then', 'morphCd', 'morphTo', 'mud', 'work', 'workT', 'pulled', 'mouth', 'mouthT'];
 
 /** Steps per metre: 1.7 mm, and room for a yard 109 m wide. */
 const XZ = 600;
@@ -171,17 +195,17 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   const u32 = (v: number): void => { dv.setUint32(o, v); o += 4; };
   const f64 = (v: number): void => { dv.setFloat64(o, v); o += 8; };
   u8(1); u32(s.tick); u32(s.ack); u8(s.queue);
-  u8((s.farmer ? 1 : 0) | (s.selfAnimal ? 2 : 0) | (s.selfFarmer ? 4 : 0));
+  u8((s.farmer ? 1 : 0) | (s.selfAnimal ? 2 : 0) | (s.selfFarmer ? 4 : 0) | (s.selfGhost ? 8 : 0));
   if (s.farmer) {
     const f = s.farmer;
-    i16(f.x * XZ); i16(f.z * XZ); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 40);
-    u8((f.aim ? 1 : 0) | (f.jam ? 2 : 0)); u8(f.throwT);
+    i16(f.x * XZ); i16(f.z * XZ); u16(angle(f.yaw)); i16(f.pitch * 10000); u8(f.speed * 30);
+    u8((f.aim ? 1 : 0) | (f.jam ? 2 : 0) | (f.ride ? 4 : 0)); u8(f.throwT); u8(f.up * 60);
   }
   u8(s.animals.length);
   for (const a of s.animals) {
     u8(a.id); u8(a.sp | (a.coat << 4) | (a.mud ? 64 : 0) | (a.swim ? 128 : 0)); u8((a.size - 0.8) * 500);
     i16(a.x * XZ); i16(a.z * XZ); u8((a.y + 1) * 60); u16(angle(a.yaw)); u8(a.speed * 40);
-    u8(a.act); u8(a.actT); u8(a.call || (a.hush && (128 | a.hush)));
+    u8(a.act | (a.mouth << 4)); u8(a.actT); u8(a.call || (a.hush && (128 | a.hush)));
   }
   if (s.selfAnimal) {
     for (const k of ANIMAL_F) f64(s.selfAnimal[k] as number);
@@ -190,9 +214,10 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   }
   if (s.selfFarmer) {
     const f = s.selfFarmer;
-    f64(f.x); f64(f.z); f64(f.vx); f64(f.vz); f64(f.yaw); f64(f.pitch); u8(f.aim ? 1 : 0);
+    f64(f.x); f64(f.z); f64(f.vx); f64(f.vz); f64(f.yaw); f64(f.pitch); f64(f.up); u8((f.aim ? 1 : 0) | (f.ride ? 2 : 0) | (f.held ? 4 : 0) | ((f.climb + 1) << 3));
     u8(s.focusId); u8(s.focusT);
   }
+  if (s.selfGhost) { const g = s.selfGhost; f64(g.x); f64(g.z); f64(g.yaw); u16(g.work); u16(g.workT); u8(g.pulled); }
   return new Uint8Array(buf.slice(0, o));
 }
 
@@ -205,17 +230,18 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
   const u32 = (): number => { o += 4; return v.getUint32(o - 4); };
   const f64 = (): number => { o += 8; return v.getFloat64(o - 8); };
   u8();
-  const s: Snapshot = { tick: u32(), ack: u32(), queue: u8(), farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
+  const s: Snapshot = { tick: u32(), ack: u32(), queue: u8(), farmer: null, animals: [], selfAnimal: null, selfFarmer: null, selfGhost: null, focusId: 0, focusT: 0 };
   const flags = u8();
   if (flags & 1) {
-    const x = i16() / XZ, z = i16() / XZ, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 40, b = u8();
-    s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), throwT: u8() };
+    const x = i16() / XZ, z = i16() / XZ, yaw = unangle(u16()), pitch = i16() / 10000, speed = u8() / 30, b = u8();
+    s.farmer = { x, z, yaw, pitch, speed, aim: !!(b & 1), jam: !!(b & 2), ride: !!(b & 4), throwT: u8(), up: u8() / 60 };
   }
   for (let n = u8(); n > 0; n--) {
     const id = u8(), k = u8(), size = 0.8 + u8() / 500, a: SnapAnimal = {
       id, sp: (k & 15) as Species, coat: (k >> 4) & 3, mud: !!(k & 64), swim: !!(k & 128), size,
-      x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(), hush: 0,
+      x: i16() / XZ, z: i16() / XZ, y: u8() / 60 - 1, yaw: unangle(u16()), speed: u8() / 40, act: u8(), actT: u8(), call: u8(), hush: 0, mouth: 0,
     };
+    a.mouth = a.act >> 4; a.act &= 15;
     if (a.call & 128) { a.hush = a.call & 127; a.call = 0; }
     s.animals.push(a);
   }
@@ -227,8 +253,10 @@ export function decodeSnapshot(data: ArrayBuffer | Uint8Array): Snapshot {
     s.selfAnimal = b as unknown as AnimalBody;
   }
   if (flags & 4) {
-    s.selfFarmer = { x: f64(), z: f64(), vx: f64(), vz: f64(), yaw: f64(), pitch: f64(), aim: u8() === 1 };
+    s.selfFarmer = { x: f64(), z: f64(), vx: f64(), vz: f64(), yaw: f64(), pitch: f64(), up: f64(), aim: false, ride: false, held: false, climb: 0 };
+    const b = u8(), f = s.selfFarmer; f.aim = !!(b & 1); f.ride = !!(b & 2); f.held = !!(b & 4); f.climb = (b >> 3) - 1;
     s.focusId = u8(); s.focusT = u8();
   }
+  if (flags & 8) s.selfGhost = { x: f64(), z: f64(), yaw: f64(), work: u16(), workT: u16(), pulled: u8() };
   return s;
 }

@@ -4,7 +4,7 @@ import type { PlayerInfo } from '../../shared/protocol.ts';
 import type { ResultView } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, mmss, type Child } from './dom.ts';
-import { CHECK, GATE, HAT, SPECIES_HEAD } from './icons.ts';
+import { CHECK, GATE, HAT, LIST, SPECIES_HEAD } from './icons.ts';
 import { caption, type Key } from './i18n.ts';
 import { pictureOf } from './photo.ts';
 
@@ -103,7 +103,7 @@ export function createResults(ctx: Ctx): Results {
       const name = d.runs.find((x) => x.farmer === d.winner || x.name === d.winner)?.name ?? d.winner ?? '';
       return { head: t('duelWin', { n: name }), stamp: t(fWon ? 'stampWinF' : 'stampWinH'), farmerRed: fWon };
     }
-    return { head: t(fWon ? 'farmerWins' : 'hidersWin'), stamp: d ? t('stampLeg') : t(fWon ? 'stampWinF' : 'stampWinH'), farmerRed: fWon };
+    return { head: t(fWon ? 'farmerWins' : 'hidersWin'), stamp: t(d ? 'stampLeg' : `stamp.${v.why}`), farmerRed: fWon };
   }
 
   function sheet(v: ResultView): HTMLElement {
@@ -112,8 +112,9 @@ export function createResults(ctx: Ctx): Results {
     const free = v.free.map((c) => h('li', {}, icon(SPECIES_HEAD[c.sp]), h('b', { text: c.name }), h('small', { text: t('claimed', { sp: t(`sp.${c.sp}` as Key).toLowerCase() }) })));
     return h('article', { class: 'sheet', attrs: { tabindex: -1 } },
       h('header', {}, h('p', { text: t('farm') }), h('h2', { text: t('report') })),
-      h('div', { class: 'verdict' }, h('strong', { text: w.head }), h('span', { text: [t(`why.${v.why}`, { n: v.got, m: v.need }), mine === null || v.duel ? '' : t(mine ? 'youWon' : 'youLost')].filter(Boolean).join(' ') })),
+      h('div', { class: 'verdict' }, h('strong', { text: w.head }), h('span', { text: [t(`why.${v.why}`, { n: v.got, m: v.need, d: v.done, t: v.total }), mine === null || v.duel ? '' : t(mine ? 'youWon' : 'youLost')].filter(Boolean).join(' ') })),
       h('span', { class: `stamp ${w.farmerRed ? '' : 'green'}`, text: w.stamp }),
+      v.total > 0 && h('div', { class: 'chorebar' }, icon(LIST), h('div', {}, h('span', { text: t('bar') }), h('div', { class: 'notches' }, ...Array.from({ length: v.total }, (_, i) => h('i', { class: i < v.done ? 'in' : '' })))), h('b', { class: 'num', text: `${v.done}/${v.total}` })),
       duel(v), roll('caughtH', 'nobodyCaught', caught), roll('freeH', 'nobodyFree', free),
       h('p', { class: 'sums' }, h('span', {}, icon(HAT), t('lensMan', { n: v.farmerName })), h('span', { text: v.shots === 0 ? t('shotsNone') : t(v.misses ? 'shots' : 'shotsClean', { s: v.shots, m: v.misses }) })));
   }

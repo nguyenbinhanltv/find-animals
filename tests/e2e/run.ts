@@ -1,11 +1,13 @@
 // npm run test:e2e — two people in two separate browsers, three stories at once.
 //   A: host, join by link, catch, results, role rotation, second catch, duel verdict.
-//   B: wrong photo, reload mid-hunt, timer runs out, hiders win.
+//   B: wrong photo, reload mid-hunt, the clock runs out on unfinished chores, the farmer wins. This one takes a whole hunt.
 //   C: farmer vanishes, round is void; practice alone in both roles.
 // Needs `npm run build` first. Screenshots land in tests/e2e/out.
 import assert from 'node:assert/strict';
+import { sizeRule, TICK_RATE } from '../../src/shared/constants.ts';
 import { act, bodyOf, dbg, launch, seat, serve, shot, sleep, snapAt, until, walk, type Seat } from './lib.ts';
 
+const TWO = sizeRule(2), ALL = TWO.npcs + 1, HUNT = TWO.huntTicks / TICK_RATE;
 const t0 = Date.now(), log = (s: string): void => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${s}`);
 const srv = await serve(8911), one = await launch(), two = await launch();          // two separate browser processes
 const seats: Seat[] = []; const sit = async (b: typeof one, name: string, q = ''): Promise<Seat> => { const s = await seat(b, srv.url, name, { width: 1280, height: 720 }, q); seats.push(s); return s; };
@@ -35,7 +37,7 @@ async function storyA(): Promise<void> {
   const first = f.name; await capture(f, h); log('A caught'); await until(h, "d.phase.role==='spectator'"); await sleep(700); await shot(f, 'a4-caught'); await sleep(2800); await shot(f, 'a5-results'); await shot(h, 'a5-results-hider');
   assert.equal(await dbg(f, (d) => d.result.winner), 'farmer'); await sleep(5200); await shot(a, 'a6-rematch'); await act(a, 'rematch');
   ({ f, h } = await toHunt(a, b, 3)); assert.notEqual(f.name, first, 'the farmer must rotate'); log('A roles switched');
-  const n = await dbg(h, (d) => d.animals.length); assert.equal(n, 17, `expected 16 NPCs + 1 hider, got ${n}`); await capture(f, h); const duel = await dbg(f, (d) => d.result.duel); assert.equal(duel.done, 2); assert.ok(duel.winner || duel.draw); log(`A duel decided: ${JSON.stringify(duel.runs.map((r: any) => r.ms))}`); await sleep(3500); await shot(f, 'a7-duel');
+  const n = await dbg(h, (d) => d.animals.length); assert.equal(n, ALL, `expected ${TWO.npcs} NPCs + 1 hider, got ${n}`); await capture(f, h); const duel = await dbg(f, (d) => d.result.duel); assert.equal(duel.done, 2); assert.ok(duel.winner || duel.draw); log(`A duel decided: ${JSON.stringify(duel.runs.map((r: any) => r.ms))}`); await sleep(3500); await shot(f, 'a7-duel');
 }
 /** Time the computer, not the game, added to the round. */
 const frozen = async (): Promise<number> => ((await (await fetch(`${srv.url}/health`)).json()) as { frozenMs: number }).frozenMs;
@@ -44,9 +46,9 @@ async function storyB(): Promise<void> {
   // A wrong picture on the nearest NPC.
   const near = async () => { const id = (await bodyOf(h)).id; return dbg(f, new Function('d', `const m=d.farmer; return d.animals.filter(a=>a.id!==${id}).map(a=>({x:a.x,y:a.y,z:a.z,id:a.id,k:Math.hypot(a.x-m.x,a.z-m.z)})).sort((p,q)=>p.k-q.k)[0]`) as never) as Promise<{ x: number; y: number; z: number; id: number }>; };
   for (let i = 0; i < 6; i++) { await walk(f, near, 4.5, false, 6000); if (await snapAt(f, near, 0.3, undefined, 3000)) { const jammed = await until(f, 'd.me.jamUntil>d.server', 2500).then(() => true, () => false); if (jammed) break; log(`B that shot did not count: ${JSON.stringify(await dbg(f, (d) => [d.focus, d.me.shotAt - d.server, d.stats.fps, d.stats.error]))}`); } } await until(f, 'd.me.jamUntil>d.server', 1000); await sleep(900); await shot(f, 'b1-jam'); await shot(h, 'b1-hider-print'); log('B wrong photo jams the camera');
-  const body = await bodyOf(h); await h.page.reload(); await until(h, "d.mode==='room' && d.phase?.phase==='hunt' && d.me?.animal", 15_000); assert.equal((await bodyOf(h)).id, body.id); assert.equal(await dbg(h, (d) => d.animals.length), 17); log('B reload keeps the same body');
+  const body = await bodyOf(h); await h.page.reload(); await until(h, "d.mode==='room' && d.phase?.phase==='hunt' && d.me?.animal", 15_000); assert.equal((await bodyOf(h)).id, body.id); assert.equal(await dbg(h, (d) => d.animals.length), ALL); log('B reload keeps the same body');
   await h.page.keyboard.press('Digit3'); await h.page.keyboard.down('KeyQ'); await sleep(250); await h.page.mouse.move(600, 300); await shot(h, 'b2-wheel'); await h.page.keyboard.up('KeyQ');
-  await phase(f, 'results', 95_000); const froze = (await frozen() - froze0) / 1000, secs = (Date.now() - t) / 1000; assert.ok(secs - froze > 85 && secs - froze < 96, `hunt lasted ${secs}, of which the server stood still for ${froze}`); assert.equal(await dbg(f, (d) => d.result.winner), 'hiders'); await sleep(3000); await shot(h, 'b3-escape'); log(`B time ran out after ${secs.toFixed(1)} s, hiders win; this machine froze the server for ${froze.toFixed(1)} s of it`);
+  await phase(f, 'results', (HUNT + 60) * 1000); const froze = (await frozen() - froze0) / 1000, secs = (Date.now() - t) / 1000; assert.ok(secs - froze > HUNT - 5 && secs - froze < HUNT + 6, `hunt lasted ${secs}, of which the server stood still for ${froze}`); assert.deepEqual(await dbg(f, (d) => [d.result.winner, d.result.why]), ['farmer', 'time']); await sleep(3000); await shot(h, 'b3-time'); log(`B time ran out after ${secs.toFixed(1)} s, the farmer wins; this machine froze the server for ${froze.toFixed(1)} s of it`);
 }
 async function storyC(): Promise<void> {
   const [a, b] = await pair('Giang', 'Huy'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 1); await f.page.close(); await phase(h, 'lobby', 45_000); assert.equal(await dbg(h, (d) => d.result), null); await shot(h, 'c1-void'); log('C farmer gone: round void, back in the lobby');

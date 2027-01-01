@@ -1,19 +1,18 @@
-// The cast. Each species is a few syllable scripts; a call is a short phrase of syllables and a
-// morph call bends one script into another while it is being sung.
+// The cast. Each species is a few syllable scripts, and a call is a short phrase of syllables.
+// What happens to them in a change of costume is in hybrid.ts.
 import { lerp, smooth, TAU } from '../../shared/math.ts';
 import type { Rng } from '../../shared/math.ts';
-import { CHICKEN, DUCK, GOAT, PIG } from '../../shared/species.ts';
 import type { Species } from '../../shared/species.ts';
-import { bubble, crackle, key, noise, osc, room, secs, Svf, SR, swell } from './dsp.ts';
+import { bubble, crackle, key, modal, noise, osc, room, secs, Svf, SR, swell, thud } from './dsp.ts';
 import type { Buf } from './dsp.ts';
-import { newFrame, sing } from './voice.ts';
-import type { Frame, Script } from './voice.ts';
+import { sing } from './voice.ts';
+import type { Script } from './voice.ts';
 
 const set4 = (a: [number, number, number, number], x: number, y: number, z: number, w: number): void => { a[0] = x; a[1] = y; a[2] = z; a[3] = w; };
 
 // ---------------------------------------------------------------- chicken
 /** "bok": beak pops open and shuts again. */
-const cluck = (p = 1): Script => ({
+export const cluck = (p = 1): Script => ({
   dur: 0.105,
   at(t, v) {
     v.f0 = p * key(t, [0, 290, 0.02, 430, 0.05, 510, 0.105, 300]);
@@ -24,7 +23,7 @@ const cluck = (p = 1): Script => ({
   },
 });
 /** "b'GAWK": the indignant one. */
-const gawk = (p = 1): Script => ({
+export const gawk = (p = 1): Script => ({
   dur: 0.37,
   at(t, v) {
     v.f0 = p * key(t, [0, 400, 0.035, 540, 0.065, 560, 0.12, 900, 0.2, 990, 0.29, 840, 0.37, 480]);
@@ -46,7 +45,7 @@ const croon = (p = 1): Script => ({
     set4(v.B, 130, 180, 300, 400); set4(v.G, 1, 0.8, 0.4, 0.2);
   },
 });
-const beakShut = (o: Buf, r: Rng, t: number): void => noise(o, r, { t, dur: 0.018, f: 2400, q: 2.2, g: 0.5 });
+export const beakShut = (o: Buf, r: Rng, t: number): void => noise(o, r, { t, dur: 0.018, f: 2400, q: 2.2, g: 0.5 });
 
 function chicken(v: number, r: Rng): Buf {
   const o = secs(0.95), bok = (t: number, p: number, g: number): void => { sing(o, t, cluck(p), r, g); beakShut(o, r, t + 0.1); };
@@ -59,7 +58,7 @@ function chicken(v: number, r: Rng): Buf {
 
 // ---------------------------------------------------------------- duck
 /** "WAAK": naked pulses through the nose. */
-const quack = (p = 1, d = 0.21, bend = 0.82): Script => ({
+export const quack = (p = 1, d = 0.21, bend = 0.82): Script => ({
   dur: d,
   at(t, v) {
     const u = t / d;
@@ -93,7 +92,7 @@ const snort = (p = 1, d = 0.24, up = 1.25): Script => ({
   },
 });
 /** "oink": o, then i, then the nose closes. */
-const oink = (p = 1): Script => ({
+export const oink = (p = 1): Script => ({
   dur: 0.32,
   at(t, v) {
     v.f0 = p * key(t, [0, 98, 0.05, 140, 0.13, 185, 0.2, 262, 0.25, 235, 0.32, 130]);
@@ -103,7 +102,7 @@ const oink = (p = 1): Script => ({
     set4(v.B, 90, 130, 200, 350); set4(v.G, 1, 0.95, 0.5, 0.2);
   },
 });
-const grunt = (p = 1, d = 0.17): Script => ({
+export const grunt = (p = 1, d = 0.17): Script => ({
   dur: d,
   at(t, v) {
     const u = t / d;
@@ -124,7 +123,7 @@ function pig(v: number, r: Rng): Buf {
 
 // ---------------------------------------------------------------- goat
 /** "m-EH-eh-eh-eh": a vowel shaken by its own diaphragm. */
-const bleat = (p = 1, d = 0.95, rate = 9.5, crack = 0): Script => ({
+export const bleat = (p = 1, d = 0.95, rate = 9.5, crack = 0): Script => ({
   dur: d,
   at(t, v) {
     const u = t / d, th = TAU * (rate * (t - 0.13) - rate * 0.12 * t * t / d), shake = t < 0.13 ? 1 : 0.5 + 0.5 * Math.cos(th);
@@ -147,64 +146,140 @@ function goat(v: number, r: Rng): Buf {
   return o;
 }
 
-export const callOf = (sp: Species, v: number, r: Rng): Buf => (sp === CHICKEN ? chicken : sp === DUCK ? duck : sp === PIG ? pig : goat)(v, r);
-
-// ---------------------------------------------------------------- hybrid
-/** The most telling syllable of each species: script, where a handover may cut it, where it may be joined. */
-const hook = (sp: Species, take: number): { s: Script; cut: number; join: number } => {
-  const p = take ? 1.06 : 0.97;
-  if (sp === CHICKEN) return { s: gawk(p), cut: 0.27, join: 0.1 };
-  if (sp === DUCK) return { s: quack(p * 1.02, 0.3), cut: 0.21, join: 0.05 };
-  if (sp === PIG) return { s: oink(p), cut: 0.235, join: 0.045 };
-  return { s: bleat(p, 0.62, 10), cut: 0.36, join: 0.1 };
-};
-const SWITCH = 0.2;
-
-/** The same "b-dwoi-oing" under every handover, so that a morph is known as a morph whoever is involved. */
-function spring(o: Buf, t0: number, g: number): void {
-  const i0 = Math.round(t0 * SR), n = Math.round(0.3 * SR);
-  let ph = 0, f = 520;
-  for (let i = 0; i < n && i0 + i < o.length; i++) {
-    const t = i / SR, u = i / n;
-    if (i % 16 === 0) f = 520 * 2 ** (1.15 * Math.sin(TAU * 11 * t) * Math.exp(-7 * t) - 0.35 * u);
-    ph += f / SR;
-    o[i0 + i] += (osc(ph) + 0.25 * osc(2 * ph)) * g * Math.min(1, u * 20) * (1 - u) ** 1.5;
-  }
-}
-
-/** Starts as a, loses its grip, and snaps into b like a rubber band. */
-export function hybrid(a: Species, b: Species, take: number, r: Rng): Buf {
-  const A = hook(a, take), B = hook(b, take), fa = newFrame(), fb = newFrame();
-  A.s.at(A.cut, fa); B.s.at(B.join, fb);
-  const mid = A.cut, end = mid + SWITCH;
-  const mixed = (v: Frame, k: number): void => {
-    const num = (x: number, y: number): number => lerp(x, y, k), hz = (x: number, y: number): number => x * (y / x) ** k;
-    v.f0 = hz(fa.f0, fb.f0); v.buzz = num(fa.buzz, fb.buzz); v.breath = num(fa.breath, fb.breath) * 0.6; v.flutter = num(fa.flutter, fb.flutter);
-    v.rough = num(fa.rough, fb.rough); v.jitter = 0.01; v.tilt = hz(fa.tilt, fb.tilt); v.low = num(fa.low, fb.low);
-    for (let i = 0; i < 4; i++) { v.F[i] = hz(fa.F[i], fb.F[i]); v.B[i] = hz(fa.B[i], fb.B[i]); v.G[i] = num(fa.G[i], fb.G[i]); }
-  };
-  const script: Script = {
-    dur: end + B.s.dur - B.join,
-    at(t, v) {
-      if (t < mid) { A.s.at(t, v); return; }
-      if (t >= end) { B.s.at(t - end + B.join, v); return; }
-      const u = (t - mid) / SWITCH, k = 1 - Math.exp(-5 * u) * Math.cos(TAU * 1.25 * u) * (1 - u);
-      mixed(v, k);
-      // The pitch is flung up, down and back: "b-wow-ip".
-      v.f0 *= 2 ** (1.05 * Math.sin(TAU * 1.5 * u) * (1 - u) ** 0.7);
-      v.amp = lerp(fa.amp, fb.amp, k) * (1 - 0.45 * Math.sin(Math.PI * u) ** 4);
-    },
-  };
-  const tail = b === GOAT ? 0.02 : 0.3, o = secs(0.005 + script.dur + tail);
-  sing(o, 0.005, script, r);
-  spring(o, 0.005 + mid, 0.5);
-  // A small echo of the new voice, so that the last thing heard is unmistakably b.
-  const t2 = script.dur + 0.05;
-  if (b === DUCK) sing(o, t2, quack(0.94, 0.17), r, 0.75);
-  else if (b === CHICKEN) { sing(o, t2, cluck(1), r, 0.8); beakShut(o, r, t2 + 0.1); }
-  else if (b === PIG) sing(o, t2, grunt(1, 0.18), r, 0.95);
+// ---------------------------------------------------------------- goose
+/** "ah-HONK": a duck's elder sister, with a hinge in the middle and a grievance. */
+export const honk = (p = 1, d = 0.4, hinge = 0.24): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d, up = smooth((u - hinge) * 16);
+    v.f0 = p * key(u, [0, 118, hinge, 130, 0.5, 190, 0.8, 182, 1, 136]);
+    v.amp = key(u, [0, 0, 0.04, 0.5, hinge - 0.02, 0.5, hinge + 0.03, 0.3, hinge + 0.1, 1, 0.8, 0.9, 1, 0]);
+    v.buzz = 1; v.breath = 0.26; v.flutter = 0.9; v.rough = lerp(0.85, 0.62, up); v.jitter = 0.03; v.tilt = 9000; v.low = 0.05;
+    set4(v.F, lerp(420, 540, up), lerp(780, 1000, up), lerp(1650, 1950, up), 3000); set4(v.B, 70, 85, 170, 300); set4(v.G, 0.62, 1, 0.42, 0.24);
+  },
+});
+function goose(v: number, r: Rng): Buf {
+  const o = secs(1.15);
+  if (v === 0) { sing(o, 0.005, honk(1, 0.42), r, 1); sing(o, 0.52, honk(0.94, 0.36), r, 0.85); }
+  else if (v === 1) { sing(o, 0.005, honk(1.05, 0.3, 0.3), r, 0.85); sing(o, 0.34, honk(1.1, 0.3, 0.2), r, 0.95); sing(o, 0.69, honk(1, 0.32, 0.2), r, 0.8); }
+  else if (v === 2) sing(o, 0.005, honk(0.96, 0.74, 0.2), r, 1);
+  else { sing(o, 0.005, honk(0.92, 0.26, 0.3), r, 0.75); sing(o, 0.36, honk(1.06, 0.58, 0.16), r, 1); }
   return o;
 }
+
+// ---------------------------------------------------------------- sheep
+/** "b-aa-aa-aa": the goat's tune for a bigger and slower diaphragm, with straw in the throat. */
+export const baa = (p = 1, d = 1, rate = 6.6, sag = 1): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d, shake = t < 0.12 ? 1 : 0.5 + 0.5 * Math.cos(TAU * rate * (t - 0.12)), depth = key(t, [0, 0, 0.12, 0, 0.26, 0.72, d, 0.8]), open = key(t, [0, 0, 0.035, 0, 0.085, 1]);
+    v.f0 = p * key(u, [0, 132, 0.12, 162, 0.35, 176, 0.7, 166 * sag, 1, 126 * sag]) * (1 + 0.035 * (shake - 0.5));
+    v.amp = key(u, [0, 0, 0.03, 0.35, 0.07, 0.5, 0.13, 1, 0.72, 0.9, 1, 0]) * (1 - depth * (1 - shake));
+    v.buzz = 0.42; v.breath = 0.24 + 0.2 * (1 - shake); v.flutter = 0.85; v.rough = 0.5; v.jitter = 0.03; v.tilt = 5600; v.low = 0.12;
+    set4(v.F, lerp(260, 740 + 40 * shake, open), lerp(760, 1360, open), 2400, 3350); set4(v.B, 120, 150, 230, 360); set4(v.G, lerp(1, 0.9, open), lerp(0.2, 1.1, open), 0.42 * open, 0.15 * open);
+  },
+});
+function sheep(v: number, r: Rng): Buf {
+  const o = secs(1.2);
+  if (v === 0) sing(o, 0.005, baa(1, 1.05, 6.4), r);
+  else if (v === 1) { sing(o, 0.005, baa(1.06, 0.42, 7.2), r, 0.85); sing(o, 0.5, baa(0.96, 0.66, 6.6), r); }
+  else if (v === 2) sing(o, 0.005, baa(0.9, 1.15, 5.9, 0.86), r);
+  else sing(o, 0.005, baa(1.1, 0.86, 7.4, 1.08), r);
+  return o;
+}
+
+// ---------------------------------------------------------------- buffalo
+/** "ngh-EEE… ọ": up through the nose, across the rice field, and down a well. */
+export const low = (p = 1, d = 1.5, peak = 0.5, drop = 0.64): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d, mouth = key(u, [0, 0, 0.12, 0.15, peak, 1, 0.8, 0.75, 1, 0.1]);
+    v.f0 = p * key(u, [0, 70, 0.16, 84, peak, 104, 0.78, 95, 1, 95 * drop]) * (1 + 0.012 * Math.sin(TAU * 5.1 * t) * u);
+    v.amp = key(u, [0, 0, 0.06, 0.45, peak * 0.8, 1, 0.76, 0.95, 0.9, 0.6, 1, 0]);
+    v.buzz = 0.58; v.breath = 0.14; v.flutter = 0.8; v.rough = key(u, [0, 0.4, 0.3, 0.2, 0.7, 0.24, 1, 0.65]); v.jitter = 0.014; v.tilt = 2700; v.low = 0.28;
+    // Small loudspeakers have no cellar: the depth has to be told upstairs, in the formants.
+    set4(v.F, lerp(270, 500, mouth), lerp(680, 900, mouth), 2100, 3000); set4(v.B, 80, 100, 220, 400); set4(v.G, 0.9, lerp(0.35, 0.95, mouth), 0.18, 0.05);
+  },
+});
+function buffalo(v: number, r: Rng): Buf {
+  const o = secs(1.8);
+  if (v === 0) sing(o, 0.005, low(1, 1.5), r);
+  else if (v === 1) sing(o, 0.005, low(0.9, 1.75, 0.35, 0.6), r);
+  else if (v === 2) { sing(o, 0.005, low(0.94, 0.42, 0.45, 0.8), r, 0.7); sing(o, 0.5, low(1.03, 1.2, 0.45), r); }
+  else sing(o, 0.005, low(1.08, 1.35, 0.68, 0.8), r);
+  return o;
+}
+
+// ---------------------------------------------------------------- dog
+/** "WUF": a small explosion with teeth at both ends. */
+export const wuf = (p = 1, d = 0.17): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d;
+    v.f0 = p * key(u, [0, 190, 0.2, 385, 0.45, 350, 1, 165]);
+    v.amp = key(u, [0, 0, 0.05, 1, 0.45, 0.95, 0.72, 0.4, 1, 0]);
+    v.buzz = 0.32; v.breath = 0.7; v.flutter = 0.8; v.rough = 0.6; v.jitter = 0.085; v.tilt = 5200; v.low = 0.35;
+    set4(v.F, key(u, [0, 360, 0.25, 800, 0.6, 700, 1, 420]), key(u, [0, 840, 0.25, 1320, 1, 900]), 2450, 3600); set4(v.B, 150, 210, 330, 480); set4(v.G, 1, 0.8, 0.36, 0.18);
+  },
+});
+/** What comes before the bark when it is meant. */
+const grr = (p: number, d: number): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d;
+    v.f0 = p * key(u, [0, 62, 1, 84]); v.amp = key(u, [0, 0, 0.3, 0.6, 0.9, 0.8, 1, 0]); v.buzz = 0.5; v.breath = 0.7; v.flutter = 0.95; v.rough = 0.6; v.jitter = 0.07; v.tilt = 2600; v.low = 0.5;
+    set4(v.F, 420, 980, 2200, 3300); set4(v.B, 120, 180, 300, 450); set4(v.G, 1, 0.6, 0.25, 0.08);
+  },
+});
+function dog(v: number, r: Rng): Buf {
+  const o = secs(0.9);
+  if (v === 0) { sing(o, 0.005, wuf(1), r); sing(o, 0.3, wuf(0.96, 0.18), r, 0.95); }
+  else if (v === 1) { sing(o, 0.005, wuf(1.1, 0.14), r, 0.85); sing(o, 0.21, wuf(1.02, 0.18), r); }
+  else if (v === 2) { sing(o, 0.005, grr(1, 0.24), r, 0.42); sing(o, 0.23, wuf(0.94, 0.18), r); sing(o, 0.54, wuf(0.9, 0.17), r, 0.9); }
+  else { sing(o, 0.005, wuf(0.9, 0.2), r); sing(o, 0.38, wuf(1.06, 0.15), r, 0.85); }
+  return o;
+}
+
+// ---------------------------------------------------------------- cat
+/** "mi-AA-ow": one smooth hill, and the mouth does the talking. */
+export const meow = (p = 1, d = 0.75, top = 1, fall = 1): Script => ({
+  dur: d,
+  at(t, v) {
+    const u = t / d;
+    v.f0 = p * key(u, [0, 360, 0.14, 430, 0.42, 620 * top, 0.62, 570 * top, 1, 330 * fall]) * (1 + 0.01 * Math.sin(TAU * 6.3 * t) * u);
+    v.amp = key(u, [0, 0, 0.06, 0.4, 0.22, 0.7, 0.45, 1, 0.75, 0.7, 1, 0]);
+    v.buzz = 0.34; v.breath = 0.06; v.flutter = 0.3; v.rough = 0.05; v.jitter = 0.006; v.tilt = 7000; v.low = 0.06;
+    set4(v.F, key(u, [0, 300, 0.15, 400, 0.45, 980, 0.66, 860, 1, 420]), key(u, [0, 2350, 0.18, 2250, 0.48, 1700, 0.7, 1300, 1, 820]), key(u, [0, 3050, 0.5, 2800, 1, 2600]), 4200);
+    set4(v.B, 150, 190, 260, 360); set4(v.G, 1, 1, 0.45, 0.2);
+  },
+});
+function cat(v: number, r: Rng): Buf {
+  const o = secs(1);
+  if (v === 0) sing(o, 0.005, meow(1, 0.78), r);
+  else if (v === 1) { sing(o, 0.005, meow(1.14, 0.26, 0.92, 1.2), r, 0.75); sing(o, 0.33, meow(1, 0.6, 1.05), r); }
+  else if (v === 2) sing(o, 0.005, meow(0.92, 0.95, 1.12, 0.9), r);
+  else sing(o, 0.005, meow(1.1, 0.6, 1.1, 1.25), r);
+  return o;
+}
+
+// ---------------------------------------------------------------- rabbit
+/** Not a voice but a hind foot. The yard is the drum, and everybody under it knows the signal. */
+export function stomp(o: Buf, r: Rng, t: number, p = 1, g = 1): void {
+  thud(o, t, 290 * p, 112 * p, 0.034, 1.15 * g);
+  modal(o, t, [[236 * p, 0.05, 0.9], [372 * p, 0.034, 0.75], [590 * p, 0.02, 0.5], [930 * p, 0.013, 0.55]], g);
+  noise(o, r, { t, dur: 0.045, f: 1250 * p, q: 0.6, g: 1.5 * g });
+  crackle(o, r, { t: t + 0.008, dur: 0.07, n: 9, f: [1500, 4200], tau: [0.001, 0.003], g: 0.3 * g, skew: 1.5 });
+}
+const STOMPS: readonly (readonly (readonly [number, number, number])[])[] = [
+  [[0.002, 1, 1], [0.15, 0.96, 0.9]],
+  [[0.002, 1.04, 0.8], [0.115, 1, 1], [0.23, 0.97, 0.85]],
+  [[0.002, 0.94, 1], [0.3, 0.97, 0.95]],
+  [[0.002, 1.02, 0.95], [0.13, 0.98, 0.85], [0.44, 0.94, 1]],
+];
+function rabbit(v: number, r: Rng): Buf { const o = secs(0.75); for (const [t, p, g] of STOMPS[v]) stomp(o, r, t, p, g); return o; }
+
+const CAST: readonly ((v: number, r: Rng) => Buf)[] = [chicken, duck, pig, goat, goose, sheep, buffalo, dog, cat, rabbit];
+export const callOf = (sp: Species, v: number, r: Rng): Buf => CAST[sp](v, r);
 
 // ---------------------------------------------------------------- bodies that betray you
 /** An empty stomach: wet, low and far too long. */

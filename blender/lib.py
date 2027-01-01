@@ -52,6 +52,7 @@ import math
 import os
 import struct
 import sys
+import time
 
 import bmesh
 import bpy
@@ -1214,15 +1215,26 @@ class Character:
         print(f"[{self.name}] wrote {path}: {os.path.getsize(path)} bytes, {len(anims)} clips")
 
     def save_speeds(self):
-        path = os.path.join(MODELS, "anim.json")
-        data = {}
-        if os.path.exists(path):
-            with open(path, encoding="utf8") as f:
-                data = json.load(f)
-        data[self.name] = {k: round(g.speed, 4) for k, g in self.gaits.items()}
-        with open(path, "w", encoding="utf8", newline="\n") as f:
-            json.dump(dict(sorted(data.items())), f, indent=2)
-            f.write("\n")
+        path, lock = os.path.join(MODELS, "anim.json"), os.path.join(MODELS, "anim.lock")
+        # Several animals may be built at the same time: one writer at a time.
+        for _ in range(200):
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+                break
+            except FileExistsError:
+                time.sleep(.05)
+        try:
+            data = {}
+            if os.path.exists(path):
+                with open(path, encoding="utf8") as f:
+                    data = json.load(f)
+            data[self.name] = {k: round(g.speed, 4) for k, g in self.gaits.items()}
+            with open(path, "w", encoding="utf8", newline="\n") as f:
+                json.dump(dict(sorted(data.items())), f, indent=2)
+                f.write("\n")
+        finally:
+            if os.path.exists(lock):
+                os.remove(lock)
 
     # -- pictures
     def look(self, path, clip="Idle", t=0.0, views=("three", "side", "front", "back"), coats=None, px=420, silhouette=False, pad=1.12, focus=None):

@@ -7,7 +7,7 @@ import type { Key } from './i18n.ts';
 
 export type ToastArg = Parameters<UiApi['toast']>[0];
 /** About people and the room; everything else is about something you just tried to do. */
-const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied', 'moving', 'moved', 'lastFilm']);
+const NEWS: ReadonlySet<ToastArg> = new Set<ToastArg>(['joined', 'left', 'dropped', 'back', 'voidFarmer', 'voidEmpty', 'newHost', 'needPlayers', 'connBack', 'copied', 'moving', 'moved', 'lastFilm', 'ghost']);
 
 export interface HoldOpts { seconds: number; farmerName: string; mine: boolean }
 export interface Notes { readonly els: HTMLElement[]; toast(key: ToastArg, name?: string): void; offline(on: boolean): void; hold(o: HoldOpts | null): void; reaction(from: string, index: number): void; cue(kind: CueKind, angle: number, near: number): void; relang(): void }
