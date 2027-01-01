@@ -1,7 +1,9 @@
 // Seams between the client modules. The game loop (game.ts) talks to the UI, the audio
 // engine and the scene only through these types.
 import type { CardId, DuelState, Lang, Phase, PlayerInfo, Role, ToastKey, ErrKey } from '../shared/protocol.ts';
-import type { MorphBlock } from '../shared/body.ts';
+import type { Handle, MorphBlock } from '../shared/body.ts';
+import type { ChoreKind } from '../shared/chores.ts';
+import type { SpotKind } from '../shared/map.ts';
 import type { Species } from '../shared/species.ts';
 
 // ---------------------------------------------------------------- settings
@@ -83,6 +85,28 @@ export interface UiActions {
   allowVoice(on: boolean): void;
 }
 
+/** One line of a hider's private list. */
+export interface ChoreLine {
+  k: ChoreKind; done: boolean;
+  /** Places still to visit, and how many there were. */
+  left: number; of: number;
+  /** In today's costume. A ghost needs none. */
+  can: boolean;
+  /** The nearest place where it goes on: 0 = ahead, +PI/2 = right; metres. null: no fixed place (calling the flock) or done. */
+  way: { angle: number; metres: number } | null;
+}
+/** A job in progress. */
+export interface WorkLine {
+  kind: SpotKind;
+  /** 0..1 done. */
+  k: number;
+  /** Stuck until somebody pulls this way: -1 left (A), 1 right (D), 0 = it runs. */
+  pull: -1 | 0 | 1;
+  /** 0..1 how far the pull has got. */
+  pulled: number;
+  /** Where along the way it will stick next, and which way it will have to be pulled. */
+  next: { k: number; way: -1 | 1 } | null;
+}
 export interface HudState {
   role: Role; phase: Phase;
   /** Whole seconds left, or null for an open-ended phase. */
@@ -98,10 +122,24 @@ export interface HudState {
   hunger: 0 | 1 | 2; food: 0 | 1 | 2;
   /** Morph cooldown, 1 = just used, 0 = ready. */
   morphCd: number;
+  /** A hider's own list, a ghost's too. Empty for the Farmer. */
+  chores: readonly ChoreLine[];
+  /** What holding E would do here, and what it is doing. Hiders and ghosts. */
+  use: SpotKind | null; work: WorkLine | null;
+  /** Between the teeth: 0 nothing, 1 a stick, 2 the key. */
+  mouth: number;
   // shared
   card: CardId | null; cardUsed: boolean;
+  /** The chore bar of all hiders together; total 0 = there is none (lobby). The Farmer's copy runs a few seconds late. */
+  done: number; total: number;
   // farmer
   aim: boolean;
+  /** What R would do here. */
+  hand: Handle;
+  /** On the bicycle; on the watchtower. No photographs from either; up there `aim` means binoculars. */
+  ride: boolean; tower: boolean;
+  /** Trap cameras: true = somebody has turned it away. */
+  askew: readonly boolean[];
   /** 0..1 focus progress. Identical for every animal. */
   focus: number;
   /** 0..1 remaining jam (0 = clear). */
@@ -125,7 +163,9 @@ export interface ResultView {
   caught: { name: string; ms: number; sp: Species; gone: boolean }[];
   free: { name: string; sp: Species }[];
   shots: number; misses: number;
-  why: 'photos' | 'time' | 'film' | 'empty'; need: number; got: number;
+  why: 'photos' | 'time' | 'film' | 'chores' | 'empty'; need: number; got: number;
+  /** The chore bar at the end. */
+  done: number; total: number;
   photo: {
     image: HTMLCanvasElement; kind: 'wrong' | 'caught' | 'survivor'; sp: Species; caption: number;
     /** Centre and radius in 0..1 image space (radius relative to width). */
@@ -134,7 +174,7 @@ export interface ResultView {
   duel: DuelState | null;
   meId: string;
 }
-export type CueKind = 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
+export type CueKind = 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
 
 export interface UiApi {
   readonly settings: Settings;
@@ -157,14 +197,15 @@ export interface UiApi {
   loading(p: number | null): void;
   /** Player arrived mid-round. null hides it. */
   waiting(seconds: number | null): void;
-  /** Species picker during prep. null hides it. */
-  picker(seconds: number | null): void;
+  /** Species picker during prep. null hides it. `helps`: bit mask of the species that could do something on your list. */
+  picker(seconds: number | null, helps?: number): void;
   /** Farmer's darkroom. Opaque, hides the canvas completely. null opens the door. */
-  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number } | null): void;
+  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number; /** chores that win it for the hiders */ total: number } | null): void;
   /** One-sentence briefing for hiders at the start of prep. */
-  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number } | null): void;
+  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number; total: number; /** your own list */ chores: readonly ChoreKind[] } | null): void;
   hud(state: HudState | null): void;
-  wheelOpen(current: Species, blocks: readonly MorphBlock[]): void;
+  /** `helps`: as in picker(), for the jobs that are still open. */
+  wheelOpen(current: Species, blocks: readonly MorphBlock[], helps?: number): void;
   /** What stands in the way may change while the wheel is open. Cheap to call every frame. */
   wheelBlocks(current: Species, blocks: readonly MorphBlock[]): void;
   /** Mouse travel in px while the wheel is open. */
@@ -176,7 +217,11 @@ export interface UiApi {
   /** Big "you have been photographed" moment for the victim. */
   exposed(p: Print): void;
   flash(): void;
-  toast(key: ToastKey | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain' | 'lastFilm' | 'moved', name?: string): void;
+  /** Farmer: a small blurred picture from trap camera i. null: it saw nothing but sky. */
+  trap(i: number, image: HTMLCanvasElement | null): void;
+  /** Hider or ghost: a job is done, or a part of it. */
+  chore(k: ChoreKind, done: boolean): void;
+  toast(key: ToastKey | 'saddle' | 'tower' | 'ghost' | 'morphSame' | 'morphCooldown' | 'morphBusy' | 'morphFit' | 'morphWater' | 'jammed' | 'echoSent' | 'cardUsed' | 'copied' | 'echoHold' | 'connBack' | 'hungry' | 'ateSame' | 'noGrain' | 'lastFilm' | 'moved', name?: string): void;
   /** The "reconnecting" banner. */
   offline(on: boolean): void;
   /** angle: 0 = ahead, +PI/2 = right, radians. near: 0..1. */
@@ -193,11 +238,18 @@ export interface UiApi {
 
 // ---------------------------------------------------------------- audio
 export type Sfx =
-  | 'chicken' | 'duck' | 'pig' | 'goat'             // species calls
+  | 'chicken' | 'duck' | 'pig' | 'goat' | 'goose' | 'sheep' | 'buffalo' | 'dog' | 'cat' | 'rabbit' // species calls; a rabbit thumps
   | 'hybrid'                                        // morph call; opts.a / opts.b are the two species
   | 'growl' | 'bell' | 'shutter' | 'printOk' | 'printBad' | 'jam' | 'fixed' | 'focusTick' | 'focusLock' | 'dry'
   | 'hoof' | 'pad' | 'boots' | 'flap' | 'splash' | 'swim' | 'squelch' | 'skid'
   | 'peck' | 'root' | 'chew' | 'dip' | 'scratch' | 'preen' | 'roll' | 'thump' | 'startle'
+  | 'hiss' | 'shake' | 'cud' | 'gulp' | 'pant' | 'lap' | 'lick' | 'nibble' | 'sniff'            // acts of the newer species
+  | 'burrow'                                        // down a hole, or out of one
+  | 'gnaw' | 'dig' | 'shove' | 'creak'              // short strokes, repeated while a job lasts; creak: it sticks
+  | 'egg' | 'pluck' | 'snap' | 'topple' | 'jingle' | 'latch' | 'bubbles' | 'heap' | 'groan'     // what a finished job sounds like: nest, bed, rope, post, key, gate, lake, hole, wagon
+  | 'ring' | 'flash' | 'knock' | 'mend'             // farm bell; trap camera goes off, is turned away, is put right
+  | 'mount' | 'ladder' | 'bikeBell'
+  | 'choreStep' | 'choreDone' | 'barUp'             // flat: part of a job, a whole one, somebody's job has moved the bar
   | 'grain' | 'spill' | 'burst' | 'sneeze' | 'hay' | 'whistle' | 'caught'
   | 'uiTick' | 'uiOpen' | 'uiGood' | 'uiBad' | 'countdown' | 'win' | 'lose' | 'stamp';
 export interface SfxOpts { x?: number; y?: number; z?: number; gain?: number; rate?: number; a?: Species; b?: Species; /** 0..1 per-animal voice variation */ voice?: number }
@@ -210,6 +262,6 @@ export interface AudioApi {
   /** Positional when x/z are given, otherwise flat. */
   play(name: Sfx, opts?: SfxOpts): void;
   /** Continuous positional source, created on first call. gain 0 silences it. */
-  loop(key: string, name: 'cart' | 'jamWhirr' | 'water', x: number, y: number, z: number, gain: number): void;
+  loop(key: string, name: 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon', x: number, y: number, z: number, gain: number): void;
   scene(s: AudioScene): void;
 }

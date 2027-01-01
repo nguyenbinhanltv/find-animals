@@ -1,17 +1,18 @@
 // One table of friends: who is here, whose turn it is, which phase we are in.
 // Transport-agnostic: the Node server and the in-browser practice mode both run this class.
 import {
-  LOBBY_NPCS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PICK_TICKS, PREP_TICKS, READY_TIMEOUT, RECONNECT_MS, REMATCH_AUTO_TICKS, RESUME_TICKS,
+  BAR_EVERY, LOBBY_NPCS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PICK_TICKS, PREP_TICKS, READY_TIMEOUT, RECONNECT_MS, REMATCH_AUTO_TICKS, RESUME_TICKS,
   sizeRule, T, TICK_RATE, type SizeRule,
 } from './constants.ts';
 import { BotFarmer, HiderMind } from './bots.ts';
 import { Gate } from './gate.ts';
-import { getMap, LOBBY_SPAWN } from './map.ts';
+import { getMap, LOBBY_SPAWN, type Yard } from './map.ts';
 import { clamp, Rng } from './math.ts';
 import {
-  encodeSnapshot, FARMER_CARDS, HIDER_CARDS, type ClientMsg, type DuelState, type ErrKey, type InputMsg, type Phase, type PhaseMsg,
+  encodeSnapshot, FARMER_CARDS, HIDER_CARDS, INPUT_BITS, type ClientMsg, type DuelState, type ErrKey, type InputMsg, type Phase, type PhaseMsg,
   type PlayerInfo, type ResultMsg, type Role, type ServerMsg, type ToastKey,
 } from './protocol.ts';
+import { CHORE_WHO } from './chores.ts';
 import { ALL_SPECIES, type Species } from './species.ts';
 import { CH, channel, type Channel } from './voice.ts';
 import { World, type Actor } from './world.ts';
@@ -22,7 +23,7 @@ export interface Link { send(m: ServerMsg): void; snap(b: Uint8Array): boolean |
 /** What one round says about the rules. Nothing in it says who played. */
 export interface RoundReport {
   players: number; farmer: 'won' | 'lost'; why: ResultMsg['why']; seconds: number;
-  need: number; got: number; left: number; shots: number; misses: number; film: number;
+  need: number; got: number; left: number; done: number; total: number; shots: number; misses: number; film: number;
   /** Seconds at which hiders were photographed. */
   caughtAt: number[];
   /** As what they were photographed. */
@@ -84,12 +85,14 @@ export class Room {
   paused = false;
   private pauseLeft = 0; private resumeAt = 0; private pausedFor = 0;
   private drops = 0;
+  /** The chore bar as the Farmer knows it: some seconds old. */
+  private slate = { done: 0, total: 0 };
   /** Called after every real round. */
   report: ((r: RoundReport) => void) | null = null;
   /** For practice rooms. */
   private practiceRole: 'hider' | 'farmer';
 
-  constructor(readonly code: string, seed: number, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { small?: boolean; npcs?: number }) {
+  constructor(readonly code: string, seed: number, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { yard?: Yard; npcs?: number }) {
     this.rng = new Rng(seed);
     this.practiceRole = practice ?? 'hider';
     this.world = this.lobbyWorld();
@@ -230,13 +233,13 @@ export class Room {
 
   // ------------------------------------------------------------ phases
   private lobbyWorld(): World {
-    const w = new World(getMap(false), this.rng.int(2 ** 31));
+    const w = new World(getMap(1), this.rng.int(2 ** 31));
     w.freeMorph = true; w.epoch = 0; w.populate(LOBBY_NPCS);
     return w;
   }
   private enterLobby(p: Player): void {
     const a = this.world.addActor(p.id, p.name, 'hider', p.bot);
-    this.world.spawn(a, this.rng.int(4) as Species, LOBBY_SPAWN);
+    this.world.spawn(a, this.rng.pick(ALL_SPECIES), LOBBY_SPAWN);
     this.tags();
   }
   toLobby(): void {
@@ -262,13 +265,14 @@ export class Room {
     const farmer = this.chooseFarmer(here);
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
     const rule = (this.rule = sizeRule(here.length));
-    const w = (this.world = new World(getMap(this.forced?.small ?? rule.small), this.rng.int(2 ** 31)));
+    const w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard), this.rng.int(2 ** 31)));
     w.populate(this.forced?.npcs ?? rule.npcs);
     for (const p of here) {
       const a = w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);
       a.card = this.rng.pick(p === farmer ? FARMER_CARDS : HIDER_CARDS);
     }
-    w.onCaught = w.onMiss = () => { this.phaseAll(); this.judge(); };
+    w.deal(rule.chores); this.slate = w.bar();
+    w.onCaught = w.onMiss = w.onChore = () => { this.phaseAll(); this.judge(); };
     this.botFarmer = farmer.bot ? new BotFarmer(this.rng.int(1e9), 'observe', rule.huntTicks, rule.film) : null;
 
     this.phase = 'loading'; this.ends = w.tick + READY_TIMEOUT;
@@ -309,18 +313,22 @@ export class Room {
         const since = PREP_TICKS - (this.ends - w.tick);
         for (const a of w.actors.values()) {
           if (a.role !== 'hider' || a.animal || a.caughtAt >= 0) continue;
-          if (a.bot ? since > T(1) && this.rng.chance(0.05) : since >= PICK_TICKS) { this.place(a, this.rng.int(4) as Species); if (!a.bot) this.players.find((p) => p.id === a.pid)?.link?.send({ t: 'toast', key: 'autoPick' }); }
+          if (a.bot ? since > T(1) && this.rng.chance(0.05) : since >= PICK_TICKS) { this.place(a, this.costume(a)); if (!a.bot) this.players.find((p) => p.id === a.pid)?.link?.send({ t: 'toast', key: 'autoPick' }); }
         }
         if (w.tick >= this.ends) {
-          for (const a of w.actors.values()) if (a.role === 'hider' && !a.animal && a.caughtAt < 0) this.place(a, this.rng.int(4) as Species);
-          w.startHunt();
+          for (const a of w.actors.values()) if (a.role === 'hider' && !a.animal && a.caughtAt < 0) this.place(a, this.costume(a));
+          w.startHunt(this.rule.huntTicks);
           this.phase = 'hunt'; this.huntFrom = w.tick; this.ends = w.tick + this.rule.huntTicks;
           this.phaseAll();
           this.judge();
         }
         break;
       }
-      case 'hunt': if (w.tick >= this.ends) this.finish('hiders', 'time'); break;
+      case 'hunt':
+        if ((w.tick - this.huntFrom) % BAR_EVERY === 0) { const b = w.bar(); if (b.done !== this.slate.done || b.total !== this.slate.total) { this.slate = b; for (const p of this.players) if (this.late(p)) p.link?.send(this.phaseFor(p)); } }
+        // Sitting still is no way to win: when the day is over and the chores are not done, somebody has to explain that to the Farmer.
+        if (w.tick >= this.ends) this.finish('farmer', 'time');
+        break;
       case 'results':
         if (this.canRematch && !this.practice) {
           const guests = this.players.filter((p) => p.link && !p.waiting && p !== this.host);
@@ -329,15 +337,20 @@ export class Room {
         break;
     }
   }
+  /** Something that the first job on the list needs. */
+  private costume(a: Actor): Species { const j = a.jobs.find((q) => q.k !== 'bells'), fit = j ? ALL_SPECIES.filter((s) => CHORE_WHO[j.k] & (1 << s)) : ALL_SPECIES; return this.rng.pick(fit); }
+  /** Whose chore bar lags behind: the Farmer, and those who might tell. */
+  private late(p: Player): boolean { const r = this.role(p); return r === 'farmer' || r === 'waiting'; }
   /** The photo gets its moment before anyone can hurry on. */
   get canRematch(): boolean { return this.phase === 'results' && this.world.tick >= this.ends; }
 
   /** People who went home cannot be photographed any more, so the goal never asks for more than are here. */
   private get need(): number { return Math.min(this.rule.need, this.world.got() + this.world.left()); }
   private judge(): void {
-    const w = this.world;
+    const w = this.world, b = w.bar();
     if (w.left() === 0 && w.got() === 0) this.finish('farmer', 'empty');
     else if (w.got() >= this.need) this.finish('farmer', 'photos');
+    else if (b.total > 0 && b.done >= b.total) this.finish('hiders', 'chores');
     else if (w.farmer && w.farmer.film <= 0) this.finish('hiders', 'film');
   }
 
@@ -350,7 +363,8 @@ export class Room {
     for (const p of this.players) { const a = w.actors.get(p.id); if (a && (a.role === 'farmer') === (winner === 'farmer')) p.wins++; }
     if (this.duel && f) {
       const h = hiders[0];
-      this.duel.runs.push({ farmer: f.id, name: f.name, ms: winner === 'farmer' && h ? ms(h.caughtAt) : null });
+      // A Farmer whom only the clock has helped comes in behind everybody with a photograph.
+      this.duel.runs.push({ farmer: f.id, name: f.name, ms: winner === 'farmer' && h ? ms(h.caughtAt >= 0 ? h.caughtAt : w.tick) : null });
       this.duel.done = this.duel.runs.length;
       if (this.duel.done >= 2) {
         const [a, b] = this.duel.runs;
@@ -363,7 +377,7 @@ export class Room {
       t: 'result', winner, why, need: this.need, got: w.got(), farmer: this.farmerId, farmerName: f?.name ?? fa.actor.name,
       caught: hiders.filter((a) => a.caughtAt >= 0).sort((a, b) => a.caughtAt - b.caughtAt).map((a) => ({ name: a.name, ms: ms(a.caughtAt), sp: a.animal?.b.sp ?? 0, gone: a.gone })),
       free: hiders.filter((a) => a.caughtAt < 0).map((a) => ({ name: a.name, sp: a.animal!.b.sp })),
-      shots: fa.shots, misses: fa.misses, photo: w.finalPhoto(), duel: this.duel ? structuredClone(this.duel) : null,
+      shots: fa.shots, misses: fa.misses, ...w.bar(), photo: w.finalPhoto(), duel: this.duel ? structuredClone(this.duel) : null,
     };
     this.phase = 'results'; this.ends = w.tick + T(8);
     w.hunting = false; w.hungerOn = false; this.botFarmer = null;
@@ -373,7 +387,7 @@ export class Room {
     if (!this.practice) {
       const sec = (t: number): number => Math.round(((t - this.huntFrom) / TICK_RATE) * 10) / 10, caught = hiders.filter((a) => a.caughtAt >= 0 && !a.gone).sort((a, b) => a.caughtAt - b.caughtAt);
       this.report?.({
-        players: w.actors.size, farmer: winner === 'farmer' ? 'won' : 'lost', why, seconds: sec(w.tick), need: this.result.need, got: caught.length, left: hiders.filter((a) => a.gone).length,
+        players: w.actors.size, farmer: winner === 'farmer' ? 'won' : 'lost', why, seconds: sec(w.tick), need: this.result.need, got: caught.length, left: hiders.filter((a) => a.gone).length, ...w.bar(),
         shots: fa.shots, misses: fa.misses, film: this.rule.film, caughtAt: caught.map((a) => sec(a.caughtAt)), caughtAs: caught.map((a) => a.animal!.b.sp), freeAs: this.result.free.map((a) => a.sp),
         cards: this.rng.shuffle([...w.actors.values()].map((a) => ({ card: a.card ?? '', used: a.cardUsed }))), drops: this.drops, pausedSeconds: Math.round(this.pausedFor / TICK_RATE),
       });
@@ -412,11 +426,14 @@ export class Room {
       if (js !== p.lastMe) { p.lastMe = js; p.link.send(me); }
       const a = w.actors.get(p.id);
       if (a?.notes.length) { for (const n of a.notes) p.link.send({ t: 'toast', key: n }); a.notes.length = 0; }
+      if (a?.news.length) { for (const n of a.news) p.link.send({ t: 'chore', ...n }); a.news.length = 0; }
+      if (role === 'farmer' && w.trapShots.length) for (const s of w.trapShots) p.link.send({ t: 'trap', ...s });
       const s = w.snapshotFor(p.id, blind, herd);
       if (blind) p.gate.clear(); else s.animals = p.gate.pick(herd, w.tick, w.ears(p.id));
       // What did not get through has to be said again.
       if (p.link.snap(encodeSnapshot(s)) === false) p.gate.clear();
     }
+    w.trapShots.length = 0;
     // The world this tick belongs to may be replaced below.
     if (this.world === w) this.stepPhase();
   }
@@ -435,10 +452,10 @@ export class Room {
   private get hiders(): number { let n = 0; for (const a of this.world.actors.values()) if (a.role === 'hider') n++; return n; }
   private phaseFor(p: Player): PhaseMsg {
     const w = this.world, hiders = this.hiders;
-    const f = this.players.find((q) => q.id === this.farmerId);
+    const f = this.players.find((q) => q.id === this.farmerId), bar = this.phase === 'hunt' && this.late(p) ? this.slate : w.bar();
     return {
-      t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, small: w.map.small, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
-      hiders, left: w.left(), need: this.need, got: w.got(), film: f && w.farmer ? Math.max(0, w.farmer.film) : 0, filmMax: this.rule.film,
+      t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, yard: w.map.yard, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
+      hiders, left: w.left(), need: this.need, got: w.got(), film: f && w.farmer ? Math.max(0, w.farmer.film) : 0, filmMax: this.rule.film, ...bar,
       pause: this.paused ? Math.max(1, Math.ceil(((f?.dropAt || this.resumeAt) - this.clock) / TICK_RATE)) : 0, role: this.role(p), farmer: this.farmerId, farmerName: f?.name ?? '', practice: !!this.practice,
     };
   }
@@ -454,6 +471,7 @@ export class Room {
     if (role !== 'waiting' && !(role === 'farmer' && this.phase !== 'hunt')) {
       const list: Extract<ServerMsg, { t: 'ev' }>['list'] = [];
       for (const q of w.piles) list.push(q.kind === 'spill' ? { e: 'spill', id: q.id, x: q.x, z: q.z, until: q.until } : { e: 'grain', id: q.id, x: q.x, z: q.z, fx: q.x, fz: q.z, until: q.until });
+      for (const e of w.props.all()) if (e.k !== 'bubbles' && e.k !== 'bell') list.push({ e: 'trace', ...e });
       for (const c of w.clouds) list.push({ e: 'dust', x: c.x, z: c.z, until: c.until });
       if (list.length) l.send({ t: 'ev', k: w.tick, list });
     }
@@ -483,7 +501,7 @@ export class Room {
 }
 
 function validInput(m: InputMsg): boolean {
-  return Number.isInteger(m.s) && m.s > 0 && Number.isInteger(m.b) && m.b >= 0 && m.b < 128 && Number.isFinite(m.m) && Number.isFinite(m.y) && Number.isFinite(m.p) && Number.isFinite(m.v)
+  return Number.isInteger(m.s) && m.s > 0 && Number.isInteger(m.b) && m.b >= 0 && m.b < INPUT_BITS && Number.isFinite(m.m) && Number.isFinite(m.y) && Number.isFinite(m.p) && Number.isFinite(m.v)
     && Number.isInteger(m.k) && m.k >= -1 && m.k < ALL_SPECIES.length;
 }
 

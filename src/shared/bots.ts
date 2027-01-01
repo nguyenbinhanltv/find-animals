@@ -2,14 +2,16 @@
 // (a snapshot, audible events, its own HUD state) and nothing else.
 import { CART_EVERY, CART_FIRST, EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
 import { moveDir, type AnimalInput } from './body.ts';
-import { cartCollider, cartPose, clearLine, type Cloud } from './collide.ts';
-import { ALL_MASK, type FarmMap } from './map.ts';
+import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
+import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
+import { BARN_DOOR, type Collider, type FarmMap, type Spot } from './map.ts';
 import { clamp, dist, Rng, wrap, yawTo } from './math.ts';
 import { getNav, type P2 } from './nav.ts';
-import { Mind } from './npc.ts';
+import { Mind, type Stimulus, type Task } from './npc.ts';
+import { Props } from './props.ts';
 import { B, type InputMsg, type MeMsg, type Snapshot, type SnapAnimal, type WorldEvent } from './protocol.ts';
 import { aimDir, rayAnimal } from './sight.ts';
-import { Act, ALL_SPECIES, eatActId, SPEC, type Species } from './species.ts';
+import { Act, ALL_SPECIES, eatActId, isWork, SHEEP, SPEC, type Species } from './species.ts';
 import type { Animal, World } from './world.ts';
 
 // ---------------------------------------------------------------- hider
@@ -19,20 +21,28 @@ export type HiderStyle = 'perform' | 'still';
 export class HiderMind extends Mind {
   private nextMorph: number;
   private scare = 0;
+  /** What it has to be for the next job. */
+  private want: Species | -1 = -1;
   /** Filled by the room: spend the card, optionally at a point. */
   useCard: (x?: number, z?: number) => boolean = () => false;
   constructor(seed: number, readonly style: HiderStyle = 'perform') {
     super(seed);
-    this.nextMorph = T(this.rng.range(14, 40));
+    this.nextMorph = T(this.rng.range(50, 120));
+  }
+
+  /** Somebody with a list does not run after every cart. */
+  override notice(w: World, a: Animal, what: Stimulus, x: number, z: number, d: number): void {
+    if (w.hunting && (what === 'bell' || what === 'spill' || what === 'grain') && (a.b.work || this.rng.chance(0.65))) return;
+    super.notice(w, a, what, x, z, d);
   }
 
   override think(w: World, a: Animal): AnimalInput {
-    if (this.style === 'still') { const i = this.inp; i.mx = i.mz = 0; i.run = i.act1 = i.act2 = i.call = false; i.morph = -1; return i; }
+    if (this.style === 'still') { const i = this.inp; i.mx = i.mz = 0; i.run = i.act1 = i.act2 = i.call = i.use = false; i.morph = -1; return i; }
     const inp = super.think(w, a);
     const f = w.farmer;
     if (!w.hunting || !f) return inp;
     const b = a.b, d = dist(f.b.x, f.b.z, b.x, b.z);
-    const line = d < 24 && clearLine(w.map, null, w.clouds, 2.1, f.b.x, EYE, f.b.z, b.x, b.y + 0.4, b.z);
+    const line = d < 24 && clearLine(w.map, NO_SOLIDS, w.clouds, 2.1, f.b.x, EYE, f.b.z, b.x, b.y + 0.4, b.z);
     const off = Math.abs(wrap(yawTo(f.b.x, f.b.z, b.x, b.z) - f.b.yaw));
     const pinned = line && f.b.aim && d < 11 && off < 0.12;
     this.scare = pinned ? this.scare + 1 : Math.max(0, this.scare - 2);
@@ -46,19 +56,58 @@ export class HiderMind extends Mind {
     // Losing one's nerve under the lens: bolt for the far side of something.
     if (this.scare === 6 && this.rng.chance(0.45)) this.q = [{ k: 'dash', yaw: f.b.yaw + (this.rng.chance(0.5) ? 1.3 : -1.3), n: T(this.rng.range(0.7, 1.5)) }, { k: 'wait', n: T(0.6) }];
 
-    if (--this.nextMorph <= 0 && b.morphCd === 0 && (!line || off > 1.1)) {
-      const to = this.rng.pick(ALL_SPECIES.filter((s) => s !== b.sp));
-      if (w.canMorph(a, to)) { inp.morph = to; inp.mx = inp.mz = 0; this.nextMorph = T(this.rng.range(22, 55)); this.q = []; }
-      else this.nextMorph = T(2);
+    if ((--this.nextMorph <= 0 || (this.want >= 0 && this.want !== b.sp)) && b.morphCd === 0 && !b.work && (!line || off > 1.1)) {
+      const to = (this.want >= 0 && this.want !== b.sp ? this.want : this.rng.pick(ALL_SPECIES.filter((s) => s !== b.sp))) as Species;
+      if (w.canMorph(a, to)) { inp.morph = to; inp.mx = inp.mz = 0; this.nextMorph = T(this.rng.range(60, 120)); this.want = -1; this.q = []; }
+      else { this.nextMorph = T(2); if (this.q.length === 0 || w.tick % 40 === 0) { const p = this.around(w, a, b.x, b.z, 2, 5); if (p) this.q = [this.go(p.x, p.z)]; } }
     }
     return inp;
   }
 
   protected override choose(w: World, a: Animal): void {
-    if (w.hungerOn && w.tick - a.ate > HUNGER_WARN - T(12)) { const g = this.graze(w, a, a.spot); if (g.length) { this.q.push(...g); return; } }
+    // Mud dries, a flock scatters and a key wants to be somewhere: what has been begun is brought to its end.
+    const begun = a.owner!.jobs.find((j) => !j.done && j.at.length < j.all.length && (j.k === 'mud' || j.k === 'flock' || j.k === 'key'));
+    if (begun) { const t = this.chore(w, a, begun); if (t) { this.q.push(...t); return; } }
+    if (w.hungerOn && (w.tick - a.ate) / (SPEC[a.b.sp].full ?? 1) > HUNGER_WARN - T(6)) { const g = this.graze(w, a, a.spot); if (g.length) { this.q.push(...g); return; } }
     // Overthinking it.
     if (this.rng.chance(0.06)) { this.q.push({ k: 'wait', n: T(this.rng.range(4, 9)) }); return; }
+    if (w.hunting && this.rng.chance(0.8)) { const t = this.chore(w, a); if (t) { this.q.push(...t, { k: 'wait', n: T(this.rng.range(0.4, 2.5)) }); return; } }
     super.choose(w, a);
+    // An animal may doze for half a minute. Somebody with a list only pretends to.
+    if (w.hunting && a.owner!.jobs.some((j) => !j.done)) for (const t of this.q) if (t.k === 'wait') t.n = Math.min(t.n, T(5)); else if (t.k === 'follow' || t.k === 'heel') t.n = Math.min(t.n, T(5));
+  }
+
+  protected override mouthfuls(): number { return 1 + this.rng.int(2); }
+  /** There is a lot to do. Only somebody under the Farmer's nose takes their time. */
+  protected override hurry(w: World, a: Animal, to: P2): boolean {
+    const f = w.farmer?.b, far = dist(a.b.x, a.b.z, to.x, to.z);
+    return far > 5 && this.rng.chance(!f || dist(f.x, f.z, a.b.x, a.b.z) > 17 ? 0.85 : 0.3);
+  }
+  /** The next thing on the list, or a reason to get changed. */
+  private chore(w: World, a: Animal, only?: Job): Task[] | null {
+    const jobs = only ? [only] : a.owner!.jobs.filter((j) => !j.done), me = 1 << a.b.sp, r = this.rng;
+    const mine = jobs.filter((j) => CHORE_WHO[j.k] & me);
+    if (!mine.length || (mine.every((j) => j.k === 'bells') && jobs.length > mine.length)) {
+      const j = jobs.find((q) => q.k !== 'bells');
+      if (j && this.want < 0) this.want = r.pick(ALL_SPECIES.filter((s) => CHORE_WHO[j.k] & (1 << s)));
+      return null;
+    }
+    const where = (j: Job): Spot[] => nextAt(j).map((id) => (id === HERD_SPOT.id ? { ...HERD_SPOT, x: a.b.x, z: a.b.z } : w.map.spots.find((s) => s.id === id)!)).filter(Boolean);
+    let best: { j: Job; s: Spot } | null = null, bd = Infinity;
+    for (const j of mine) for (const s of where(j)) { const d = dist(s.x, s.z, a.b.x, a.b.z) * r.range(0.7, 1.3) + (j.k === 'bells' ? 25 : 0); if (d < bd) { bd = d; best = { j, s }; } }
+    if (!best) return null;
+    const { j, s } = best;
+    if (j.k === 'bells' && !w.bellReady(a.owner!.pid)) { const p = dist(s.x, s.z, a.b.x, a.b.z) > 2 ? this.around(w, a, s.x, s.z, 0.9, 1.3) : null; return p ? [this.go(p.x, p.z, r.chance(0.4))] : [{ k: 'wait', n: T(r.range(1, 2)) }]; }
+    if (s.kind === 'herd') {
+      const o = w.byId(this.meet(w, a));
+      if (!o || a.b.sp !== SHEEP) return null;
+      const p = dist(o.b.x, o.b.z, a.b.x, a.b.z) > 3 ? this.around(w, a, o.b.x, o.b.z, 1, 2.4) : null;
+      return [...(p ? [this.go(p.x, p.z)] : []), { k: 'work', at: HERD_SPOT, n: 0, started: false, lag: 6, quit: Infinity }];
+    }
+    if (WORK[s.kind]) return this.labour(w, a, s, true);
+    // The rest is a matter of getting there; in the mud there is something to do as well.
+    const p = this.around(w, a, s.x, s.z, 0, s.r * 0.7);
+    return p ? [this.go(p.x, p.z, this.hurry(w, a, p)), ...(s.kind === 'wallow' ? [{ k: 'act', w: 2, started: false, n: 0 } as Task] : [])] : null;
   }
 }
 
@@ -84,6 +133,9 @@ export class BotFarmer {
   private look = 0; private lookAt = 0;
   private start = -1;
   private readonly visible: SnapAnimal[] = [];
+  /** What it knows about wagons, posts and holes, from the same messages a person's screen gets. */
+  private props: Props | null = null;
+  private seenZones: number[] = [];
   private readonly nerve: number;
 
   constructor(seed: number, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
@@ -97,16 +149,17 @@ export class BotFarmer {
     const out: FarmerAct = { msg, card: false, grain: null };
     if (!self) return out;
     if (this.start < 0) { this.start = t; this.yaw = self.yaw; }
+    this.props ??= new Props(map);
     this.listen(evs, t, self.x, self.z);
-    const cart = cartCollider(cartPose(t - epoch));
-    if (t % 4 === 0) this.observe(map, s, t, self.x, self.z, cart);
+    const solids = this.props.solids(t, epoch);
+    if (t % 4 === 0) this.observe(map, s, t, self.x, self.z, solids);
 
     const jam = t < me.jamUntil;
     const late = clamp((t - this.start) / this.total, 0, 1);
     if (!this.target && !jam && t % 5 === 0) this.decide(t, self.x, self.z, late);
     const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
     const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
-      && clearLine(map, cart, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
+      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
     // Came out from behind the hay as something else: as far as anyone can tell, that is another animal.
     const other = seen && live.sp !== this.last.sp && t - this.last.seen > T(0.5);
     if (seen && !other) this.last = { x: live.x, z: live.z, sp: live.sp, seen: t };
@@ -171,8 +224,10 @@ export class BotFarmer {
   }
 
   private patrol(map: FarmMap, x: number, z: number, t: number): void {
-    const far = map.zones.filter((o) => dist(o.x, o.z, x, z) > 5);
-    const o = this.rng.pick(far.length ? far : map.zones);
+    // Where it has not been for a while, and not at the other end of the world.
+    const far = map.zones.map((o, i) => ({ o, i, d: dist(o.x, o.z, x, z) })).filter((q) => q.d > 5 && !this.seenZones.includes(q.i)).sort((a, b) => a.d - b.d).slice(0, 4);
+    const c = far.length ? this.rng.pick(far) : { o: this.rng.pick(map.zones), i: -1 }, o = c.o;
+    this.seenZones.push(c.i); if (this.seenZones.length > map.zones.length * 0.6) this.seenZones.shift();
     this.path = getNav(map, 'farmer').path(x, z, o.x + this.rng.range(-2, 2), o.z + this.rng.range(-2, 2)) ?? []; this.pi = 0; this.goalAt = t;
   }
 
@@ -180,6 +235,7 @@ export class BotFarmer {
     for (const e of evs) {
       if (e.e === 'morph') this.rumors.push({ kind: 'morph', x: e.x, z: e.z, tick: t, b: e.b, done: false });
       else if (e.e === 'growl' || e.e === 'spill' || e.e === 'grain' || e.e === 'quit') this.rumors.push({ kind: e.e, x: e.x, z: e.z, tick: t, b: 0, done: false });
+      else if (e.e === 'trace') this.props!.apply(e);
       else if (e.e === 'dust') this.clouds.push({ x: e.x, z: e.z, until: e.until });
       else if (e.e === 'shot' && !e.ok) { this.film--; const m = this.mem.get(e.id); if (m) m.sus = -60; }
     }
@@ -188,14 +244,14 @@ export class BotFarmer {
   }
 
   /** 5 Hz: judge only what is in view and unobstructed. */
-  private observe(map: FarmMap, s: Snapshot, t: number, x: number, z: number, cart: ReturnType<typeof cartCollider>): void {
+  private observe(map: FarmMap, s: Snapshot, t: number, x: number, z: number, solids: readonly Collider[]): void {
     const vis = this.visible; vis.length = 0;
     const stirred = this.rumors.some((r) => r.kind !== 'growl' && r.kind !== 'morph' && t - r.tick < T(5));
     for (const a of s.animals) {
       if (a.act === Act.Caught) continue;
       const d = dist(x, z, a.x, a.z);
       if (d > 24 || Math.abs(wrap(yawTo(x, z, a.x, a.z) - this.yaw)) > 0.85) continue;
-      if (!clearLine(map, cart, this.clouds, 2.1, x, EYE, z, a.x, a.y + 0.45, a.z)) continue;
+      if (!clearLine(map, solids, this.clouds, 2.1, x, EYE, z, a.x, a.y + 0.45, a.z)) continue;
       vis.push(a);
       let m = this.mem.get(a.id);
       if (!m) this.mem.set(a.id, (m = { sp: a.sp, x: a.x, z: a.z, seen: t, still: 0, runs: 0, act: 0, sus: this.rng.range(0, 6), fed: t }));
@@ -210,12 +266,14 @@ export class BotFarmer {
       m.still = moved ? 0 : m.still + 4;
       if (m.still > T(30)) m.sus += 0.7;
       if (a.speed > SPEC[a.sp].walk * 1.35 && !stirred && !a.swim) m.sus += 0.55;
+      // Somebody at work is worth a second look. Most of the time it is just a goat.
+      if (isWork(a.act) && !isWork(m.act)) m.sus += this.rng.range(2, 8);
       if (a.act !== m.act && a.act === eatActId(a.sp)) {
         const bit = 1 << a.sp;
-        const food = map.food.some((f) => (f.mask & bit) && dist(f.x, f.z, a.x, a.z) < f.r + 0.4) || this.rumors.some((r) => (r.kind === 'spill' || r.kind === 'grain') && dist(r.x, r.z, a.x, a.z) < 2.2 && ALL_MASK);
+        const food = map.food.some((f) => (f.mask & bit) && dist(f.x, f.z, a.x, a.z) < f.r + 0.4) || this.rumors.some((r) => (r.kind === 'spill' || r.kind === 'grain') && dist(r.x, r.z, a.x, a.z) < 2.2);
         m.sus += food ? -2.5 : 3; if (food) m.fed = t;
       }
-      if (t - m.fed > T(40) && gap < T(1)) m.sus += 0.12;
+      if (t - m.fed > T(40) * (SPEC[a.sp].full ?? 1) && gap < T(1)) m.sus += 0.12;
       m.sus *= 0.9975;
       m.sp = a.sp; m.x = a.x; m.z = a.z; m.act = a.act; m.seen = t;
     }
@@ -226,7 +284,7 @@ export class BotFarmer {
       const age = t - r.tick;
       if (r.kind === 'morph' && age >= T(0.5)) {
         const near = vis.filter((a) => dist(a.x, a.z, r.x, r.z) < 3);
-        const seesSpot = clearLine(map, cart, this.clouds, 2.1, x, EYE, z, r.x, 0.4, r.z) && Math.abs(wrap(yawTo(x, z, r.x, r.z) - this.yaw)) < 0.8;
+        const seesSpot = clearLine(map, solids, this.clouds, 2.1, x, EYE, z, r.x, 0.4, r.z) && Math.abs(wrap(yawTo(x, z, r.x, r.z) - this.yaw)) < 0.8;
         // In plain view and nobody glittered: someone is throwing their voice.
         if (seesSpot && !near.some((a) => a.act === Act.Morph || a.act === Act.Emerge) && age > T(0.9)) { r.done = true; continue; }
         if (near.length) { for (const a of near) this.mem.get(a.id)!.sus += 26 / near.length + (a.sp === r.b ? 14 : 0); r.done = true; }
@@ -235,10 +293,10 @@ export class BotFarmer {
         for (const a of near) this.mem.get(a.id)!.sus += 13 / near.length;
         r.done = true;
       } else if ((r.kind === 'spill' || r.kind === 'grain') && age > T(3.2)) {
-        for (const a of vis) { const d = dist(a.x, a.z, r.x, r.z); if (d < 9 && a.act !== Act.Rest && a.y < 0.1 && a.sp !== 3) this.mem.get(a.id)!.sus += d > 2.4 && a.speed < 0.1 ? 6 : d < 2 ? -4 : 0; }
+        for (const a of vis) { const d = dist(a.x, a.z, r.x, r.z); if (d < 9 && a.act !== Act.Rest && a.y < 0.1 && a.sp !== 3 && a.sp < 6) this.mem.get(a.id)!.sus += d > 2.4 && a.speed < 0.1 ? 6 : d < 2 ? -4 : 0; }
         r.done = true;
       } else if (r.kind === 'quit' && age > T(1.6)) {
-        for (const a of vis) if (dist(a.x, a.z, r.x, r.z) < 12) { const off = Math.abs(wrap(yawTo(a.x, a.z, -14, -2) - a.yaw)); this.mem.get(a.id)!.sus += off > 0.9 ? 11 : -3; }
+        for (const a of vis) if (dist(a.x, a.z, r.x, r.z) < 12) { const off = Math.abs(wrap(yawTo(a.x, a.z, BARN_DOOR.x, BARN_DOOR.z) - a.yaw)); this.mem.get(a.id)!.sus += off > 0.9 ? 11 : -3; }
         r.done = true;
       }
     }

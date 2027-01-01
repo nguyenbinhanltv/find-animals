@@ -1,12 +1,13 @@
 // Grid navigation for everything that is not a human.
-import { fits } from './collide.ts';
-import { inPond, type FarmMap } from './map.ts';
+import { fits, NO_SOLIDS } from './collide.ts';
+import { byStream, inWater, streamAt, STREAM_HW, type FarmMap } from './map.ts';
 import { clamp } from './math.ts';
-import { DUCK, CHICKEN, type Species } from './species.ts';
+import { SPEC, type NavClass, type Species } from './species.ts';
 
-export type NavClass = 'small' | 'duck' | 'big' | 'farmer';
-export const navClass = (sp: Species): NavClass => (sp === CHICKEN ? 'small' : sp === DUCK ? 'duck' : 'big');
-const RADIUS: Record<NavClass, number> = { small: 0.2, duck: 0.25, big: 0.43, farmer: 0.38 };
+export type { NavClass };
+export const NAV_CLASSES: readonly NavClass[] = ['small', 'duck', 'big', 'huge', 'farmer'];
+export const navClass = (sp: Species): NavClass => SPEC[sp].nav;
+const RADIUS: Record<NavClass, number> = { small: 0.2, duck: 0.27, big: 0.43, huge: 0.66, farmer: 0.38 };
 const CELL = 0.5;
 
 export interface P2 { x: number; z: number }
@@ -29,10 +30,12 @@ export class Nav {
     this.g = new Float64Array(n); this.from = new Int32Array(n); this.mark = new Int32Array(n);
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
       const x = this.cx(i), z = this.cz(j);
-      if (!fits(map, x, z, r, 0, cls === 'duck', cls === 'farmer', null)) continue;
+      // Below the planks of a bridge there is water for those who swim.
+      const duck = cls === 'duck', y = duck && byStream(x) && streamAt(x, z).d < STREAM_HW - 0.3 ? -0.2 : 0;
+      if (!fits(map, x, z, r, y, duck, cls === 'farmer', NO_SOLIDS)) continue;
       // Ducks like water; the farmer hates wet boots; nobody hugs walls by choice.
-      let c = fits(map, x, z, r + 0.3, 0, cls === 'duck', cls === 'farmer', null) ? 1 : 1.7;
-      if (inPond(x, z)) c *= cls === 'duck' ? 0.7 : 2.4;
+      let c = fits(map, x, z, r + 0.3, y, duck, cls === 'farmer', NO_SOLIDS) ? 1 : 1.7;
+      if (inWater(x, z)) c *= duck ? 0.7 : 2.4;
       this.cost[j * this.w + i] = c;
     }
     this.label();
@@ -157,7 +160,7 @@ export class Nav {
 
 const cache = new Map<string, Nav>();
 export function getNav(map: FarmMap, cls: NavClass): Nav {
-  const k = cls + (map.small ? 1 : 0);
+  const k = cls + map.yard;
   let n = cache.get(k);
   if (!n) cache.set(k, (n = new Nav(map, cls)));
   return n;

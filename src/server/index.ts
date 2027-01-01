@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zc } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL, type ClientMsg, type ErrKey, type ServerMsg } from '../shared/protocol.ts';
-import { getMap } from '../shared/map.ts';
-import { getNav } from '../shared/nav.ts';
+import { getMap, YARDS } from '../shared/map.ts';
+import { getNav, NAV_CLASSES } from '../shared/nav.ts';
 import { Room, type Link, type Player } from '../shared/room.ts';
 import { HEAD_UP, SOUND_MAX } from '../shared/voice.ts';
 import { VoiceRelay } from './voice.ts';
@@ -200,7 +200,7 @@ wss.on('connection', (ws: WebSocket, req) => {
 
 // ------------------------------------------------------------ warm-up
 // Walking maps take a few hundred milliseconds to build. Done on demand, the first table would freeze everybody else's.
-for (const small of [false, true]) for (const cls of ['small', 'duck', 'big', 'farmer'] as const) getNav(getMap(small), cls);
+for (const y of YARDS) for (const cls of NAV_CLASSES) getNav(getMap(y), cls);
 { const r = new Room('WARM', 1, null); r.join('warm', { send: () => {}, snap: () => {} }); for (let i = 0; i < 100; i++) r.tick(); }
 
 // ------------------------------------------------------------ clock

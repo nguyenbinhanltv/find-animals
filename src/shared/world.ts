@@ -2,20 +2,22 @@
 // It knows who owns which animal; nothing in here leaves the server except through
 // snapshotFor / eventsFor / meFor.
 import {
-  CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
-  ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FOCUS_TICKS, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
+  BELL_TICKS, CART_FIRST, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
+  ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FLOCK_NEED, FLOCK_RANGE, FLOCK_TICKS, FOCUS_TICKS, BAR_SHARE, GHOST_SLOW, INNOCENT_SHARE, MUD_TICKS, STICK_TICKS, TRAP_EVERY, TRAP_FIRST, TRAP_RANGE, USE_REACH, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
   GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, CHAT_EVERY, CHAT_MAX, JAM_TICKS, MAX_REWIND,
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
-import { makeBody, morphBlock, NO_INPUT, stepAnimal, stepFarmer, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type Neighbor, type StepEnv } from './body.ts';
-import { cartCollider, cartPose, clearLine, newCart, type Cloud } from './collide.ts';
-import { ALL_MASK, cartPoint, type Collider, type FarmMap, type FoodSpot } from './map.ts';
+import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
+import { assign, counts, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job, type WorkDef } from './chores.ts';
+import { clearLine, type Cloud } from './collide.ts';
+import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot } from './map.ts';
+import { cartTime, Props, type Trace, type TraceKind } from './props.ts';
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo } from './math.ts';
 import { getNav, navClass } from './nav.ts';
-import { Mind, type Stimulus } from './npc.ts';
-import { B, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
-import { aimDir, inPicture, pickTarget, type Target } from './sight.ts';
-import { Act, ALL_SPECIES, COATS, eatActId, hushTicks, SPEC, type Species } from './species.ts';
+import { HERDS, Mind, type Stimulus } from './npc.ts';
+import { B, pullOf, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
+import { aimDir, inPicture, pickTarget, type Scene, type Target } from './sight.ts';
+import { Act, ALL_SPECIES, CHICKEN, COATS, SHEEP, eatActId, hushTicks, SPEC, type Species } from './species.ts';
 
 export interface Animal {
   id: number; b: AnimalBody; coat: number; size: number;
@@ -40,6 +42,14 @@ export interface Actor {
   /** Nobody is holding the reins; how many ticks the animal may still manage by itself. */
   away: boolean; alone: number;
   entourage: number;
+  /** The list in the pocket, and what has just come off it. */
+  jobs: Job[]; news: { k: ChoreKind; done: boolean }[];
+  /** The flock that follows, and until when. */
+  flock: number[]; flockUntil: number;
+  /** After the photograph. */
+  ghost: GhostBody | null;
+  /** When a bot's ghost gets its next thing done. */
+  haunt: number;
   /** One-off notes for the owner. */
   notes: ('cardFail' | 'echoFar' | 'noFriends' | 'noJam' | 'sameFood')[];
 }
@@ -54,6 +64,8 @@ export interface FarmerState {
   /** Frames left for mistakes. */
   film: number;
 }
+/** A photograph that a camera on a post took all by itself; null = it looks at the sky. */
+export interface TrapShot { i: number; photo: PhotoRecord | null }
 interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; until: number; food: FoodSpot }
 interface Frame { tick: number; list: Target[] }
 interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x: number; z: number }
@@ -61,6 +73,8 @@ interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x
 /** Voice packets come every 20 ms; a mouth does not close between two words. */
 const TALK_TAIL = T(0.35);
 const EMPTY_INPUT: InputMsg = { t: 'i', s: 0, b: 0, m: 0, y: 0, p: 0, v: 0, k: -1 };
+/** What a ghost needs for things that are no work for a living animal. */
+const HAUNT: WorkDef = { who: 0, ticks: T(2.5), act: 0, hitches: 0 };
 
 export class World {
   tick = 0;
@@ -73,10 +87,15 @@ export class World {
   readonly piles: Pile[] = [];
   readonly clouds: Cloud[] = [];
   readonly photos: PhotoRecord[] = [];
+  /** Everything in the yard that can be moved, gnawed or dug up. */
+  readonly props: Props;
+  /** For the Farmer's eyes; the room takes them out. */
+  trapShots: TrapShot[] = [];
   events: Ev[] = [];
   /** Set by the room. */
   onCaught: (a: Actor) => void = () => {};
   onMiss: () => void = () => {};
+  onChore: () => void = () => {};
   hungerOn = false;
   hunting = false;
   /** The farmer has left the darkroom; stays true behind the results. */
@@ -89,14 +108,18 @@ export class World {
   private near: Neighbor[] = [];
   private env: StepEnv;
   private pileSeq = 0;
-  private readonly cart = newCart();
-  /** Where the cart was when the farmer pressed the shutter. */
-  private readonly pastCart = newCart();
+  /** Where everything big was when the farmer pressed the shutter. */
+  private readonly past: Collider[];
+  private rings: { id: number; pid: string; t: number }[] = [];
+  /** Every now and then it is a real animal's turn to do a job. */
+  private errandAt = Infinity; private errandEvery = Infinity;
+  errand = false;
 
   constructor(readonly map: FarmMap, seed: number) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
-    this.env = { map, cart: null, others: this.near, selfId: 0, freeMorph: false };
+    this.props = new Props(map); this.past = this.props.spare();
+    this.env = { map, tick: 0, props: this.props, solids: this.props.solids(0, -1), others: this.near, selfId: 0, freeMorph: false, work: false };
   }
 
   byId(id: number): Animal | undefined { return this.ids.get(id); }
@@ -125,19 +148,21 @@ export class World {
     return null;
   }
 
-  /** Every species is present, but never in a head-count worth memorising. */
+  /** Every species is present, but never in a head-count worth memorising. They live in groups where their kind likes to be. */
   populate(total: number): void {
-    const per = Math.floor(total / 4), count = [per, per, per, per];
-    for (let i = 0; i < per; i++) { const a = this.rng.int(4), b = this.rng.int(4); if (count[a] > Math.max(3, per - 2) && count[b] < per + 2) { count[a]--; count[b]++; } }
-    for (let i = total - per * 4; i > 0; i--) count[this.rng.int(4)]++;
+    const r = this.rng, kinds = ALL_SPECIES.length, per = Math.floor(total / kinds), count = ALL_SPECIES.map(() => per);
+    for (let i = 0; i < total; i++) { const a = r.int(kinds), b = r.int(kinds); if (count[a] > Math.max(2, per - 2) && count[b] < per + 2) { count[a]--; count[b]++; } }
+    for (let i = total - per * kinds; i > 0; i--) count[r.int(kinds)]++;
     for (const sp of ALL_SPECIES) {
-      const homes = this.rng.shuffle([...this.map.food.filter((f) => f.mask & (1 << sp)).map((f) => ({ x: f.x, z: f.z })), ...this.map.rests]);
+      const homes = r.shuffle(this.map.zones.filter((z) => z.who & (1 << sp)));
+      if (!homes.length) homes.push(this.map.zones[0]);
       let left = count[sp], h = 0;
       while (left > 0) {
-        const c = homes[h++ % homes.length], n = Math.min(left, 1 + this.rng.int(3));
+        const home = homes[h++ % homes.length], n = Math.min(left, HERDS[sp][0] + r.int(HERDS[sp][1]));
+        const meals = this.map.food.filter((f) => f.mask & (1 << sp) && dist(f.x, f.z, home.x, home.z) < home.r + 3), at = meals.length && r.chance(0.7) ? r.pick(meals) : { x: home.x + r.range(-0.5, 0.5) * home.r, z: home.z + r.range(-0.5, 0.5) * home.r };
         for (let i = 0; i < n; i++) {
-          const p = this.freeSpot(sp, c.x, c.z, 0.4, 3) ?? this.freeSpot(sp, 0, 2, 0, 9);
-          if (p) { const a = this.add(sp, p.x, p.z, new Mind(this.rng.int(1e9)), null); a.ate = this.tick - this.rng.int(HUNGER_WARN); }
+          const p = this.freeSpot(sp, at.x, at.z, 0.4, 3.4) ?? this.freeSpot(sp, home.x, home.z, 0, home.r + 2) ?? this.freeSpot(sp, 0, 2, 0, 11);
+          if (p) { const mind = new Mind(r.int(1e9)); mind.home = home; const a = this.add(sp, p.x, p.z, mind, null); a.ate = this.tick - r.int(HUNGER_WARN); }
         }
         left -= n;
       }
@@ -145,11 +170,11 @@ export class World {
   }
 
   addActor(pid: string, name: string, role: 'hider' | 'farmer', bot: boolean, film = Infinity): Actor {
-    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, away: false, alone: AWAY_TICKS, entourage: 0, notes: [] };
+    const a: Actor = { pid, name, bot, role, animal: null, card: null, cardUsed: false, caughtAt: -1, gone: false, queue: [], last: { ...EMPTY_INPUT }, ack: 0, seen: 0, dry: 0, away: false, alone: AWAY_TICKS, entourage: 0, jobs: [], news: [], flock: [], flockUntil: 0, ghost: null, haunt: 0, notes: [] };
     this.actors.set(pid, a);
     if (role === 'farmer') {
       const s = this.map.farmerStart;
-      this.farmer = { actor: a, b: { x: s.x, z: s.z, vx: 0, vz: 0, yaw: s.yaw, pitch: -0.1, aim: false }, focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, jamLen: 0, film };
+      this.farmer = { actor: a, b: makeFarmer(s.x, s.z, s.yaw), focusId: 0, focusT: 0, jamUntil: 0, shotAt: 0, grainAt: 0, throwAt: -99, shots: 0, misses: 0, jamLen: 0, film };
       a.last = { ...EMPTY_INPUT, y: s.yaw };
     }
     return a;
@@ -181,7 +206,22 @@ export class World {
     if (this.ids.delete(a.id)) this.pool.splice(this.rng.int(this.pool.length >> 1), 0, a.id);
   }
 
-  startHunt(): void {
+  /** Everybody who hides gets a list. */
+  deal(each: number): void {
+    const who = this.rng.shuffle([...this.actors.values()].filter((a) => a.role === 'hider')), lists = assign(this.map, this.rng, who.length, each);
+    who.forEach((a, i) => (a.jobs = lists[i]));
+  }
+  /** The chore bar. What somebody took home unfinished is nobody's business any more. */
+  bar(): { done: number; total: number } {
+    let done = 0, total = 0;
+    for (const a of this.actors.values()) for (const j of a.jobs) if (j.done) { done++; total++; } else if (!a.gone) total++;
+    total = Math.ceil(total * BAR_SHARE - 1e-6);
+    return { done: Math.min(done, total), total };
+  }
+
+  startHunt(ticks = Infinity): void {
+    const marks = [...this.actors.values()].reduce((n, a) => n + a.jobs.reduce((m, j) => m + (j.k === 'guard' || j.k === 'mud' || j.k === 'flock' ? 0 : j.at.length), 0), 0);
+    this.errandEvery = marks ? ticks / (marks * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
     this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick;
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
@@ -235,31 +275,34 @@ export class World {
   }
 
   step(): void {
-    const t = ++this.tick;
-    this.stepCart(t);
+    const t = (this.env.tick = ++this.tick);
+    this.env.solids = this.props.solids(t, this.epoch);
+    this.map.routes.forEach((_, i) => this.stepCart(i, t));
     for (let i = this.piles.length - 1; i >= 0; i--) if (t >= this.piles[i].until) { this.emit({ e: 'eaten', id: this.piles[i].id }); this.piles.splice(i, 1); }
     for (let i = this.clouds.length - 1; i >= 0; i--) if (t >= this.clouds[i].until) this.clouds.splice(i, 1);
 
     const near = this.near; near.length = 0;
-    for (const a of this.animals) if (a.caughtAt < 0) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius });
-    if (this.farmer && this.farmerOut) near.push({ id: 0, x: this.farmer.b.x, z: this.farmer.b.z, y: 0, r: 0.3 });
-    this.env.cart = this.cart; this.env.freeMorph = this.freeMorph;
+    for (const a of this.animals) if (a.caughtAt < 0 && !buried(a.b.act, a.b.actT)) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius, sp: a.b.sp });
+    if (this.farmer && this.farmerOut && this.farmer.b.up < 1) near.push({ id: 0, x: this.farmer.b.x, z: this.farmer.b.z, y: 0, r: this.farmer.b.ride ? 0.5 : 0.3, sp: -1 });
+    this.env.freeMorph = this.freeMorph; this.env.work = this.hunting || this.freeMorph;
+    if (t >= this.errandAt) { this.errand = true; this.errandAt = t + this.errandEvery * this.rng.range(0.5, 1.5); }
 
     for (const a of [...this.animals]) this.stepOne(a, t);
-    this.frames.push({ tick: t, list: this.animals.filter((a) => a.caughtAt < 0).map((a) => ({ id: a.id, sp: a.b.sp, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw })) });
+    this.frames.push({ tick: t, list: this.animals.filter((a) => a.caughtAt < 0 && !buried(a.b.act, a.b.actT)).map((a) => ({ id: a.id, sp: a.b.sp, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw })) });
     if (this.frames.length > HISTORY_TICKS) this.frames.shift();
     this.stepFarmer(t);
+    if (!this.hunting) return;
+    for (const a of this.actors.values()) if (a.role === 'hider') { if (a.ghost) this.stepGhost(a, a.ghost, t); else if (a.animal && a.caughtAt < 0) this.stepJobs(a, a.animal, t); }
+    this.stepTraps(t);
   }
 
-  private stepCart(t: number): void {
-    const c = t - this.epoch;
-    const pose = cartPose(Number.isFinite(c) ? c : -1);
-    cartCollider(pose, this.cart);
+  private stepCart(i: number, t: number): void {
+    const c = cartTime(i, t, this.epoch), road = this.map.routes[i];
     if (!(c >= CART_FIRST)) return;
     const k = (c - CART_FIRST) % CART_EVERY;
-    if (k === 0) { this.emit({ e: 'bell' }); const mid = cartPoint(0.5); this.stir('bell', mid.x, mid.z, 26); }
+    if (k === 0) { this.emit({ e: 'bell', i }); const mid = cartPoint(road, 0.5); this.stir('bell', mid.x, mid.z, 26); }
     for (const f of CART_SPILLS) if (k === Math.round(f * CART_TRAVEL)) {
-      const side = this.rng.chance(0.5) ? 1 : -1;
+      const pose = this.props.cart(i, t, this.epoch), side = this.rng.chance(0.5) ? 1 : -1;
       const x = pose.x + Math.cos(pose.yaw) * 1.35 * side, z = pose.z - Math.sin(pose.yaw) * 1.35 * side;
       const p = this.pile('spill', x, z, t + SPILL_LIFE + this.rng.int(T(4)));
       this.emit({ e: 'spill', id: p.id, x, z, until: p.until });
@@ -268,7 +311,7 @@ export class World {
   }
   private pile(kind: Pile['kind'], x: number, z: number, until: number): Pile {
     const id = ++this.pileSeq;
-    const p: Pile = { id, kind, x, z, until, food: { id: 1000 + id, kind, x, z, r: 1.5, mask: ALL_MASK } };
+    const p: Pile = { id, kind, x, z, until, food: { id: 1000 + id, kind, x, z, r: 1.5, mask: FEED_MASK } };
     this.piles.push(p);
     return p;
   }
@@ -280,7 +323,7 @@ export class World {
     if (a.owner && !a.mind) {
       const m = this.next(a.owner), o = this.aIn, mv = (m.b & B.move) !== 0;
       o.mx = mv ? Math.sin(m.m) : 0; o.mz = mv ? Math.cos(m.m) : 0;
-      o.run = (m.b & B.run) !== 0; o.act1 = (m.b & B.act1) !== 0; o.act2 = (m.b & B.act2) !== 0; o.call = (m.b & B.call) !== 0; o.morph = m.k;
+      o.run = (m.b & B.run) !== 0; o.act1 = (m.b & B.act1) !== 0; o.act2 = (m.b & B.act2) !== 0; o.call = (m.b & B.call) !== 0; o.morph = m.k; o.use = (m.b & B.use) !== 0; o.pull = o.use ? pullOf(m) : 0;
       inp = o;
     } else {
       inp = a.mind!.think(this, a);
@@ -291,10 +334,11 @@ export class World {
     this.env.selfId = a.id;
     const out = stepAnimal(a.b, inp, this.env);
     if (out.morphStart) this.emit({ e: 'morph', x: a.b.x, z: a.b.z, a: from, b: a.b.morphTo }, a.b.x, a.b.z, MORPH_HEAR + 3);
+    if (out.worked) this.worked(a, out.worked, t);
     if (out.finished && out.finished === SPEC[a.b.sp].eat) this.eat(a, t);
     this.murmur(a, t);
     if (this.hungerOn) {
-      const h = t - a.ate;
+      const h = (t - a.ate) / (SPEC[a.b.sp].full ?? 1);
       if (h < HUNGER_GROWL) a.growl = 0;
       else if (h >= HUNGER_GROWL + a.growl * HUNGER_EVERY) { a.growl = Math.floor((h - HUNGER_GROWL) / HUNGER_EVERY) + 1; this.emit({ e: 'growl', x: a.b.x, z: a.b.z }, a.b.x, a.b.z, 16); }
     }
@@ -325,7 +369,137 @@ export class World {
     a.ate = t; a.spot = f.id; a.growl = 0;
   }
 
+  // ------------------------------------------------------------ jobs
+  /** Something in the yard looks different now. Whoever reads this learns what and where, not who. */
+  private mark(k: TraceKind, id: number, n: number, x: number, z: number, yaw = 0): void { const e: Trace = { k, id, n, t: this.tick, x, z, yaw }; this.props.apply(e); this.emit({ e: 'trace', ...e }); }
+  private scene(s: Spot, yaw: number): void {
+    const p = this.props, more = (k: TraceKind, most: number): void => this.mark(k, s.id, Math.min(most, p.count(k, s.id) + 1), s.x, s.z, yaw);
+    switch (s.kind) {
+      case 'nest': more('egg', 3); break;
+      case 'bed': more('hole', 6); break;
+      case 'rope': more('rope', 3); break;
+      case 'post': more('post', 2); break;
+      case 'deep': more('bubbles', 99); break;
+      case 'dig': more('heap', 3); break;
+      case 'latch': more('latch', 9); break;
+      case 'wagon': this.mark('wagon', s.id, p.wagonAt ? 0 : 1, s.x, s.z); break;
+      case 'trap': { const i = this.map.traps.findIndex((t) => t.x === s.x && t.z === s.z); if (i >= 0) this.mark('trap', i, 1, s.x, s.z); break; }
+    }
+  }
+  /** An animal has finished a piece of work. The yard changes whoever it was; the list only for somebody who has one. */
+  private worked(a: Animal, id: number, t: number): void {
+    const s = id === HERD_SPOT.id ? HERD_SPOT : this.map.spots.find((q) => q.id === id), own = a.owner, job = own?.jobs.find((j) => s && counts(j, s.kind, s.id));
+    if (!s) return;
+    let good = true;
+    switch (s.kind) {
+      case 'stick': a.b.mouth = 1; a.b.mouthT = STICK_TICKS + this.rng.int(STICK_TICKS); break;
+      case 'porch': if (job) { a.b.mouth = 2; this.mark('key', s.id, this.props.count('key', s.id) + 1, s.x, s.z); } else { a.b.mouth = 1; a.b.mouthT = STICK_TICKS; } break;
+      case 'latch': good = a.b.mouth === 2; a.b.mouth = 0; if (good) this.scene(s, a.b.yaw); break;
+      case 'herd': good = this.gather(a, t); break;
+      case 'bell': this.ring(own?.pid ?? '', s); break;
+      default: this.scene(s, a.b.yaw);
+    }
+    if (job && good) this.tick_(own!, job, s.id);
+  }
+  private tick_(who: Actor, j: Job, id: number): void { tickOff(j, id); who.news.push({ k: j.k, done: j.done }); if (j.done) this.onChore(); }
+
+  /** Up to four real sheep fall in behind this one. */
+  private gather(a: Animal, t: number): boolean {
+    const pals = this.animals.filter((o) => o.mind && !o.owner && o.caughtAt < 0 && o.b.sp === SHEEP && o.b.act !== Act.Stare && dist(o.b.x, o.b.z, a.b.x, a.b.z) < FLOCK_RANGE)
+      .sort((m, n) => dist(m.b.x, m.b.z, a.b.x, a.b.z) - dist(n.b.x, n.b.z, a.b.x, a.b.z)).slice(0, 4);
+    const ticks = a.owner ? FLOCK_TICKS : T(this.rng.range(8, 20));
+    pals.forEach((o, i) => o.mind!.tail(a.id, ticks, i, 0.95 + i * 0.5));
+    if (a.owner) { a.owner.flock = pals.map((o) => o.id); a.owner.flockUntil = t + ticks; }
+    return pals.length >= 2;
+  }
+  private ring(pid: string, s: { id: number; x: number; z: number }): void {
+    const t = this.tick;
+    this.mark('bell', s.id, this.props.count('bell', s.id) + 1, s.x, s.z); this.stir('bell', s.x, s.z, 16);
+    if (!pid) return;
+    this.rings = this.rings.filter((r) => t - r.t <= BELL_TICKS && r.id !== s.id); 
+    const other = this.rings.find((r) => r.pid !== pid), me = this.actors.get(pid)!;
+    const has = (a: Actor | undefined): Job | undefined => a?.jobs.find((j) => j.k === 'bells' && !j.done);
+    this.rings.push({ id: s.id, pid, t });
+    // The second pair of hands has gone home: then one has to do.
+    const alone = ![...this.actors.values()].some((a) => a !== me && a.role === 'hider' && !a.gone);
+    if (!other && !alone) return;
+    for (const a of [me, other && this.actors.get(other.pid)]) { const j = has(a); if (a && j) this.tick_(a, j, j.at[0]); }
+  }
+
+  /** Is it worth ringing now? Somebody on the other end is ready, or has just rung. Friends would say so. */
+  bellReady(pid: string): boolean {
+    if (this.rings.some((r) => r.pid !== pid && this.tick - r.t < BELL_TICKS - T(1))) return true;
+    for (const a of this.actors.values()) {
+      const j = a.pid !== pid && a.role === 'hider' && !a.gone ? a.jobs.find((q) => q.k === 'bells' && !q.done) : undefined, s = j && this.map.spots.find((q) => q.id === j.at[0]), b = a.ghost ?? a.animal?.b;
+      if (s && b && (a.ghost && a.bot || dist(b.x, b.z, s.x, s.z) < 2.2)) return true;
+    }
+    return ![...this.actors.values()].some((a) => a.pid !== pid && a.role === 'hider' && !a.gone);
+  }
+
+  /** Jobs that are not work but a walk. */
+  private stepJobs(who: Actor, a: Animal, t: number): void {
+    for (const j of who.jobs) {
+      if (j.done) continue;
+      const at = (id: number): Spot | undefined => this.map.spots.find((s) => s.id === id && dist(s.x, s.z, a.b.x, a.b.z) < s.r);
+      if (j.k === 'mud') {
+        if (j.at.length === j.all.length) { if (a.b.mud === MUD_TICKS - 1 || a.b.mud === MUD_TICKS) this.tick_(who, j, j.at[0]); }
+        else if (!a.b.mud) j.at = [...j.all];
+        else { const s = j.at.map(at).find(Boolean); if (s) this.tick_(who, j, s.id); }
+      } else if (j.k === 'key') { if (j.at.length === 1 && a.b.mouth !== 2) j.at = [...j.all]; } // dropped it somewhere, and it is back on its hook
+      else if (j.k === 'flock' && j.at.length === 1) {
+        if (t > who.flockUntil) { j.at = [...j.all]; continue; }
+        const s = at(j.at[0]), near = s ? who.flock.filter((id) => { const o = this.byId(id); return o && o.caughtAt < 0 && dist(o.b.x, o.b.z, a.b.x, a.b.z) < 5; }).length : 0;
+        if (s && near >= Math.min(FLOCK_NEED, who.flock.length)) this.tick_(who, j, s.id);
+      }
+    }
+  }
+
+  /** Where a ghost could lend a paw: only on its own list, and nobody asks for its species. */
+  haunts(who: Actor): Spot | null {
+    const g = who.ghost;
+    if (!g) return null;
+    let best: Spot | null = null, bd: number = GHOST.reach + 0.8;
+    for (const j of who.jobs) if (!j.done) for (const id of nextAt(j)) {
+      const s = this.map.spots.find((q) => q.id === id), p = s?.kind === 'wagon' ? this.props.wagon(this.tick) : s;
+      if (!s || !p) continue;
+      const d = dist(p.x, p.z, g.x, g.z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+  private stepGhost(who: Actor, g: GhostBody, t: number): void {
+    if (who.bot) {
+      // A bot's ghost does not need to be seen working, only to get somewhere at the same pace.
+      const j = who.jobs.find((q) => !q.done);
+      if (j && t >= who.haunt) { who.haunt = t + T(this.rng.range(16, 30)); const s = this.map.spots.find((q) => q.id === j.at[0]); if (s && j.k !== 'bells') this.scene(s, 0); this.tick_(who, j, j.at[0]); }
+      return;
+    }
+    const m = this.next(who), mv = (m.b & B.move) !== 0, s = m.b & B.use ? this.haunts(who) : null;
+    if (!s) g.work = g.workT = g.pulled = 0;
+    else if (s.id !== g.work) { g.work = s.id; g.workT = g.pulled = 0; }
+    else if (t % GHOST_SLOW === 0) {
+      const w = WORK[s.kind] ?? HAUNT;
+      [g.workT, g.pulled] = toil(w, s.id, CHICKEN, g.workT, g.pulled, pullOf(m));
+      if (g.workT >= w.ticks) {
+        g.work = g.workT = g.pulled = 0;
+        const j = who.jobs.find((q) => !q.done && nextAt(q).includes(s.id))!;
+        if (j.k === 'bells') this.ring(who.pid, s); else { this.scene(s, g.yaw); this.tick_(who, j, s.id); }
+      }
+    }
+    stepGhost(g, mv ? Math.sin(m.m) : 0, mv ? Math.cos(m.m) : 0, (m.b & B.run) !== 0, m.y, this.map);
+  }
+
   // ------------------------------------------------------------ farmer
+  private stepTraps(t: number): void {
+    this.map.traps.forEach((p, i) => {
+      const c = t - this.epoch - TRAP_FIRST - i * (TRAP_EVERY >> 1);
+      if (c < 0 || c % TRAP_EVERY) return;
+      this.emit({ e: 'flash', i }, p.x, p.z, 34);
+      const cam: CamPose = { x: p.x, y: 1.15, z: p.z, yaw: p.yaw, pitch: -0.05, fov: 62 }, now = this.frames[this.frames.length - 1]?.list ?? [];
+      const scene = { map: this.map, solids: this.env.solids, clouds: this.clouds };
+      this.trapShots.push({ i, photo: this.props.askew[i] ? null : { kind: 'trap', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(now.filter((a) => inPicture(scene, now, cam, a, TRAP_RANGE))), labels: [], sp: 0, c: 0 } });
+    });
+  }
   /** Animals as the farmer saw them at a (slightly) past moment. */
   private seenAt(v: number): Target[] {
     const fr = this.frames, last = fr[fr.length - 1];
@@ -346,7 +520,7 @@ export class World {
     return out;
   }
 
-  private readonly fIn: FarmerInput = { mx: 0, mz: 0, run: false, aim: false, yaw: 0, pitch: 0 };
+  private readonly fIn: FarmerInput = { mx: 0, mz: 0, run: false, aim: false, yaw: 0, pitch: 0, use: false };
   private stepFarmer(t: number): void {
     const f = this.farmer;
     if (!f) return;
@@ -354,22 +528,24 @@ export class World {
     if (!this.hunting) { f.b.vx = f.b.vz = 0; if (!this.farmerOut) f.b.yaw = this.map.farmerStart.yaw; return; }
     const o = this.fIn, mv = (m.b & B.move) !== 0;
     o.mx = mv ? Math.sin(m.m) : 0; o.mz = mv ? Math.cos(m.m) : 0;
-    o.run = (m.b & B.run) !== 0; o.aim = (m.b & B.aim) !== 0; o.yaw = m.y; o.pitch = m.p;
+    o.run = (m.b & B.run) !== 0; o.aim = (m.b & B.aim) !== 0; o.yaw = m.y; o.pitch = m.p; o.use = (m.b & B.use) !== 0;
     this.env.selfId = 0;
-    stepFarmer(f.b, o, this.env);
+    const did = stepFarmer(f.b, o, this.env);
+    if (did === 'off') this.mark('bike', 0, 1, f.b.x, f.b.z, wrap(f.b.yaw));
+    else if (did === 'fix') { const i = this.map.traps.findIndex((p, k) => this.props.askew[k] && dist(p.x, p.z, f.b.x, f.b.z) < USE_REACH); if (i >= 0) this.mark('trap', i, 0, this.map.traps[i].x, this.map.traps[i].z); }
 
     const jammed = t < f.jamUntil;
-    if (!f.b.aim || jammed || t < f.shotAt) { f.focusId = 0; f.focusT = 0; return; }
+    // From up there one can see everything and prove nothing.
+    if (!f.b.aim || f.b.up > 0 || jammed || t < f.shotAt) { f.focusId = 0; f.focusT = 0; return; }
     const seen = this.seenAt(m.v);
-    const cart = cartCollider(cartPose(clamp(m.v, t - MAX_REWIND, t) - this.epoch), this.pastCart);
-    const scene = { map: this.map, cart, clouds: this.clouds };
+    const scene = { map: this.map, solids: this.props.solids(clamp(m.v, t - MAX_REWIND, t), this.epoch, this.past), clouds: this.clouds };
     const id = pickTarget(scene, seen, f.b.x, EYE, f.b.z, aimDir(f.b.yaw, f.b.pitch), f.focusId);
     if (id && id === f.focusId) f.focusT = Math.min(FOCUS_TICKS, f.focusT + 1);
     else { f.focusId = id; f.focusT = id ? 1 : 0; }
     if ((m.b & B.shoot) && id && f.focusT >= FOCUS_TICKS) this.shoot(f, id, seen, scene, t);
   }
 
-  private shoot(f: FarmerState, id: number, seen: Target[], scene: { map: FarmMap; cart: Collider | null; clouds: readonly Cloud[] }, t: number): void {
+  private shoot(f: FarmerState, id: number, seen: Target[], scene: Scene, t: number): void {
     const a = this.ids.get(id);
     if (!a || a.caughtAt >= 0) return;
     const cam: CamPose = { x: f.b.x, y: EYE, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, fov: FOV_AIM };
@@ -413,20 +589,24 @@ export class World {
   private posed(seen: readonly Target[]): PhotoAnimal[] {
     return seen.map((s) => {
       const a = this.ids.get(s.id)!;
-      return { id: s.id, sp: s.sp, coat: a.coat, size: a.size, x: s.x, y: s.y, z: s.z, yaw: s.yaw, act: a.b.act, actT: Math.min(255, a.b.actT), speed: a.b.speed, mud: a.b.mud > 0, swim: a.b.swim };
+      return { id: s.id, sp: s.sp, coat: a.coat, size: a.size, x: s.x, y: s.y, z: s.z, yaw: s.yaw, act: a.b.act, actT: Math.min(255, a.b.actT), speed: a.b.speed, mud: a.b.mud > 0, swim: a.b.swim, mouth: a.b.mouth };
     });
   }
 
   private capture(who: Actor, t: number): void {
     who.caughtAt = t;
     const a = who.animal;
-    if (a) { a.caughtAt = t; a.b.act = Act.Caught; a.b.actT = 0; a.b.speed = a.b.vx = a.b.vz = 0; a.b.call = 0; }
+    if (a) { a.caughtAt = t; a.b.act = Act.Caught; a.b.actT = 0; a.b.speed = a.b.vx = a.b.vz = 0; a.b.call = 0; a.b.mouth = 0; if (a.b.y < 0 && !a.b.swim) a.b.y = 0; }
+    if (who.gone) return;
+    who.ghost = { x: a?.b.x ?? 0, z: a?.b.z ?? 0, yaw: a?.b.yaw ?? 0, work: 0, workT: 0, pulled: 0 }; who.haunt = t + T(this.rng.range(20, 34));
+    // What only a body can do is let go: nobody has to wallow any more, or to be followed.
+    for (const j of who.jobs) if (!j.done) { if (j.k === 'flock') j.at = j.at.filter((id) => id !== HERD_SPOT.id); else if (j.k === 'mud' && j.at.length === j.all.length) j.at.shift(); }
   }
   /** Reconnect window ran out. */
   forfeit(pid: string): void {
     const a = this.actors.get(pid);
-    if (!a || a.role !== 'hider' || a.caughtAt >= 0) return;
-    a.gone = true; this.capture(a, this.tick);
+    if (!a || a.role !== 'hider' || a.gone) return;
+    a.gone = true; a.ghost = null; if (a.caughtAt < 0) this.capture(a, this.tick);
   }
   /** How many of them the Farmer has on film. Somebody who went home does not count. */
   got(): number { let n = 0; for (const a of this.actors.values()) if (a.role === 'hider' && a.caughtAt >= 0 && !a.gone) n++; return n; }
@@ -439,7 +619,7 @@ export class World {
     const gx = f.b.x + (x - f.b.x) * k, gz = f.b.z + (z - f.b.z) * k;
     const bd = this.map.bounds;
     const px = clamp(gx, bd.x0 + 0.3, bd.x1 - 0.3), pz = clamp(gz, bd.z0 + 0.3, bd.z1 - 0.3);
-    if (!clearLine(this.map, this.cart, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz)) return false;
+    if (f.b.ride || f.b.up > 0 || !clearLine(this.map, this.env.solids, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz)) return false;
     f.grainAt = this.tick + GRAIN_COOLDOWN; f.throwAt = this.tick;
     const p = this.pile('grain', px, pz, this.tick + GRAIN_LIFE);
     this.emit({ e: 'grain', id: p.id, x: px, z: pz, fx: f.b.x, fz: f.b.z, until: p.until });
@@ -459,8 +639,8 @@ export class World {
         if (!a || x === undefined || z === undefined || !Number.isFinite(x) || !Number.isFinite(z)) return fail('echoFar');
         if (dist(a.b.x, a.b.z, x, z) > ECHO_RANGE) return fail('echoFar');
         const eye = a.b.y + SPEC[a.b.sp].camY;
-        if (!clearLine(this.map, this.cart, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z)) return fail('echoFar');
-        const from = this.rng.int(4) as Species, to = ((from + 1 + this.rng.int(3)) % 4) as Species;
+        if (!clearLine(this.map, this.env.solids, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z)) return fail('echoFar');
+        const n = ALL_SPECIES.length, from = this.rng.int(n) as Species, to = ((from + 1 + this.rng.int(n - 1)) % n) as Species;
         this.emit({ e: 'morph', x, z, a: from, b: to }, x, z, MORPH_HEAR + 3);
         break;
       }
@@ -501,6 +681,7 @@ export class World {
   ears(pid: string): { x: number; z: number } | null {
     const p = this.actors.get(pid);
     if (!p) return null;
+    if (p.ghost) return p.ghost;
     if (p.role === 'hider' && p.caughtAt < 0 && p.animal) return p.animal.b;
     return this.farmer ? this.farmer.b : p.animal ? p.animal.b : null;
   }
@@ -511,16 +692,17 @@ export class World {
   }
 
   /** Every animal as anybody may see it. Made once per tick and never changed afterwards. */
-  herd(): SnapAnimal[] { return this.animals.map((a) => ({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: Math.min(255, a.b.actT), call: a.b.call, hush: a.hush, mud: a.b.mud > 0, swim: a.b.swim })); }
+  herd(): SnapAnimal[] { return this.animals.map((a) => ({ id: a.id, sp: a.b.sp, coat: a.coat, size: a.size, x: a.b.x, y: a.b.y, z: a.b.z, yaw: a.b.yaw, speed: a.b.speed, act: a.b.act, actT: Math.min(255, a.b.actT), call: a.b.call, hush: a.hush, mud: a.b.mud > 0, swim: a.b.swim, mouth: a.b.mouth })); }
 
   /** `blind`: darkroom or waiting room. Only the clock gets through. */
   snapshotFor(pid: string, blind: boolean, herd: SnapAnimal[] = this.herd()): Snapshot {
     const p = this.actors.get(pid), f = this.farmer;
-    const s: Snapshot = { tick: this.tick, ack: p?.ack ?? 0, queue: p?.queue.length ?? 0, farmer: null, animals: [], selfAnimal: null, selfFarmer: null, focusId: 0, focusT: 0 };
+    const s: Snapshot = { tick: this.tick, ack: p?.ack ?? 0, queue: p?.queue.length ?? 0, farmer: null, animals: [], selfAnimal: null, selfFarmer: null, selfGhost: null, focusId: 0, focusT: 0 };
     if (blind) return s;
-    if (f && this.farmerOut) s.farmer = { x: f.b.x, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, speed: Math.hypot(f.b.vx, f.b.vz), aim: f.b.aim, jam: this.tick < f.jamUntil, throwT: clamp(this.tick - f.throwAt, 0, 255) };
+    if (f && this.farmerOut) s.farmer = { x: f.b.x, z: f.b.z, yaw: f.b.yaw, pitch: f.b.pitch, speed: Math.hypot(f.b.vx, f.b.vz), aim: f.b.aim, jam: this.tick < f.jamUntil, throwT: clamp(this.tick - f.throwAt, 0, 255), ride: f.b.ride, up: f.b.up };
     s.animals = herd;
     if (p?.role === 'hider' && p.animal && p.caughtAt < 0) s.selfAnimal = p.animal.b;
+    if (p?.ghost) s.selfGhost = p.ghost;
     if (p?.role === 'farmer' && f) { s.selfFarmer = f.b; s.focusId = f.focusId; s.focusT = f.focusT; }
     return s;
   }
@@ -530,17 +712,18 @@ export class World {
     const mine = f && f.actor === p ? f : null;
     let hunger: 0 | 1 | 2 = 0, food: 0 | 1 | 2 = 0;
     if (a && p!.caughtAt < 0) {
-      if (this.hungerOn) { const h = this.tick - a.ate; hunger = h >= HUNGER_GROWL ? 2 : h >= HUNGER_WARN ? 1 : 0; }
+      if (this.hungerOn) { const h = (this.tick - a.ate) / (SPEC[a.b.sp].full ?? 1); hunger = h >= HUNGER_GROWL ? 2 : h >= HUNGER_WARN ? 1 : 0; }
       const spot = this.foodAt(a);
       food = !spot ? 0 : spot.id === a.spot && this.hungerOn ? 2 : 1;
     }
     return {
       t: 'me', role, animal: a && p!.caughtAt < 0 ? a.id : 0, picked: !!a, card: p?.card ?? null, cardUsed: p?.cardUsed ?? false, hunger, food,
       jamUntil: mine?.jamUntil ?? 0, jamLen: mine?.jamLen ?? 0, shotAt: mine?.shotAt ?? 0, grainAt: mine?.grainAt ?? 0, entourage: p?.entourage ?? 0,
+      jobs: role === 'hider' || role === 'spectator' ? (p?.jobs ?? []).map((j) => ({ k: j.k, at: nextAt(j), left: j.at.length, of: j.all.length, done: j.done })) : [],
     };
   }
 
-  canMorph(a: Animal, to: Species): boolean { this.env.cart = this.cart; return morphBlock(a.b, to, this.env) === ''; }
+  canMorph(a: Animal, to: Species): boolean { return morphBlock(a.b, to, this.env) === ''; }
 
   /** Is the bite this species takes the one that fills it? Exposed for bots and tests. */
   static eats(sp: Species, act: number): boolean { return act === eatActId(sp); }
@@ -561,12 +744,12 @@ export class World {
     for (const p of who) {
       const a = p.animal!, me = now.find((n) => n.id === a.id);
       if (!me) continue;
-      const big = a.b.sp >= 2;
+      const s = SPEC[a.b.sp];
       for (let i = 0; i < 16; i++) {
-        const yaw = a.b.yaw + 0.5 + (i * Math.PI) / 8, d = big ? 3.1 : 2.2, y = big ? 1.1 : 0.75;
+        const yaw = a.b.yaw + 0.5 + (i * Math.PI) / 8, d = s.camD * 0.74, y = s.camY * 1.25;
         const cam: CamPose = { x: a.b.x + Math.sin(yaw) * d, y: a.b.y + y, z: a.b.z + Math.cos(yaw) * d, yaw: wrap(yaw + Math.PI), pitch: -Math.atan2(y - SPEC[a.b.sp].camY * 0.75, d), fov: 40 };
-        const scene = { map: this.map, cart: this.cart, clouds: [] };
-        if (!clearLine(this.map, this.cart, [], 0, cam.x, cam.y, cam.z, a.b.x, a.b.y + 0.4, a.b.z) || !inPicture(scene, now, cam, me)) continue;
+        const scene = { map: this.map, solids: this.env.solids, clouds: [] };
+        if (!clearLine(this.map, this.env.solids, [], 0, cam.x, cam.y, cam.z, a.b.x, a.b.y + 0.4, a.b.z) || !inPicture(scene, now, cam, me)) continue;
         return { kind: 'survivor', cam, tick: this.tick, epoch: this.epoch, subject: a.id, animals: this.posed(now), labels: [{ id: a.id, name: p.name }], sp: a.b.sp, c: this.rng.int(1000) };
       }
     }

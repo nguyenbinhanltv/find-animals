@@ -6,7 +6,7 @@ import type { CamPose } from './protocol.ts';
 import { SPEC, type Species } from './species.ts';
 
 export interface Target { id: number; sp: Species; size: number; x: number; y: number; z: number; yaw: number }
-export interface Scene { map: FarmMap; cart: Collider | null; clouds: readonly Cloud[] }
+export interface Scene { map: FarmMap; solids: readonly Collider[]; clouds: readonly Cloud[] }
 
 /** Yaw 0 / pitch 0 looks along +Z; positive pitch looks up. */
 export function aimDir(yaw: number, pitch: number): [number, number, number] {
@@ -42,7 +42,7 @@ export function pickTarget(s: Scene, animals: readonly Target[], ox: number, oy:
   }
   if (!id && heldT < FOCUS_RANGE) { id = held; best = heldT; }
   if (!id) return 0;
-  if (raycast(s.map, s.cart, ox, oy, oz, d[0], d[1], d[2], best) < best - 1e-3) return 0;
+  if (raycast(s.map, s.solids, ox, oy, oz, d[0], d[1], d[2], best) < best - 1e-3) return 0;
   for (const c of s.clouds) if (raySphere(c.x, 0.7, c.z, DUST_RADIUS, ox, oy, oz, d[0], d[1], d[2]) < best) return 0;
   return id;
 }
@@ -61,7 +61,7 @@ export function inPicture(s: Scene, animals: readonly Target[], cam: CamPose, a:
     const depth = dx * fx + dy * fy + dz * fz;
     if (depth < 0.5 || depth > maxDist) continue;
     if (Math.abs(dx * rx + dz * rz) > depth * tanH * 0.94 || Math.abs(dx * ux + dy * uy + dz * uz) > depth * tanV * 0.94) continue;
-    if (!clearLine(s.map, s.cart, s.clouds, DUST_RADIUS, cam.x, cam.y, cam.z, px, py, pz)) continue;
+    if (!clearLine(s.map, s.solids, s.clouds, DUST_RADIUS, cam.x, cam.y, cam.z, px, py, pz)) continue;
     const len = Math.hypot(dx, dy, dz), dir: [number, number, number] = [dx / len, dy / len, dz / len];
     let hidden = false;
     for (const o of animals) if (o.id !== a.id && rayAnimal(o, -0.02, cam.x, cam.y, cam.z, dir) < len - r * a.size - 0.1) { hidden = true; break; }
