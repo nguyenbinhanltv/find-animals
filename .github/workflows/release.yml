@@ -1,8 +1,8 @@
-# Pull requests are checked. A push to the default branch also publishes the image and points the branch `deploy`,
+# Pull requests are checked. A push to main also publishes the image and points the branch `deploy`,
 # which Argo CD follows, at it. The checks that need a graphics card (tests/e2e) stay on a developer's machine.
 name: release
 on:
-  push: { branches: [main, release] }
+  push: { branches: [main] }
   pull_request:
   workflow_dispatch:
 # A release that has begun goes on to its end, and the next one waits for it.

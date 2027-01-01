@@ -72,3 +72,7 @@ How it fits together:
 - **Practice is the same game.** The `Room` class runs inside the page with bots. The bot farmer receives the same messages a person would and nothing else.
 
 Every tunable number is in [src/shared/constants.ts](src/shared/constants.ts) and [src/shared/species.ts](src/shared/species.ts). What was measured, and what still needs real friends, is in [docs/PLAYTEST.md](docs/PLAYTEST.md).
+
+## License
+
+[Apache License 2.0](LICENSE): code, models, text and pictures. The bundled fonts keep their own licence, the SIL Open Font License 1.1; see [docs/CREDITS.md](docs/CREDITS.md).
