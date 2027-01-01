@@ -23,9 +23,9 @@ async function main(): Promise<void> {
     hud.textContent = 'Trình duyệt này không mở được WebGL2. / This browser cannot start WebGL2.'; hud.classList.add('fatal'); return;
   }
   renderer.toneMapping = LOOK.toneMapping; renderer.toneMappingExposure = LOOK.exposure; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(LOOK.clear);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(LOOK.clear);
   renderer.info.autoReset = true;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.05, 260);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.05, LOOK.far);
   scene.fog = new THREE.Fog(LOOK.fogColor, LOOK.fogNear, LOOK.fogFar); camera.rotation.order = 'YXZ';
   const fit = (): void => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / Math.max(1, innerHeight); camera.updateProjectionMatrix(); };
   fit(); addEventListener('resize', fit);

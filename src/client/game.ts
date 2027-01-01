@@ -52,7 +52,8 @@ export class Game {
   private readonly ear = new THREE.Vector3();
   private readonly stage: Stage;
   /** Automated tests cannot hold a pointer lock. */
-  noLock = false;
+  get noLock(): boolean { return this.input.pretend; }
+  set noLock(on: boolean) { this.input.pretend = on; }
   stats = { fps: 0, calls: 0, tris: 0, error: 0, ping: 0 };
 
   constructor(private readonly p: Parts) {
@@ -279,7 +280,7 @@ export class Game {
     if (i.held('ShiftLeft', 'ShiftRight')) b |= B.run;
     if (ph.role === 'hider') {
       if (i.held('Digit1', 'Numpad1')) b |= B.act1; if (i.held('Digit2', 'Numpad2')) b |= B.act2; if (i.held('Digit3', 'Numpad3')) b |= B.call;
-    } else { if (i.aim) b |= B.aim; if (i.shooting && i.aim) b |= B.shoot; }
+    } else { if (i.aim || i.fired) b |= B.aim; if (i.fired) b |= B.shoot; }
     const m: InputMsg = { t: 'i', s, b, m: f || r ? Math.atan2(d.mx, d.mz) : 0, y: this.yaw, p: this.pitch, v, k: this.morph };
     this.morph = -1; i.stepped();
     return m;
@@ -329,7 +330,8 @@ export class Game {
     const pos = behind ? undefined : { x: ev.cam.x, y: 1.5, z: ev.cam.z };
     const mine = ev.ok && ev.id === this.exposedId;
     audio.play('shutter', pos); this.cue('shutter', ev.cam.x, ev.cam.z, 30);
-    setTimeout(() => { audio.play(ev.ok ? 'printOk' : 'printBad', pos); if (!ev.ok) audio.play('jam', pos); }, 260);
+    setTimeout(() => audio.play(ev.ok ? 'printOk' : 'printBad', pos), 260);
+    if (!ev.ok) setTimeout(() => audio.play('jam', pos), 1350);
     this.farmerView.fired(); this.hands.fired();
     // The print shows the yard as it was, before the frame drops over the subject.
     const image = this.lab.instant(ev.cam, [this.hands.root, this.farmerView.root, this.echoRing]);
@@ -457,7 +459,7 @@ export class Game {
     if (ph.phase === 'results') {
       if (this.result && !this.resultShown && now >= this.resultAt) this.reveal(this.result);
       if (this.resultShown && Math.floor(now / 400) !== Math.floor((now - 16) / 400)) this.showReady();
-      if (!this.resultShown) return; ui.hud(null); return;
+      ui.hud(null); return;
     }
     if (ph.phase === 'loading') { ui.hud(null); return; }
     const sec = left ?? -1;

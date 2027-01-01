@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { PHOTO_ASPECT } from '../shared/constants.ts';
 import { cartPose } from '../shared/collide.ts';
+import { clamp } from '../shared/math.ts';
 import type { CamPose, PhotoRecord } from '../shared/protocol.ts';
 import { SPEC } from '../shared/species.ts';
 import { AnimalView, type AnimalKits, type AnimalSet } from './animals.ts';
-import type { FarmView } from './scene/farm.ts';
+import { LOOK, type FarmView } from './scene/farm.ts';
 
 export interface Label { name: string; x: number; y: number; r: number }
 
@@ -14,7 +15,7 @@ export function aimCamera(cam: THREE.PerspectiveCamera, p: CamPose, aspect: numb
 }
 
 export class PhotoLab {
-  private readonly cam = new THREE.PerspectiveCamera(44, PHOTO_ASPECT, 0.05, 220);
+  private readonly cam = new THREE.PerspectiveCamera(44, PHOTO_ASPECT, 0.05, LOOK.far);
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene) {}
 
   /** Uses a corner of the main canvas, so tone mapping and colour match; the caller redraws the frame right after. */
@@ -45,22 +46,46 @@ export class PhotoLab {
     return this.develop(w, hide);
   }
 
+  /** Where an animal lands on the print, 0..1 from the top left. */
+  private frameOf(a: PhotoRecord['animals'][number]): { x0: number; x1: number; y0: number; y1: number } {
+    const b = { x0: 9, x1: -9, y0: 9, y1: -9 }, v = new THREE.Vector3(), t = Math.tan((this.cam.fov * Math.PI) / 360);
+    for (const [f, h, r] of SPEC[a.sp].hit) {
+      v.set(a.x + Math.sin(a.yaw) * f * a.size, a.y + h * a.size, a.z + Math.cos(a.yaw) * f * a.size);
+      const d = Math.max(0.3, v.distanceTo(this.cam.position)), ry = (r * a.size) / (2 * d * t), rx = ry / PHOTO_ASPECT; v.project(this.cam);
+      const x = v.x * 0.5 + 0.5, y = 0.5 - v.y * 0.5;
+      b.x0 = Math.min(b.x0, x - rx); b.x1 = Math.max(b.x1, x + rx); b.y0 = Math.min(b.y0, y - ry); b.y1 = Math.max(b.y1, y + ry);
+    }
+    return b;
+  }
+
+  /** The same negative, printed closer: everyone who matters fills about two thirds of the paper. */
+  private enlarge(rec: PhotoRecord): CamPose {
+    aimCamera(this.cam, rec.cam, PHOTO_ASPECT);
+    const who = new Set([rec.subject, ...rec.labels.map((l) => l.id)]), b = { x0: 9, x1: -9, y0: 9, y1: -9 };
+    for (const a of rec.animals) if (who.has(a.id)) { const q = this.frameOf(a); b.x0 = Math.min(b.x0, q.x0); b.x1 = Math.max(b.x1, q.x1); b.y0 = Math.min(b.y0, q.y0); b.y1 = Math.max(b.y1, q.y1); }
+    if (b.x0 > 1) return rec.cam;
+    for (const k of ['x0', 'x1', 'y0', 'y1'] as const) b[k] = clamp(b[k], 0, 1);
+    const k = clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) / 0.62, 0.36, 1), t = Math.tan((rec.cam.fov * Math.PI) / 360);
+    if (k > 0.97) return rec.cam;
+    // Never look outside the original picture.
+    const cx = clamp((b.x0 + b.x1) / 2, k / 2, 1 - k / 2) - 0.5, cy = clamp((b.y0 + b.y1) / 2, k / 2, 1 - k / 2) - 0.5;
+    return { ...rec.cam, yaw: rec.cam.yaw - Math.atan(cx * 2 * t * PHOTO_ASPECT), pitch: rec.cam.pitch - Math.atan(cy * 2 * t), fov: (Math.atan(t * k) * 360) / Math.PI };
+  }
+
   /** Rebuild a recorded moment from the server's notes, then point at the culprits. */
   recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
     const stage = new THREE.Group(), views: AnimalView[] = [];
     for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
     this.scene.add(stage); live.group.visible = false;
     farm.setCart(cartPose(Number.isFinite(rec.epoch) ? rec.tick - rec.epoch : -1), 0); farm.follow(rec.cam.x, rec.cam.z);
-    aimCamera(this.cam, rec.cam, PHOTO_ASPECT);
+    aimCamera(this.cam, this.enlarge(rec), PHOTO_ASPECT);
     const image = this.develop(w, hide);
     const labels: Label[] = [];
     for (const l of rec.labels) {
       const a = rec.animals.find((q) => q.id === l.id);
       if (!a) continue;
-      const sp = SPEC[a.sp], mid = sp.hit[1], v = new THREE.Vector3(a.x, a.y + mid[1] * a.size, a.z), d = v.distanceTo(this.cam.position);
-      v.project(this.cam);
-      const reach = (sp.hit[2][0] + sp.hit[2][2] + 0.1) * a.size, half = Math.tan((rec.cam.fov * Math.PI) / 360) * d * PHOTO_ASPECT;
-      labels.push({ name: l.name, x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5, r: Math.max(0.028, reach / half / 2) });
+      const b = this.frameOf(a);
+      labels.push({ name: l.name, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: clamp(Math.hypot(b.x1 - b.x0, (b.y1 - b.y0) / PHOTO_ASPECT) * 0.5 + 0.012, 0.03, 0.3) });
     }
     for (const v of views) v.dispose();
     stage.removeFromParent(); live.group.visible = true;

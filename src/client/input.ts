@@ -3,9 +3,11 @@ export class Input {
   readonly keys = new Set<string>();
   /** Latched until the next simulation step so quick taps are never lost. */
   private taps = new Set<string>();
-  aim = false; private shot = false;
+  aim = false; private shot = false; private steady = false;
   dx = 0; dy = 0;
   locked = false; drag = false;
+  /** Play-tests in a window that cannot hold the pointer. */
+  pretend = false;
   /** UI has the keyboard. */
   muted: () => boolean = () => false;
   onKey: (code: string, down: boolean) => void = () => {};
@@ -27,7 +29,7 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => {
       this.onGesture();
       if (e.button === 2) this.aim = true;
-      if (e.button === 0) { if (this.locked) this.shot = true; else { this.drag = true; this.onCanvas(); } }
+      if (e.button === 0) { if (this.locked || this.pretend) { this.shot = true; this.steady = this.aim; } else { this.drag = true; this.onCanvas(); } }
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aim = false; if (e.button === 0) this.drag = false; });
     addEventListener('contextmenu', (e) => { if (e.target === canvas || this.locked) e.preventDefault(); });
@@ -57,5 +59,7 @@ export class Input {
   /** Call after each simulation step. */
   stepped(): void { this.taps.clear(); this.shot = false; }
   get shooting(): boolean { return this.shot; }
+  /** Pressed while aiming; still counts if the right button is let go in the same breath. */
+  get fired(): boolean { return this.shot && this.steady; }
   motion(): [number, number] { const m: [number, number] = [this.dx, this.dy]; this.dx = this.dy = 0; return m; }
 }
