@@ -139,7 +139,7 @@ export class Room {
     p.link = link; p.dropAt = 0; p.lastMe = p.lastRoster = ''; p.gate.clear();
     if (old && old !== link) old.send({ t: 'err', key: 'kicked' });
     this.world.away(p.id, false); this.world.resetInput(p.id);
-    if (this.paused && p.id === this.farmerId) { this.resumeAt = this.clock + RESUME_TICKS; this.phaseAll(p); }
+    if (this.paused && p.id === this.farmerId && !old) { this.resumeAt = this.clock + RESUME_TICKS; this.phaseAll(p); }
     link.send({ t: 'welcome', id: p.id, code: this.code, token: p.token, practice: !!this.practice });
     this.sync(p); this.roster();
     if (!old) this.lineToast('back', p);
@@ -382,11 +382,12 @@ export class Room {
 
   /** The Farmer's seat is empty in the middle of the hunt. */
   private get deserted(): boolean { const f = this.phase === 'hunt' ? this.players.find((p) => p.id === this.farmerId) : undefined; return !!f && !f.bot && !f.link; }
-  /** True while time stands still. */
+  /** True while time stands still. Every still tick is paid for, the last moments before it goes on included; with nothing left, the clock runs whoever is missing. */
   private wait(): boolean {
-    if (this.deserted) { this.resumeAt = this.clock + RESUME_TICKS; this.pauseLeft--; if (!this.paused) { this.paused = true; this.phaseAll(); } }
+    if (this.pauseLeft <= 0) { if (this.paused) { this.paused = false; this.phaseAll(); } return false; }
+    if (this.deserted) { this.resumeAt = this.clock + RESUME_TICKS; if (!this.paused) { this.paused = true; this.phaseAll(); } }
     else if (this.paused && this.clock >= this.resumeAt) { this.paused = false; this.phaseAll(); }
-    if (this.paused) this.pausedFor++;
+    if (this.paused) { this.pausedFor++; this.pauseLeft--; }
     return this.paused;
   }
 

@@ -172,6 +172,8 @@ wss.on('connection', (ws: WebSocket, req) => {
     if (m.v !== PROTOCOL) { fail('version'); return; }
     // The first one of a moved table to arrive sets it up again under the code everybody knows.
     const again = m.t === 'join' && m.make === true && typeof m.code === 'string' && CODE.test(m.code) && !rooms.has(m.code) ? m.code : '';
+    // It is still a code nobody had: it counts as a guess, or this would be the way to try them all.
+    if (again && ((misses.get(ip) ?? 0) >= MISSES_PER_MINUTE || bump(misses, ip) > MISSES_PER_MINUTE)) { miss('noRoom'); return; }
     if (m.t === 'create' || (again && m.t === 'join')) {
       if (rooms.size >= MAX_ROOMS || bump(births, ip) > ROOMS_PER_MINUTE || [...owners.values()].filter((o) => o.ip === ip).length >= ROOMS_PER_IP) { fail('busy'); return; }
       const r = new Room(again || freshCode(), randomInt(2 ** 31), null, token, HERD ? { npcs: HERD } : undefined);

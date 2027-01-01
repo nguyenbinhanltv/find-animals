@@ -100,6 +100,8 @@ describe('server', () => {
       const gone = new Promise<number | null>((ok) => old.on('exit', ok)); a.send({ t: 'leave' }); b.send({ t: 'leave' }); expect(await gone).toBe(0);
       const back = [new Peer({ t: 'join', code, name: 'Idle', make: true }, undefined, PORT + 2), new Peer({ t: 'join', code, name: 'Friend', make: true }, undefined, PORT + 2)]; for (const p of back) expect((await p.until('welcome')).code).toBe(code); await back[0].until('players', (m) => m.list.length === 2);
       const bad = new Peer({ t: 'join', code: 'AEIO', name: 'x', make: true }, undefined, PORT + 2); expect((await bad.until('err')).key).toBe('noRoom'); for (const p of [...back, bad]) p.ws.close();
+      // Asking for codes nobody has is guessing, whatever it is called.
+      const made = new Set<string>(); for (const c of ['BBBB', 'CCCC', 'DDDD', 'GGGG', 'HHHH', 'KKKK', 'LLLL', 'MMMM', 'NNNN', 'PPPP', 'RRRR', 'TTTT']) { const p = new Peer({ t: 'join', code: c, name: 'x', make: true }, undefined, PORT + 2); const m = await Promise.race([p.until('welcome').then(() => 'in', () => 'no'), p.until('err').then((e) => e.key, () => 'no')]); if (m === 'in') { made.add(c); p.send({ t: 'leave' }); } await sleep(20); p.ws.close(); } expect(made.size).toBeLessThanOrEqual(10); expect(made.size).toBeGreaterThan(4);
     } finally { old.kill(); next.kill(); }
   }, 30_000);
   it.concurrent('objects posing as strings hurt nobody, and foreign pages are turned away', async () => {

@@ -38,55 +38,58 @@ Initial load: **1.54 MB** over the wire in 22 requests (target: under 15 MB).
 
 ## Network
 
-`npm run loadtest`: 8 players and 32 NPCs over real sockets with added delay, 36 seconds.
+`npm run loadtest`: 8 players over real sockets with added delay.
 
-| line | down | snapshot gap p50 / p95 / max | correction p50 / p95 / max | visible jumps per minute |
-|---|---|---|---|---|
-| 15 ± 4 ms | 13.7 KB/s | 49 / 80 / 200 ms | 0 / 0 / 8.1 cm | 1.3 |
-| 60 ± 35 ms with 220 ms stalls | 13.3 KB/s | 49 / 104 / 326 ms | 0 / 0 / 26.0 cm | 1.7 |
+| animals | line | down | server load, peak |
+|---:|---|---:|---:|
+| 39, everything sent (before) | 15 ± 4 ms | 13.7 KB/s | 4 % |
+| 39, only the news | 15 ± 4 ms | 7.1 KB/s | 6 % |
+| 39, only the news | 60 ± 35 ms with 220 ms stalls | 6.5 KB/s | 6 % |
+| 106, only the news | 15 ± 4 ms | 13.3 KB/s | 16 % |
+| 106, only the news | 60 ± 35 ms with 220 ms stalls | 13.3 KB/s | 16 % |
 
-Peak server load was 4 % of its time budget.
+The last four were measured while other programs kept the processor at 100 %, so the server load is too high and messages came up to half a second late. Whether sending less shows on screen was therefore checked in simulated time, where the machine does not matter: the same yard was drawn from complete and from thinned-out messages side by side. Both showed no jump in a minute on a fibre line and none on the bad Wi-Fi line above. On a terrible line (60 ± 60 ms, 400 ms stalls every three seconds) it was 28 against 32.
 
-**Does a bad line give a player away?** A body that hesitates while walking would. NPCs hesitate on purpose 8.4 times per minute of walking; players on either line did so 0 times. Stutter therefore does not mark the players. The reverse is worth watching for: somebody who never hesitates could stand out to a very patient farmer.
+**Does a bad line give a player away?** A body that hesitates while walking would. NPCs hesitate on purpose 8.4 times per minute of walking; players on either line did so at most 1.3 times. Stutter therefore does not mark the players. The reverse is worth watching for: somebody who never hesitates could stand out to a very patient farmer.
 
 ## Balance
 
-`npm run balance`: bots on both sides, 40 rounds per row, real rules. With 40 rounds a percentage can easily be 10 to 15 points off.
+`npm run balance`: bots on both sides with the real rules. At 30 rounds a percentage can easily be 15 points off.
 
 - *still*: hiders stand in place. *perform*: they eat, follow the herd, answer the bell, and change when it is safe.
 - *spray*: the farmer photographs whatever is nearest. *observe*: waits for evidence.
 
-| players | hiders | farmer | farmer wins | hiders caught | photos per round |
-|---|---|---|---|---|---|
-| 2 | still | spray | 33 % | 33 % | 5.2 |
-| 2 | still | observe | **78 %** | 78 % | 1.3 |
-| 2 | perform | spray | 20 % | 20 % | 5.0 |
-| 2 | perform | observe | 25 % | 25 % | 0.9 |
-| 4 | still | spray | 18 % | 49 % | 9.4 |
-| 4 | still | observe | 28 % | 57 % | 2.5 |
-| 4 | perform | spray | 5 % | 24 % | 8.9 |
-| 4 | perform | observe | 3 % | 23 % | 2.3 |
-| 7 | still | spray | 3 % | 38 % | 13.8 |
-| 7 | still | observe | 15 % | 70 % | 5.5 |
-| 7 | perform | spray | 0 % | 23 % | 12.6 |
-| 7 | perform | observe | 0 % | 36 % | 5.3 |
+**Before** (every hider has to be found, no limit on wrong photos), the watching farmer against performing hiders won 4 / 2 / 0 / 0 / 3 % with 3 / 4 / 5 / 6 / 8 players. Longer rounds, earlier hunger and a shorter jam changed nothing. The cause was the goal itself: a bot that is right a third of the time will not be right six times in a row.
 
-**What this says.** Standing still is the worst thing a hider can do at every table size. Photographing everything never beats watching against hiders who stand still, and wins at most a third of its rounds. Both dull strategies lose, which is what the rules were tuned for.
+**Now** (one to three photos needed, film for three to eight mistakes, 6 s jam):
 
-**What it does not settle.** With three or more hiders who perform, the bot farmer almost never gets everybody. Three changes were tried, 40 rounds each, farmer wins / hiders caught against performing hiders, watching farmer:
+| players | hiders | farmer | rounds | farmer wins | out of film | photos per round | of them good |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 3 | still | spray | 30 | 20 % | 80 % | 2.8 | 7 % |
+| 3 | still | observe | 30 | 70 % | 0 % | 1.3 | 53 % |
+| 3 | perform | spray | 30 | 20 % | 80 % | 3.0 | 7 % |
+| 3 | perform | observe | 30 | **53 %** | 3 % | 1.5 | 36 % |
+| 4 | still | spray | 30 | 17 % | 83 % | 3.7 | 4 % |
+| 4 | still | observe | 30 | 90 % | 0 % | 1.2 | 73 % |
+| 4 | perform | spray | 30 | 17 % | 83 % | 3.6 | 5 % |
+| 4 | perform | observe | 30 | **57 %** | 0 % | 1.7 | 34 % |
+| 5 | still | spray | 30 | 20 % | 80 % | 5.1 | 12 % |
+| 5 | still | observe | 30 | 77 % | 0 % | 2.5 | 68 % |
+| 5 | perform | spray | 30 | 3 % | 97 % | 5.5 | 11 % |
+| 5 | perform | observe | 30 | **27 %** | 3 % | 2.6 | 40 % |
+| 7 | still | spray | 30 | 20 % | 80 % | 7.6 | 18 % |
+| 7 | still | observe | 30 | 93 % | 0 % | 3.8 | 78 % |
+| 7 | perform | spray | 30 | 13 % | 87 % | 7.6 | 14 % |
+| 7 | perform | observe | 13 | **69 %** | 0 % | 4.6 | 50 % |
 
-| change | 4 players | 7 players |
-|---|---|---|
-| as shipped | 3 % / 23 % | 0 % / 36 % |
-| hunger warns at 25 s, growls at 30 s, every 8 s | 5 % / 33 % | 0 % / 30 % |
-| a third more time (180 s and 240 s) | 0 % / 28 % | 0 % / 48 % |
-| first jam 5 s instead of 8 s | 0 % / 18 % | 3 % / 40 % |
+**What this says.** Photographing everything now runs out of film in four rounds of five and never wins more than one in five. Standing still is the worst thing a hider can do. A patient farmer and hiders who act well are close to even at 3, 4 and probably 7 players. Five players favour the hiders, but 27 % of 30 rounds is also compatible with 40 %.
 
-None of them changes the outcome beyond chance, so the numbers stay as the brief gave them. The cause is the rule itself: everybody has to be caught, and a bot that is right a third of the time will not be right three times or six times in a row. People laugh, panic and make mistakes that these hiders do not make, and a person watches better than this farmer does. If the farmer still loses every evening, the next thing to change is the goal for big tables (for example, all but one), not the hunger or the jam.
+**What it does not say.** Rounds for eight are missing: the machine managed four of them. Bots are not people, who laugh, panic and watch better than this farmer does.
 
 ## Decisions that differ from the brief's defaults
 
-- **Jams get longer.** 8 seconds for the first wrong photo as specified, then 3 seconds more for each further miss in a row, up to 17. A hit resets it. With a flat 8 seconds, photographing everything won about half of all duels.
+- **A miss costs 6 seconds and a frame.** The brief had 8 seconds and no film. With a flat jam alone, photographing everything won about half of all duels; a jam that grew with every miss stopped that, but left a farmer standing around for 17 seconds.
+- **Some are enough.** The brief asks for every hider. See above.
 
 ## Found while measuring, and fixed
 
@@ -106,8 +109,8 @@ None of them changes the outcome beyond chance, so the numbers stay as the brief
 ## For the first evening with friends
 
 1. Do hiders actually perform, or do they find a corner?
-2. **Can a farmer facing three or more good hiders win at all?** The bots say hardly ever. This is the first thing to look at.
+2. **Who wins more often?** The server writes one line per round, see [DEPLOY.md](DEPLOY.md). Far from half and half is worth a change of `NEED` or `FILM` in `src/shared/constants.ts`.
 3. Is the growl heard, and does it lead the farmer to the right place?
 4. Does anybody recognise a friend by how smoothly they walk?
-5. Is 8 seconds of jam funny or just long? And 17?
+5. Is 6 seconds of jam funny or just long? Does the last frame feel tense?
 6. How loud is everything?

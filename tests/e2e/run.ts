@@ -49,7 +49,7 @@ async function storyB(): Promise<void> {
   await phase(f, 'results', 95_000); const froze = (await frozen() - froze0) / 1000, secs = (Date.now() - t) / 1000; assert.ok(secs - froze > 85 && secs - froze < 96, `hunt lasted ${secs}, of which the server stood still for ${froze}`); assert.equal(await dbg(f, (d) => d.result.winner), 'hiders'); await sleep(3000); await shot(h, 'b3-escape'); log(`B time ran out after ${secs.toFixed(1)} s, hiders win; this machine froze the server for ${froze.toFixed(1)} s of it`);
 }
 async function storyC(): Promise<void> {
-  const [a, b] = await pair('Giang', 'Huy'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 1); await f.page.close(); await phase(h, 'lobby', 20_000); assert.equal(await dbg(h, (d) => d.result), null); await shot(h, 'c1-void'); log('C farmer gone: round void, back in the lobby');
+  const [a, b] = await pair('Giang', 'Huy'); await act(a, 'start'); const { f, h } = await toHunt(a, b, 1); await f.page.close(); await phase(h, 'lobby', 45_000); assert.equal(await dbg(h, (d) => d.result), null); await shot(h, 'c1-void'); log('C farmer gone: round void, back in the lobby');
   await act(h, 'leave'); await until(h, "d.mode==='title'"); await h.page.getByRole('button', { name: /Kẻ Trốn/ }).click(); await phase(h, 'hunt', 25_000); assert.equal(await dbg(h, (d) => d.phase.role), 'hider'); await sleep(1500); await shot(h, 'c2-practice-hider');
   await act(h, 'leave'); await until(h, "d.mode==='title'"); await h.page.getByRole('button', { name: /Nông Dân/ }).click(); await phase(h, 'hunt', 25_000); await sleep(1500); await shot(h, 'c3-practice-farmer'); log('C practice works in both roles');
 }

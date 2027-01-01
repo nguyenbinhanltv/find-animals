@@ -124,6 +124,11 @@ describe('people coming and going', () => {
     // The second time there is only what the first one left.
     f.p.link = again; r.detach(f.p, again); run(T(21)); expect(r.phase).toBe('lobby'); expect(h.get('toast').at(-1)!.key).toBe('voidFarmer');
   });
+  it('a farmer who keeps dropping out cannot keep the yard standing', () => {
+    const gs = ['A', 'B', 'C'].map(sit), { f } = hunt(gs), from = r.world.tick, t0 = r.clock; let link: Guest = f;
+    for (let i = 0; i < 60 && r.phase === 'hunt'; i++) { r.detach(f.p, link); run(10); link = new Guest(); if (!r.resume(f.token, link)) break; r.resume(f.token, (link = new Guest())); run(20); }
+    expect(r.phase).toBe('hunt'); expect(r.clock - t0 - (r.world.tick - from)).toBeLessThanOrEqual(T(30) + 1); expect(r.clock - t0).toBe(1800);
+  });
   it('losing the farmer for good voids the round and returns everybody to the lobby', () => {
     const gs = ['A', 'B', 'C'].map(sit), { f, hs } = hunt(gs); r.detach(f.p, f); run(T(RECONNECT_MS / 1000) + 1); expect(r.phase).toBe('lobby'); expect(hs[0].get('result')).toHaveLength(0); expect(hs[0].get('toast').at(-1)!.key).toBe('voidFarmer'); expect(r.players.length).toBe(2); run(1); expect(hs[0].now('me').animal).toBeGreaterThan(0);
   });
