@@ -51,7 +51,7 @@ describe('an evening of nonsense', () => {
       // Somebody starts it, sooner or later: whoever is at the head of the table and still has a line.
       for (let i = 0; i < T(60) && (r.phase === 'lobby' || r.phase === 'results'); i++) { tick(); if (i > T(10)) { const host = t.gs.find((g) => g.p === r.host); if (host && !gone.has(host)) r.handle(host.p, { t: r.phase === 'lobby' ? 'start' : rng.chance(0.3) ? 'lobby' : 'rematch' }); } } expect(r.running, `round ${round} starts`).toBe(true);
       for (let i = 0; i < T(60) && r.phase !== 'hunt'; i++) tick(); expect(r.phase, `round ${round} is on`).toBe('hunt'); const w = r.world, from = w.tick; let n = 0; const held = paused;
-      while ((r.phase as string) === 'hunt') { tick(); if (++n % 40 === 0) healthy(t, `round ${round}, ${w.show.now?.k}, ${n}`); expect(n - (paused - held), `round ${round} ends`).toBeLessThanOrEqual(huntFor(T(240), w.rules) + 5); }
+      while ((r.phase as string) === 'hunt') { tick(); if (++n % 40 === 0) healthy(t, `round ${round}, ${w.show.now?.k}, ${n}`); expect(n - (paused - held), `round ${round} ends`).toBeLessThanOrEqual(huntFor(T(255), w.rules) + 5); }
       ends.push(`${r.phase} after ${((w.tick - from) / T(1)).toFixed(0)} s`); for (let i = 0; i < T(12); i++) tick(); healthy(t, `after round ${round}`);
     }
     // All of that has happened, or this proves nothing.

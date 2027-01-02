@@ -52,8 +52,8 @@ export const KINDS = {
     ],
     sight: true,
   },
-  waterTower: { sight: false },
-  silo: { sight: false },
+  waterTower: { boxes: [[-1.5, -1.5, 0.34, 0.34, 6], [1.5, -1.5, 0.34, 0.34, 6], [-1.5, 1.5, 0.34, 0.34, 6], [1.5, 1.5, 0.34, 0.34, 6]], sight: false },
+  silo: { circle: [2.1, 9], sight: true },
   // --- the new ground ---
   /** Walked along z. Only the rails are in the way. */
   bridge: { boxes: [[-1.55, 0, 0.12, 6.4, 0.85], [1.55, 0, 0.12, 6.4, 0.85]], sight: false, over: true },
@@ -82,6 +82,45 @@ export const KINDS = {
   meetSign: { circle: [0.07, 1.8], sight: false },
   bowl: { sight: false },
   cushion: { sight: false },
+  // --- the house, the new fields, and what grows round them ---
+  /** Branches down to the ground: nobody sees who stands behind it. */
+  spruce: { circle: [0.85, 6], sight: true },
+  /** The market was here before the farm was, and the tree before the market. */
+  oak: { circle: [0.95, 7], sight: true },
+  /** 9 (x) × 6 (z): two storeys behind, and along the whole front (+Z) a porch on four posts. */
+  house: {
+    boxes: [
+      [0, -1.1, 9, 3.8, 5],
+      [-4.2, 2.75, 0.24, 0.24, 2.7], [-1.5, 2.75, 0.24, 0.24, 2.7], [1.5, 2.75, 0.24, 0.24, 2.7], [4.2, 2.75, 0.24, 0.24, 2.7],
+    ],
+    sight: true,
+  },
+  greenhouse: { boxes: [[0, 0, 5.2, 3.8, 3]], sight: true },
+  logShed: { boxes: [[0, 0, 5.2, 3.8, 3]], sight: true },
+  /** Walked through along z. */
+  ranchGate: { boxes: [[-1.9, 0, 0.6, 0.6, 3.2], [1.9, 0, 0.6, 0.6, 3.2]], sight: true },
+  /** The handle on the left, a trough of stone on the right. */
+  pump: { boxes: [[0, 0, 1.5, 0.8, 0.75]], sight: true },
+  hydrangea: { circle: [0.6, 1.1], sight: true },
+  poplar: { circle: [0.2, 8], sight: false },
+  /** Three days of milk, on a bench. */
+  milkCans: { boxes: [[0, 0, 1.5, 0.9, 1.05]], sight: true, perch: 2 },
+  /** Up to the chin of a goose. Whoever is taller stands in it like in a bath. */
+  wheat: { boxes: [[0, 0, 4, 2.5, 0.72]], sight: true, soft: true },
+  lavender: { boxes: [[0, 0, 4, 0.9, 0.75]], sight: true },
+  maple: { circle: [0.3, 3], sight: true },
+  birch: { circle: [0.2, 3], sight: false },
+  /** Hangs down to the water like a curtain, but only to look at: the trunk is all there is to hide behind. */
+  willow: { circle: [0.42, 5], sight: true },
+  stump: { circle: [0.4, 0.42], sight: true, perch: 1 },
+  /** Two metres of stones that somebody once carried out of a field. */
+  stoneWall: { boxes: [[0, 0, 2, 0.5, 0.8]], sight: true, perch: 1 },
+  /** Starts on the bank and goes out to -Z. Ducks pass below. */
+  jetty: { boxes: [[0, -0.7, 1.3, 3, 0.16]], sight: false, over: true },
+  /** Afloat. */
+  rowboat: { boxes: [[0, 0, 1, 2.6, 0.42]], sight: false },
+  beehive: { boxes: [[0, 0, 0.6, 0.6, 1.05]], sight: true },
+  sacks: { boxes: [[0, 0, 1.5, 1.0, 0.75]], sight: true, perch: 1 },
 } as const satisfies Record<string, KindDef>;
 export type Kind = keyof typeof KINDS;
 
@@ -152,21 +191,27 @@ export const LEAVES: readonly (readonly [number, number])[] = [
   [24.4, 12], [-8.6, 15.8], [-9, -16.2], [19, -7.4], [28.2, -3],
   [-34.4, 22.6], [22.4, 25], [28.6, -21], [-27, -8],
   [42, 29], [-44, 32.6], [-36.4, -32.8], [39, -28], [-17, 32],
+  [-47.6, 18.4], [49.4, 23.8], [49, 28.4], [10.4, -43.8], [-45, -45.6],
 ];
 
-export const BOUNDS: readonly Rect[] = [{ x0: -13, x1: 35, z0: -20, z1: 18 }, { x0: -38, x1: 38, z0: -30, z1: 30 }, { x0: -48, x1: 48, z0: -38, z1: 38 }];
+export const BOUNDS: readonly Rect[] = [{ x0: -13, x1: 35, z0: -20, z1: 18 }, { x0: -38, x1: 47, z0: -35, z1: 34 }, { x0: -62, x1: 58, z0: -54, z1: 38 }];
 export const FULL = BOUNDS[2];
 export const POND = { x: 20, z: 3, rx: 8.5, rz: 6.5 } as const;
+/** The duck pond, where the kitchen window can see it. */
+export const DUCK_POND = { x: -55.2, z: 3, rx: 4.6, rz: 5.4 } as const;
+export const PONDS = [POND, DUCK_POND] as const;
+/** Wheat, in four squares with a cart track between them. */
+export const WHEAT: readonly Rect[] = [-50.3, -43.9].flatMap((z) => [-16.6, -3.2].map((x) => ({ x0: x - 6, x1: x + 6, z0: z - 2.5, z1: z + 2.5 })));
 /** Half the width of the stream. */
 export const STREAM_HW = 1.5;
 /** Both start inside the lake and leave the farm. */
 export const STREAMS: readonly (readonly (readonly [number, number])[])[] = [
-  [[21, -1], [23.5, -8], [22.5, -14], [25, -20.5], [23.4, -29], [26, -44]],
+  [[21, -1], [23.5, -8], [22.5, -14], [25, -20.5], [23.4, -29], [26, -44], [24.6, -53], [26.5, -60]],
   [[19, 7], [17.6, 12], [18.2, 18], [15.8, 26], [17.4, 33], [15.6, 44]],
 ];
 export const BRIDGE = { w: 1.49, l: 3.2 } as const;
 /** `rot`: walking direction across. */
-export const BRIDGES: readonly Post[] = [{ x: 22.95, z: -11.3, yaw: Math.atan2(6, -1) }, { x: 17.88, z: 14.8, yaw: Math.atan2(6, -0.6) }];
+export const BRIDGES: readonly Post[] = [{ x: 22.95, z: -11.3, yaw: Math.atan2(6, -1) }, { x: 17.88, z: 14.8, yaw: Math.atan2(6, -0.6) }, { x: 25.48, z: -41, yaw: Math.atan2(6, 1.04) }];
 export const MUD = { x: 31, z: -13.5, r: 3 } as const;
 export const CART = { hw: 0.62, hd: 1.0, h: 1.5 } as const;
 export const WAGON = { hw: 0.85, hd: 1.5, h: 1.8 } as const;
@@ -214,10 +259,12 @@ export function onBridge(x: number, z: number): boolean {
   for (const b of BRIDGES) { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); if (Math.abs(dx * c - dz * s) < BRIDGE.w && Math.abs(dx * s + dz * c) < BRIDGE.l) return true; }
   return false;
 }
+/** The still water on this side of the farm. */
+export const pondAt = (x: number): (typeof PONDS)[number] => (x < -20 ? DUCK_POND : POND);
 /** Near enough to the stream to have to measure. */
 export const byStream = (x: number): boolean => x > 11 && x < 31;
-/** The lake alone. */
-export const inPond = (x: number, z: number, grow = 0): boolean => ((x - POND.x) / (POND.rx + grow)) ** 2 + ((z - POND.z) / (POND.rz + grow)) ** 2 < 1;
+/** The lake and the duck pond, without the stream. */
+export const inPond = (x: number, z: number, grow = 0): boolean => { const p = pondAt(x); return ((x - p.x) / (p.rx + grow)) ** 2 + ((z - p.z) / (p.rz + grow)) ** 2 < 1; };
 export const inWater = (x: number, z: number, grow = 0): boolean => inPond(x, z, grow) || (byStream(x) && streamAt(x, z).d < STREAM_HW + grow && !onBridge(x, z));
 export const inMud = (x: number, z: number): boolean => (x - MUD.x) ** 2 + (z - MUD.z) ** 2 < MUD.r * MUD.r;
 
@@ -227,25 +274,26 @@ const HOLES: readonly (readonly [Post, Post])[] = [
   [{ x: -10.6, z: -15.4, yaw: 1.2 }, { x: 30.6, z: -4.6, yaw: 0.4 }],
   [{ x: -34.6, z: 9.6, yaw: 1.9 }, { x: -7.4, z: -27.2, yaw: 0.6 }],
   [{ x: 43.4, z: 15.4, yaw: -1.6 }, { x: -44.6, z: -12.6, yaw: 1.4 }],
+  [{ x: -58, z: -50.4, yaw: 0.9 }, { x: 54.6, z: 36, yaw: -2.6 }],
 ];
 const TRAPS: readonly Post[] = [{ x: 11.2, z: -5.6, yaw: -1.9 }, { x: -12.2, z: 10.6, yaw: 2.5 }, { x: 29.2, z: 10.4, yaw: -2.9 }];
 const TOWER: Post = { x: 12, z: 12.2, yaw: Math.PI };
 const BIKE: Post = { x: -4.6, z: 12.9, yaw: 1.3 };
 const WAGONS: readonly [Post, Post] = [{ x: -3.4, z: -24.6, yaw: Math.PI / 2 }, { x: 4.4, z: -24.6, yaw: Math.PI / 2 }];
 const BELLS: readonly Post[] = [{ x: -34.2, z: -26.4, yaw: 0.6 }, { x: 34.4, z: 27, yaw: -2.4 }];
-const NESTS: readonly Post[] = [{ x: -6.3, z: -7.2, yaw: 0 }, { x: 2.8, z: -7.4, yaw: 0 }, { x: 28.8, z: -6.8, yaw: 0 }, { x: -23.6, z: -15.4, yaw: 0 }, { x: -24.4, z: 0, yaw: 0 }, { x: 34.6, z: 20, yaw: 0 }, { x: -41.4, z: -19, yaw: 0 }, { x: 41, z: 4.6, yaw: 0 }];
-const BEDS: readonly Post[] = [{ x: -30.4, z: 14.4, yaw: 0.05 }, { x: -30.2, z: 17.6, yaw: -0.05 }, { x: -24.4, z: 21.8, yaw: 0.1 }, { x: -18.4, z: 21.6, yaw: -0.08 }, { x: 7.6, z: -17.4, yaw: 0.1 }, { x: 11.2, z: -17.2, yaw: 0 }, { x: 9.2, z: -19.1, yaw: 0.04 }];
-const POSTS: readonly Post[] = [{ x: 12.8, z: -9.4, yaw: 0 }, { x: -11.6, z: 7.8, yaw: 0 }, { x: 33.6, z: -5.2, yaw: 0 }, { x: -33.6, z: -9.4, yaw: 0 }, { x: 36, z: 11.6, yaw: 0 }, { x: -8.6, z: 24.4, yaw: 0 }, { x: 44, z: -14, yaw: 0 }, { x: -44, z: 20, yaw: 0 }];
+const NESTS: readonly Post[] = [{ x: -6.3, z: -7.2, yaw: 0 }, { x: 2.8, z: -7.4, yaw: 0 }, { x: 28.8, z: -6.8, yaw: 0 }, { x: -23.6, z: -15.4, yaw: 0 }, { x: -24.4, z: 0, yaw: 0 }, { x: 34.6, z: 20, yaw: 0 }, { x: -41.4, z: -19, yaw: 0 }, { x: 41, z: 4.6, yaw: 0 }, { x: -36.4, z: -48.6, yaw: 0 }, { x: -60.6, z: 10.4, yaw: 0 }, { x: 56.6, z: -12.6, yaw: 0 }, { x: 37.6, z: -47.9, yaw: 0 }, { x: -60.4, z: -6.9, yaw: 0 }, { x: -1.4, z: -39.2, yaw: 0 }, { x: 48.6, z: 34.9, yaw: 0 }];
+const BEDS: readonly Post[] = [{ x: -30.4, z: 14.4, yaw: 0.05 }, { x: -30.2, z: 17.6, yaw: -0.05 }, { x: -24.4, z: 21.8, yaw: 0.1 }, { x: -18.4, z: 21.6, yaw: -0.08 }, { x: 7.6, z: -17.4, yaw: 0.1 }, { x: 11.2, z: -17.2, yaw: 0 }, { x: 9.2, z: -19.1, yaw: 0.04 }, { x: -58.8, z: 18.6, yaw: 0.06 }, { x: -58.7, z: 20.6, yaw: -0.03 }];
+const POSTS: readonly Post[] = [{ x: 12.8, z: -9.4, yaw: 0 }, { x: -11.6, z: 7.8, yaw: 0 }, { x: 33.6, z: -5.2, yaw: 0 }, { x: -33.6, z: -9.4, yaw: 0 }, { x: 36, z: 11.6, yaw: 0 }, { x: -8.6, z: 24.4, yaw: 0 }, { x: 44, z: -14, yaw: 0 }, { x: -44, z: 20, yaw: 0 }, { x: -21.4, z: -39.6, yaw: 0 }, { x: 50, z: -12.4, yaw: 0 }, { x: -51.4, z: 30.6, yaw: 0 }, { x: -50.5, z: 5.6, yaw: 0 }, { x: 49.2, z: -23.4, yaw: 0 }];
 const SIDE_GATES: readonly Post[] = [{ x: 31, z: -7.2, yaw: 0 }, { x: -13, z: -12, yaw: Math.PI / 2 }, { x: 31, z: 12.6, yaw: 0 }, { x: -36.4, z: -18, yaw: Math.PI / 2 }];
-const DIGS: readonly Post[] = [{ x: 9.8, z: -13.6, yaw: 0 }, { x: 33.4, z: 3.2, yaw: 0 }, { x: -9.4, z: 1.8, yaw: 0 }, { x: -35, z: -2.4, yaw: 0 }, { x: -15.4, z: -25, yaw: 0 }, { x: 35.4, z: 24, yaw: 0 }, { x: 10.6, z: 27.4, yaw: 0 }, { x: 42.4, z: -22, yaw: 0 }, { x: -42.4, z: 27, yaw: 0 }];
-const MEETS: readonly Post[] = [{ x: -13.4, z: 26.4, yaw: 2.6 }, { x: 27.4, z: 25.4, yaw: -2.6 }, { x: 9, z: 6.4, yaw: -2 }, { x: -31.6, z: -21.4, yaw: 0.5 }];
-const PRINTS: readonly (readonly [number, number])[] = [[3.4, -3], [8.8, 2.6], [-4, 9.4], [33, 7], [26.6, -17.4], [13.4, -14.4], [26.8, -9.6], [32.8, -5.6], [-28.8, -11], [-17.4, -24.2], [27.4, 20.6], [-22, 27], [40, 9], [-40, 2]];
-const DEEPS: readonly (readonly [number, number])[] = [[15.6, 1.2], [24.6, 5], [20.4, 6.4], [21.4, -0.6]];
+const DIGS: readonly Post[] = [{ x: 9.8, z: -13.6, yaw: 0 }, { x: 33.4, z: 3.2, yaw: 0 }, { x: -9.4, z: 1.8, yaw: 0 }, { x: -35, z: -2.4, yaw: 0 }, { x: -15.4, z: -25, yaw: 0 }, { x: 35.4, z: 24, yaw: 0 }, { x: 10.6, z: 27.4, yaw: 0 }, { x: 42.4, z: -22, yaw: 0 }, { x: -42.4, z: 27, yaw: 0 }, { x: -50.4, z: 9.4, yaw: 0 }, { x: -25, z: -52.4, yaw: 0 }, { x: 20.6, z: -48, yaw: 0 }, { x: 55, z: 17.8, yaw: 0 }, { x: -55, z: -22.6, yaw: 0 }, { x: -57.4, z: -6.9, yaw: 0 }, { x: 3.9, z: -52.7, yaw: 0 }, { x: 44.6, z: -39.1, yaw: 0 }, { x: 53.2, z: -24.6, yaw: 0 }];
+const MEETS: readonly Post[] = [{ x: -13.4, z: 26.4, yaw: 2.6 }, { x: 27.4, z: 25.4, yaw: -2.6 }, { x: 9, z: 6.4, yaw: -2 }, { x: -31.6, z: -21.4, yaw: 0.5 }, { x: 15, z: -44, yaw: 0.4 }, { x: -52.6, z: 34, yaw: 2.4 }];
+const PRINTS: readonly (readonly [number, number])[] = [[3.4, -3], [8.8, 2.6], [-4, 9.4], [33, 7], [26.6, -17.4], [13.4, -14.4], [26.8, -9.6], [32.8, -5.6], [-28.8, -11], [-17.4, -24.2], [27.4, 20.6], [-22, 27], [40, 9], [-40, 2], [-52.8, 10.6], [-25.6, -39], [31, -43.6], [48.6, -24.6], [-50.6, -25], [-13.6, -39], [52.4, 9.8]];
+const DEEPS: readonly (readonly [number, number])[] = [[15.6, 1.2], [24.6, 5], [20.4, 6.4], [21.4, -0.6], [-55.4, 3.6], [-53.4, 1.4], [-56.6, 5.8]];
 /** Under trees there is always something to carry about. */
-const STICKS: readonly (readonly [number, number])[] = [[28.2, -16.6], [13.2, 19.8], [5, 20.4], [-16.4, -17.4], [-29, -5.2], [-32, 20.4], [25.6, 17.6], [32.4, 22], [-44.2, 16], [44.4, -17.4], [-6.4, 19], [13.6, -16.2]];
-const SPRINKLERS: readonly (readonly [number, number])[] = [[-21.4, 18.6], [-5.6, -4.4], [8.6, -6.4], [10.4, 15.6], [34, 7.2], [28, 26.4], [-31, -8.6], [39, -12.4], [-38.8, -16.6], [-38.6, 24.6]];
-const BOWLS: readonly Post[] = [{ x: 3.4, z: 13.4, yaw: 0 }, { x: 10.8, z: -7.6, yaw: 0 }, { x: 31.8, z: 1, yaw: 0 }, { x: -33.2, z: 5.6, yaw: 0 }, { x: -41.6, z: 9.6, yaw: 0 }, { x: -7.4, z: -1.6, yaw: 0 }, { x: -37.4, z: -23.6, yaw: 0 }, { x: 39.6, z: 7, yaw: 0 }, { x: -24, z: -7.8, yaw: 0 }];
-const CUSHIONS: readonly Post[] = [{ x: 7.4, z: 9.6, yaw: 0.4 }, { x: 29.8, z: 7.6, yaw: 1 }, { x: -13.2, z: 2.9, yaw: 0 }, { x: -28.4, z: 8.4, yaw: 2 }, { x: 39.2, z: -6.4, yaw: 0.7 }, { x: -38.8, z: 13.4, yaw: 1.4 }];
+const STICKS: readonly (readonly [number, number])[] = [[28.2, -16.6], [13.2, 19.8], [5, 20.4], [-16.4, -17.4], [-29, -5.2], [-32, 20.4], [25.6, 17.6], [32.4, 22], [-44.2, 16], [44.4, -17.4], [-6.4, 19], [13.6, -16.2], [-46.6, 12.6], [-40.2, -45.2], [52.6, 15.8], [13.2, -48.6], [-56.2, -3.9], [-23.9, -47.4], [48.9, -32.9]];
+const SPRINKLERS: readonly (readonly [number, number])[] = [[-21.4, 18.6], [-5.6, -4.4], [8.6, -6.4], [10.4, 15.6], [34, 7.2], [28, 26.4], [-31, -8.6], [39, -12.4], [-38.8, -16.6], [-38.6, 24.6], [-56.2, 17.6], [47.6, -10]];
+const BOWLS: readonly Post[] = [{ x: 3.4, z: 13.4, yaw: 0 }, { x: 10.8, z: -7.6, yaw: 0 }, { x: 31.8, z: 1, yaw: 0 }, { x: -33.2, z: 5.6, yaw: 0 }, { x: -41.6, z: 9.6, yaw: 0 }, { x: -7.4, z: -1.6, yaw: 0 }, { x: -37.4, z: -23.6, yaw: 0 }, { x: 39.6, z: 7, yaw: 0 }, { x: -24, z: -7.8, yaw: 0 }, { x: -54.4, z: 10.4, yaw: 0 }, { x: 47, z: 2.4, yaw: 0 }, { x: -57.6, z: -9.6, yaw: 0 }];
+const CUSHIONS: readonly Post[] = [{ x: 7.4, z: 9.6, yaw: 0.4 }, { x: 29.8, z: 7.6, yaw: 1 }, { x: -13.2, z: 2.9, yaw: 0 }, { x: -28.4, z: 8.4, yaw: 2 }, { x: 39.2, z: -6.4, yaw: 0.7 }, { x: -38.8, z: 13.4, yaw: 1.4 }, { x: -53, z: -9.5, yaw: 0.3 }, { x: -30.4, z: -40.4, yaw: 1 }, { x: 53.8, z: 5.2, yaw: 0.6 }];
 
 function buildObjects(yard: Yard): MapObject[] {
   const out: MapObject[] = [];
@@ -262,14 +310,16 @@ function buildObjects(yard: Yard): MapObject[] {
     }
   };
 
+  const wall = (x0: number, z0: number, x1: number, z1: number): void => {
+    const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 2), rot = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let i = 0; i < n; i++) put('stoneWall', x0 + (x1 - x0) * (i + 0.5) / n, z0 + (z1 - z0) * (i + 0.5) / n, rot);
+  };
+
   // Perimeter (the play bounds do the blocking; the fence is the reason why).
   const f = FULL;
   fence(f.x0 - 0.5, f.z0 - 0.5, 23, f.z0 - 0.5); fence(27, f.z0 - 0.5, f.x1 + 0.5, f.z0 - 0.5);
   fence(f.x0 - 0.5, f.z0 - 0.5, f.x0 - 0.5, f.z1 + 0.5); fence(f.x1 + 0.5, f.z0 - 0.5, f.x1 + 0.5, f.z1 + 0.5);
   fence(f.x0 - 0.5, f.z1 + 0.5, 14, f.z1 + 0.5); fence(18.5, f.z1 + 0.5, f.x1 + 0.5, f.z1 + 0.5);
-
-  // Backdrop.
-  put('waterTower', 5.5, -47); put('silo', -31, -44, 0.3);
 
   // Entrance gate with the sign, and what the Farmer keeps there.
   put('gate', GATE.x, GATE.z);
@@ -317,7 +367,7 @@ function buildObjects(yard: Yard): MapObject[] {
   for (const [x, z] of [[24.6, 16.4], [30.6, 17.4], [37, 16.6], [25, 22.4], [31.4, 23], [37.6, 22.4], [23, 28], [29.4, 29.2], [40.6, 28.4], [43.4, 20.4], [35.4, 33], [26.4, 34.4]] as const) put('tree', x, z);
   put('crates', 27.8, 19.6, 0.4); put('bale', 34.2, 14.8, 0.3); put('bush', 21.6, 19.8); put('bucket', 29, 21.4); put('woodpile', 41.6, 24.6, 1.2); put('baleStack', 32.6, 30.4, 0.2); put('bush', 44.6, 32.6);
   // The near bank has its own few trees.
-  for (const [x, z] of [[11.8, 20.4], [6, 21.4], [-6.4, 20.2], [12.6, 34]] as const) put('tree', x, z);
+  for (const [x, z] of [[8.4, 26.4], [6, 21.4], [-6.4, 20.2], [20.2, 31.2]] as const) put('tree', x, z);
 
   // Cornfield, south.
   for (const z of [23, 24, 26, 27, 29, 30]) for (const x of [-4.2, -0.2, 3.8]) put('corn', x + (z > 28 ? 2 : z > 25 ? 1 : 0), z);
@@ -336,7 +386,7 @@ function buildObjects(yard: Yard): MapObject[] {
 
   // Market, far west.
   put('stallRed', -43.4, 5.2, 1.3); put('stallBlue', -42.6, 12.4, 2.0); put('stallRed', -45.2, -2.6, 1.57); put('crates', -40.4, 15.6, 0.3); put('crates', -45.8, 9, 1.4); put('barrel', -41, 7.4); put('barrel', -40.4, 7.9); put('crates', -41.2, -5.2, 0.1);
-  put('trough', -39.8, 1.2, 1.5); put('tree', -45.4, 17); put('bush', -40.2, 20); put('bale', -43.4, 23.4, 0.2); put('tree', -45, 31.6); put('bush', -38.8, 33.4);
+  put('trough', -39.8, 1.2, 1.5); put('oak', -49.2, 14.6, 0.4); put('bush', -40.2, 20); put('bale', -43.4, 23.4, 0.2); put('tree', -45, 31.6); put('bush', -38.8, 33.4);
 
   // Old machine yard, north-west.
   put('tractor', -41.6, -24.4, 0.7); put('tyres', -38.6, -21.6); put('tyres', -44.6, -19.6); put('harrow', -44.4, -28.8, 0.4); put('harrow', -39.6, -29.6, -0.5); put('crates', -45.6, -23.6, 1.5); put('barrel', -37.4, -26.4); put('woodpile', -42.4, -33.4, 0.1); put('tree', -36, -34.4); put('bush', -45.6, -35);
@@ -348,6 +398,56 @@ function buildObjects(yard: Yard): MapObject[] {
   // A second field of corn up there.
   for (const z of [-34.6, -33.6, -31.6, -30.6, -28.6, -27.6]) for (const x of [29.6, 33.6]) put('corn', x, z);
   put('scarecrow', 37.4, -31.4); put('haystack', 43.4, -31.6); put('bush', 28.4, -24.2); put('bale', 33.4, -23.4, 0.3); put('hedge', 40.4, -36, 0.03); put('bush', 46, -25);
+
+  // Through the ranch gate to the house: a porch, a pump, a pond for the ducks, glass for the tomatoes and a roof for the logs.
+  put('ranchGate', -47.8, -9.4, Math.PI / 2); put('house', -55.4, -11.4); put('pump', -50.2, -4.8, 0.3); put('milkCans', -61.2, -9.6, Math.PI / 2);
+  for (const [x, z] of [[-60.6, -4.6], [-49.4, -1.6], [-52.4, 11.4]] as const) put('poplar', x, z);
+  put('greenhouse', -57.4, 13.6, Math.PI - 0.1); put('logShed', -55.8, 25.8, 1.45); put('milkCans', -53.4, 14.8, 0.3); put('milkCans', -58.9, 24, 1.5); put('haystack', -51.4, 23.6); put('trough', -51.2, 18.8, 0.3);
+  for (const [x, z] of [[-61, 15.8], [-52.8, 21.2], [-60.8, 29], [-52.4, 29.4], [-49.6, 8.2]] as const) put('hydrangea', x, z);
+  put('willow', -60.7, 7.5, 2); put('jetty', -54.4, -2.6, Math.PI - 0.06); put('rowboat', -52.9, -0.7, 0.35);
+  wall(-47.8, -12.1, -47.8, -14.1); wall(-47.8, -6.7, -47.8, -0.7); put('stump', -53, 27.6);
+  fence(-61.6, 30.6, -55.6, 30.6, [1]); put('bush', -56.4, 33.4); put('sacks', -54, 22.6, 0.2);
+  // Spruces against the west wind. Whoever is small enough walks through below.
+  for (const [x, z] of [[-48.2, -14], [-48.4, -16.4], [-48.1, -18.8], [-48.3, -21.2], [-48.2, -27.6], [-48.5, -30], [-47.6, 20.4], [-47.9, 22.8], [-48.1, 29.6], [-48.4, 32], [-48, 34.4], [-60.6, 35.8], [-57.8, 36.6], [-54.8, 36.7]] as const) put('spruce', x, z, x * z);
+
+  // North-west they have won.
+  for (const [x, z] of [[-46.6, -43.4], [-43.2, -44], [-49.4, -45.2], [-46, -47.4], [-50.4, -49], [-54, -48], [-57.4, -46], [-60.4, -43.2], [-60.8, -47.4], [-55.4, -51.8], [-51.6, -52.4], [-47, -51.6], [-53, -40.2], [-52.8, -36.8], [-50, -36.4], [-53.2, -33.4], [-60.5, -38.4], [-60.2, -33.8], [-58.8, -30], [-60.6, -26.4], [-57.6, -25.2]] as const) put('spruce', x, z, x * z);
+  // What the spruces left standing, where they begin and where somebody has been at them with a saw.
+  for (const [x, z] of [[-45.2, -38.4], [-48, -33.4], [-57.2, -20.2], [-43.6, -47.6], [-58.6, -52.4]] as const) put('birch', x, z);
+  put('stump', -57.4, -41.6); put('stump', -49.6, -39.4); put('stump', -56.4, -32.4);
+  put('woodpile', -55.8, -37.6, 1.3); put('crates', -44.2, -50, 0.4); put('bush', -50.8, -28.4);
+
+  // Silo and granary, north.
+  put('silo', -31, -44, 0.3); put('sacks', -28, -42.4, 0.4); put('sacks', -34.2, -42.4, 1.5); put('barrel', -27.9, -45.2); put('barrel', -28.5, -46); put('crates', -34.6, -46, 0.3); put('trough', -26.4, -48.6, 1.4);
+  put('bale', -37.2, -41.2, 0.5); put('tree', -38.8, -46.4); put('tree', -41.6, -51.4); put('bush', -35.2, -51); put('haystack', -30.4, -51); put('hedge', -39, -38.8, 0.1);
+
+  // Wheat, between the silo and the water tower.
+  for (const p of WHEAT) for (const z of [p.z0 + 1.25, p.z1 - 1.25]) for (let i = 0; i < 3; i++) put('wheat', p.x0 + 2 + i * 4, z);
+  wall(-22.4, -40.4, -12.4, -40.4); wall(-7.4, -40.4, 2.6, -40.4);
+  put('scarecrow', -9.9, -47.1, 0.2); put('waterTower', 5.5, -47); put('bucket', 6.2, -46.2);
+
+  // The last meadow before the stream, and the bees.
+  for (const [x, z] of [[22.3, -38.6], [22.3, -48.4], [29.2, -38.2], [28.6, -50.4]] as const) put('birch', x, z);
+  put('tree', 12.4, -50.6); put('tree', 9.8, -42.6); put('bush', 21.4, -45); put('bale', 11.2, -46.6, 0.8); put('hedge', 15.4, -53.2); put('haystack', 20.4, -52.2);
+
+  // Sunflowers by the field, north-east. One can get lost in there, and some do so on purpose.
+  for (const [z, row] of [[-41.2, [35.5, 39.5, 47.5, 51.5]], [-44, [33.5, 41.5, 45.5, 54]], [-46.8, [36, 40, 48, 52]], [-49.6, [33.5, 42, 46, 55]], [-52.3, [37.5, 41.5, 49.5]]] as const) for (const x of row) put('sunflowers', x, z, (x % 3 - 1) * 0.02);
+  put('scarecrow', 43.5, -42.4, 0.4); put('crates', 31.4, -52.2, 0.5); put('bush', 29.8, -46.4); put('tree', 56.2, -38.6);
+
+  // Lavender on the east side, in rows that do not quite lead anywhere.
+  for (const [i, z] of [-35, -32.6, -30.2, -27.8, -21.4, -19, -16.6].entries()) for (const x of i % 2 ? [51.3, 55.4] : [50.4, 54.5]) put('lavender', x + (i % 2 ? 0.5 : 0), z, 0.02);
+  wall(47.4, -27.4, 47.4, -19.4);
+  put('hedge', 47.4, -30, Math.PI / 2); put('sacks', 49, -38.4, 0.3); put('barrel', 57.2, -24.6);
+
+  // Honey, and the flour from the mill.
+  for (const [x, z] of [[54.6, -8.4], [56.2, -7], [55.4, -4.8], [56.8, -3]] as const) put('beehive', x, z, x);
+  put('hedge', 54, -10.8, 0.04); put('sacks', 46.4, -5, 0.5); put('sacks', 47.4, -6.6, 1.3); put('crates', 56.6, 2.8, 0.2); put('trough', 50.4, 1.8, 0.2); put('bale', 48.6, 6.4, 0.9); put('bush', 56.8, 7.2);
+
+  // Maples, south-east: the corner of the farm that is good for nothing but syrup and looking at.
+  for (const [x, z] of [[50.8, 12.2], [55.6, 14], [50.2, 18.8], [55.2, 21.6], [50.6, 26], [55.8, 28.4], [51.8, 33], [57, 34]] as const) put('maple', x, z);
+  for (const [x, z] of [[48.4, 10.6], [57, 10.8], [53.4, 25.6], [49, 36.6]] as const) put('birch', x, z);
+  wall(47.5, 24.2, 47.5, 30.2); put('stump', 53.6, 18.6); put('stump', 53, 31.2);
+  put('bale', 48.8, 15.2, 0.3); put('crates', 56.8, 18.2, 0.1); put('bush', 48.2, 22.4); put('woodpile', 57, 25, 1.5); put('hedge', 52.6, 37, 0.02); put('bush', 48.8, 30.2);
 
   // Things with a purpose.
   all('nest', NESTS); all('carrotBed', BEDS); all('loosePost', POSTS); all('sideGate', SIDE_GATES); all('bellPost', BELLS); all('meetSign', MEETS); all('bowl', BOWLS); all('cushion', CUSHIONS);
@@ -371,17 +471,18 @@ const FOOD: FoodSpot[] = (() => {
   let id = 0;
   const f = (kind: FoodKind, r: number, at: readonly (readonly [number, number])[], mask = MASK[kind]): FoodSpot[] => at.map(([x, z]) => ({ id: ++id, kind, x, z, r, mask }));
   return [
-    ...f('trough', 1.9, [[-3, 4.4], [1.4, -5.2], [-23.9, 1.9], [33.4, -10], [-33.4, -12.6], [-39.8, 1.2], [41.6, -10.6]]),
+    ...f('trough', 1.9, [[-3, 4.4], [1.4, -5.2], [-23.9, 1.9], [33.4, -10], [-33.4, -12.6], [-39.8, 1.2], [41.6, -10.6], [-51.2, 18.8], [-26.4, -48.6], [50.4, 1.8]]),
     ...f('tray', 1.5, [[-20.4, -18], [-24.4, -12.2]]),
     ...f('grass', 1.7, [[-9.6, -14.6], [5.6, -15.6], [12.4, -12], [8.4, 4.4], [26.8, 18.6], [33.8, 18.6], [-16.4, -15.2], [-28.2, -2.4], [-25.4, 7.6], [31.4, -2.2], [33.6, 1.4], [13.8, 18.6], [-15.6, 23.6], [8.6, 29], [22, 24.4], [36.4, 26.6], [-18.4, -25.2], [12.4, -25.4], [28.8, -22],
-      [40.4, 16.6], [42, 30.4], [45, 2.6], [44.4, -8], [38.6, -19.8], [-44.6, 27.4], [-34.6, 30.8], [-40.6, -11.4], [-20.4, -33.4], [7.6, -35], [-45.4, -8]]),
-    ...f('dirt', 1.6, [[12, -14.6], [-5.2, 11.4], [-19.6, 16.8], [29.4, -17], [34.6, -14.4], [-26.4, -9], [-11.6, -26.6], [24.4, 30.4], [-31.4, 24], [37.6, 8.6], [-43, -16.2], [45, -28.4], [5.4, 27.6]]),
-    ...f('hay', 1.5, [[-6.3, -12.4], [3, -12], [8, -12.6], [-4, -15.6], [1, -15.4], [-25.2, 28.2], [-29, -26.2], [-13, -29.8], [43.4, -29.2], [-16.8, 0.2]]),
+      [40.4, 16.6], [42, 30.4], [45, 2.6], [44.4, -8], [38.6, -19.8], [-44.6, 27.4], [-34.6, 30.8], [-40.6, -11.4], [-20.4, -33.4], [7.6, -35], [-45, -16.2],
+      [-56.4, -18.6], [-52.6, -17.4], [-54.6, 35], [-45.6, -39.6], [13.4, -41.2], [18, -49.6], [30.4, -49.2], [31.4, -38.6], [52.4, -6.8], [52.8, -1.4], [52.8, 18.4], [52.8, 24.2], [46.2, 35.6], [46.4, -13], [-12.4, -37], [-58.3, -3.4], [57, -13.9], [52.8, -37.6]]),
+    ...f('dirt', 1.6, [[12, -14.6], [-5.2, 11.4], [-19.6, 16.8], [29.4, -17], [34.6, -14.4], [-26.4, -9], [-11.6, -26.6], [24.4, 30.4], [-31.4, 24], [37.6, 8.6], [-43, -16.2], [45, -28.4], [5.4, 27.6], [-56.2, 19.6], [-59, 33.2], [9, -52], [-38, -43.4], [53.6, 9.4], [-9.9, -39], [49.2, -20.2]]),
+    ...f('hay', 1.5, [[-6.3, -12.4], [3, -12], [8, -12.6], [-4, -15.6], [1, -15.4], [-25.2, 28.2], [-29, -26.2], [-13, -29.8], [43.4, -29.2], [-16.8, 0.2], [-51.4, 25.9], [-32.6, -52], [20, -49.9]]),
     ...f('bed', 1.5, BEDS.map((b) => [b.x, b.z] as const)),
     ...f('bowl', 1.0, BOWLS.map((b) => [b.x, b.z] as const)),
     // Ducks dabble along the shore, in the stream and wherever somebody left a bucket.
-    ...f('water', 1.8, [[13.2, 0.4], [14.8, 6.2], [25, 7], [27, 0.6], [17, -1.8], [23.2, -6.4], [17.6, 10.6], [23.6, -17], [17, 21.6], [24, -26.4]]),
-    ...f('water', 1.1, [[5.7, 10.7], [-15.1, -5.6], [29, 21.4], [-27.2, 19.6]]),
+    ...f('water', 1.8, [[13.2, 0.4], [14.8, 6.2], [25, 7], [27, 0.6], [17, -1.8], [23.2, -6.4], [17.6, 10.6], [23.6, -17], [17, 21.6], [24, -26.4], [-52, 1], [-55.4, 7.2], [-58.4, 1.2], [24.9, -36.8], [25.2, -49], [-12.6, -43.4], [-3.2, -50.3]]),
+    ...f('water', 1.1, [[5.7, 10.7], [-15.1, -5.6], [29, 21.4], [-27.2, 19.6], [6.2, -46.2]]),
   ];
 })();
 
@@ -393,12 +494,16 @@ const ZONES: Zone[] = [
   { key: 'orchard', x: 30, z: 20, r: 8, who: W.s | W.o | W.h | W.p }, { key: 'garden', x: -23, z: 16, r: 8, who: W.r | W.c | W.p | W.g }, { key: 'corn', x: 1, z: 27, r: 7, who: W.r | W.c | W.d },
   { key: 'lane', x: -33, z: 0, r: 7, who: W.h | W.k | W.b | W.s }, { key: 'track', x: -2, z: -25, r: 8, who: W.b | W.s | W.g | W.r },
   { key: 'market', x: -42, z: 7, r: 8, who: W.k | W.h | W.c | W.o }, { key: 'machines', x: -41, z: -25, r: 7, who: W.g | W.k | W.r | W.h }, { key: 'mill', x: 42, z: 4, r: 8, who: W.s | W.b | W.c | W.k }, { key: 'pasture', x: 40, z: -22, r: 9, who: W.s | W.b | W.r | W.g }, { key: 'meadow', x: 38, z: 28, r: 8, who: W.s | W.o | W.b },
+  { key: 'house', x: -54, z: -6, r: 7, who: W.c | W.h | W.k | W.o }, { key: 'ducks', x: -55, z: 3, r: 7, who: W.d | W.o }, { key: 'backyard', x: -54, z: 19, r: 8, who: W.c | W.h | W.k | W.p | W.r }, { key: 'grove', x: -52, z: -38, r: 9, who: W.g | W.r | W.k | W.b },
+  { key: 'granary', x: -32, z: -44, r: 8, who: W.c | W.p | W.k | W.r }, { key: 'wheat', x: -10, z: -46, r: 9, who: W.b | W.d | W.o }, { key: 'bees', x: 14, z: -46, r: 8, who: W.s | W.g | W.h }, { key: 'sunfield', x: 43, z: -46, r: 9, who: W.r | W.c | W.s },
+  { key: 'lavender', x: 51, z: -25, r: 9, who: W.g | W.s | W.r }, { key: 'flour', x: 51, z: -1, r: 7, who: W.h | W.g | W.b | W.p }, { key: 'maples', x: 52, z: 22, r: 9, who: W.s | W.o | W.k | W.c },
 ];
 const RESTS = [
   [-6, 1.8], [5.4, 6.6], [-2, -7.4], [10.4, -4.6], [-2.2, -13.6], [9.6, 1.6], [13.4, -8.4], [31, 9.6], [33.6, -3], [12.6, 15.4], [-8, 12.6], [13.6, -18.2], [30.6, 6.8],
   [-17, -3.6], [-20.6, -5], [-22, -16], [-16, -15.6], [33.8, -12], [28.6, -11.6],
   [24.6, 19.4], [34, 21], [-14.6, 17.4], [-25, 24], [-9, 20], [8.6, 18.6], [-0.5, -20], [-30, -10.6], [-29.6, 1], [-16.8, -24.4], [8, -25.6], [26.8, 27.8], [6.6, 24.6], [-34.8, 14.4], [-33.6, 26], [30.4, -26],
   [44.6, 12], [40, 32.6], [45.6, -5.4], [41.6, -15.4], [37.4, -35], [-44, 1.4], [-38.6, 9.8], [-41.4, -30.8], [-45.6, -14], [-28.4, -33], [9, -36], [-28.4, 34.6], [-43.4, 34.8], [20.4, 36],
+  [-54, -5.6], [-58.4, -5.4], [-54.6, -19.4], [-49.8, 27.4], [-57.6, 33.6], [-53.4, -28.6], [-35.6, -39.4], [-18, -38.8], [1.6, -39], [7.6, -40.4], [16.6, -47.4], [20.4, -41.6], [30.4, -44.4], [37.2, -38.6], [47.6, -37.6], [47.4, -17.4], [52.6, -24.6], [49.8, 9], [53, 15.4], [53.2, 30.6], [-44, -38],
 ] as const;
 
 const inside = (r: Rect, x: number, z: number, m = 0.6): boolean => x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m;

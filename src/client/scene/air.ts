@@ -83,6 +83,8 @@ export const PLACE = /* glsl */`
 const ROOF: Partial<Record<Kind, readonly [number, number, (d: number) => number]>> = {
   barn: [6.35, 5.45, (d) => Math.min(7.5 - 0.37 * d, 3.5 + (5.45 - d) * 2.1)], coop: [1.75, 1.35, (d) => 2.6 - 0.35 * d], shed: [1.7, 1.35, () => 2.45],
   stallRed: [1.68, 0.9, (d) => 2.7 - 0.35 * d], stallBlue: [1.68, 0.9, (d) => 2.7 - 0.35 * d], watchtower: [1.5, 1.5, (d) => 6 - 0.4 * d], well: [1, 0.9, (d) => 2.6 - 0.5 * d],
+  // The house has a porch along its front. What the numbers say about its back is inside the walls, where nobody looks.
+  house: [4.6, 3.2, (d) => (d > 1.6 ? 2.85 : 4.7)], greenhouse: [2.5, 2, (d) => 3.2 - 0.6 * d], logShed: [3, 2, () => 2.35],
 };
 const CELLS = 2, MW = PAINTED.w * CELLS, MH = PAINTED.d * CELLS, TALL = 8, BANK = 4;
 let over: Uint8Array | null = null;

@@ -1,7 +1,7 @@
 // Instanced greenery: tufts that avoid the paths, clover at the grazing spots, reeds along the water and lily pads on the lake.
 // A season repaints it and lets flowers come and go. Whatever is big enough to stand behind stays where it is, all year round.
 import * as THREE from 'three';
-import { BRIDGES, FULL, getMap, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
+import { BRIDGES, DUCK_POND, FULL, getMap, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
 import type { Kit } from './farm-kit.ts';
@@ -58,17 +58,19 @@ export class Plants {
   constructor(map: FarmMap, kit: Kit) {
     const rng = new Rng(31337), solid = map.colliders.filter((c) => c.br > 0), barn = map.objects.find((o) => o.kind === 'barn');
     // Nothing grows between the rows of corn either.
-    const free = (x: number, z: number, m: number): boolean => !solid.some((c) => near(c, x, z, c.soft ? 1 : m)) && !(barn && Math.abs(x - barn.x) < 6.2 && Math.abs(z - barn.z) < 5.2);
+    const free = (x: number, z: number, m: number): boolean => !solid.some((c) => near(c, x, z, c.soft && c.h > 1 ? 1 : m)) && !(x > -60.1 && x < -50.7 && z > -14.6 && z < -8.2) && !(barn && Math.abs(x - barn.x) < 6.2 && Math.abs(z - barn.z) < 5.2);
     const b = map.bounds, rim = (r: typeof b, x: number, z: number): number => { const dx = Math.max(r.x0 - x, x - r.x1), dz = Math.max(r.z0 - z, z - r.z1), d = Math.max(dx, dz); return d > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dz)) : -d; };
     const col = (h: string, jitter = 0.06): THREE.Color => new THREE.Color(h).multiplyScalar(1 + rng.range(-jitter, jitter));
-    const grass: Plant[] = [], flowers: Plant[] = [], reeds: Plant[] = [], pads: Plant[] = [];
+    // No scythe gets into the corner between a wall and the ground.
+    const walls = solid.filter((c) => c.box && !c.soft && !c.over && (c.h >= 2.5 && c.hw > 0.5 || (c.hw === 1 && c.hd === 0.25))), hugs = (x: number, z: number): boolean => walls.some((c) => near(c, x, z, 0.75));
+    const grass: Plant[] = [], flowers: Plant[] = [], reeds: Plant[] = [], pads: Plant[] = [], lupines: Plant[] = [];
 
     // Meadow on a jittered lattice: thick by the fences, thin in the open, none where feet go.
     for (let z = PAINTED.z; z < PAINTED.z + PAINTED.d; z += 0.85) for (let x = PAINTED.x; x < PAINTED.x + PAINTED.w; x += 0.85) {
       const px = x + rng.range(-0.42, 0.42), pz = z + rng.range(-0.42, 0.42), luck = rng.next();
       const w = wear(px, pz);
       if (w > 0.3 || inMud(px, pz)) continue;
-      const thick = 0.1 + 0.42 * smooth(1.6 - Math.min(rim(FULL, px, pz), rim(b, px, pz))) + 0.4 * smooth(noise2(px * 0.22 + 5, pz * 0.22) * 2.6 - 1.25);
+      const thick = 0.1 + 0.42 * smooth(1.6 - Math.min(rim(FULL, px, pz), rim(b, px, pz))) + 0.4 * smooth(noise2(px * 0.22 + 5, pz * 0.22) * 2.6 - 1.25) + (hugs(px, pz) ? 0.45 : 0);
       if (luck > thick * (1 - w * 2.4) || shore(px, pz) < 0.45 || !free(px, pz, 0.12) || LEAVES.some(([lx, lz]) => Math.hypot(lx - px, lz - pz) < LEAF.r + 0.1)) continue;
       grass.push({ x: px, y: 0, z: pz, rot: rng.next() * TAU, s: rng.range(0.7, 1.2), c: col(rng.pick(['#fff6cf', '#f1f3cd', '#fff4c4'])).multiplyScalar(1.25) });
       if (rng.next() < 0.05) for (let i = 0; i < 3; i++) flowers.push({ x: px + rng.range(-0.5, 0.5), y: 0, z: pz + rng.range(-0.5, 0.5), rot: rng.next() * TAU, s: rng.range(0.75, 1.1), c: col(rng.pick(['#ffffff', '#ffe9a8', '#f3c9b8']), 0.04) });
@@ -83,10 +85,21 @@ export class Plants {
         for (let i = 0; i < 15; i++) { const a = rng.next() * TAU, k = Math.sqrt(rng.next()) * f.r; flowers.push({ x: f.x + Math.cos(a) * k, y: 0, z: f.z + Math.sin(a) * k, rot: a * 3, s: rng.range(0.55, 0.85), c: col('#fff6ea', 0.03) }); }
       }
     }
+    // Lupines are taller than a hen, so they grow where no hen can hide in them: outside the fence, and hard against a wall.
+    const tint = (): THREE.Color => col(rng.pick(['#a78fd0', '#8f86cf', '#c992c0', '#e7b7c4', '#f3ecdc']), 0.05);
+    for (let i = 0; i < 9000 && lupines.length < 250; i++) {
+      const x = rng.range(PAINTED.x + 0.5, PAINTED.x + PAINTED.w - 0.5), z = rng.range(PAINTED.z + 0.5, PAINTED.z + PAINTED.d - 0.5);
+      if ((x > FULL.x0 - 0.9 && x < FULL.x1 + 0.9 && z > FULL.z0 - 0.9 && z < FULL.z1 + 0.9) || noise2(x * 0.16 + 60, z * 0.16) < 0.6 || wear(x, z) > 0.25 || shore(x, z) < 0.4) continue;
+      lupines.push({ x, y: 0, z, rot: rng.next() * TAU, s: rng.range(0.8, 1.25), c: tint() });
+    }
+    for (const c of getMap(2).colliders) if (c.box && c.hw === 1 && c.hd === 0.25) for (let i = 0; i < 3; i++) {
+      const u = rng.range(-0.95, 0.95), v = c.x < -40 ? 0.34 : -0.34; if (rng.chance(0.3)) continue;
+      const x = c.x + u * c.cos + v * c.sin, z = c.z - u * c.sin + v * c.cos; if (wear(x, z) < 0.5) lupines.push({ x, y: 0, z, rot: rng.next() * TAU, s: rng.range(0.7, 1), c: tint() });
+    }
     // Reeds in clumps on both banks, never where somebody dabbles or crosses.
     const dabble = getMap(2).food.filter((f) => f.kind === 'water' && f.r > 1.5), open = (x: number, z: number, r: number): boolean => dabble.some((f) => Math.hypot(f.x - x, f.z - z) < r) || BRIDGES.some((p) => Math.hypot(p.x - x, p.z - z) < 3.6);
-    for (let i = 0; i < 9000 && reeds.length < 210; i++) {
-      const lake = i % 3 > 0, z = lake ? rng.range(-4, 10) : rng.range(-43, 43), x = courseX(z) + (lake ? rng.range(-9.5, 9.5) : rng.range(1.2, 2.1) * (rng.chance(0.5) ? 1 : -1)), s = shore(x, z);
+    for (let i = 0; i < 12000 && reeds.length < 250; i++) {
+      const lake = i % 3 > 0, z = lake ? rng.range(-4, 10) : rng.range(PAINTED.z, PAINTED.z + PAINTED.d), x = courseX(z) + (lake ? rng.range(-9.5, 9.5) : rng.range(1.2, 2.1) * (rng.chance(0.5) ? 1 : -1)), s = shore(x, z);
       if (s < -0.3 || s > 0.3 || noise2(x * 0.45 + 40, z * 0.45) < 0.56 || wear(x, z) > 0.3 || open(x, z, 0.9) || !free(x, z, 0.3)) continue;
       reeds.push({ x, y: groundY(x, z) - 0.02, z, rot: rng.next() * TAU, s: rng.range(0.65, 1.1), c: col('#ffffff') });
     }
@@ -95,6 +108,17 @@ export class Plants {
       const a = rng.next() * TAU, k = rng.range(0.55, 0.93), x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k;
       if (noise2(x * 0.5 + 9, z * 0.5) < 0.6 || Math.abs(x - courseX(z)) < 1.6 || pads.some((p) => Math.hypot(p.x - x, p.z - z) < 0.5)) continue;
       pads.push({ x, y: WATER_Y + 0.012, z, rot: rng.next() * TAU, s: rng.range(0.6, 1.15), c: col('#ffffff', 0.1) });
+    }
+    // The duck pond has both, and leaves the middle to the ducks.
+    for (let i = 0, had = pads.length; i < 900 && pads.length < had + 26; i++) {
+      const a = rng.next() * TAU, k = rng.range(0.5, 0.9), x = DUCK_POND.x + Math.cos(a) * DUCK_POND.rx * k, z = DUCK_POND.z + Math.sin(a) * DUCK_POND.rz * k;
+      if (noise2(x * 0.5 + 9, z * 0.5) < 0.5 || pads.some((p) => Math.hypot(p.x - x, p.z - z) < 0.5) || open(x, z, 1)) continue;
+      pads.push({ x, y: WATER_Y + 0.012, z, rot: rng.next() * TAU, s: rng.range(0.6, 1.05), c: col('#ffffff', 0.1) });
+    }
+    for (let i = 0, had = reeds.length; i < 1600 && reeds.length < had + 64; i++) {
+      const a = rng.next() * TAU, k = rng.range(0.92, 1.06), x = DUCK_POND.x + Math.cos(a) * DUCK_POND.rx * k, z = DUCK_POND.z + Math.sin(a) * DUCK_POND.rz * k, s = shore(x, z);
+      if (s < -0.35 || s > 0.3 || noise2(x * 0.5 + 40, z * 0.5) < 0.5 || wear(x, z) > 0.3 || open(x, z, 0.9) || !free(x, z, 0.3)) continue;
+      reeds.push({ x, y: groundY(x, z) - 0.02, z, rot: rng.next() * TAU, s: rng.range(0.65, 1.1), c: col('#ffffff') });
     }
     for (const o of map.objects) if (o.kind === 'scarecrow' || o.kind === 'well') for (let i = 0; i < 7; i++) {
       const a = rng.next() * TAU, r = o.kind === 'well' ? 1.05 : 0.5;
@@ -126,7 +150,7 @@ export class Plants {
     // Well mixed, so that the first hundred of them are as evenly spread as all of them.
     for (const l of [flowers, pads]) dice.shuffle(l);
 
-    this.lush.push(...this.grow(kit, 'grassTuft', grass, 0.75, 3, 3), ...this.grow(kit, 'flower', flowers, 0.8, 2, 1));
+    this.lush.push(...this.grow(kit, 'grassTuft', grass, 0.75, 3, 3), ...this.grow(kit, 'flower', flowers, 0.8, 2, 1), ...this.grow(kit, 'lupine', lupines, 0.6, 2, 1));
     this.grow(kit, 'reed', reeds, 0.3, 1, 2);
     this.pads.push(...this.grow(kit, 'lilypad', pads, 0.5, 1, 1, false));
     for (const [s, y] of [['summer', 0], ['autumn', 0], ['winter', ICING], ['spring', 0]] as const) {
@@ -184,7 +208,7 @@ export class Plants {
     for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, c.copy(tones[Math.floor((Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * tones.length)]).multiplyScalar(0.94 + (i * 7 % 13) / 100));
     mesh.instanceColor!.needsUpdate = true;
   }
-  setLush(on: boolean): void { this.fancy = on; for (const o of this.lush) o.visible = on; for (const [s, o] of Object.entries(this.guests)) o.visible = s === this.season && (on || !(s in DRIFTS)); }
+  setLush(on: boolean): void { this.fancy = on; for (const o of this.lush) o.visible = on && (o.name !== 'lupine' || this.season === 'spring' || this.season === 'summer'); for (const [s, o] of Object.entries(this.guests)) o.visible = s === this.season && (on || !(s in DRIFTS)); }
   update(time: number): void { for (const p of this.pads) { p.position.y = Math.sin(time * 0.9) * 0.008; p.updateMatrix(); } }
   dispose(): void {
     for (const c of this.group.children) if (c instanceof THREE.InstancedMesh) c.dispose();

@@ -7,7 +7,7 @@ import type { Season, SeasonPick } from './season.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting' | 'bow';
@@ -234,8 +234,8 @@ const dv = new DataView(buf);
 const ANIMAL_F: readonly (keyof AnimalBody)[] = ['x', 'y', 'z', 'yaw', 'speed', 'vx', 'vz', 'vy', 'hx', 'hy', 'hz', 'tx', 'ty', 'tz'];
 const ANIMAL_I: readonly (keyof AnimalBody)[] = ['sp', 'act', 'actT', 'call', 'idle', 'lock', 'then', 'morphCd', 'morphTo', 'mud', 'work', 'workT', 'pulled', 'mouth', 'mouthT'];
 
-/** Steps per metre: 1.7 mm, and room for a yard 109 m wide. */
-const XZ = 600;
+/** Steps per metre: 2 mm, and room for 65 m either way from the middle of the yard. */
+const XZ = 500;
 
 const angle = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU * 65535) & 65535;
 const unangle = (u: number): number => { const a = (u / 65535) * TAU; return a > Math.PI ? a - TAU : a; };

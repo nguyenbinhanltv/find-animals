@@ -71,8 +71,8 @@ describe('frost', () => {
 
 describe('heaps of leaves', () => {
   it('lie in autumn only, and the farm is otherwise the same', () => {
-    expect(LEAVES).toHaveLength(14);
-    for (const y of YARDS) { const plain = getMap(y), full = getMap(y, true); expect(plain.leaves).toHaveLength(0); expect(full.leaves).toHaveLength([5, 9, 14][y]); expect(full.objects).toBe(plain.objects); expect(full.colliders).toBe(plain.colliders); expect(getMap(y, true)).toBe(full); for (const l of full.leaves) { expect(l.soft).toBe(true); expect(l.r).toBe(LEAF.r); } }
+    expect(LEAVES).toHaveLength(19);
+    for (const y of YARDS) { const plain = getMap(y), full = getMap(y, true); expect(plain.leaves).toHaveLength(0); expect(full.leaves).toHaveLength([5, 13, 19][y]); expect(full.objects).toBe(plain.objects); expect(full.colliders).toBe(plain.colliders); expect(getMap(y, true)).toBe(full); for (const l of full.leaves) { expect(l.soft).toBe(true); expect(l.r).toBe(LEAF.r); } }
   });
 });
 describe('a heap', () => {

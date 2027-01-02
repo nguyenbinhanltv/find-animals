@@ -62,14 +62,14 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Nó tưởng mọi người đang xếp hàng mua gì.',
       'Áo len nguyên bản, chưa qua tay thợ đan.',
     ],
-    [ // trâu
-      'Trâu thật. Đang nhai bữa trưa hôm qua.',
+    [ // bò sữa
+      'Bò sữa thật. Đang nhai bữa trưa hôm qua.',
       'To vậy mà bạn còn nghi là người, cũng lạ.',
       'Nó về hưu rồi. Tới đây vì quen đường.',
-      'Trâu không trốn. Trâu đứng đó, bạn nhìn không ra thôi.',
+      'Bò không trốn. Bò đứng đó, bạn nhìn không ra thôi.',
       'Nó đã suy nghĩ kỹ. Câu trả lời là cỏ.',
       'Chụp một nửa thôi mà hết cả khung hình.',
-      'Đầu cơ nghiệp đây. Làm ơn nói nhỏ tiếng.',
+      'Ly sữa bạn uống sáng nay là của nó. Làm ơn nói nhỏ tiếng.',
     ],
     [ // chó
       'Chó thật. Nó tưởng bạn kêu nó.',
@@ -155,11 +155,11 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'No opinion on the matter, and it stands by that.',
     ],
     [
-      'Real buffalo. That is still yesterday’s lunch.',
+      'Real cow. That is still yesterday’s lunch.',
       'Half a ton, and you suspected a costume.',
       'Retired. Comes in because it knows the way.',
       'It gave your question some thought. The answer is grass.',
-      'The rest of the buffalo is in the next photo.',
+      'The rest of the cow is in the next photo.',
       'It has seen Farmers come and go. Mostly go.',
       'It moved once today. You missed it.',
     ],
@@ -240,9 +240,9 @@ const GROUP: Record<Lang, readonly string[]> = {
   en: ['The whole family. Some of it is not family.', 'One, two, three, smile. Nobody smiled.', 'Family photo. Eyes shut, like every year.', 'Closer together. Closer. That will do.', 'Fit for the living room. Somebody else’s.', 'Distant relatives. Some very distant.'],
 };
 
-const SP: Record<Lang, readonly string[]> = { vi: ['gà', 'vịt', 'heo', 'dê', 'ngỗng', 'cừu', 'trâu', 'chó', 'mèo', 'thỏ'], en: ['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit'] };
+const SP: Record<Lang, readonly string[]> = { vi: ['gà', 'vịt', 'heo', 'dê', 'ngỗng', 'cừu', 'bò sữa', 'chó', 'mèo', 'thỏ'], en: ['chicken', 'duck', 'pig', 'goat', 'goose', 'sheep', 'cow', 'dog', 'cat', 'rabbit'] };
 /** English plurals, for those that go their own way. */
-const MANY: Record<string, string> = { goose: 'geese', sheep: 'sheep', buffalo: 'buffalo' };
+const MANY: Record<string, string> = { goose: 'geese', sheep: 'sheep' };
 const many = (one: string): string => MANY[one] ?? `${one}s`;
 /** One of them, and lots of them, as they stand in the middle of a sentence. Vietnamese does not make a difference. */
 export const spWords = (sp: Species, lang: Lang): { sp: string; sps: string } => ({ sp: SP[lang][sp], sps: lang === 'en' ? many(SP[lang][sp]) : SP[lang][sp] });

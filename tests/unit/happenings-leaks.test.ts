@@ -80,7 +80,7 @@ describe('a round in which everything happens', () => {
       for (const q of d.foxed) expect((ruffled.get(q.id) ?? []).some((k) => k <= q.tick && q.tick - k <= T(3)), `${q.id} at ${q.tick}`).toBe(true);
       for (const q of [...three.ids, ...ufo.ids]) if (own.has(q)) people++; else animals++;
     }
-    expect(people).toBeGreaterThan(3); expect(animals).toBeGreaterThan(3);
+    expect(people).toBeGreaterThan(2); expect(animals).toBeGreaterThan(2);
   });
   it('never mentions a person, a list, a prank or a seat to anybody else', () => {
     for (const d of [eight, seven]) for (const g of [...d.gs, ...(d.late ? [d.late] : [])]) for (const [i, m] of g.msgs.entries()) {

@@ -32,7 +32,7 @@ beforeEach(() => open());
 
 describe('rounds', () => {
   it('runs lobby, loading, prep, hunt, results with the right sizes', () => {
-    const all = [2, 3, 4, 5, 6, 7, 8].map(sizeRule); expect(all.map((q) => q.yard)).toEqual([0, 1, 1, 1, 2, 2, 2]); expect([all[0].npcs, all[6].npcs]).toEqual([50, 100]); expect(all.map((q) => q.huntTicks / T(1))).toEqual([220, 220, 240, 240, 240, 240, 240]); for (let i = 1; i < 7; i++) { expect(all[i].npcs).toBeGreaterThan(all[i - 1].npcs); expect(all[i].huntTicks).toBeGreaterThanOrEqual(all[i - 1].huntTicks); }
+    const all = [2, 3, 4, 5, 6, 7, 8].map(sizeRule); expect(all.map((q) => q.yard)).toEqual([0, 1, 1, 1, 2, 2, 2]); expect([all[0].npcs, all[6].npcs]).toEqual([50, 120]); expect(all.map((q) => q.huntTicks / T(1))).toEqual([220, 220, 240, 240, 250, 250, 255]); for (let i = 1; i < 7; i++) { expect(all[i].npcs).toBeGreaterThan(all[i - 1].npcs); expect(all[i].huntTicks).toBeGreaterThanOrEqual(all[i - 1].huntTicks); }
     const gs = ['An', 'Bình', 'Chi'].map(sit), rule = sizeRule(3); hunt(gs); expect(r.world.animals.length).toBe(rule.npcs + 2); expect(gs[0].now('phase')).toMatchObject({ yard: 1, done: 0, total: r.world.bar().total });
     for (const sp of ALL_SPECIES) expect(r.world.animals.filter((a) => a.b.sp === sp && !a.owner).length, String(sp)).toBeGreaterThanOrEqual(2);
     run(rule.huntTicks - 5); expect(r.phase).toBe('hunt'); run(6); expect(r.phase).toBe('results'); expect(gs[0].now('result')).toMatchObject({ winner: 'farmer', why: 'time' }); expect(gs[0].now('result').free).toHaveLength(2);

@@ -44,7 +44,7 @@ export interface SizeRule {
 }
 /** One column per table size, two players to eight. Enough means this many of all chores: one unlucky list must not lose the evening for everybody. */
 const CALM = [3, 4, 6, 10, 12, 15, 17], BUSY = [3, 4, 6, 9, 11, 13, 15];
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 240, 240, 240], HERD = [50, 70, 77, 84, 90, 95, 100], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
+const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 250, 250, 255], HERD = [50, 70, 77, 84, 100, 110, 120], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;
   const all = CHORES[i] * (i + 1);

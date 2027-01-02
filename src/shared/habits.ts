@@ -2,7 +2,7 @@
 // No season knows a trick that a person with the same few keys does not have, and one in five animals has never heard of seasons:
 // whoever does something else is odd, and that is all it says.
 import type { Collider, FarmMap, Kind, MapObject } from './map.ts';
-import { inPond, POND, rotX, rotZ } from './map.ts';
+import { inPond, PONDS, rotX, rotZ } from './map.ts';
 import type { Season } from './season.ts';
 import { SPEC, type Species } from './species.ts';
 
@@ -105,16 +105,19 @@ function rim(o: MapObject, w: number, d: number, out = 0.42, door: (x: number, z
 /** In the barn: in the stalls and in the corners, and never on the way from one door to the other. */
 const STALLS: readonly (readonly [number, number, number, number])[] = [[-1.5, 2.4, 1.3, 4], [2.5, 2, 0.7, 2], [3.4, -3.2, 1.2, 4], [-2.3, -3.1, 1, 3], [-4.6, 0.5, 0.8, 2]];
 
+/** What one can lie under: the trunk, the crown, and how many sheep. Spruces and poplars begin at the ground, so there is nothing under them. */
+const CROWN: Partial<Record<Kind, readonly [number, number, number]>> = { tree: [0.34, 2.1, 7], oak: [0.95, 4, 12], maple: [0.34, 2, 6], willow: [0.5, 2, 6], birch: [0.25, 1.1, 2] };
 function find(map: FarmMap, at: Where): Nook[] {
   const of = (...kinds: string[]): MapObject[] => map.objects.filter((o) => kinds.includes(o.kind)), flat = (c: Collider): boolean => c.perch > 0;
-  const lake = (r: number, n: number, f: (x: number, z: number) => Nook): Nook[] => Array.from({ length: n }, (_, i) => f(POND.x + Math.sin((i / n) * Math.PI * 2) * (POND.rx + r), POND.z + Math.cos((i / n) * Math.PI * 2) * (POND.rz + r)));
+  const free = (x: number, z: number, m: number): boolean => !map.colliders.some((c) => !c.over && !c.soft && (c.box ? Math.abs((x - c.x) * c.cos - (z - c.z) * c.sin) < c.hw + m && Math.abs((x - c.x) * c.sin + (z - c.z) * c.cos) < c.hd + m : Math.hypot(x - c.x, z - c.z) < c.r + m));
+  const lake = (r: number, n: number, f: (x: number, z: number) => Nook): Nook[] => PONDS.flatMap((p, k) => { const m = k ? Math.ceil(n * 0.6) : n; return Array.from({ length: m }, (_, i) => f(p.x + Math.sin((i / m) * Math.PI * 2) * (p.rx + r), p.z + Math.cos((i / m) * Math.PI * 2) * (p.rz + r))); });
   switch (at) {
-    case 'shade': return [...of('tree').map((o) => nook(o.x, o.z, 0.34, 2.1, 7)), ...of('watchtower').map((o) => nook(o.x, o.z, 0, 0.85, 3))];
+    case 'shade': return [...map.objects.flatMap((o) => { const c = CROWN[o.kind]; return c ? [nook(o.x, o.z, c[0], c[1], c[2])] : []; }), ...of('watchtower').map((o) => nook(o.x, o.z, 0, 0.85, 3))];
     case 'bush': return of('bush').map((o) => nook(o.x, o.z, 0.62, 1.3, 2));
     case 'mud': return map.spots.filter((s) => s.kind === 'wallow').map((s) => nook(s.x, s.z, 0, 2.3, 6));
     // Not where somebody may want to dive.
     case 'lake': return [...lake(-2, 10, (x, z) => nook(x, z, 0, 1, 2)), ...lake(-4.4, 5, (x, z) => nook(x, z, 0, 1, 2))].filter((q) => inPond(q.x, q.z, -0.6) && !map.spots.some((s) => s.kind === 'deep' && Math.hypot(s.x - q.x, s.z - q.z) < 1.3));
-    case 'shore': return lake(1.5, 14, (x, z) => nook(x, z, 0, 0.8, 3));
+    case 'shore': return lake(1.5, 14, (x, z) => nook(x, z, 0, 0.8, 3)).filter((q) => free(q.x, q.z, 0.5));
     case 'barn': return of('barn').flatMap((o) => STALLS.map(([x, z, r, n]) => nook(o.x + x, o.z + z, 0, r, n)));
     case 'hay': return of('haystack').map((o) => nook(o.x, o.z, 1.65, 2.8, 7));
     case 'ledge': return map.colliders.filter(flat).map((c) => nook(c.x, c.z, 0, 0.5, 1, c.perch));
@@ -123,6 +126,8 @@ function find(map: FarmMap, at: Where): Nook[] {
     case 'eaves': return [
       ...of('barn').flatMap((o) => rim(o, 12, 10, 0.42, (x, z) => (x > 5.9 && Math.abs(z) < 2.8) || (z < -4.9 && Math.abs(x) < 2.5))), ...of('coop').flatMap((o) => rim(o, 3.2, 2.4)),
       ...of('shed').flatMap((o) => rim(o, 3.2, 2.1, 0.42, (_, z) => z > 1)), ...of('stallRed', 'stallBlue').flatMap((o) => rim(o, 3, 1.1)), ...of('windmill').map((o) => nook(o.x, o.z, 2.1, 2.75, 5)),
+      // On the porch, out of the way of whoever comes for the keys; and hard against the glass and the logs.
+      ...of('house').flatMap((o) => [-3, -1.2, 1.2, 3].map((x) => nook(o.x + rotX(x, 2, o.rot), o.z + rotZ(x, 2, o.rot), 0, 0.5, 1.5))).filter((q) => free(q.x, q.z, 0.3)), ...of('greenhouse', 'logShed').flatMap((o) => rim(o, 5.2, 3.8)).filter((q) => free(q.x, q.z, 0.25)),
     ];
     case 'heap': return map.leaves.map((c) => nook(c.x, c.z, 0, 0.7, 1.5));
     case 'hole': return map.burrows.map((o, i) => nook(o.x + Math.sin(o.yaw) * 0.75, o.z + Math.cos(o.yaw) * 0.75, 0, 0.9, 1.5, 0, i));
@@ -156,7 +161,7 @@ export function roofs(map: FarmMap, sp: Species): readonly Roof[] {
 /** The roof over this head, if there is one. */
 export const roofOver = (map: FarmMap, sp: Species, x: number, z: number): Nook | null => roofs(map, sp).find(([q]) => Math.hypot(q.x - x, q.z - z) < q.b + 0.15)?.[0] ?? null;
 /** The same for somebody who only looks: half width and half depth of a building, or how far a crown reaches. */
-const COVER: Partial<Record<Kind, readonly [number, number] | number>> = { barn: [6.2, 5.2], shed: [1.9, 2], coop: [2, 1.6], stallRed: [1.8, 1.3], stallBlue: [1.8, 1.3], tree: 2.1, watchtower: 1.5 };
+const COVER: Partial<Record<Kind, readonly [number, number] | number>> = { barn: [6.2, 5.2], shed: [1.9, 2], coop: [2, 1.6], stallRed: [1.8, 1.3], stallBlue: [1.8, 1.3], tree: 2.1, oak: 4.2, maple: 2.1, willow: 2.2, birch: 1.2, watchtower: 1.5, house: [4.6, 3.1], greenhouse: [3, 2.3], logShed: [3, 2.3] };
 export function dry(map: FarmMap, sp: Species, x: number, z: number): boolean {
   for (const o of map.objects) { const r = COVER[o.kind], dx = x - o.x, dz = z - o.z; if (r && (typeof r === 'number' ? dx * dx + dz * dz < r * r : Math.abs(rotX(dx, dz, -o.rot)) < r[0] && Math.abs(rotZ(dx, dz, -o.rot)) < r[1])) return true; }
   return roofOver(map, sp, x, z) !== null;
@@ -164,5 +169,8 @@ export function dry(map: FarmMap, sp: Species, x: number, z: number): boolean {
 
 // ------------------------------------------------------------------ manners
 const ELBOW: Readonly<Record<string, number>> = { nest: 0.75, rope: 0.9, post: 0.9, porch: 1, latch: 1, dig: 0.9, bell: 1, trap: 0.9, wagon: 2.4 };
-/** Nobody settles down where somebody has to work. */
-export const inTheWay = (map: FarmMap, x: number, z: number, r: number): boolean => map.spots.some((s) => s.kind in ELBOW && Math.hypot(s.x - x, s.z - z) < ELBOW[s.kind] + r);
+/** The two doors of a barn: where they are, and how far round them has to stay clear. */
+const DOORS: readonly (readonly [number, number, number, number])[] = [[5.85, 0, 1, 1.4], [0, -4.85, 1.2, 0.9]];
+const inDoor = (map: FarmMap, x: number, z: number): boolean => map.objects.some((o) => o.kind === 'barn' && DOORS.some(([dx, dz, w, d]) => { const px = x - o.x, pz = z - o.z; return Math.abs(rotX(px, pz, -o.rot) - dx) < w && Math.abs(rotZ(px, pz, -o.rot) - dz) < d; }));
+/** Nobody settles down where somebody has to work, or where everybody has to get through. */
+export const inTheWay = (map: FarmMap, x: number, z: number, r: number): boolean => inDoor(map, x, z) || map.spots.some((s) => s.kind in ELBOW && Math.hypot(s.x - x, s.z - z) < ELBOW[s.kind] + r);

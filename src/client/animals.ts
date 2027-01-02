@@ -25,7 +25,7 @@ export interface Stage {
 // ------------------------------------------------------------------ ten kinds of body
 const is = (set: number, sp: number): boolean => (set & (1 << sp)) !== 0;
 const BIRDS = bit(CHICKEN, DUCK, GOOSE), WALLOWS = bit(PIG, BUFFALO), HOOFED = bit(PIG, GOAT, SHEEP, BUFFALO);
-/** How much of everything: gold when it changes, dust when it lands. A chicken is a bit less than one, a buffalo nearly two. */
+/** How much of everything: gold when it changes, dust when it lands. A chicken is a bit less than one, a cow nearly two. */
 const bulk = (sp: Species): number => 0.5 + SPEC[sp].radius * 1.9;
 interface Make {
   /** Contact shadow: length for width. */
@@ -107,7 +107,7 @@ function placeOf(act: number, x: number, z: number): SpotKind | null {
   return best;
 }
 
-/** Mud sits thickest where the mud was. Lighter than a black buffalo, darker than a pink pig. */
+/** Mud sits thickest where the mud was. Lighter than a black cow, darker than a pink pig. */
 function muddied(src: THREE.BufferGeometry, color: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
   const p = src.getAttribute('position'), out = new Float32Array(p.count * 3), c = new THREE.Color(), wet = new THREE.Color('#49342a'), dry = new THREE.Color('#77604c'); src.computeBoundingBox(); const h = src.boundingBox!.max.y;
   for (let i = 0; i < p.count; i++) {
@@ -120,7 +120,7 @@ function muddied(src: THREE.BufferGeometry, color: THREE.BufferAttribute | THREE
 interface Kit { scene: THREE.Object3D; clips: THREE.AnimationClip[]; call?: THREE.AnimationClip; coats: THREE.BufferGeometry[]; mud: THREE.BufferGeometry[]; gait: Gait }
 /** Where the teeth meet, from the hinge of the jaw, and the size of a stick and of the key in that mouth. The key is larger than life: it has to be seen. */
 const BITE: Partial<Record<Species, readonly [up: number, ahead: number, stick: number, key: number]>> = { [DOG]: [0.012, 0.085, 1, 1.7], [CAT]: [0.004, 0.062, 0.62, 1.45] };
-const COLORS = [0xf3ead6, 0xd8c27a, 0xe3a294, 0xb9a88c, 0xf4f0e4, 0xe9dfc8, 0x6d6a70, 0xc99a5f, 0xd98f4a, 0x9c7f63];
+const COLORS = [0xf3ead6, 0xd8c27a, 0xe3a294, 0xb9a88c, 0xf4f0e4, 0xe9dfc8, 0xefe4cf, 0xc99a5f, 0xd98f4a, 0x9c7f63];
 
 function standIn(sp: Species): THREE.Object3D {
   const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: COLORS[sp] });

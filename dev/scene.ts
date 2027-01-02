@@ -1,4 +1,4 @@
-// Bench for the set and the effects. WASD/QE fly, drag to look, Shift = fast. `?bare` hides the panel for screenshots, `?yard=0|1|2` picks the farm.
+// Bench for the set and the effects. WASD/QE fly, drag to look, Shift = fast. `?bare` hides the panel for screenshots, `?yard=0|1|2` picks the farm, `?season=winter` the time of the year.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -8,7 +8,10 @@ import { BRIDGES, getMap, LOBBY_SPAWN, MUD, POND, type Yard } from '../src/share
 import { Props } from '../src/shared/props.ts';
 import type { Quality } from '../src/client/contracts.ts';
 import { FarmView, LOOK, WATER_Y } from '../src/client/scene/farm.ts';
+import { SEASONS, type Season } from '../src/shared/season.ts';
 import { Fx } from '../src/client/scene/fx.ts';
+import { LeafPiles } from '../src/client/scene/leaves.ts';
+import { SeasonProps } from '../src/client/scene/season-props.ts';
 import { paintMaterial } from '../src/client/scene/paint.ts';
 
 const query = new URLSearchParams(location.search);
@@ -31,14 +34,18 @@ async function glb(url: string): Promise<THREE.Object3D | null> {
   if (!buf || buf.byteLength < 20 || new DataView(buf).getUint32(0, true) !== 0x46546c67) return null;
   return (await new GLTFLoader().parseAsync(buf, '')).scene;
 }
-const [kit, kit2, kit3, cart, ...beasts] = await Promise.all(['kit', 'kit2', 'kit3', 'cart', ...SPECIES_KEYS].map((n) => glb(`/models/${n}.glb`)));
+const [kit, kit2, kit3, kit4, cart, ...beasts] = await Promise.all(['kit', 'kit2', 'kit3', 'kit4', 'cart', ...SPECIES_KEYS].map((n) => glb(`/models/${n}.glb`)));
 
 const t0 = performance.now();
-const farm = new FarmView(scene, { kit, kit2, kit3, cart }, quality);
+const farm = new FarmView(scene, { kit, kit2, kit3, kit4, cart }, quality);
 let props: Props;
 const yard = (y: Yard): number => { const t = performance.now(), map = getMap(y); props = new Props(map); farm.setMap(map); return performance.now() - t; };
 yard(Number(query.get('yard') ?? 2) as Yard);
 farm.setTitle(query.get('title') ?? 'LỘ ĐUÔI!');
+let season = (query.get('season') ?? 'summer') as Season;
+const finery = new SeasonProps(scene, (s) => new GLTFLoader().loadAsync(`/models/${s}.glb`).catch(() => null)), heaps = new LeafPiles(scene), dress = (): void => { finery.set(season, props.map.yard); heaps.set(season === 'autumn' ? getMap(props.map.yard, true).leaves : []); };
+const setSeason = (s: Season): void => { season = s; farm.setSeason(s); dress(); };
+setSeason(season);
 const build = performance.now() - t0;
 const fx = new Fx(scene, quality);
 
@@ -100,9 +107,14 @@ const views: Record<string, [V3, V3, number?]> = {
   mill: [[36, 1.62, 5], [42.6, 3.4, -2.4], 72],
   pasture: [[37, 1.62, -12.6], [42, 0.4, -24], 72],
   tower: [[12, HIGH, 12.2], [-10, 0, -8], 72], towerW: [[12, HIGH, 12.2], [-40, 1, 14], 72], towerE: [[12, HIGH, 12.2], [40, 1, 2], 72], towerS: [[12, HIGH, 12.2], [14, 0, 44], 72],
+  town: [[12, HIGH, 12.2], [15, 3, 83], 40], townW: [[9.4, 1.3, 35], [12, 4, 83], 50], balloon: [[-2, 1.2, 4], [82, 26, 60], 60],
   towerUp: [[14.6, 1.62, 5.6], [12, 2.4, 12.2], 72],
-  nw: [[-47.4, 1.62, -37.4], [20, 0, 10], 72], ne: [[47.4, 1.62, -37.4], [-20, 0, 10], 72], sw: [[-47.4, 1.62, 37.4], [20, 0, -10], 72], se: [[47.4, 1.62, 37.4], [-20, 0, -10], 72],
-  outN: [[0, 1.62, -36], [0, 3, -60], 72], outE: [[46, 1.62, 0], [70, 3, 2], 72], outS: [[0, 1.62, 37.6], [0, 3, 60], 72], outW: [[-46.6, 1.62, 6], [-70, 3, 6], 72],
+  house: [[-50.6, 1.62, -0.6], [-55.6, 2.9, -11], 72], porch: [[-51.2, 1.5, -8.9], [-58, 1.1, -10.4], 72], gateV: [[-42, 1.62, -8.4], [-54, 1.6, -9.6], 72], backyard: [[-49.8, 1.62, 21.6], [-58, 1, 15], 72], backyardS: [[-52, 1.62, 33], [-55, 1, 22], 72],
+  oak: [[-43.6, 1.62, 20.4], [-49.6, 3.4, 14.2], 76], ducks: [[-50.4, 1.4, 7.2], [-57, 0, 1.4], 72], grove: [[-56.8, 1.62, -39.6], [-50, 1.4, -48], 72], groveIn: [[-48.6, 1.62, -25], [-58, 1.2, -36], 72],
+  silo: [[-22.4, 1.62, -38.4], [-32, 2, -45], 72], wheat: [[-9.9, 1.62, -38.6], [-9.9, 0.4, -50], 72], wheatLow: [[-22, 1.1, -47.1], [5, 1, -47], 72], bridgeX: [[19.6, 1.62, -38.2], [26, 0, -41.4], 72], sunfield: [[32, 1.62, -42.6], [46, 1, -46], 72],
+  lavender: [[47, 1.62, -24.4], [56, 0.3, -33], 72], lavenderS: [[56, 1.62, -12.4], [51, 0.3, -24], 72], honey: [[48.4, 1.62, 3], [56, 0.8, -7], 72], maples: [[47.4, 1.62, 9], [54, 1.8, 22], 72], mapleS: [[56.4, 1.62, 36.6], [49, 2, 20], 72],
+  nw: [[-61.4, 1.62, -53.4], [0, 0, 0], 72], ne: [[57.4, 1.62, -53.4], [0, 0, 0], 72], sw: [[-61.4, 1.62, 37.4], [0, 0, 0], 72], se: [[57.4, 1.62, 37.4], [0, 0, 0], 72],
+  outN: [[0, 1.62, -52], [0, 3, -80], 72], outE: [[56, 1.62, 0], [80, 3, 2], 72], outS: [[0, 1.62, 37.6], [0, 3, 60], 72], outW: [[-60.8, 1.62, 11.6], [-90, 3, 2], 72],
   fx: [[1.7, 1.05, LOBBY_SPAWN.z + 1.1], [0, 0.45, LOBBY_SPAWN.z - 1.7]],
   cart: [[-5.4, 1.5, 3.2], [-7.4, 0.6, -0.6]],
   spill: [[-5.6, 1.3, 1.4], [-6.6, 0.1, -0.7]],
@@ -110,7 +122,7 @@ const views: Record<string, [V3, V3, number?]> = {
   clover: [[11, 1.5, 7.8], [8, 0, 4.8]],
   hurdle: [[-10, 1.62, 9], [-26, 1, 15], 72],
   gateBack: [[0, 1.62, 9.5], [0, 2.1, 16], 72],
-  top: [[0, 88, 30], [0, 0, 1], 60],
+  top: [[-2, 112, 30], [-2, 0, -7], 60], topNW: [[-44, 46, -18], [-44, 0, -36], 60], topNE: [[34, 46, -18], [34, 0, -36], 60], far: [[-2, 46, 78], [-2, 0, -20], 60],
   topW: [[-30, 42, 14], [-30, 0, -2], 60], topE: [[30, 42, 14], [30, 0, -2], 60], topS: [[0, 36, 44], [0, 0, 24], 60],
   sky: [[0, 1.6, 20], [14, 9, -10], 72],
 };
@@ -146,7 +158,8 @@ const button = (label: string, run: () => void): void => { const b = document.cr
 for (const n of Object.keys(views)) button(n, () => view(n));
 for (const [n, f] of Object.entries(fire)) button(`fx ${n}`, f);
 for (const q of ['low', 'medium', 'high'] as const) button(q, () => setQuality(q));
-for (const y of [0, 1, 2] as const) button(`yard ${y}`, () => yard(y));
+for (const y of [0, 1, 2] as const) button(`yard ${y}`, () => { yard(y); dress(); });
+for (const s of SEASONS) button(s, () => setSeason(s));
 button('marks', () => (marks = !marks)); button('rustle', () => (walkers = !walkers));
 button('title', () => { en = !en; farm.setTitle(en ? 'BARNYARD ALIBIS' : 'LỘ ĐUÔI!'); });
 let en = false;
@@ -178,7 +191,7 @@ function step(dt: number): void {
   farm.setPiles([{ id: 1, kind: 'spill', x: -6.6, z: -0.7, until: 1e9 }, { id: 2, kind: 'spill', x: 0.6, z: -0.3, until: 1e9 }, { id: 3, kind: 'grain', x: 1.2, z: 6.8, until: 1e9 }], Math.floor(time * 20));
   // The game follows the viewer's body, which stands a little ahead of the camera.
   farm.follow(camera.position.x - Math.sin(look.yaw) * 8, camera.position.z - Math.cos(look.yaw) * 8);
-  farm.update(dt, time); fx.update(dt, camera);
+  farm.update(dt, time); fx.update(dt, camera); finery.update(dt, time, 0); heaps.update(dt, time, camera, []);
   renderer.render(scene, camera);
 }
 function stats(): Record<string, unknown> {
@@ -193,5 +206,5 @@ renderer.setAnimationLoop((now) => {
 });
 
 /** Deterministic stepping for the screenshot script. */
-Object.assign(window, { bench: { herd, yard, props: () => props, view, fire, setQuality, step, stats, farm, fx, camera, look, scene, renderer, freeze: (on: boolean) => { frozen = on; } } });
+Object.assign(window, { bench: { herd, yard, setSeason, props: () => props, view, fire, setQuality, step, stats, farm, fx, camera, look, scene, renderer, freeze: (on: boolean) => { frozen = on; } } });
 document.title = 'ready';

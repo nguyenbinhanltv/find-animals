@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, GROUP_EVERY, MORPH_TICKS, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
 import { buried, GHOST, handle, moveDir, morphBlock, type MorphBlock } from '../shared/body.ts';
 import { NO_SOLIDS, nestle, raycast, type CartPose, type Cloud } from '../shared/collide.ts';
-import { getMap, GATE, POND, streamAt, type Collider, type FarmMap } from '../shared/map.ts';
+import { getMap, GATE, pondAt, streamAt, type Collider, type FarmMap } from '../shared/map.ts';
 import { clamp, lerp, wrap, yawTo } from '../shared/math.ts';
 import { B, BOARD, type Board, type ClientMsg, type InputMsg, type MeMsg, type PhaseMsg, type PlayerInfo, type ResultMsg, type ServerMsg, type WorldEvent } from '../shared/protocol.ts';
 import { Props, type Trace } from '../shared/props.ts';
@@ -115,7 +115,7 @@ export class Game {
   constructor(private readonly p: Parts) {
     const { scene, camera, assets, renderer, audio } = p;
     this.q = p.ui.settings.quality === 'auto' ? 'high' : p.ui.settings.quality;
-    this.farm = new FarmView(scene, { kit: assets.kit?.scene ?? null, kit2: assets.kit2?.scene ?? null, kit3: assets.kit3?.scene ?? null, cart: assets.cart?.scene ?? null }, this.q);
+    this.farm = new FarmView(scene, { kit: assets.kit?.scene ?? null, kit2: assets.kit2?.scene ?? null, kit3: assets.kit3?.scene ?? null, kit4: assets.kit4?.scene ?? null, cart: assets.cart?.scene ?? null }, this.q);
     this.fx = new Fx(scene, this.q); this.haps = new HapView(scene, this.farm, this.fx, this.q);
     this.air = new Air(scene); this.scuffs = new Scuffs(scene); this.heaps = new LeafPiles(scene); this.finery = new SeasonProps(scene, loadSeason);
     this.animals = new AnimalSet(new AnimalKits(assets), scene);
@@ -624,8 +624,8 @@ export class Game {
     audio.loop('bike', 'bike', rider?.x ?? 0, 0.5, rider?.z ?? 0, rider?.ride && ph?.phase === 'hunt' && pedals > 0.3 ? 0.35 + 0.65 * Math.min(1, pedals / 7) : 0);
     if (hider && farmerNow?.ride && pedals > 1 && ph?.phase === 'hunt' && this.time > this.rattleAt) { this.rattleAt = this.time + 1; this.cue('bike', farmerNow.x, farmerNow.z, 30); }
     // Water is heard from wherever it is nearest: the shore of the lake, and the stream.
-    const ex = this.ear.x - POND.x, ez = this.ear.z - POND.z, out = Math.max(1, Math.hypot(ex / POND.rx, ez / POND.rz)), brook = streamAt(this.ear.x, this.ear.z);
-    audio.loop('pond', 'water', POND.x + ex / out, 0, POND.z + ez / out, loud ? 0.7 : 0); audio.loop('brook', 'water', brook.x, 0, brook.z, loud && out > 1 ? 0.5 : 0);
+    const pond = pondAt(this.ear.x), ex = this.ear.x - pond.x, ez = this.ear.z - pond.z, out = Math.max(1, Math.hypot(ex / pond.rx, ez / pond.rz)), brook = streamAt(this.ear.x, this.ear.z);
+    audio.loop('pond', 'water', pond.x + ex / out, 0, pond.z + ez / out, loud ? 0.7 : 0); audio.loop('brook', 'water', brook.x, 0, brook.z, loud && out > 1 ? 0.5 : 0);
     if (farmerNow) audio.loop('jam', 'jamWhirr', farmerNow.x, 1.4, farmerNow.z, farmerNow.jam && ph?.phase === 'hunt' ? 1 : 0); else audio.loop('jam', 'jamWhirr', 0, 0, 0, 0);
 
     this.echoRing.visible = this.echo && !!this.me$.animal;

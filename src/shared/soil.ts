@@ -1,10 +1,10 @@
 // The lie of the land as numbers: where the water is, where feet have worn the grass away. The brush paints by it, the grass
 // grows by it, and the frost keeps to it, on the screen as well as in the head of a Farmer made of code.
-import { getMap, POND, ROUTES, STREAM_HW, STREAMS } from './map.ts';
+import { DUCK_POND, getMap, POND, ROUTES, STREAM_HW, STREAMS, WHEAT } from './map.ts';
 import { clamp, lerp, Rng, smooth } from './math.ts';
 
 /** World rectangle covered by the painted canvas and the baked shade: all of the farm, whatever part of it is open. */
-export const PAINTED = { x: -53, z: -43, w: 106, d: 86 } as const;
+export const PAINTED = { x: -67, z: -59, w: 130, d: 102 } as const;
 
 // ------------------------------------------------------------------ small noise
 const NG = 64;
@@ -28,12 +28,18 @@ export function courseX(z: number): number {
   const [ax, az] = COURSE[i - 1], [bx, bz] = COURSE[i];
   return lerp(ax, bx, clamp((z - az) / (bz - az), 0, 1));
 }
+/** Metres from the edge of an oval, negative inside. */
+function rim(p: { x: number; z: number; rx: number; rz: number }, x: number, z: number): number {
+  const ux = (x - p.x) / p.rx, uz = (z - p.z) / p.rz, e = Math.hypot(ux, uz);
+  return e < 0.05 ? -Math.min(p.rx, p.rz) : (e - 1) * e / Math.hypot(ux / p.rx, uz / p.rz);
+}
 /** 1 by the lake, 0 by the stream. Belongs to the last call of shore(). */
 export let lakeside = 0;
 /** Metres from the nearest waterline, negative = wet. Bridges do not count. */
 export function shore(x: number, z: number): number {
-  const ux = (x - POND.x) / POND.rx, uz = (z - POND.z) / POND.rz, e = Math.hypot(ux, uz);
-  const lake = e < 0.05 ? -POND.rz : (e - 1) * e / Math.hypot(ux / POND.rx, uz / POND.rz);
+  // The duck pond is by itself: whoever stands over there need not ask about the stream.
+  if (x < -30) { lakeside = 1; const d = rim(DUCK_POND, x, z); return d > 3 ? d : d + (noise2(x * 0.8 + 3, z * 0.8) - 0.5) * 0.2; }
+  const lake = rim(POND, x, z);
   let run = 1e9;
   for (let i = 1; i < COURSE.length; i++) {
     const [ax, az] = COURSE[i - 1], [bx, bz] = COURSE[i];
@@ -73,12 +79,35 @@ const TRAILS: readonly Trail[] = [
   { w: 0.8, pts: [[-27, 12.4], [-27, 17.4], [-26.4, 20], [-26.8, 22.8], [-23.4, 23.6], [-19.4, 24], [-17.4, 26], [-13.8, 25.6], [-13, 22.8], [-12.6, 21], [-8.6, 19.6], [-4, 18.4], [0, 17.4]] },
   // The track behind the hedges.
   { w: 1.1, pts: [[-34.4, -18], [-32.6, -23], [-27, -24.8], [-22.6, -23.8], [-18, -23.2], [-14, -23.5], [-8, -24.6], [6, -24.6], [9.4, -23.7], [15, -23.6], [18.6, -21.6], [18.4, -16], [18.2, -11]] },
-  { w: 0.85, pts: [[5, -25], [4.8, -29], [6, -33]] },
+  { w: 0.85, pts: [[5, -25], [4.8, -29], [6, -33], [4.6, -38.2]] },
+  // Out of the market, round the oak and behind the house; the other way in is the ranch gate.
+  { w: 1.1, pts: [[-38.8, 10.3], [-42, 9.8], [-45.6, 10.6], [-49, 11.2], [-51.6, 12.8], [-54, 17.2], [-54.6, 20.4], [-52.8, 26.6], [-54.6, 31.8]] },
+  { w: 1.1, pts: [[-38.6, -7.6], [-42.6, -9], [-47.8, -9.4], [-50, -8], [-51, -6.6], [-54, -6]] },
+  { w: 0.9, pts: [[-50.2, -6.4], [-48.8, -3.4], [-48.8, 3.4], [-49.2, 8.4], [-49.6, 11]] },
+  { w: 0.8, pts: [[-58, -6], [-60.9, -2], [-61, 5], [-59.6, 9.6], [-55.8, 10.6], [-51.6, 11.6]] },
+  // Behind the machines into the spruces, and out again at the other end.
+  { w: 0.95, pts: [[-41.8, -20.6], [-45.4, -23.4], [-48.4, -24.5], [-52, -24.8], [-54.6, -29.4], [-57, -35], [-56.8, -41], [-53, -44.2], [-49, -40.8], [-44, -40.2], [-38, -36.8], [-31.6, -37.4]] },
+  { w: 0.7, pts: [[-53, -44.2], [-56.2, -46.6]] },
+  // The north lane: silo, wheat, water tower, and over the third bridge to the sunflowers.
+  { w: 1.2, pts: [[-31.6, -37.4], [-24, -38.6], [-16, -39], [-6, -38.8], [4.6, -38.4], [12, -39.2], [19, -39.8], [22.4, -40.4], [28.6, -41.6], [32, -42.4], [36, -42.7], [42, -42.5], [47, -42.6], [53.6, -42.4]] },
+  { w: 1, pts: [[-31.6, -37.4], [-31.4, -40.6], [-29.4, -47.6], [-25.2, -50]] },
+  { w: 0.75, pts: [[-24.6, -38.8], [-24, -47], [-9.9, -47.1], [3.6, -47.1], [5.4, -44], [4.8, -38.6]] },
+  { w: 0.75, pts: [[-9.9, -38.9], [-9.9, -47.1], [-9.9, -53.2]] },
+  // East: from the corn through the lavender to the mill, and round the maples.
+  { w: 0.95, pts: [[37.2, -25.6], [43, -24.6], [48.4, -24.6], [56.4, -24.4]] },
+  { w: 1, pts: [[41, -18], [45.6, -13], [47.8, -8.6], [48.4, -2], [47.4, 3.4], [47.2, 8.4], [52.8, 9.6], [53.2, 16], [52.8, 24.4], [52.4, 29.4], [47, 33.4], [41, 31], [38.4, 26], [38.2, 23.9]] },
+  { w: 0.9, pts: [[42.8, 7.4], [47.2, 8.4]] },
+  { w: 0.8, pts: [[47.6, -36.4], [47.8, -42.4]] }, { w: 0.8, pts: [[43, -24.6], [45.6, -30], [47.6, -36.4]] },
 ];
 /** Trampled places: x, z, half-sizes, how bare. */
 const BARE: readonly (readonly [number, number, number, number, number])[] = [
   [-1, 1.8, 10.2, 7.8, 1], [0, 16.4, 3.6, 2.6, 0.9], [4.3, 10.2, 2.4, 2.4, 0.8], [12, 12.2, 2, 2, 0.7], [-21.6, -15, 4.8, 3.8, 0.8], [31, -13.5, 5, 4.6, 0.8],
   [-41.4, 5, 3.8, 9.4, 0.9], [-41.6, -24.6, 5, 6, 0.85], [-34, 5.6, 2.4, 1.8, 0.85], [39.6, -1.6, 2.4, 3, 0.7],
+  // In front of the porch, where the truck used to stand.
+  [-54.4, -6.2, 4.4, 1.9, 0.9], [-50.2, -4.8, 1.7, 1.7, 0.8], [-54.6, 18.2, 3.6, 3, 0.85], [-49.4, 13.4, 3, 3.2, 0.7], [-31, -42.6, 5.4, 3.4, 0.9], [5.5, -46.6, 2.6, 2.6, 0.7], [49, -2.6, 2.6, 4, 0.7],
+  // Under the wheat.
+  ...WHEAT.map((p) => [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, 6.1, 2.6, 0.5] as const),
+  [44, -46.8, 12, 6.8, 0.42], [53, -31.4, 5.2, 4.8, 0.4], [53, -19, 5.2, 3.6, 0.4],
   // Under the corn: too dry for grass.
   [-0.4, 26.6, 7.6, 5, 0.5], [-2.4, 34.2, 9, 3.2, 0.5], [31.6, -31.1, 5.2, 5.2, 0.5],
 ];

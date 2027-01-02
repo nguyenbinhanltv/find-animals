@@ -1,6 +1,6 @@
-// npm run loadtest: one full room (8 people, 100 NPCs) over real sockets with simulated lag.
+// npm run loadtest: one full room (8 people, 120 NPCs) over real sockets with simulated lag.
 // Half the table has a good line, half has bad Wi-Fi. Takes about a minute.
-//   npm run loadtest -- [seconds] [NPCs instead of the usual 100, 0 = usual] [how many talk without ever stopping]   (SEASON=winter in front for another season than summer)
+//   npm run loadtest -- [seconds] [NPCs instead of the usual 120, 0 = usual] [how many talk without ever stopping]   (SEASON=winter in front for another season than summer)
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import WebSocket from 'ws';

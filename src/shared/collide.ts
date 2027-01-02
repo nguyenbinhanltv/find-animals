@@ -1,5 +1,5 @@
 // Movement resolution and ray tests over the shared obstacle list.
-import { LEAF, byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
+import { LEAF, byStream, CART, cartPoint, makeCollider, onBridge, pondAt, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
 import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
 import { CAT, CHICKEN, DUCK, type Species } from './species.ts';
 import { clamp, dist, smooth } from './math.ts';
@@ -98,10 +98,10 @@ export function resolveMove(map: FarmMap, p: Pt, r: number, y: number, swims: bo
     for (const c of nearby(map, p.x, p.z)) if (!skip(c, r, y) && pushOut(p, r, c)) any = true;
     for (const c of extra) if (pushOut(p, r, c)) any = true;
     if (!swims && !wades) {
-      const gx = POND.rx + r * 0.6, gz = POND.rz + r * 0.6;
-      const ux = (p.x - POND.x) / gx, uz = (p.z - POND.z) / gz;
+      const q = pondAt(p.x), gx = q.rx + r * 0.6, gz = q.rz + r * 0.6;
+      const ux = (p.x - q.x) / gx, uz = (p.z - q.z) / gz;
       const d = Math.hypot(ux, uz);
-      if (d < 1) { const k = 1 / (d || 1e-6); p.x = POND.x + ux * k * gx; p.z = POND.z + uz * k * gz; any = true; }
+      if (d < 1) { const k = 1 / (d || 1e-6); p.x = q.x + ux * k * gx; p.z = q.z + uz * k * gz; any = true; }
       if (byStream(p.x) && !onBridge(p.x, p.z)) {
         const s = streamAt(p.x, p.z), gap = STREAM_HW + r * 0.6;
         if (s.d < gap) { const q = gap / (s.d || 1e-6); p.x = s.x + (p.x - s.x) * q; p.z = s.z + (p.z - s.z) * q; any = true; }

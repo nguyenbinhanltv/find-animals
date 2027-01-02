@@ -1,4 +1,5 @@
-"""The buffalo. A retired minister: still has the chain of office, still has the stomach. See lib.py for how this file works.
+"""The dairy cow. A retired minister: no longer holds the chain, still holds the stomach. See lib.py for how this file works.
+It is called buffalo in here and everywhere in the code, because it was one until it moved to this farm.
 blender -b --factory-startup --python blender/buffalo.py -- build | look out.png | sheet outdir [Clip,Clip] | check"""
 import os
 import sys
@@ -7,7 +8,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *  # noqa: E402,F403
 
-c = Character("buffalo", tris=2270, voxel=0.018, coats=4, joint=0.13, edge=0.035, wonk=0.006, shut=.14)
+c = Character("buffalo", tris=2400, voxel=0.018, coats=4, joint=0.13, edge=0.035, wonk=0.005, shut=.14)
 
 c.bones(
     ("root", None, (0, 0, 0), (0, .3, 0)),
@@ -16,81 +17,92 @@ c.bones(
     ("neck", "body", (0, .44, 1.06), (0, .72, 1.16)),
     ("neckLap", "neck", (0, .66, .86), (0, .68, .56)),
     ("head", "neck", (0, .72, 1.16), (0, 1.2, 1.02)),
-    ("jaw", "head", (0, .82, 1.0), (0, 1.15, .91)),
-    ("tail", "body", (0, -1.02, 1.12), (0, -1.09, .74)),
-    ("tailTip", "tail", (0, -1.09, .74), (0, -1.08, .36)),
-    ("eyeL", "head", (.188, .93, 1.214), (.188, .93, 1.264)),
-    ("headLidL", "head", (.184, .926, 1.226), (.184, .926, 1.276)),
-    ("earL", "head", (.2, .74, 1.19), (.52, .69, 1.07)),
+    ("jaw", "head", (0, .82, .97), (0, 1.15, .87)),
+    ("tail", "body", (0, -1.02, 1.27), (0, -1.125, .8)),
+    ("tailTip", "tail", (0, -1.125, .8), (0, -1.1, .36)),
+    ("eyeL", "head", (.186, .925, 1.214), (.186, .925, 1.264)),
+    ("headLidL", "head", (.182, .921, 1.226), (.182, .921, 1.276)),
+    ("earL", "head", (.16, .755, 1.27), (.53, .7, 1.2)),
     ("legFL", "body", (.27, .36, .78), (.285, .425, .36)),
     ("shinFL", "legFL", (.285, .425, .36), (.285, .385, 0)),
     ("legBL", "body", (.27, -.58, .8), (.3, -.69, .37)),
     ("shinBL", "legBL", (.3, -.69, .37), (.3, -.63, 0)),
 )
 
-#        slate      near-black  mud brown  rare pale pink
-COAT = ["#636E78", "#37322F", "#84603F", "#E2B8A8"]
-BELLY = ["#57616B", "#302B29", "#70502F", "#D6A595"]
-LEG = ["#A3A8A6", "#62584F", "#54392A", "#D39F8F"]
-FACE = ["#5C666F", "#35302D", "#7B583A", "#E4BDAE"]
-LID = ["#8C969B", "#7D7168", "#AA845E", "#EFD0C2"]
-LIP = ["#A9ABA6", "#8A8078", "#BE9C74", "#EBCBBB"]
-BAG = ["#727D84", "#554B45", "#8F6B49", "#D9AC9C"]
-HOOF = ["#3C3633", "#2A2523", "#3D2E24", "#8D6B58"]
-NOSE = ["#343539", "#211D1C", "#3E2C22", "#B97A70"]
-CHAIN = ["#D3D2C6", "#BDB09C", "#BF9C6B", "#F0D9CB"]
-EARIN = ["#8F8284", "#6B5A55", "#A67F60", "#D48F83"]
-TUFT = ["#2F3236", "#1E1A19", "#3A281C", "#C68F72"]
-HORN = ["#8E8676", "#A4967D", "#BCA680", "#DCC9A4"]
-HORN_DARK = ["#4C4A48", "#5B5148", "#6E5638", "#A98F66"]
+WHITE, BLACK = "#F1E7D4", "#2F2A2B"
+#        Holstein   Jersey     white face  rare belted one
+COAT = [WHITE, "#B98957", "#8C3F27", BLACK]
+BELLY = [WHITE, "#C99F6F", "#7E3822", BLACK]
+LEG = [WHITE, "#7A5136", "#6E3120", "#2A2526"]
+FACE = [WHITE, "#A87444", "#8C3F27", BLACK]
+LID = ["#D9C6B2", "#8A6547", "#D8BFA6", "#6A605E"]
+BAG = ["#C9AE9C", "#6B4A35", "#C7A48E", "#574D4C"]
+MUZZLE = ["#CB968A", "#6E5A57", "#CE9A8C", "#87706E"]
+UDDER = ["#E3A698", "#D9A48C", "#DFA092", "#C98F86"]
+TEAT = ["#C97F73", "#B97D6B", "#C67A6E", "#A96E67"]
+HOOF = ["#3A322F", "#2E2624", "#33291F", "#211C1C"]
+EARIN = ["#D9A293", "#D2A688", "#D09A86", "#8D7270"]
+SWITCH = ["#EFE6D6", "#3B2A22", "#EADCC6", "#242021"]
+TUFT = ["#DCCBAF", "#5A3D2A", "#F0E4CF", "#3B3434"]
+HORN = ["#D8CBAE", "#CDBB98", "#D9C9A6", "#B9AC94"]
+HORN_TIP = "#4C4440"
 
-# The trunk: withers, a sag, two hips like coat hooks, and under it all a career of banquets.
+# The trunk: a chest of drawers. A straight back, two hips to hang a coat on, and under it all a career of banquets.
 c.soft(
-    ball("body", (0, .12, .9), .525, COAT, detail=.8),
-    ball("body", (0, -.55, .86), .525, COAT, k=.14, detail=.8),
-    ball("belly", (0, -.2, .76), (.6, .66, .46), BELLY, k=.16, edge=.14, detail=.8),
-    cone("body", (0, .26, 1.31), (0, -.14, 1.27), .12, .07, COAT, k=.1),
-    cone("body", (0, -.5, 1.29), (0, -.9, 1.13), .09, .11, COAT, k=.14),
-    cone({"body": .45, "neck": .55}, (0, .34, .94), (0, .58, 1.0), .41, .3, COAT, k=.12, joint=.16),
-    cone("neck", (0, .56, 1.0), (0, .78, 1.06), .29, .225, COAT, k=.07, joint=.12),
-    # the hanging neck: brisket, then everything above it
-    cone("neckLap", (0, .5, .58), (0, .87, .83), .11, .1, COAT, flat=((1, 0, 0), .8), k=.12, joint=.14),
-    ball("neckLap", (0, .7, .66), (.085, .165, .165), COAT, k=.08, joint=.14),
-    # head: a long box with a domed lid
-    ball("head", (0, .795, 1.185), (.258, .205, .232), FACE, k=.05, detail=2.2),
-    cone("head", (0, .86, 1.12), (0, 1.07, 1.03), .2, .158, FACE, k=.05, detail=2.4),
-    ball("head", (0, 1.1, 1.0), (.212, .1, .135), FACE, k=.05, detail=3.4, tag="muzzle"),
+    ball("body", (0, .12, .9), .525, COAT, detail=1.3),
+    ball("body", (0, -.55, .9), (.515, .515, .51), COAT, k=.14, detail=1.3),
+    ball("belly", (0, -.06, .755), (.59, .6, .385), BELLY, k=.14, edge=.14),
+    cone("body", (0, .36, 1.345), (0, -.86, 1.345), .075, .07, COAT, k=.08),
+    ball("body", (0, -.84, .92), (.36, .17, .43), COAT, k=.1),
+    # the brisket, and a neck that is flat where a pig has more pig
+    ball("body", (0, .5, .7), (.24, .24, .25), COAT, k=.12),
+    cone({"body": .45, "neck": .55}, (0, .36, 1.0), (0, .6, 1.05), .38, .3, COAT, flat=((1, 0, 0), .86), k=.12, joint=.16),
+    cone("neck", (0, .58, 1.05), (0, .8, 1.11), .29, .22, COAT, flat=((1, 0, 0), .9), k=.07, joint=.12),
+    cone("neckLap", (0, .62, .62), (0, .88, .84), .11, .1, COAT, flat=((1, 0, 0), .7), k=.1, joint=.14, tag="lap"),
+    # head: long, and longer when you ask it something
+    ball("head", (0, .8, 1.225), (.2, .165, .19), FACE, k=.05, detail=2),
+    cone("head", (0, .87, 1.185), (0, 1.06, 1.025), .17, .14, FACE, k=.05, detail=2.1),
+    ball("head", (0, 1.1, .965), (.212, .11, .125), FACE, k=.045, detail=2.8, tag="muzzle"),
+    ball("head", (0, .775, 1.385), (.085, .075, .055), TUFT, k=.04, detail=1.6, tag="poll"),
     # tail: a bell rope
-    cone("tail", (0, -.99, 1.16), (0, -1.065, 1.0), .06, .034, COAT, k=.05, joint=.07, detail=1.4),
-    cone("tail", (0, -1.065, 1.0), (0, -1.09, .74), .034, .027, COAT, k=.02, joint=.07, detail=1.6),
-    cone("tailTip", (0, -1.09, .74), (0, -1.09, .55), .027, .05, TUFT, k=.02, joint=.07, edge=.02, detail=1.6),
-    cone("tailTip", (0, -1.09, .55), (0, -1.08, .36), .05, .012, TUFT, k=.02, detail=1.6),
+    cone({"body": .6, "tail": .4}, (0, -.96, 1.29), (0, -1.03, 1.25), .055, .042, COAT, k=.05, joint=.04, detail=1.4),
+    cone("tail", (0, -1.04, 1.245), (0, -1.115, 1.05), .038, .028, COAT, k=.015, joint=.03, detail=1.8),
+    cone("tail", (0, -1.115, 1.05), (0, -1.125, .8), .028, .024, COAT, k=.01, joint=.03, detail=1.6),
+    cone("tailTip", (0, -1.125, .8), (0, -1.12, .6), .024, .024, COAT, k=.01, joint=.05, detail=1.6),
+    cone("tailTip", (0, -1.12, .6), (0, -1.11, .5), .026, .056, SWITCH, k=.02, edge=.02, detail=1.6),
+    cone("tailTip", (0, -1.11, .5), (0, -1.1, .32), .056, .012, SWITCH, k=.02, detail=1.6),
+    # what it is here for
+    ball("belly", (0, -.49, .46), (.25, .31, .19), UDDER, k=.03, joint=.05, edge=.012, tag="udder"),
 )
 c.soft(*mirror(
-    ball("body", (.25, -.6, 1.2), (.13, .17, .12), COAT, k=.1),
-    ball("head", (.155, .915, 1.3), (.085, .08, .035), FACE, rot=(-28, -30, 16), k=.04, detail=2.6, tag="brow"),
-    ball("head", (.17, .84, 1.025), (.13, .16, .145), FACE, k=.05, detail=1.8),
-    cone("earL", (.2, .745, 1.19), (.35, .72, 1.145), .042, .088, COAT, flat=((.3, .45, 1), .36), k=.035, joint=.06, detail=1.8, tag="ear"),
-    cone("earL", (.35, .72, 1.145), (.53, .685, 1.065), .088, .022, COAT, flat=((.4, .45, 1), .36), k=.03, detail=1.8, tag="ear"),
-    # forelegs: gateposts
-    ball("legFL", (.27, .34, .66), (.215, .25, .32), COAT, k=.12),
-    cone("legFL", (.28, .38, .52), (.287, .42, .36), .165, .118, COAT, k=.08),
-    cone("shinFL", (.287, .42, .35), (.287, .39, .11), .112, .088, LEG, k=.05, joint=.1, edge=.09),
-    # hind legs: the gate
-    ball("legBL", (.27, -.62, .68), (.215, .31, .33), COAT, k=.12),
-    cone("legBL", (.28, -.64, .52), (.3, -.685, .37), .17, .118, COAT, k=.08),
-    cone("shinBL", (.3, -.69, .36), (.3, -.64, .11), .112, .088, LEG, k=.05, joint=.1, edge=.09),
+    # the edges of the chest of drawers
+    cone("body", (.235, .3, 1.23), (.25, -.55, 1.235), .17, .165, COAT, k=.1, detail=1.3),
+    ball("body", (.34, -.6, 1.245), (.12, .15, .115), COAT, k=.07),
+    ball("body", (.17, -.93, 1.17), (.12, .1, .13), COAT, k=.08),
+    ball("body", (.27, .33, .86), (.25, .22, .36), COAT, k=.12),
+    ball("head", (.15, .9, 1.275), (.075, .075, .035), FACE, rot=(-32, -30, 14), k=.04, detail=2.6, tag="brow"),
+    ball("head", (.15, .845, 1.05), (.13, .17, .165), FACE, k=.05, detail=1.6),
+    cone("earL", (.16, .76, 1.285), (.34, .735, 1.27), .035, .082, COAT, flat=((.1, .8, .6), .34), k=.03, joint=.06, detail=1.8, tag="ear"),
+    cone("earL", (.34, .735, 1.27), (.53, .7, 1.215), .082, .022, COAT, flat=((.16, .8, .6), .34), k=.03, detail=1.8, tag="ear"),
+    # forelegs: thinner than the responsibility
+    ball("legFL", (.265, .34, .64), (.17, .2, .29), COAT, k=.1),
+    cone("legFL", (.275, .38, .5), (.285, .42, .37), .115, .085, COAT, k=.06),
+    ball("legFL", (.285, .425, .35), (.082, .08, .075), COAT, k=.03, joint=.08),
+    cone("shinFL", (.285, .42, .32), (.285, .39, .1), .068, .062, LEG, k=.04, joint=.09, edge=.09),
+    # hind legs: hams that go in, hocks that stick out
+    ball("legBL", (.28, -.63, .7), (.19, .28, .33), COAT, k=.1),
+    cone("legBL", (.285, -.64, .5), (.3, -.685, .38), .13, .088, COAT, k=.07),
+    cone("shinBL", (.3, -.695, .37), (.3, -.64, .1), .08, .062, LEG, k=.04, joint=.09, edge=.09),
 ))
 # The jaw is its own shell. It has been chewing since the last government.
 c.soft(
-    cone("jaw", (0, .8, .965), (0, 1.03, .902), .14, .115, FACE, group="jaw", detail=2, tag="jaw"),
-    ball("jaw", (0, 1.062, .892), (.15, .09, .082), LIP, group="jaw", k=.04, detail=2, tag="jaw", edge=.05),
+    cone("jaw", (0, .8, .945), (0, 1.02, .876), .12, .1, FACE, group="jaw", detail=2, tag="jaw"),
+    ball("jaw", (0, 1.05, .862), (.142, .088, .074), FACE, group="jaw", k=.04, detail=2, tag="jaw"),
 )
 
-# The horns go out, back and up again: a crescent a metre and a quarter wide.
-CRESCENT = [(.13, .775, 1.335), (.215, .755, 1.365), (.32, .71, 1.378), (.425, .64, 1.382), (.52, .545, 1.392), (.585, .435, 1.415),
-            (.61, .32, 1.452), (.595, .215, 1.5), (.55, .13, 1.553), (.5, .075, 1.6)]
-TOE = [(.055, 0), (.064, .05), (.05, .125)]
+# The horns are a formality.
+STUB = [(.1, .785, 1.37), (.15, .78, 1.425), (.19, .785, 1.465), (.205, .8, 1.495)]
+TOE = [(.046, 0), (.055, .045), (.044, .105)]
 
 
 def onto(*pts, lift=.004):
@@ -100,34 +112,51 @@ def onto(*pts, lift=.004):
 
 
 # Sparse. Combed across from the left, in the hope that nobody looks from above.
-COMB = [((.1, .83), (.02, .865), (-.07, .87), (-.15, .85)), ((.1, .865), (.03, .905), (-.06, .915), (-.135, .895)),
-        ((.085, .9), (.02, .94), (-.055, .955), (-.11, .965)), ((.08, .79), (0, .82), (-.08, .82), (-.16, .79))]
-c.crisp(*[tube("head", onto(*[(x, f, 1.4 - .6 * max(f - .85, 0)) for x, f in s]), [.014, .017, .013, .002], TUFT, seg=3, flat=.6, tip=True, sharp=130, tag="hair")
+COMB = [((.085, .8), (.02, .84), (-.055, .865), (-.12, .86)), ((.075, .83), (.02, .88), (-.04, .905), (-.095, .905)),
+        ((.06, .85), (.02, .91), (-.02, .945), (-.06, .955)), ((.07, .77), (0, .775), (-.07, .78), (-.135, .8))]
+c.crisp(*[tube("head", onto(*[(x, f, 1.44 - .75 * max(f - .8, 0)) for x, f in s]), [.014, .018, .014, .002], TUFT, seg=3, flat=.6, tip=True, sharp=130, tag="hair")
           for s in COMB])
+# Nobody will ever see the sole of a hoof: soft edges save 300 corners, which is 25 KB.
 c.crisp(*mirror(
-    sphere("eyeL", (.188, .93, 1.218), (.024, .034, .031), "#16110F", rot=(0, 36, 0), seg=8, rings=5, raw=True, tag="eye"),
-    dome("headLidL", (.184, .926, 1.226), (.038, .052, .038), LID, rot=(-6, 36, 14), seg=8, rings=3, tag="lid"),
-    sphere("head", (.183, .929, 1.186), (.027, .05, .016), BAG, rot=(-6, 36, 24), seg=7, rings=3, sharp=80, tag="bag"),
-    sphere("head", (.084, 1.196, 1.065), (.034, .016, .024), "#120D0C", rot=(35, 24, 28), seg=7, rings=3, sharp=80, raw=True, tag="nostril"),
-    tube("head", CRESCENT, [.088, .088, .082, .077, .07, .061, .051, .039, .025, .005], HORN, seg=8, flat=.72, up=(0, .5, 1), sharp=80, tag="horn"),
-    lathe("shinFL", (.235, .395, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=80, tag="hoof"),
-    lathe("shinFL", (.337, .395, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=80, tag="hoof"),
-    lathe("shinBL", (.249, -.625, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=80, tag="hoof"),
-    lathe("shinBL", (.351, -.625, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=80, tag="hoof"),
+    sphere("eyeL", (.186, .925, 1.218), (.024, .034, .031), "#16110F", rot=(0, 36, 0), seg=8, rings=4, sharp=130, raw=True, tag="eye"),
+    dome("headLidL", (.182, .921, 1.226), (.038, .052, .038), LID, rot=(-6, 36, 14), seg=8, rings=3, sharp=130, tag="lid"),
+    sphere("head", (.18, .924, 1.184), (.027, .05, .016), BAG, rot=(-6, 36, 24), seg=7, rings=3, sharp=130, tag="bag"),
+    sphere("head", (.112, 1.178, .995), (.034, .016, .021), "#3A2422", rot=(30, 32, 38), seg=7, rings=3, sharp=130, raw=True, tag="nostril"),
+    tube("head", STUB, [.042, .038, .03, .016], HORN, seg=7, sharp=130, tag="horn"),
+    lathe("belly", (.085, -.4, .238), [(0, 0), (.02, .012), (.026, .06)], TEAT, seg=5, sharp=130, tag="teat"),
+    lathe("belly", (.085, -.58, .238), [(0, 0), (.02, .012), (.026, .06)], TEAT, seg=5, sharp=130, tag="teat"),
+    lathe("shinFL", (.243, .395, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=130, tag="hoof"),
+    lathe("shinFL", (.327, .395, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=130, tag="hoof"),
+    lathe("shinBL", (.258, -.625, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=130, tag="hoof"),
+    lathe("shinBL", (.342, -.625, 0), TOE, HOOF, seg=6, squash=(.9, 1.5), sharp=130, tag="hoof"),
 ))
 
-
-def chain(v, lift):
-    """The pale chevron every water buffalo wears across the chest. This one wears it as a chain of office."""
-    w = v.u - .585 - 1.0 * (.86 - v.f) - .45 * np.abs(v.x) - lift
-    return np.minimum(w * .7, (v.f - .5) * .9)
+# The map on the black-and-white coat: centre (x, f, u), radius. No country on it exists any more.
+SPOTS = [((.4, .38, 1.02), .3), ((.3, .26, 1.3), .19), ((.53, -.4, .86), .25), ((.42, -.62, 1.14), .26), ((.12, -1.0, .96), .17), ((-.3, .18, 1.3), .24),
+         ((-.5, .14, 1.02), .25), ((-.54, -.06, .8), .17), ((-.4, -.7, 1.14), .25), ((-.42, -.86, .92), .2), ((-.5, -.62, .86), .18), ((-.28, .64, 1.0), .17), ((.17, .89, 1.25), .125)]
 
 
-c.stencil("chainLow", lambda v: chain(v, 0))
-c.stencil("chainTop", lambda v: chain(v, .125))
-c.stencil("lip", lambda v: (v.f - 1.045 - .6 * np.maximum(v.u - .97, 0)) * .9)
-c.stencil("nose", lambda v: np.minimum(.094 - np.sqrt((v.x * .66) ** 2 + (v.u - 1.045) ** 2), (v.f - 1.05) * .9))
-c.stencil("mouth", lambda v: np.minimum.reduce([.0015 - v.other, (v.f - .97) * .5, (v.u - .85) * .8]))
+# The belt first, and one cut for each of its edges: the triangles on a back this straight are longer than it is wide.
+c.stencil("beltFore", lambda v: .16 + (v.noise(.3, 5) - .5) * .09 - v.f)
+c.stencil("beltAft", lambda v: v.f + .34 + (v.noise(.3, 6) - .5) * .09)
+
+
+@c.stencil("patch")
+def patch(v):
+    """Neighbouring spots run into each other like wet paint."""
+    near = np.sum([np.exp(-3 * (np.linalg.norm(v.pos - p, axis=1) / r) ** 2) for p, r in SPOTS], 0)
+    return .3 * (1 + .4 * (v.noise(.3, 3) - .5) - np.sqrt(-np.log(np.maximum(near, 1e-30)) / 3))
+
+
+def nose(v, top):
+    """The end of the face: everything in front of the cheeks and below an arch that starts at `top`."""
+    return np.minimum.reduce([(v.f - 1.12) * .74 - (v.u - 1.06) * .67 + .25 * np.abs(v.x) + (top - 1.09) * .7, v.f - .9, (top - .12 * np.abs(v.x) - v.u) * .8])
+
+
+c.stencil("mask", lambda v: v.f - .7 - .22 * (1.2 - v.u) + (v.noise(.12, 4) - .5) * .05)
+c.stencil("pink", lambda v: nose(v, 1.09))
+c.stencil("ring", lambda v: nose(v, 1.17))
+c.stencil("mouth", lambda v: np.minimum.reduce([.007 - v.other, (v.f - .97) * .5, (v.u - .8) * .8]))
 
 
 @c.paint
@@ -136,22 +165,31 @@ def paint(v, coat, col):
     def put(mask, name):
         m = np.clip(mask * np.ones(len(v.x)), 0, 1)[:, None]
         col[:] = col * (1 - m) + np.array(rgb(name)) * m
-    hide = ~(v.tag("horn") | v.tag("hoof") | v.tag("eye") | v.tag("nostril"))
-    put(hide * v.inside("chainLow") * ~v.inside("chainTop"), CHAIN[coat])
-    put(v.tag("ear") * (v.nrm[:, 1] > .1) * (np.abs(v.x) > .285) * .85, EARIN[coat])
-    put(hide * v.inside("lip") * .8, LIP[coat])
-    put(hide * v.inside("nose") * ~v.tag("jaw"), NOSE[coat])
+    hide = ~(v.tag("horn") | v.tag("hoof") | v.tag("eye") | v.tag("nostril") | v.tag("udder") | v.tag("teat") | v.tag("bag") | v.tag("lid"))
+    ear, face = v.tag("ear"), v.inside("mask") & ~v.tag("ear")
+    if coat == 0:
+        put(hide * (v.inside("patch") | ear), BLACK)
+        put((v.tag("lid") | v.tag("bag")) * (v.x > 0), "#7A6C68")
+    if coat == 1:
+        put(hide * face * np.clip((v.f - .72) / .12, 0, 1) * .88, "#46302A")
+        put(hide * np.clip((v.u - 1.22) / .2, 0, 1) * (v.f < .6) * .35, "#8F6038")
+        put(hide * v.inside("ring") * ~v.tag("lap"), "#DCC29C")
+    if coat == 2:
+        put(hide * face, WHITE)
+        put(hide * np.clip((.2 - v.u) / .03, 0, 1), WHITE)
+    if coat == 3:
+        put(hide * v.inside("beltFore") * v.inside("beltAft"), WHITE)
+    put(ear * (v.nrm[:, 1] > .1) * np.clip((np.abs(v.x) - .22) / .03, 0, 1) * np.clip((.46 - np.abs(v.x)) / .1, 0, 1) * .8, EARIN[coat])
+    put(hide * v.inside("pink") * ~v.tag("lap"), MUZZLE[coat])
     mouth = v.inside("mouth") & hide
-    put(mouth, "#3E1F1C")
-    put(mouth * v.tag("jaw") * np.clip((.085 - np.abs(v.x)) / .03, 0, 1) * (v.nrm[:, 2] > .35), "#B0645A")
-    at = np.linalg.norm((v.pos * np.where(v.x < 0, -1, 1)[:, None] ** np.array((1, 0, 0)))[:, None] - np.array(CRESCENT), axis=2).argmin(1)
-    put(v.tag("horn") * (.15 + .5 * (at % 2)) * (at < 6), HORN_DARK[coat])
-    put(v.tag("horn") * np.clip((at - 6) / 3, 0, 1), HORN_DARK[coat])
+    put(mouth, "#4A2320")
+    put(mouth * v.tag("jaw") * np.clip((.085 - np.abs(v.x)) / .03, 0, 1) * (v.nrm[:, 2] > .35), "#BE6C60")
+    put(v.tag("horn") * np.clip((v.u - 1.44) / .04, 0, 1), HORN_TIP)
     return col
 
 
 def _sealed(decimate):
-    """Keeps the spine on the mirror plane while the mesh is thinned out, see pig.py. Otherwise he comes apart at the nose."""
+    """Keeps the spine on the mirror plane while the mesh is thinned out, see pig.py. Otherwise she comes apart at the nose."""
     def run(pts, quads, parts, budget, half):
         P, F = decimate(pts, quads, parts, budget, half)
         if half:
@@ -208,6 +246,12 @@ def lower(p, front, hind):
     p.move("body", u=-front - .51 * s)
 
 
+def sit(p, k):
+    """What hangs has to go somewhere when the rest arrives: up and out."""
+    p.scale("belly", x=1 + .05 * k, u=1 - .1 * k)
+    p.move("belly", u=.02 * k)
+
+
 def swat(p, t, at, side=1):
     """The tail goes round after a fly. There is no fly. There is a principle."""
     k = keys(t, (at, 0), (at + .16, -.35), (at + .4, 1, "out"), (at + .62, -.3), (at + .85, 0))
@@ -215,7 +259,7 @@ def swat(p, t, at, side=1):
     p.rot("tailTip", roll=-38 * side * k)
 
 
-# Nothing here is in a hurry, so most clips get by with 15 or 20 keys a second and save him 30 KB.
+# Nothing here is in a hurry, so most clips get by with 15 or 20 keys a second and save her 30 KB.
 @c.clip("Idle", 7, loop=True, rate=15)
 def idle(t, p):
     breathe(p, t, 3.5)
@@ -353,13 +397,14 @@ def wallow(t, p):
     p.rot("root", roll=-over, yaw=3 * rub)
     p.move("root", x=.44 * math.sin(th), f=.03 * rub)
     f, a = clamp(fore), clamp(aft)
-    # forelegs fold under, hind legs fold beside; the upper pair floats up when he goes over
+    # forelegs fold under, hind legs fold beside; the upper pair floats up when she goes over
     for s, x in (("L", 1), ("R", -1)):
         top, low = (k, 0) if s == "L" else (0, k)
         p.foot("F" + s, f=-.24 * f + .2 * top, u=.05 * f + .08 * top + .14 * low, x=x * (.03 * f + .05 * top - .14 * low))
         p.foot("B" + s, f=.2 * a + .12 * top, u=.035 * a + .09 * top + .14 * low, x=x * (.1 * a + .05 * top - .2 * low))
         for end in "FB":
             p.move("leg" + end + s, x=-x * .09 * low, u=.07 * low)
+    sit(p, a * (1 - k))
     p.move("belly", x=.035 * bump(t, 1.1, 1.2, 1.34) - .03 * bump(t, 1.72, 1.84, 2.0), u=.02 * bump(t, .7, .78, .95))
     p.scale("belly", x=1 + .05 * bump(t, .68, .77, .95), u=1 - .03 * bump(t, .68, .77, .95))
     # the head does not take part
@@ -418,6 +463,7 @@ def rest(t, p):
     p.scale("belly", x=1 + .028 * k, u=1 + .03 * k)
     p.move("belly", u=.012 * k)
     lower(p, .33, .315)
+    sit(p, 1)
     for s, x in (("L", 1), ("R", -1)):
         p.foot("F" + s, f=-.24, u=.085, x=.03 * x)
         p.foot("B" + s, f=.2, u=.035, x=.1 * x)
@@ -467,10 +513,11 @@ def caught(t, p):
     p.rot("root", roll=-fall)
     p.move("root", x=-.36 * (1 - math.cos(th)) + .78 * math.sin(th) ** 2)
     p.move("belly", x=-.045 * spring(t, 1.12, 3, 6))
-    # the lower horn arrives first and holds the head up, which suits him
-    p.rot("neck", roll=8 * ease(fall, 45, 88), yaw=4 * ease(fall, 45, 88))
-    p.rot("head", roll=12 * ease(fall, 45, 88))
-    p.rot("earR", roll=-50 * ease(fall, 40, 88))
+    # the head arrives last, and lies down as if it had been its own idea
+    down = ease(fall, 45, 88)
+    p.rot("neck", roll=-4 * down, yaw=-17 * down)
+    p.rot("head", roll=-5 * down, yaw=-9 * down)
+    p.rot("earR", roll=-42 * down)
     each(p, out=.03 * ease(fall, 50, 90))
     p.ground()
 
