@@ -15,10 +15,10 @@ export interface Room { verts: number; index: number }
 const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as RGB;
 const ramp = (dark: string, mid: string, light: string): Ramp => ({ dark: rgb(dark), mid: rgb(mid), light: rgb(light) });
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const WARM = rgb('#FFE9BE'), PLUM = rgb('#33222F');
+const WARM = rgb('#FFE9BE'), DUSK = rgb('#33222F');
 /** The lighter stroke on an edge, and the same colour in the shade: both as in the Blender kits. */
 const lit = (c: RGB, k: number): RGB => mix(c, WARM, k);
-const dim = (c: RGB, k: number): RGB => mix(c, [c[0] * 0.4 + PLUM[0] * 0.1, c[1] * 0.385 + PLUM[1] * 0.1, c[2] * 0.45 + PLUM[2] * 0.1], k);
+const dim = (c: RGB, k: number): RGB => mix(c, [c[0] * 0.4 + DUSK[0] * 0.1, c[1] * 0.385 + DUSK[1] * 0.1, c[2] * 0.45 + DUSK[2] * 0.1], k);
 const on = (r: Ramp, k: number): RGB => (k < 0.5 ? mix(r.dark, r.mid, clamp(k * 2, 0, 1)) : mix(r.mid, r.light, clamp(k * 2 - 1, 0, 1)));
 const lin = (c: number): number => (c <= 0.04045 ? Math.max(0, c) / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
@@ -27,7 +27,6 @@ const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
 const unit = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const lerp3 = (a: V3, b: V3, t: number): V3 => mix(a, b, t);
 /** Two directions square to n. */
 const frame = (n: V3, turn = 0): [V3, V3] => {
@@ -37,9 +36,9 @@ const frame = (n: V3, turn = 0): [V3, V3] => {
 /** Slow blotches, -1..1. */
 const mottle = (p: V3, f = 1): number => Math.sin(p[0] * 2.1 * f + 1.3) * Math.cos(p[2] * 1.9 * f - p[1] * 1.3 * f) * 0.6 + Math.sin(p[1] * 3.3 * f + p[0] * 1.1 + p[2] * 2.7) * 0.4;
 
-/** A ball of leaves: middle and half-axes. */
-type Ball = readonly [x: number, y: number, z: number, rx: number, ry: number, rz: number];
 type Paint = (p: V3, n: V3) => RGB;
+/** The outline of a maple leaf: angle from its tip, and how far out. */
+const MAPLE: readonly (readonly [number, number])[] = [[0, 1], [0.44, 0.48], [0.95, 0.9], [1.5, 0.42], [2.05, 0.62], [Math.PI, 0.24], [-2.05, 0.62], [-1.5, 0.42], [-0.95, 0.9], [-0.44, 0.48]];
 
 /** Grows limbs, clouds and petals into one geometry. Same seed, same tree, on every screen. */
 export class Grower {
@@ -68,40 +67,6 @@ export class Grower {
     return this;
   }
 
-  /** The outside of a few balls that overlap, seen from their middle: one closed skin with creases where they meet. Returns where its faces are. */
-  cloud(balls: readonly Ball[], detail: number, paint: Paint, facet = 0.42, floor = -9): { at: V3; n: V3; area: number }[] {
-    const w = balls.reduce((s, b) => s + b[3], 0), c = balls.reduce<V3>((s, b) => add(s, b as unknown as V3, b[3] / w), [0, 0, 0]);
-    const g = new THREE.IcosahedronGeometry(1, detail), q = g.attributes.position, turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(this.rng.next() * 6, this.rng.next() * 6, this.rng.next() * 6)), v = new THREE.Vector3();
-    const ids = new Map<string, number>(), corner: number[] = [], P: V3[] = [], R: number[] = [];
-    for (let i = 0; i < q.count; i++) {
-      const key = `${q.getX(i).toFixed(3)} ${q.getY(i).toFixed(3)} ${q.getZ(i).toFixed(3)}`; let id = ids.get(key);
-      if (id === undefined) {
-        ids.set(key, id = P.length); v.fromBufferAttribute(q, i).applyMatrix4(turn);
-        const j = 0.26 / (detail + 1), d = unit([v.x + this.rng.range(-j, j), v.y + this.rng.range(-j, j), v.z + this.rng.range(-j, j)]);
-        let far = 0.05;
-        for (const b of balls) {
-          const o: V3 = [(c[0] - b[0]) / b[3], (c[1] - b[1]) / b[4], (c[2] - b[2]) / b[5]], e: V3 = [d[0] / b[3], d[1] / b[4], d[2] / b[5]], A = dot(e, e), B = dot(o, e), D = B * B - A * (dot(o, o) - 1);
-          if (D > 0) far = Math.max(far, (-B + Math.sqrt(D)) / A);
-        }
-        const p = add(c, d, far); R.push(far); P.push([p[0], Math.max(p[1], floor + 0.1 * mottle(p, 2)), p[2]]);
-      }
-      corner.push(id);
-    }
-    g.dispose();
-    // Faces, rolled normals, and how deep each corner sits between its neighbours.
-    const N = P.map((): V3 => [0, 0, 0]), around = P.map(() => [0, 0]), face: V3[] = [];
-    for (let i = 0; i < corner.length; i += 3) {
-      const [a, b, e] = [corner[i], corner[i + 1], corner[i + 2]], n = cross(sub(P[b], P[a]), sub(P[e], P[a])); face.push(n);
-      for (const k of [a, b, e]) { N[k] = add(N[k], n); around[k][0] += R[a] + R[b] + R[e] - R[k]; around[k][1] += 2; }
-    }
-    const colour = P.map((p, k) => { const n = unit(N[k]), deep = clamp((around[k][0] / around[k][1] - R[k]) / (R[k] * 0.3), 0, 1); return dim(paint(p, n), Math.min(0.85, deep * 0.75 + 0.42 * clamp((0.05 - n[1]) / 0.8, 0, 1))); });
-    return face.map((n, f) => {
-      const u = unit(n), t = [0, 1, 2].map((k) => corner[f * 3 + k]);
-      this.i.push(...t.map((k) => this.vert(P[k], unit(lerp3(unit(N[k]), u, facet)), colour[k])));
-      return { at: [0, 1, 2].map((a) => (P[t[0]][a] + P[t[1]][a] + P[t[2]][a]) / 3) as unknown as V3, n: u, area: len(n) };
-    });
-  }
-
   /** Evenly spread places on faces above `low`, best of a dozen each time. */
   spread(on: readonly { at: V3; n: V3; area: number }[], count: number, ok: (at: V3, n: V3) => boolean): { at: V3; n: V3 }[] {
     const from = on.filter((f) => ok(f.at, f.n)), out: { at: V3; n: V3 }[] = [], sum = from.reduce((s, f) => s + f.area, 0);
@@ -111,20 +76,6 @@ export class Grower {
       out.push(best);
     }
     return out;
-  }
-
-  /** A rounded dab on the skin, with its own light top. Five sides, as everything here. */
-  puff(at: V3, n: V3, r: number, c: RGB, flat = 0.5): this {
-    const up = unit(add(n, [0, 0.25, 0])), [s, t] = frame(up, this.rng.next() * TAU), m = 5;
-    const ring = (h: number): V3[] => Array.from({ length: m }, (_, i) => { const a = i / m * TAU, k = r * 0.9 * (1 + this.rng.range(-0.1, 0.1)); return add(add(add(at, up, h), s, Math.cos(a) * k), t, Math.sin(a) * k); });
-    const A = ring(-r * 0.55), B = ring(r * flat * 0.5), T = add(at, up, r * flat * 1.08), sh = (p: V3, k: number): RGB => { const v = k + 0.16 * unit(sub(p, at))[1]; return v > 0 ? lit(c, v) : dim(c, -v * 1.8); };
-    for (let i = 0; i < m; i++) {
-      const j = (i + 1) % m, e = unit(add(lerp3(unit(sub(A[i], at)), unit(sub(A[j], at)), 0.5), up, 0.7)), f = unit(add(lerp3(sub(B[i], at), sub(B[j], at), 0.5), up, r * 0.9));
-      const a = this.vert(A[i], e, sh(A[i], -0.16)), b = this.vert(A[j], e, sh(A[j], -0.16)), g = this.vert(B[j], unit(add(e, up)), sh(B[j], 0.03)), h = this.vert(B[i], unit(add(e, up)), sh(B[i], 0.03));
-      this.i.push(a, b, g, a, g, h);
-      const x = this.vert(B[i], f, sh(B[i], 0.03)), y = this.vert(B[j], f, sh(B[j], 0.03)), z = this.vert(T, unit(add(f, up)), sh(T, 0.13)); this.i.push(x, y, z);
-    }
-    return this;
   }
 
   /** The trunk goes on: its first ring is the rim of the kit's trunk, corner by corner, so there is no step and no seam. */
@@ -137,65 +88,55 @@ export class Grower {
     }
     return this;
   }
-  /** A handful of blossom: twenty facets, none of them the same size. Small ones make do with eight. */
-  nub(at: V3, r: number, flat: number, paint: Paint, small = false, facet = 0.5): this {
-    const g = small ? new THREE.OctahedronGeometry(1.1, 0) : new THREE.IcosahedronGeometry(1, 0), q = g.attributes.position, turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(this.rng.next() * 6, this.rng.next() * 6, this.rng.next() * 6)), v = new THREE.Vector3(), seen = new Map<string, readonly [V3, V3]>();
+  /** Something round and small: a cherry, a berry. `look`: how much of it turns to the sky, and with that how much frost it gets. Only what is seen from near is `round`. */
+  bead(at: V3, r: number, c: RGB, round = false, look = 1): this {
+    const a0 = this.rng.next() * TAU, v = (d: V3, q: RGB): number => this.vert(add(at, d, r), unit([d[0], d[1] * look, d[2]]), q), n = round ? 5 : 4, rows = round ? [[0.9, 0.46], [0.9, -0.44]] as const : [[1.08, 0.02]] as const;
+    let last = [v([0, 0.96, 0], lit(c, 0.34))];
+    for (const [j, [k, y]] of rows.entries()) { const ring = Array.from({ length: n }, (_, i) => { const a = a0 + (i + j / 2) / n * TAU; return v([Math.sin(a) * k, y, Math.cos(a) * k], y > 0.1 ? lit(c, 0.1) : dim(c, y < -0.1 ? 0.35 : 0.12)); }); for (let i = 0; i < n; i++) { const o = (i + 1) % n; if (last.length === 1) this.i.push(last[0], ring[i], ring[o]); else this.i.push(last[i], ring[i], last[o], last[o], ring[i], ring[o]); } last = ring; }
+    const low = v([0, -1, 0], dim(c, 0.7)); for (let i = 0; i < n; i++) this.i.push(low, last[(i + 1) % n], last[i]);
+    return this;
+  }
+  /** A handful of blossom: twenty facets, or eight where it is small, and every corner from another pot of pink. */
+  dab(at: V3, r: number, flat: number, paint: Paint, small = false): this {
+    const g = small ? new THREE.OctahedronGeometry(1.12, 0) : new THREE.IcosahedronGeometry(1, 0), q = g.attributes.position, turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(this.rng.next() * 6, this.rng.next() * 6, this.rng.next() * 6)), v = new THREE.Vector3(), seen = new Map<string, readonly [V3, V3, RGB]>();
     const corner = Array.from({ length: q.count }, (_, i) => {
       const key = `${q.getX(i).toFixed(2)} ${q.getY(i).toFixed(2)} ${q.getZ(i).toFixed(2)}`; let hit = seen.get(key);
-      if (!hit) { v.fromBufferAttribute(q, i).applyMatrix4(turn); const k = r * this.rng.range(0.82, 1.2), d: V3 = [v.x, v.y, v.z]; seen.set(key, hit = [[at[0] + d[0] * k, at[1] + d[1] * k * flat, at[2] + d[2] * k], unit([d[0], d[1] / flat, d[2]])]); }
+      if (!hit) { v.fromBufferAttribute(q, i).applyMatrix4(turn); const k = r * this.rng.range(0.9, 1.14), p: V3 = [at[0] + v.x * k, at[1] + v.y * k * flat, at[2] + v.z * k], n = unit([v.x, v.y / flat, v.z]); seen.set(key, hit = [p, n, paint(p, n)]); }
       return hit;
     });
     g.dispose();
-    for (let i = 0; i < corner.length; i += 3) { const [a, b, c] = [corner[i], corner[i + 1], corner[i + 2]], u = unit(cross(sub(b[0], a[0]), sub(c[0], a[0]))); this.i.push(...[a, b, c].map(([p, n]) => this.vert(p, unit(lerp3(n, u, facet)), paint(p, unit(lerp3(n, u, 0.35)))))); }
+    for (let i = 0; i < corner.length; i += 3) { const t = [corner[i], corner[i + 1], corner[i + 2]], u = unit(cross(sub(t[1][0], t[0][0]), sub(t[2][0], t[0][0]))); this.i.push(...t.map(([p, n, c]) => this.vert(p, unit(lerp3(n, u, 0.3)), c))); }
     return this;
   }
 
   /** One side of it, for materials that do not care which. */
   face(pts: readonly V3[], cs: readonly RGB[], n: V3): this { const v = pts.map((p, i) => this.vert(p, n, cs[i])); for (let i = 1; i + 1 < v.length; i++) this.i.push(v[0], v[i], v[i + 1]); return this; }
 
-  /** Both sides of something thin. `n` is the way it takes its light. */
-  sheet(pts: readonly V3[], cs: readonly RGB[], n: V3): this {
-    for (const side of [1, -1]) {
-      const v = pts.map((p, i) => this.vert(p, side > 0 ? n : unit(add([-n[0], -n[1], -n[2]], [0, 0.9, 0])), side > 0 ? cs[i] : dim(cs[i], 0.22))), flip = dot(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])), n) * side < 0;
-      for (let i = 1; i + 1 < v.length; i++) this.i.push(v[0], v[flip ? i + 1 : i], v[flip ? i : i + 1]);
-    }
-    return this;
-  }
-  /** A leaf with a crease, from p along d. */
-  leaf(p: V3, d: V3, n: V3, l: number, w: number, c: RGB, curl = 0.16): this {
-    const s = unit(cross(d, n)), up = unit(cross(s, d)), mid = add(add(p, d, l * 0.55), up, -l * 0.02), tip = add(add(p, d, l), up, -l * curl);
-    for (const k of [1, -1]) this.sheet([p, add(add(mid, s, k * w / 2), up, l * 0.1), tip], [dim(c, 0.25), k > 0 ? lit(c, 0.12) : c, lit(c, 0.05)], unit(add(up, s, -k * 0.35)));
-    return this;
-  }
-  /** A flower with its petals open, facing n. */
-  bloom(p: V3, n: V3, r: number, petals: number, c: RGB, heart: RGB, cup = 0.42, round = false, both = true): this {
+  /** A flower with its petals open, facing n: seen from there, and from behind only where the material does not care. */
+  bloom(p: V3, n: V3, r: number, petals: number, c: RGB, heart: RGB, cup = 0.42, slim = 0.46): this {
     const [s, t] = frame(n, this.rng.next() * TAU), at = (a: number, k: number, h: number): V3 => add(add(add(p, n, h * r), s, Math.cos(a) * k * r), t, Math.sin(a) * k * r);
-    for (let i = 0; i < petals; i++) {
-      const a = i / petals * TAU, half = TAU / petals * 0.46, q = this.tone(c, 0.05);
-      const light = unit(add(n, unit(sub(at(a, 1, 0), p)), -0.3)), side = at(a - half, 0.66, cup * 0.5), back = at(a + half, 0.66, cup * 0.5);
-      if (!both) this.face([p, side, at(a, 1, cup), back], [dim(q, 0.35), q, lit(q, 0.16), q], light); else if (round) this.sheet([p, side, at(a - half * 0.5, 1, cup), at(a + half * 0.5, 1, cup), back], [dim(q, 0.35), q, lit(q, 0.14), lit(q, 0.14), q], light); else this.sheet([p, side, at(a, 1, cup), back], [dim(q, 0.35), q, lit(q, 0.16), q], light);
-    }
-    const o = at(0, 0, cup * 0.7); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, b = a + TAU / 3; this.i.push(this.vert(at(a, 0.24, 0.1), n, dim(heart, 0.2)), this.vert(at(b, 0.24, 0.1), n, dim(heart, 0.2)), this.vert(o, n, lit(heart, 0.2))); }
+    for (let i = 0; i < petals; i++) { const a = i / petals * TAU, half = TAU / petals * slim, q = this.tone(c, 0.04); this.face([p, at(a - half, 0.66, cup * 0.5), at(a, 1, cup), at(a + half, 0.66, cup * 0.5)], [heart, q, lit(q, 0.06), dim(q, 0.08)], unit(add(n, unit(sub(at(a, 1, 0), p)), -0.3))); }
     return this;
+  }
+  /** Five points and a notch between each two of them: everybody has pressed one of these in a book. */
+  maple(p: V3, n: V3, r: number, c: RGB): this {
+    const [s, t] = frame(n, this.rng.next() * TAU), rim = MAPLE.map(([a, k]): V3 => add(add(add(p, s, Math.cos(a) * k * r), t, Math.sin(a) * k * r), n, -0.1 * r * k * k)), q = this.tone(c, 0.06);
+    return this.face([p, ...rim, rim[0]], [lit(q, 0.2), ...MAPLE.map(([, k]) => (k > 0.55 ? lit(q, 0.08) : dim(q, 0.12))), lit(q, 0.08)], n);
   }
   done(): Leafage { return { P: new Float32Array(this.p), N: new Float32Array(this.n), K: new Float32Array(this.k), I: new Uint32Array(this.i) }; }
 }
 
 // ------------------------------------------------------------------ crowns
 /** Where the trunk of the kit ends, and its two stumps of branches. */
-const FORK: V3 = [0.02, 2.62, 0.05], STUMPS: readonly V3[] = [[0.93, 2.63, 0.34], [-0.78, 2.68, -0.29]], SPIRE: readonly V3[] = [[0.03, 2.95, 0.03], [0.045, 3.3, 0]];
+const FORK: V3 = [0.02, 2.62, 0.05], STUMPS: readonly V3[] = [[0.93, 2.63, 0.34], [-0.78, 2.68, -0.29]];
 /** The trunk's own last seven corners, read off the kit, and the bark it wears there. */
 export const RIM: readonly V3[] = [[-0.07, 2.676, 0.282], [0.146, 2.686, 0.266], [0.267, 2.706, 0.087], [0.202, 2.722, -0.12], [0, 2.721, -0.198], [-0.187, 2.704, -0.09], [-0.218, 2.685, 0.124]], RIM_BARK = rgb('#69503B');
 const BARK = rgb('#866A4E'), BARK_RED = rgb('#6E4F44'), BARK_PALE = rgb('#9A8A78');
-/** Never brighter than this: an animal with a white coat has to win. */
-const RIME = rgb('#BDCBDA');
+/** The lightest paint a blossom may wear. On the screen that is no brighter than the frost: an animal with a white coat has to win. */
+const WHITE = rgb('#CAB7B2');
 
-const bark = (c: RGB, rime = 0): Paint => (p, n) => {
-  const b = n[1] > 0 ? lit(c, 0.16 * n[1]) : dim(c, -0.55 * n[1]), q = dim(b, 0.18 * (0.5 + 0.5 * mottle(p, 2)));
-  return rime ? mix(q, RIME, rime * smooth((n[1] - 0.15) / 0.6) * smooth((p[1] - 2.3) / 1.2)) : q;
-};
-/** Foliage as the kit paints it: dark inside and below, light on top, in blotches. */
-const foliage = (r: Ramp, y0: number, h: number, seed = 0): Paint => (p, n) => { const t = (p[1] - y0) / h; return lit(on(r, 0.22 + 0.5 * t + 0.28 * n[1] + 0.24 * mottle([p[0] + seed, p[1], p[2] - seed])), 0.12 * Math.max(0, n[1]) * clamp(t, 0, 1)); };
+// No rime in the paint: hoar frost is the business of paint.ts, which knows about roofs, the hour and the sun.
+const bark = (c: RGB): Paint => (p, n) => dim(n[1] > 0 ? lit(c, 0.16 * n[1]) : dim(c, -0.55 * n[1]), 0.18 * (0.5 + 0.5 * mottle(p, 2)));
 const around = (a: number, up: number): V3 => unit([Math.sin(a), up, Math.cos(a)]);
 
 /** Limbs that fork and fork again. Calls back with every joint and every end, so that something can grow there. */
@@ -214,98 +155,134 @@ function branches(g: Grower, from: V3, dir: V3, l: number, r: number, depth: num
 }
 
 const GREEN = { summer: ramp('#293D22', '#466331', '#76934A'), spring: ramp('#5E8038', '#8FB04C', '#C0D274') } as const;
-const PINK = ramp('#C25F84', '#EE9AB2', '#FFDCE0'), WHITE = ramp('#9C879F', '#C9BDC9', '#C9CAD5'), SCARLET = ramp('#8E1D17', '#CF311C', '#F2683A');
-const ALMOND = ['#9C3022', '#B5482A', '#7C2A26', '#C76F30', '#CF8B3A'].map(rgb);
+/** Pink in the shade, or a white tree against the light is a grey one. */
+const CHERRY = ramp('#CB7395', '#EDA5BA', '#F7D0D8'), APPLE: Ramp = { dark: rgb('#CB8799'), mid: rgb('#D2B0B4'), light: WHITE };
 
-/** A winter tree: nothing but what was always under the leaves. */
+/** Limbs all around a trunk, storey by storey: how high, how long, how many, from which side on. */
+function storeys(g: Grower, paint: Paint, grow: (p: V3, d: V3) => void, rows: readonly (readonly [y: number, l: number, n: number, a0: number])[], up: number, depth: number, wide: number, lift: number): void {
+  for (const [y, l, n, a0] of rows) for (let i = 0; i < n; i++) branches(g, [0, y, 0.02], around(a0 + i * TAU / n + g.rng.range(-0.18, 0.18), up), l * g.rng.range(0.9, 1.08), 0.045 + l * 0.05, depth, paint, grow, wide, lift);
+}
+
+/** Somewhere on a bough: where, which way it grows there, and how thick it is. */
+interface Bud { p: V3; d: V3; r: number }
+/** An old tree forks. Four boughs, each of them nearly as thick as what it comes from, go out at least as much as they go up; one of them is in a hurry. Every bough hands out its joints, the thick one first. */
+function fork(g: Grower, turn: number, paint: Paint, sides: number): Bud[][] {
+  const rng = g.rng;
+  g.stem([[0.02, 2.9, 0.03], [0.02, 3.02, 0.03]], [0.16, 0.01], paint);
+  return [0.35, 2.05, 3.5, 5.3].map((a0, i) => {
+    const a = a0 + turn + rng.range(-0.16, 0.16), hurry = i === 1, r = [0.172, 0.142, 0.108, 0.07], path: V3[] = [[0.02 + Math.sin(a) * 0.07, 2.66, 0.05 + Math.cos(a) * 0.07]];
+    for (const [out, up] of hurry ? [[0.14, 0.5], [0.24, 0.5], [0.34, 0.42]] as const : [[0.3, 0.4], [0.5, 0.27], [0.5, 0.36]] as const) { const last = path[path.length - 1], k = rng.range(0.9, 1.1), w = rng.range(-0.13, 0.13); path.push([last[0] + Math.sin(a) * out * k + Math.cos(a) * w, last[1] + up * rng.range(0.85, 1.15), last[2] + Math.cos(a) * out * k - Math.sin(a) * w]); }
+    g.limb(path, r, sides, paint);
+    return [1, 2, 3].map((j) => ({ p: path[j], d: unit(sub(path[j], path[j - 1])), r: r[j] }));
+  });
+}
+/** Away from the trunk, a little to one side. */
+const aside = ({ p, d }: Bud, k: number, up: number): V3 => { const a = Math.atan2(p[0], p[2]); return unit([d[0] * 0.4 + Math.sin(a) * 0.5 + Math.cos(a) * k, up, d[2] * 0.4 + Math.cos(a) * 0.5 - Math.sin(a) * k]); };
+
+/** A winter tree: nothing but what was always under the leaves. As wide as in summer, and a bird's nest could not hide in it. */
 function bare(seed: number): Leafage {
-  const g = new Grower(seed), paint = bark(BARK, 0.62), none = (): void => undefined;
-  g.stem(SPIRE, [0.18, 0.1], paint);
-  branches(g, [0.04, 3.2, 0], around(seed, 1.7), 0.8, 0.1, 3, paint, none, 0.95, 0.06);
-  for (let i = 0; i < 2; i++) branches(g, [0.02, 2.66 + i * 0.2, 0.04], around(seed + 2 + i * 2.4, 0.85), 0.95, 0.088, 3, paint, none, 0.95, 0.05);
-  for (const s of STUMPS) branches(g, s, unit([s[0], 0.42, s[2]]), 0.78, 0.08, 3, paint, none, 0.95, 0.05);
+  const g = new Grower(seed), rng = g.rng, paint = bark(BARK), none = (): void => undefined;
+  for (const [i, [low, mid, end]] of fork(g, seed * 0.31, paint, 5).entries()) {
+    const s = i % 2 ? 1 : -1;
+    branches(g, end.p, end.d, 0.7, 0.068, 2, paint, none, 0.95, 0.06); branches(g, mid.p, aside(mid, s * 0.9, 0.5), 0.66, 0.062, 2, paint, none, 0.95, 0.06);
+    branches(g, low.p, aside(low, -s * 0.8, 1), rng.range(0.55, 0.75), 0.05, 1, paint, none, 0.9, 0.1);
+  }
+  for (const s of STUMPS) branches(g, s, unit([s[0], 0.4, s[2]]), 0.74, 0.078, 2, paint, none, 0.95, 0.06);
   return g.done();
 }
 
-/** Storeys of level boughs, and the last leaves of the year, which are the best ones. */
-function almond(): Leafage {
-  const g = new Grower(71), paint = bark(BARK, 0.5), ends: [V3, V3][] = [], grow = (p: V3, d: V3): void => { ends.push([p, d]); };
-  g.stem([[0, 3, 0.04], [-0.02, 3.5, 0.03], [0.03, 4.35, 0], [0.01, 4.95, 0.02]], [0.185, 0.145, 0.09, 0.03], paint);
-  for (const s of STUMPS) branches(g, s, unit([s[0], 0.14, s[2]]), 0.95, 0.08, 1, paint, grow, 0.8, 0.03);
-  for (const [y, r, n, a0] of [[2.74, 1.3, 3, 0.1], [3.5, 1.2, 5, 0.9], [4.25, 0.8, 4, 0.2]] as const) for (let i = 0; i < n; i++) branches(g, [0, y, 0.03], around(a0 + i * TAU / n + g.rng.range(-0.2, 0.2), 0.14), r * g.rng.range(0.9, 1.1), 0.072, 1, paint, grow, 0.8, 0.03);
-  ends.push([[0.01, 4.95, 0.02], [0, 1, 0]]);
-  for (const [p, d] of ends) {
-    if (g.rng.next() < 0.2) continue;
-    // They sit in rosettes at the tips, each as long as a hen.
-    const turn = g.rng.next() * TAU; for (let i = 0, n = 2 + g.rng.int(3); i < n; i++) g.leaf(p, unit(add(around(turn + i * 1.5, g.rng.range(-0.55, 0.25)), d, 0.5)), [0, 1, 0], g.rng.range(0.34, 0.5), g.rng.range(0.19, 0.27), g.tone(g.rng.pick(ALMOND), 0.08));
+/** The rowan keeps its berries until the birds come for them. So far the birds have been busy hiding. */
+function rowan(): Leafage {
+  const g = new Grower(71), rng = g.rng, paint = bark(BARK_PALE), red = rgb('#C3221C'), deep = rgb('#A3191C'), ends: V3[] = [], grow = (p: V3): void => { ends.push(p); };
+  g.stem([[0, 3, 0.04], [-0.02, 3.6, 0.03], [0.03, 4.4, 0], [0.01, 5, 0.02]], [0.185, 0.14, 0.08, 0.02], paint);
+  for (const s of STUMPS) branches(g, s, unit([s[0], 0.3, s[2]]), 0.85, 0.084, 1, paint, grow, 0.85, 0.1);
+  storeys(g, paint, grow, [[2.74, 1.25, 4, 0.3], [3.35, 1.15, 5, 0.9], [4.05, 0.85, 4, 0.2], [4.6, 0.5, 3, 0.7]], 0.42, 1, 0.85, 0.1);
+  for (const p of ends) {
+    if (rng.chance(0.28)) continue;
+    // They hang in bunches as big as a hen's head: round on top, ragged below.
+    const r = rng.range(0.1, 0.14), c = rng.chance(0.7) ? red : deep, turn = rng.next() * TAU;
+    for (let i = 0; i < 6; i++) { const a = turn + i * 2.4, k = i ? r * 0.9 : 0; g.bead([p[0] + Math.sin(a) * k, p[1] - 0.07 - (i % 3) * 0.055, p[2] + Math.cos(a) * k], rng.range(0.056, 0.07), g.tone(c, 0.08), false, 0.25); }
   }
-  fallen(g, 16, 2.3, (p) => g.leaf(p, around(g.rng.next() * TAU, 0), [0, 1, 0], 0.26, 0.15, g.tone(g.rng.pick(ALMOND), 0.08), 0));
   return g.done();
 }
-/** What has come down already. It lies flat, so nobody lies under it. */
+
+/** Apple and cherry: the same old wood, and blossom by the handful along every bough, with daylight in between. A cherry is pink all over, an apple has its first leaves out (`green`). */
+function blossom(seed: number, r: Ramp, flower: RGB, heart: RGB, green: boolean): Leafage {
+  const g = new Grower(seed), rng = g.rng, paint = bark(BARK_RED);
+  const skin: Paint = (p, n) => on(r, clamp(0.5 + 0.42 * n[1] + 0.06 * (p[1] - 3.6) + rng.range(-0.2, 0.2), 0.04, 1));
+  const handful = (at: V3, w: number, small = false): void => {
+    g.dab(at, w, 0.78, skin, small);
+    const on = (low: number, high: number, k: number): [V3, V3] => { const b = rng.next() * TAU, n = unit([Math.sin(b), rng.range(low, high), Math.cos(b)]); return [add(at, [n[0] * w, n[1] * w * 0.78, n[2] * w], k), n]; };
+    // Single flowers on top, as big as a saucer: that is what makes it a blossom and not a cauliflower.
+    if (!small) g.bloom(...on(-0.1, 0.9, 0.93), rng.range(0.15, 0.2), 5, flower, heart, 0.3);
+    for (let i = 0; green && i < 2; i++) { const [p, n] = on(-0.7, 0.7, 0.9); g.face(blade(p, n, rng, 0.18), [GREEN.spring.dark, GREEN.spring.mid, GREEN.spring.light, GREEN.spring.mid].map((c) => g.tone(c)), unit(add(n, [0, 0.5, 0]))); }
+  };
+  /** What hangs around the end of a bough. */
+  const cloud = (p: V3, a: number, k: number, full: boolean): void => {
+    const c = Math.cos(a), q = Math.sin(a), side = rng.chance(0.5) ? 1 : -1, at = (out: number, up: number, turn: number): V3 => [p[0] + (q * out + c * turn) * k, p[1] + up * k, p[2] + (c * out - q * turn) * k];
+    handful(at(0, 0.15, 0), k); handful(at(0.5, 0.05, side * 0.85), k * 0.76); if (full) handful(at(-0.25, 0.5, -side * 0.85), k * 0.78); handful(at(0.62, 0.35, -side * 0.7), k * 0.52, true); if (full) handful(at(-0.9, 0.25, side * 0.45), k * 0.5, true);
+  };
+  for (const [i, [, mid, end]] of fork(g, seed * 0.31, paint, 4).entries()) {
+    const s = i % 2 ? 1 : -1, d = aside(mid, s * 1.25, 1.15), tip = add(add(mid.p, d, 0.74), [0, 0.06, 0]), ends = add(end.p, end.d, 0.22);
+    g.limb([mid.p, add(mid.p, d, 0.38), tip], [0.066, 0.05, 0.02], 3, paint); g.limb([end.p, ends], [0.07, 0], 4, paint);
+    cloud(ends, Math.atan2(end.p[0], end.p[2]), rng.range(0.54, 0.6), true); cloud(tip, Math.atan2(tip[0], tip[2]), rng.range(0.48, 0.54), false);
+  }
+  g.dab([0.05, 3.9, 0], 0.62, 0.7, skin, true);
+  for (const s of STUMPS) { const a = Math.atan2(s[0], s[2]), tip: V3 = [s[0] * 1.62, 3.12, s[2] * 1.62]; g.limb([s, [s[0] * 1.3, 2.82, s[2] * 1.3], tip], [0.08, 0.06, 0.02], 4, paint); cloud(tip, a, rng.range(0.45, 0.5), false); }
+  return g.done();
+}
+/** A small leaf that sticks out of a skin. */
+const blade = (p: V3, n: V3, rng: Rng, long = 0.26): V3[] => { const [s, t] = frame(n, rng.next() * TAU), l = long * rng.range(0.8, 1.2), up = add(p, n, 0.02); return [up, add(add(up, s, l * 0.5), t, -l * 0.26), add(add(up, s, l), n, l * 0.35), add(add(up, s, l * 0.5), t, l * 0.26)]; };
+
+/** The magnolia is in a hurry: cups as big as a goose's head, upright on every twig, and not a leaf yet. */
+function magnolia(): Leafage {
+  const g = new Grower(913), rng = g.rng, low = bark(BARK), high = bark(BARK_PALE), paint: Paint = (p, n) => mix(low(p, n), high(p, n), smooth((p[1] - 2.6) / 1.2)), ends: [V3, V3][] = [], grow = (p: V3, d: V3): void => { ends.push([p, d]); };
+  g.stem([[0, 3, 0.04], [-0.02, 3.55, 0.03], [0.04, 4.3, 0], [0.02, 4.85, 0.02]], [0.19, 0.14, 0.08, 0.025], paint);
+  for (const s of STUMPS) branches(g, s, unit([s[0], 0.42, s[2]]), 0.85, 0.08, 1, paint, grow, 0.85, 0.3);
+  storeys(g, paint, grow, [[2.76, 1.3, 4, 0.35], [3.35, 1.15, 5, 0.85], [3.95, 0.85, 4, 0.3]], 0.6, 1, 0.85, 0.3);
+  ends.push([[0.02, 4.85, 0.02], [0, 1, 0]]);
+  for (const [p, d] of ends) if (rng.chance(0.86)) goblet(g, p, unit(add(d, [rng.range(-0.15, 0.15), 1.7, rng.range(-0.15, 0.15)])), rng.range(0.3, 0.42), rng.range(0.9, 1.25));
+  // What has come down already lies flat, so nobody lies under it.
+  fallen(g, 12, 2.1, (p) => g.face(blade(p, [0, 1, 0], rng).map((q): V3 => [q[0], 0.03, q[2]]), [rgb('#D98CAB'), rgb('#E9C6CF'), WHITE, rgb('#E9C6CF')], [0, 1, 0]));
+  return g.done();
+}
+/** Six petals that stand, three outside and three a little taller inside. Dark at the foot, nearly white at the lip. */
+function goblet(g: Grower, p: V3, up: V3, h: number, open: number): void {
+  const [s, t] = frame(up, g.rng.next() * TAU), R = h * 0.36, foot = g.tone(rgb('#B44A7E'), 0.05), belly = g.tone(rgb('#DE95B2'), 0.05), lip = mix(WHITE, belly, 0.18), at = (d: V3, k: number, y: number): V3 => add(add(p, d, k), up, y);
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6, inner = i % 2, d = add([s[0] * Math.cos(a), s[1] * Math.cos(a), s[2] * Math.cos(a)], t, Math.sin(a)), e = cross(up, d), k = inner ? 0.84 : 1;
+    const b = at(d, R * 0.12, 0), m = at(d, R * 1.1 * k, h * 0.42), tip = at(d, R * (inner ? 0.42 : 0.86) * open, h * (inner ? 1.08 : 0.96)), side = (q: number): V3 => add(at(d, R * 0.86 * k, h * 0.5), e, q * R * 0.78);
+    g.face([m, b, side(1), tip], [belly, foot, mix(belly, lip, 0.45), lip], unit(add(add(d, e, 0.45), up, 0.2))); g.face([m, tip, side(-1), b], [belly, lip, mix(belly, lip, 0.45), foot], unit(add(add(d, e, -0.45), up, 0.2)));
+  }
+  g.face(Array.from({ length: 5 }, (_, i) => at(add([s[0] * Math.cos(i * TAU / 5), s[1] * Math.cos(i * TAU / 5), s[2] * Math.cos(i * TAU / 5)], t, Math.sin(i * TAU / 5)), R * 0.72, h * 0.6)), [0, 1, 2, 3, 4].map(() => belly), up);
+}
 function fallen(g: Grower, n: number, r: number, drop: (p: V3) => void): void { for (let i = 0; i < n; i++) { const a = g.rng.next() * TAU, k = 0.5 + Math.sqrt(g.rng.next()) * r; drop([Math.sin(a) * k, 0.03, Math.cos(a) * k]); } }
 
-/** Peach and plum: dark wood first, then blossom along every bough, with daylight in between. */
-function blossom(seed: number, r: Ramp, heart: RGB, green: number): Leafage {
-  const g = new Grower(seed), paint = bark(BARK_RED), rng = g.rng, skin = foliage(r, 2.5, 2.4, seed), tips: [V3, V3][] = [];
-  const grow = (p: V3, d: V3, depth: number): void => {
-    if (depth > 1) return;
-    const k = depth ? 0.27 : rng.range(0.3, 0.43); tips.push([p, d]);
-    g.nub(add(p, [0, 1, 0], k * 0.25), k, 0.82, skin, !!depth);
-    if (!depth) for (let i = rng.chance(0.35) ? 0 : 1; i < 2; i++) { const a = rng.next() * TAU; g.nub(add(p, [Math.sin(a) * k * 0.95, k * rng.range(-0.15, 0.55), Math.cos(a) * k * 0.95]), k * rng.range(0.62, 0.8), 0.9, skin, true); }
-  };
-  g.stem(SPIRE, [0.18, 0.1], paint);
-  branches(g, [0.045, 3.22, 0], around(seed, 2.2), 0.78, 0.1, 2, paint, grow, 0.9, 0.1);
-  for (let i = 0; i < 3; i++) branches(g, [0.02, 2.55 + i * 0.17, 0.04], around(0.2 + i * 2.1, 0.6 + i * 0.14), 1.0, 0.09, 2, paint, grow, 0.9, 0.08);
-  for (const s of STUMPS) branches(g, s, unit([s[0], 0.42, s[2]]), 0.75, 0.078, 2, paint, grow, 0.9, 0.08);
-  // Single blossoms on the rim: that is what makes it a flower and not a cauliflower.
-  for (const [p, d] of tips) {
-    if (rng.chance(0.4)) g.bloom(add(p, unit(add(d, [rng.range(-0.6, 0.6), rng.range(-0.2, 0.9), rng.range(-0.6, 0.6)])), 0.4), unit(add(d, [0, 0.5, 0])), rng.range(0.1, 0.15), 5, g.tone(r.light, 0.04), heart, 0.42, false, false);
-    if (rng.chance(green)) g.leaf(add(p, d, 0.25), unit(add(d, [rng.range(-0.7, 0.7), 0.6, rng.range(-0.7, 0.7)])), [0, 1, 0], 0.26, 0.1, g.tone(GREEN.spring.mid));
+/** Where the faces of a crown are, for whatever is to hang on it. */
+function skinOf({ P, I }: Leafage): { at: V3; n: V3; area: number }[] {
+  const p = (i: number): V3 => [P[I[i] * 3], P[I[i] * 3 + 1], P[I[i] * 3 + 2]];
+  return Array.from({ length: I.length / 3 }, (_, f) => { const a = p(f * 3), b = p(f * 3 + 1), c = p(f * 3 + 2), n = cross(sub(b, a), sub(c, a)); return { at: lerp3(lerp3(a, b, 0.5), c, 1 / 3), n: unit(n), area: len(n) }; });
+}
+/** Cherries, by twos and threes on long stalks, all around the crown where one can see them from below. */
+function cherries(old: Leafage): Leafage {
+  const g = new Grower(505), rng = g.rng, red = rgb('#C81E22'), dark = rgb('#9C1420'), stalk: Paint = () => rgb('#8FA650'), out = (p: V3): number => Math.hypot(p[0], p[2]);
+  for (const f of g.spread(skinOf(old), 58, (p, n) => p[1] > 2.52 && n[1] < 0.75 && out(p) > 0.8)) {
+    const from = add(f.at, f.n, 0.05), turn = rng.next() * TAU;
+    for (let i = 0, n = rng.chance(0.6) ? 3 : 2; i < n; i++) { const a = turn + i * TAU / n, p: V3 = [from[0] + Math.sin(a) * 0.095 + f.n[0] * 0.06, from[1] - rng.range(0.15, 0.24), from[2] + Math.cos(a) * 0.095 + f.n[2] * 0.06]; g.limb([p, from], [0.014, 0], 3, stalk); g.bead(p, rng.range(0.078, 0.092), g.tone(rng.chance(0.75) ? red : dark), true); }
   }
   return g.done();
 }
-
-/** The red cotton tree: tall, no leaf on it, and a flower the size of a fist on every twig. */
-function cotton(): Leafage {
-  const g = new Grower(913), low = bark(BARK), high = bark(BARK_PALE), paint: Paint = (p, n) => mix(low(p, n), high(p, n), smooth((p[1] - 2.6) / 1.6)), ends: [V3, V3][] = [], grow = (p: V3, d: V3): void => { ends.push([p, d]); }, rng = g.rng, red = rgb('#E23A22'), deep = rgb('#C92A1C'), heart = rgb('#F0A93A');
-  g.stem([[0, 3, 0.04], [-0.02, 3.6, 0.03], [0.04, 4.7, 0], [0.02, 5.75, 0.02]], [0.205, 0.17, 0.105, 0.03], paint);
-  for (const s of STUMPS) branches(g, s, unit([s[0], 0.3, s[2]]), 0.9, 0.082, 1, paint, grow, 0.8, 0.1);
-  for (const [y, r, n, a0] of [[2.78, 1.35, 3, 0.1], [3.62, 1.3, 5, 0.85], [4.45, 0.95, 5, 0.3], [5.15, 0.55, 4, 0.9]] as const) for (let i = 0; i < n; i++) branches(g, [0, y, 0.02], around(a0 + i * TAU / n + rng.range(-0.15, 0.15), 0.32), r * rng.range(0.9, 1.08), 0.035 + r * 0.035, 1, paint, grow, 0.8, 0.1);
-  ends.push([[0.02, 5.75, 0.02], [0, 1, 0]]);
-  for (const [p, d] of ends) {
-    const big = rng.range(0.19, 0.26); g.bloom(p, unit(add(d, [rng.range(-0.4, 0.4), 0.9, rng.range(-0.4, 0.4)])), big, 5, rng.chance(0.7) ? red : deep, heart, 0.6, true);
-    if (rng.chance(0.2)) { const b = add(add(p, d, -0.3), [0, 1, 0], 0.07); g.bloom(b, unit([rng.range(-0.6, 0.6), 1, rng.range(-0.6, 0.6)]), big * 0.85, 5, red, heart, 0.6, true); }
-  }
-  fallen(g, 13, 2.2, (p) => g.bloom(p, [0, 1, 0], 0.13, 5, deep, heart, 0.3, true));
-  return g.done();
-}
-
-/** The flame tree, without which there are no summer holidays: a flat green umbrella with the fire on top. */
-function flame(): Leafage {
-  const g = new Grower(505), paint = bark(BARK), rng = g.rng, leaf = foliage(ramp('#33582A', '#578A38', '#8FB54E'), 3, 1.5), fire = foliage(SCARLET, 3.0, 1.7), skin: Paint = (p, n) => (n[1] + 0.3 * mottle(p, 1.7) > -0.12 ? fire(p, n) : leaf(p, n));
-  g.stem(SPIRE, [0.2, 0.13], paint); g.limb([SPIRE[1], [0.1, 3.95, 0.1]], [0.13, 0.05], 5, paint);
-  const ring = 6, clouds: [Ball[], number][] = [[[[0, 4.2, 0, 1.05, 0.46, 1.05], [0.5, 4.34, 0.35, 0.66, 0.38, 0.66], [-0.55, 4.32, -0.2, 0.66, 0.4, 0.66]], 9]];
-  for (let i = 0; i < ring; i++) {
-    // Two of the boughs begin where the kit has already begun them.
-    const a = 1.22 + i * TAU / ring, s = i % 3 ? undefined : STUMPS[i / 3], r = 1.52 + rng.range(-0.08, 0.1), c = Math.cos(a), q = Math.sin(a), x = q * r, z = c * r, y = 3.55 + (i % 2) * 0.16 + rng.range(-0.06, 0.06), from: V3 = s ?? [0.02, 2.62 + (i % 3) * 0.14, 0.04];
-    const mid: V3 = s ? [x * 0.8, 2.98, z * 0.8] : [x * 0.5, 3.02 + (i % 3) * 0.06, z * 0.5];
-    g.limb([from, mid, [x * 0.95, y - 0.1, z * 0.95]], [0.09, 0.065, 0.03], 4, paint); g.limb([mid, add(mid, [c * 0.5 + q * 0.2, 0.55, -q * 0.5 + c * 0.2])], [0.05, 0.015], 3, paint);
-    clouds.push([[[x, y, z, 0.8, 0.36, 0.8], [x * 1.2 + 0.25 * c, y - 0.05, z * 1.2 - 0.25 * q, 0.5, 0.27, 0.5], [x * 0.9 - 0.4 * c, y + 0.12, z * 0.9 + 0.4 * q, 0.5, 0.3, 0.5]], 6]);
-  }
-  for (const [balls, n] of clouds) {
-    const faces = g.cloud(balls, 1, skin, 0.4, 2.7);
-    for (const f of g.spread(faces, n, (_p, q) => q[1] > 0.05)) g.puff(f.at, f.n, rng.range(0.24, 0.38), g.tone(rng.chance(0.86) ? fire(f.at, f.n) : leaf(f.at, f.n), 0.07), 0.62);
-    for (const f of g.spread(faces, 6, (_p, q) => Math.abs(q[1]) < 0.7)) g.bloom(add(f.at, f.n, 0.06), unit(add(f.n, [0, 0.5, 0])), rng.range(0.13, 0.19), 5, g.tone(rgb('#E8491F'), 0.06), rgb('#F6C14A'), 0.42, false, false);
-  }
-  return g.done();
-}
+/** Under the big one lies what has let go. */
+function mapleLeaves(seed: number, n: number, colours: readonly RGB[]): Leafage { const g = new Grower(seed); fallen(g, n, 2.5, (p) => g.maple([p[0], 0.045, p[2]], [0, 1, 0], g.rng.range(0.15, 0.24), g.rng.pick(colours))); return g.done(); }
+const join = (a: Leafage, b: Leafage): Leafage => {
+  const put = (x: Float32Array, y: Float32Array): Float32Array => { const o = new Float32Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; }, I = new Uint32Array(a.I.length + b.I.length);
+  I.set(a.I); b.I.forEach((i, k) => { I[a.I.length + k] = i + a.P.length / 3; }); return { P: put(a.P, b.P), N: put(a.N, b.N), K: put(a.K, b.K), I };
+};
 
 // ------------------------------------------------------------------ the kit's own green in other colours
 /** What the kits call leaf_dark, leaf and leaf_light: how bright, to the eye. */
 const DARKEST = 0.335, MIDDLE = 0.465, LIGHTEST = 0.59;
-/** Rime on everything that looks up; `high` is where the tips begin. */
-export interface Coat { leaf: Ramp; petal?: (r: number, g: number, b: number) => RGB | null; rime?: number; high?: number; /** metres from there to the very tip */ span?: number; /** two colours in blotches instead of one */ also?: Ramp }
+export interface Coat { leaf: Ramp; petal?: (r: number, g: number, b: number) => RGB | null; /** two colours in blotches instead of one */ also?: Ramp }
 
 /** Repaints what is green and leaves alone what is not. All of the light, the shade and the brushwork in the old paint stays. */
 export function recolour(P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLike<number>, coat: Coat): Float32Array {
@@ -320,7 +297,6 @@ export function recolour(P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLik
       c = mix(c, [t[0] * low, t[1] * low, t[2] * low], green);
     }
     const q = coat.petal?.(r, g, b); if (q) c = q;
-    if (coat.rime) c = mix(c, RIME, coat.rime * smooth((N[i + 1] - 0.1) / 0.7) * (coat.high === undefined ? 1 : smooth((P[i + 1] - coat.high) / (coat.span ?? 0.4))));
     out[i] = c[0] * c[0]; out[i + 1] = c[1] * c[1]; out[i + 2] = c[2] * c[2];
   }
   return out;
@@ -330,26 +306,26 @@ export function recolour(P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLik
 // A bush stays green all year: a brown or a grey one with a round back has been photographed as a sheep.
 const BUSH: Record<Season, Coat> = {
   summer: { leaf: ramp('#2F4526', '#4F6B36', '#7D9649') }, autumn: { leaf: ramp('#54591F', '#87882F', '#BDB14A'), also: ramp('#6A6320', '#A39034', '#D0B44E') },
-  winter: { leaf: ramp('#3C4A2E', '#5F6F42', '#879560'), rime: 0.2 }, spring: { leaf: ramp('#5A7638', '#8AA24C', '#B9C770') },
+  winter: { leaf: ramp('#2C3A27', '#455736', '#64754A') }, spring: { leaf: ramp('#5A7638', '#8AA24C', '#B9C770') },
 };
-const WEED: Record<Season, Coat> = { ...BUSH, autumn: { leaf: ramp('#6A6230', '#A08F45', '#C9B265') }, winter: { leaf: ramp('#5C5B40', '#858262', '#ABA88C'), rime: 0.25 } };
+const WEED: Record<Season, Coat> = { ...BUSH, autumn: { leaf: ramp('#6A6230', '#A08F45', '#C9B265') }, winter: { leaf: ramp('#5C5B40', '#858262', '#ABA88C') } };
 const yellow = (r: number, g: number, b: number): boolean => r > 0.62 && g > 0.36 && r > g * 1.08 && g > b * 1.35;
 /** Discs: brown, and darker than any petal. */
 const COATS: Partial<Record<PartName, Record<Season, Coat>>> = {
-  bush: BUSH, hedge: { ...BUSH, autumn: { leaf: ramp('#4F5527', '#7E7F38', '#A89F4E') }, winter: { leaf: ramp('#3A472D', '#5A6A40', '#7F8E5C'), rime: 0.24 } },
+  bush: BUSH, hedge: { ...BUSH, autumn: { leaf: ramp('#4F5527', '#7E7F38', '#A89F4E') }, winter: { leaf: ramp('#3A472D', '#5A6A40', '#7F8E5C') } },
   // In spring they are still in bud, in winter nobody has cut them down. As high and as thick as ever: this row hides people.
   sunflowers: {
     summer: { leaf: ramp('#33492A', '#546F38', '#84994C') }, autumn: { leaf: ramp('#5D6229', '#8C8A3A', '#B7A851'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.95, g * 0.86, b * 0.7] : null) },
-    winter: { leaf: ramp('#4A452B', '#776A40', '#A08E5A'), also: ramp('#5A442B', '#85663E', '#A98A58'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.5, g * 0.44, b * 0.62] : null), rime: 0.3, high: 0.9 }, spring: { leaf: ramp('#58753A', '#869F4B', '#B4C46E'), petal: (r, g, b) => (yellow(r, g, b) ? [g * 1.02, g * 1.08, b * 1.2] : null) },
+    winter: { leaf: ramp('#4A452B', '#776A40', '#A08E5A'), also: ramp('#5A442B', '#85663E', '#A98A58'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.5, g * 0.44, b * 0.62] : null) }, spring: { leaf: ramp('#58753A', '#869F4B', '#B4C46E'), petal: (r, g, b) => (yellow(r, g, b) ? [g * 1.02, g * 1.08, b * 1.2] : null) },
   },
   pumpkin: {
     summer: { leaf: BUSH.summer.leaf, petal: (r, g, b) => (r > g * 1.25 && g > b * 1.1 ? [r * 0.62, r * 0.68, b * 0.9 + 0.06] : null) }, autumn: BUSH.autumn,
-    winter: { leaf: WEED.winter.leaf, petal: (r, g, b) => (r > g * 1.25 && g > b * 1.1 ? [r * 0.82, g * 0.84, b] : null), rime: 0.3 }, spring: { leaf: BUSH.spring.leaf, petal: (r, g, b) => (r > g * 1.25 && g > b * 1.1 ? [r * 0.76, r * 0.82, b + 0.14] : null) },
+    winter: { leaf: WEED.winter.leaf, petal: (r, g, b) => (r > g * 1.25 && g > b * 1.1 ? [r * 0.82, g * 0.84, b] : null) }, spring: { leaf: BUSH.spring.leaf, petal: (r, g, b) => (r > g * 1.25 && g > b * 1.1 ? [r * 0.76, r * 0.82, b + 0.14] : null) },
   },
-  carrotBed: { summer: { leaf: ramp('#34502A', '#56773A', '#869F4E') }, autumn: { leaf: ramp('#55652A', '#86933F', '#B0B057') }, winter: { leaf: ramp('#46553A', '#6D7C58', '#98A384'), rime: 0.5, high: 0.15 }, spring: BUSH.spring },
+  carrotBed: { summer: { leaf: ramp('#34502A', '#56773A', '#869F4E') }, autumn: { leaf: ramp('#55652A', '#86933F', '#B0B057') }, winter: { leaf: ramp('#46553A', '#6D7C58', '#98A384') }, spring: BUSH.spring },
   corn: {
     summer: { leaf: ramp('#344D29', '#587639', '#90A855') }, autumn: { leaf: ramp('#6E6230', '#A68E45', '#D0B566') },
-    winter: { leaf: ramp('#6F6146', '#9A8864', '#BDAE8C'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.84, g * 0.86, b * 1.25] : null), rime: 0.3, high: 1.1 }, spring: { leaf: ramp('#5C7A3B', '#8CA750', '#BBCA76') },
+    winter: { leaf: ramp('#6F6146', '#9A8864', '#BDAE8C'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.84, g * 0.86, b * 1.25] : null) }, spring: { leaf: ramp('#5C7A3B', '#8CA750', '#BBCA76') },
   },
 };
 /** Stalls sell what they sell, whatever the month. */
@@ -368,60 +344,80 @@ export function coatOf(name: PartName, part: Part, s: Season): Float32Array | nu
 // ------------------------------------------------------------------ small things that grow
 const MEADOW: Record<Season, Coat> = {
   summer: { leaf: ramp('#35502A', '#587538', '#8BA34E') }, autumn: { leaf: ramp('#77683A', '#B29A52', '#DEC680') },
-  winter: { leaf: ramp('#62664A', '#8D8F70', '#ADB09A'), rime: 0.85, high: 0.07, span: 0.2 }, spring: { leaf: ramp('#5E7C3A', '#8DA84E', '#C0CE7A') },
+  winter: { leaf: ramp('#62664A', '#8D8F70', '#ADB09A') }, spring: { leaf: ramp('#5E7C3A', '#8DA84E', '#C0CE7A') },
 };
 /** season colours: here. By the name of the instanced part. */
 export const GROWS: Record<'grassTuft' | 'flower' | 'reed' | 'lilypad', Record<Season, Coat>> = {
   grassTuft: MEADOW, flower: { ...MEADOW, winter: { leaf: MEADOW.winter.leaf } },
-  reed: { summer: { leaf: ramp('#33502F', '#54753F', '#88A258') }, autumn: { leaf: ramp('#77703A', '#A99C4F', '#D2C27A') }, winter: { leaf: ramp('#75684A', '#A5946C', '#CBBB96'), rime: 0.5, high: 0.55 }, spring: { leaf: ramp('#58793C', '#88A652', '#BACB7C') } },
-  lilypad: { summer: { leaf: ramp('#2F5535', '#4F7C48', '#84A660') }, autumn: { leaf: ramp('#6B682F', '#9A8E40', '#C2AE5C') }, winter: { leaf: ramp('#565539', '#7B7452', '#9A9272') }, spring: { leaf: ramp('#56853E', '#87B252', '#B8D47A') } },
+  reed: { summer: { leaf: ramp('#33502F', '#54753F', '#88A258') }, autumn: { leaf: ramp('#77703A', '#A99C4F', '#D2C27A') }, winter: { leaf: ramp('#75684A', '#A5946C', '#CBBB96') }, spring: { leaf: ramp('#58793C', '#88A652', '#BACB7C') } },
+  lilypad: { summer: { leaf: ramp('#2F5535', '#4F7C48', '#84A660') }, autumn: { leaf: ramp('#6B682F', '#9A8E40', '#C2AE5C') }, winter: { leaf: ramp('#3F3A2C', '#5C5440', '#736A54') }, spring: { leaf: ramp('#56853E', '#87B252', '#B8D47A') } },
 };
 /** One carved thing as the kit would hand it over. */
-const asGeometry = (l: Leafage): THREE.BufferGeometry => { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', l.P], ['normal', l.N], ['color', l.K]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3)); g.setIndex(new THREE.BufferAttribute(l.I, 1)); return g; };
+export const asGeometry = (l: Leafage): THREE.BufferGeometry => { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', l.P], ['normal', l.N], ['color', l.K]] as const) g.setAttribute(n, new THREE.BufferAttribute(a, 3)); g.setIndex(new THREE.BufferAttribute(l.I, 1)); return g; };
 
-/** A lotus in flower, a bud, and one leaf that has come up for air. Knee-high to a duck: whoever swims behind it is seen. */
-export function lotus(): THREE.BufferGeometry {
-  const g = new Grower(64), stem: Paint = () => rgb('#5D7F42'), pink = rgb('#F0A3B8'), tip = rgb('#FBDCE0');
-  g.limb([[0, -0.1, 0], [0.015, 0.13, 0.01]], [0.012, 0.012], 3, stem); g.limb([[0.17, -0.1, 0.1], [0.2, 0.15, 0.12]], [0.01, 0.01], 3, stem);
-  g.bloom([0.015, 0.12, 0.01], [0.08, 1, 0.1], 0.2, 8, pink, rgb('#F2C94B'), 0.42); g.bloom([0.015, 0.13, 0.01], [0.08, 1, 0.1], 0.145, 6, tip, rgb('#F2C94B'), 0.95);
-  g.nub([0.2, 0.19, 0.12], 0.042, 1.75, (p, n) => mix(pink, tip, clamp((p[1] - 0.15) * 9 + n[1] * 0.2, 0, 1)));
-  const c: V3 = [-0.24, 0.05, 0.14], green = rgb('#568C4B'), pale = rgb('#9CC270'), rim = (i: number): V3 => [c[0] + Math.sin(i / 9 * TAU) * 0.2, c[1] + 0.035 + 0.015 * (i % 3), c[2] + Math.cos(i / 9 * TAU) * 0.2];
-  for (let i = 0; i < 9; i++) g.sheet([c, rim(i), rim((i + 1) % 9)], [pale, green, lit(green, (i % 2) * 0.1)], [0, 1, 0]);
-  return asGeometry(g.done());
+// What follows is grown where it stands, straight into one geometry a season. None of it reaches higher than a hen's back.
+const LILY = { white: [WHITE, rgb('#C9BBA6')], pink: [rgb('#D993AB'), rgb('#DDB2BD')] } as const;
+/** A water lily: it lies on the water like a saucer. Whoever swims behind it is seen. */
+export function lily(g: Grower, x: number, y: number, z: number, s: number, pink: boolean): void {
+  const [out, inn] = LILY[pink ? 'pink' : 'white'], n = unit([g.rng.range(-0.08, 0.08), 1, g.rng.range(-0.08, 0.08)]), gold = rgb('#E3AE34');
+  for (const [r, petals, cup, h, c] of [[0.25, 8, 0.1, 0.012, dim(out, 0.06)], [0.2, 7, 0.34, 0.016, out], [0.125, 6, 0.8, 0.02, inn]] as const) g.bloom(add([x, y, z], n, h), n, r * s, petals, c, mix(c, rgb('#D58AA4'), 0.3), cup, 0.4);
+  g.bead([x, y + 0.05 * s, z], 0.042 * s, gold);
 }
-/** A metre of mustard on its ridge, in flower in the cold. Lower than a hen, and she knows it. */
-export function mustard(): THREE.BufferGeometry {
-  const g = new Grower(1212), rng = g.rng, soil = rgb('#7A5638'), leaf = rgb('#7C9350'), gold = rgb('#F3C733'), pale = rgb('#FFE882');
-  for (const [z0, y0, z1, y1, n] of [[-0.3, 0, -0.13, 0.055, [0, 0.9, -0.4]], [-0.13, 0.055, 0.13, 0.055, [0, 1, 0]], [0.13, 0.055, 0.3, 0, [0, 0.9, 0.4]]] as const) { const up = [[-0.5, y0, z0], [0.5, y0, z0], [0.5, y1, z1], [-0.5, y1, z1]] as unknown as V3[]; g.face(up, [soil, soil, soil, soil].map((c, i) => dim(c, i % 2 ? 0.1 : 0.22)), n as unknown as V3); }
-  for (let i = 0; i < 7; i++) {
-    const x = -0.44 + i * 0.147 + rng.range(-0.03, 0.03), z = rng.range(-0.08, 0.08), h = rng.range(0.22, 0.29);
-    for (let k = 0; k < 3; k++) { const a = rng.next() * TAU, d: V3 = [Math.sin(a), 0, Math.cos(a)], s: V3 = [d[2] * 0.045, 0, -d[0] * 0.045], m = add([x, 0.12, z], d, 0.08); g.face([[x, 0.05, z], add(m, s), add([x, 0.13, z], d, 0.18), add(m, s, -1)], [dim(leaf, 0.3), leaf, mix(leaf, RIME, 0.5), leaf], [0, 1, 0]); }
-    g.face([[x - 0.01, 0.05, z], [x + 0.01, 0.05, z], [x, h, z]], [dim(leaf, 0.2), leaf, lit(leaf, 0.2)], [0, 1, 0]);
-    for (let k = 0; k < 4; k++) { const a = k * 1.7 + i, p: V3 = [x + Math.sin(a) * 0.06, h + (k % 3) * 0.018, z + Math.cos(a) * 0.075], r = rng.range(0.045, 0.06); for (let j = 0; j < 4; j++) { const b = j / 4 * TAU + a, e = b + TAU / 4; g.face([[p[0], p[1] + 0.045, p[2]], [p[0] + Math.sin(b) * r, p[1], p[2] + Math.cos(b) * r], [p[0] + Math.sin(e) * r, p[1], p[2] + Math.cos(e) * r]], [pale, gold, dim(gold, 0.1)], unit([Math.sin(b + 0.8) * 0.6, 1.2, Math.cos(b + 0.8) * 0.6])); } }
+
+const KALE = [[rgb('#54816F'), rgb('#7FA68F'), rgb('#A6BD9F')], [rgb('#67507A'), rgb('#8F6F98'), rgb('#7C9C7C')]] as const;
+/** A head of winter cabbage, wide open: big leaves low on the outside, smaller ones upright in the middle. Nothing that sleeps looks like that. */
+export function cabbage(g: Grower, x: number, y: number, z: number, s: number, purple: boolean): void {
+  const rng = g.rng, [body, rim, vein] = KALE[purple ? 1 : 0], turn = rng.next() * TAU;
+  for (const [n, r, h, w, k] of [[6, 0.25, 0.1, 0.2, 0], [5, 0.19, 0.19, 0.15, 0.4], [3, 0.09, 0.24, 0.09, 1]] as const) for (let i = 0; i < n; i++) {
+    const a = turn + k + (i + rng.range(-0.12, 0.12)) * TAU / n, c = Math.sin(a), q = Math.cos(a), far = r * rng.range(0.9, 1.1), high = h * rng.range(0.88, 1.1), t = g.tone(body, 0.07);
+    const at = (d: number, up: number, side: number): V3 => [x + (c * d + q * side) * s, y + up * s, z + (q * d - c * side) * s];
+    g.face([at(0.015, 0.05, 0), at(far * 0.58, 0.045 + high * 0.42, w * 0.5), at(far, high, w * 0.34), at(far * 1.06, high * 0.86, 0), at(far, high, -w * 0.34), at(far * 0.58, 0.045 + high * 0.42, -w * 0.5)], [vein, t, rim, mix(rim, vein, 0.5), rim, dim(t, 0.12)], unit([-c * (0.3 + k * 0.5), 1, -q * (0.3 + k * 0.5)]));
   }
-  return asGeometry(g.done());
 }
-/** Seven little flowers that came up together. Ankle-high. Their colour is up to the season. */
-export function posy(): THREE.BufferGeometry {
-  const g = new Grower(77), rng = g.rng, green = rgb('#7FA24A'), white = rgb('#FFFBF2'), heart = rgb('#F0B93C');
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4, k = 0.07 + 0.27 * Math.sqrt(i / 7), x = Math.sin(a) * k, z = Math.cos(a) * k, h = rng.range(0.08, 0.17), r = rng.range(0.042, 0.06), n = unit([rng.range(-0.4, 0.4), 1, rng.range(-0.4, 0.4)]), [s, t] = frame(n, rng.next()), m: V3 = [x, h, z];
-    g.face([[x - 0.012, 0, z], [x + 0.012, 0, z], m], [dim(green, 0.2), green, green], [0, 1, 0]);
-    for (let j = 0; j < 5; j++) { const b = j / 5 * TAU, at = (e: number, q: number): V3 => add(add(m, s, Math.cos(e) * q), t, Math.sin(e) * q); g.face([m, at(b - 0.5, r), at(b, r * 1.25), at(b + 0.5, r)].slice(0, 4), [heart, white, white, white], n); }
+/** A metre of earth heaped up along x, for things to stand in a row on. */
+export function ridge(g: Grower, x: number, y: number, z: number): void {
+  const soil = rgb('#7A5638');
+  for (const [v0, h0, v1, h1, n] of [[-0.3, 0, -0.13, 0.055, -0.4], [-0.13, 0.055, 0.13, 0.055, 0], [0.13, 0.055, 0.3, 0, 0.4]] as const) g.face([[x - 0.52, y + h0, z + v0], [x + 0.52, y + h0, z + v0], [x + 0.52, y + h1, z + v1], [x - 0.52, y + h1, z + v1]], [0.22, 0.1, 0.22, 0.1].map((k) => dim(soil, k)), unit([0, 1, n]));
+}
+
+const TULIP = { red: rgb('#CF2F28'), yellow: rgb('#EDBE34'), pink: rgb('#E77F9F') } as const, GREYGREEN = rgb('#6F9660'), STALK = rgb('#94A84E');
+/** What a drift is made of. */
+export type Flower = keyof typeof TULIP | 'daffodil' | 'daisy' | 'aster';
+/** One flower on its stalk. Ankle-high, whatever it is. */
+export function flower(g: Grower, x: number, z: number, kind: Flower, s: number): void {
+  const rng = g.rng, tall = { daffodil: 0.25, daisy: 0.2, aster: 0.225, red: 0.21, yellow: 0.21, pink: 0.21 }[kind] * s * rng.range(0.85, 1.15), a0 = rng.next() * TAU, top: V3 = [x + rng.range(-0.03, 0.03), tall, z + rng.range(-0.03, 0.03)];
+  const side = (a: number, k: number, h: number, o: V3 = [x, 0, z]): V3 => [o[0] + Math.sin(a) * k, o[1] + h, o[2] + Math.cos(a) * k], up: V3 = [0, 1, 0];
+  g.face([side(a0, 0.011, 0), side(a0, -0.011, 0), top], [dim(STALK, 0.25), dim(STALK, 0.25), STALK], up);
+  if (kind === 'daisy' || kind === 'aster') {
+    const n = unit([rng.range(-0.9, 0.9), 1, rng.range(-0.9, 0.9)]), [u, v] = frame(n, a0), r = (kind === 'daisy' ? 0.078 : 0.06) * s, c = g.tone(kind === 'daisy' ? rgb('#F0B92C') : rgb('#8B6CB4'), 0.07), at = (a: number, k: number, h: number): V3 => add(add(add(top, u, Math.cos(a) * k), v, Math.sin(a) * k), n, h);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.face([top, at(a - 0.28, r, 0.012), at(a + 0.28, r, 0.012)], [dim(c, 0.3), c, lit(c, 0.12)], n); }
+    const eye = kind === 'daisy' ? rgb('#7A4520') : rgb('#E8B437'); g.face([0, 1, 2, 3].map((i) => at(i / 4 * TAU, r * 0.34, 0.016)), [eye, eye, eye, lit(eye, 0.2)], n);
+    return;
   }
-  return asGeometry(g.done());
+  const tulip = kind !== 'daffodil';
+  for (const k of [0, 1]) { const a = a0 + 0.8 + k * (Math.PI + rng.range(-0.5, 0.5)), w = tulip ? 0.03 : 0.012, h = tall * (tulip ? 0.72 : 0.95), m = side(a, tulip ? 0.05 : 0.03, h * 0.5); g.face([side(a, 0.008, 0), side(a + 1.57, w, 0, m), side(a, tulip ? 0.11 : 0.07, h), side(a + 1.57, -w, 0, m)].slice(0, 4), [dim(GREYGREEN, 0.3), GREYGREEN, lit(GREYGREEN, 0.15), dim(GREYGREEN, 0.1)], unit([Math.sin(a) * 0.4, 1, Math.cos(a) * 0.4])); }
+  if (tulip) {
+    const c = g.tone(TULIP[kind], 0.06), R = 0.052 * s, H = 0.125 * s;
+    for (let i = 0; i < 4; i++) { const a = a0 + i * TAU / 4; g.face([side(a, 0.006, 0, top), side(a + 0.72, R, H * 0.42, top), side(a, R * 0.8, H, top), side(a - 0.72, R, H * 0.42, top)], [dim(c, 0.3), dim(c, 0.08), lit(c, 0.22), c], unit([Math.sin(a), 0.9, Math.cos(a)])); }
+    return;
+  }
+  const n = unit([Math.sin(a0) * 0.9, 0.6, Math.cos(a0) * 0.9]), [u, v] = frame(n, a0), gold = rgb('#E99B1E'), rim = (i: number): V3 => add(add(add(top, n, 0.062 * s), u, Math.cos(i * TAU / 5) * 0.034 * s), v, Math.sin(i * TAU / 5) * 0.034 * s);
+  g.bloom(top, n, 0.088 * s, 5, rgb('#EFD764'), rgb('#DDB840'), 0.06); for (let i = 0; i < 5; i++) g.face([top, rim(i), rim(i + 1)], [dim(gold, 0.3), gold, lit(gold, 0.2)], unit(add(n, up, 0.5)));
 }
 
 // ------------------------------------------------------------------ which tree is what
-type CrownName = 'green' | 'orange' | 'rust' | 'yellow' | 'bare' | 'bare2' | 'almond' | 'flame' | 'peach' | 'peach2' | 'plum' | 'cotton';
+type CrownName = 'green' | 'cherries' | 'orange' | 'rust' | 'yellow' | 'sugar' | 'bare' | 'bare2' | 'rowan' | 'apple' | 'apple2' | 'cherry' | 'cherry2' | 'magnolia';
 /** The tree by the gate is a different one every time. So far nobody has asked. */
-const STAR: Record<Season, CrownName> = { summer: 'flame', autumn: 'yellow', winter: 'almond', spring: 'cotton' };
-const WOOD: Record<Season, readonly CrownName[]> = { summer: ['green'], autumn: ['orange', 'rust', 'yellow', 'orange'], winter: ['bare', 'bare2'], spring: ['peach', 'plum', 'peach2'] };
+const STAR: Record<Season, CrownName> = { summer: 'cherries', autumn: 'sugar', winter: 'rowan', spring: 'magnolia' };
+const WOOD: Record<Season, readonly CrownName[]> = { summer: ['green'], autumn: ['orange', 'rust', 'yellow', 'orange'], winter: ['bare', 'bare2'], spring: ['cherry', 'apple', 'cherry2', 'apple2'] };
 /** Fruit on the kit's tree: green while it is small, red when it is time. */
 const unripe: Coat['petal'] = (r, g, b) => (r > g * 1.5 ? [r * 0.78, r * 0.8, b * 1.3] : null);
+/** Nobody has ever picked an apple from a maple. */
+const fruitless = (r: Ramp): Coat['petal'] => (R, G) => (R > G * 1.5 ? on(r, clamp(R * 0.5, 0, 1)) : null);
+const maple = (leaf: Ramp, also: Ramp): Coat => ({ leaf, also, petal: fruitless(leaf) });
 const TREE: Partial<Record<CrownName, Coat>> = {
-  green: { leaf: GREEN.summer, petal: unripe }, orange: { leaf: ramp('#A04A1E', '#E07E2C', '#F7B354'), also: ramp('#A95A1F', '#EA9C35', '#F9CB63') },
-  rust: { leaf: ramp('#7C3020', '#BA512A', '#E08441'), also: ramp('#8C401E', '#CE6E2F', '#EA9E50') }, yellow: { leaf: ramp('#C98A22', '#F5B934', '#FFE27C'), also: ramp('#B98E2C', '#EBC247', '#FBE78C') },
+  green: { leaf: GREEN.summer, petal: unripe }, cherries: { leaf: GREEN.summer, petal: fruitless(GREEN.summer) }, orange: maple(ramp('#A04A1E', '#E07E2C', '#F7B354'), ramp('#A95A1F', '#EA9C35', '#F9CB63')),
+  rust: maple(ramp('#7C3020', '#BA512A', '#E08441'), ramp('#8C401E', '#CE6E2F', '#EA9E50')), yellow: maple(ramp('#C98A22', '#F5B934', '#FFE27C'), ramp('#B98E2C', '#EBC247', '#FBE78C')), sugar: maple(ramp('#C88418', '#F4B52A', '#FFDC68'), ramp('#C8741C', '#EFA02A', '#FCC850')),
 };
 
 /** The tree of the kit, taken apart: what stays all year, and the crowns that do not. */
@@ -445,9 +441,13 @@ export class Trees {
     for (const [n, src] of [['position', w.P], ['normal', w.N], ['color', w.K]] as const) geo.setAttribute(n, new THREE.BufferAttribute(src, 3));
     geo.setIndex(new THREE.BufferAttribute(w.I, 1)); geo.computeBoundingBox();
     this.trunk = { geo, tris: wood.length / 3, box: geo.boundingBox!, real: tree.real }; this.old = pick(crown);
-    for (const [n, coat] of Object.entries(TREE) as [CrownName, Coat][]) this.crowns.set(n, { ...this.old, K: recolour(this.old.P, this.old.N, this.old.K, coat) });
-    const made: [CrownName, () => Leafage][] = [['bare', () => bare(7)], ['bare2', () => bare(23)], ['almond', almond], ['flame', flame], ['cotton', cotton], ['plum', () => blossom(41, WHITE, rgb('#E9C75A'), 0.45)], ['peach', () => blossom(12, PINK, rgb('#F2C25B'), 0.25)], ['peach2', () => blossom(88, PINK, rgb('#F2C25B'), 0.25)]];
-    for (const [n, f] of made) this.crowns.set(n, f());
+    const dressed = (n: CrownName): Leafage => ({ ...this.old, K: recolour(this.old.P, this.old.N, this.old.K, TREE[n]!) });
+    const made: Record<CrownName, () => Leafage> = {
+      green: () => dressed('green'), cherries: () => join(dressed('cherries'), cherries(this.old)), orange: () => dressed('orange'), rust: () => dressed('rust'), yellow: () => dressed('yellow'), sugar: () => join(dressed('sugar'), mapleLeaves(34, 40, ['#E9A72C', '#F2C04A', '#D9772A'].map(rgb))),
+      bare: () => bare(7), bare2: () => bare(23), rowan, magnolia, cherry: () => blossom(12, CHERRY, rgb('#E8C8D0'), rgb('#C04A78'), false), cherry2: () => blossom(88, CHERRY, rgb('#E8C8D0'), rgb('#C04A78'), false),
+      apple: () => blossom(41, APPLE, WHITE, rgb('#E6C48C'), true), apple2: () => blossom(57, APPLE, WHITE, rgb('#E6C48C'), true),
+    };
+    for (const [n, f] of Object.entries(made) as [CrownName, () => Leafage][]) this.crowns.set(n, f());
   }
   /** `v`: the seed it was planted with, 0..1. */
   crown(s: Season, v: number, star: boolean): Leafage { const list = WOOD[s]; return this.crowns.get(star ? STAR[s] : list[Math.floor(((v * 13.7) % 1) * list.length)])!; }
