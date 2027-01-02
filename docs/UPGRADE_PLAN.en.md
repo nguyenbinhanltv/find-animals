@@ -1,6 +1,6 @@
 # Lộ Đuôi! (Barnyard Alibis): version 2 specification and plan
 
-Started 1 January 2027. This is the working document for version 2: what is being built, in which order, and with which numbers. The rules of the version that is live now are in [GAME_SPECS.md](GAME_SPECS.md). A Vietnamese version is in [UPGRADE_PLAN.md](UPGRADE_PLAN.md).
+Started 1 January 2027. This is the working document for version 2: what is being built, in which order, and with which numbers. The rules of the version that is live now are in [GAME_SPECS.en.md](GAME_SPECS.en.md). A Vietnamese version is in [UPGRADE_PLAN.md](UPGRADE_PLAN.md).
 
 **Sizes:** S is a few functions. M is one system on both the server and the browser. L is several systems or a lot of new content. Every rule number is a starting value and will be tuned with bot tournaments.
 

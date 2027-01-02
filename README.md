@@ -49,6 +49,8 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 - Game có voice chat sẵn, chạy trên chính máy chủ của mình. Mic tắt cho tới khi bạn bật trong bảng **Nói chuyện**. Nông dân không bao giờ nghe được phe trốn, nhưng lúc bạn nói thì con thú của bạn cũng kêu.
 - Góc màn hình có ping và số khung hình. Giữ `Tab` để xem kỹ hơn.
 
+Luật đầy đủ, từng con số: [tiếng Việt](docs/GAME_SPECS.md) · [English](docs/GAME_SPECS.en.md).
+
 ## Scripts
 
 | Command | What it does |
@@ -74,7 +76,7 @@ k8s/, deploy/  Kubernetes manifests, the Argo CD application, a check from outsi
 blender/       model sources: one script and one .blend per asset, plus lib.py and hard.py
 public/models/ exported .glb
 tests/         unit, net (real server), e2e (real browsers)
-docs/          GAME_SPECS (the rules as they are), UPGRADE_PLAN (version 2, .en.md in English), ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
+docs/          GAME_SPECS (the rules as they are) and UPGRADE_PLAN (version 2), both in Vietnamese, .en.md in English, ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
 ```
 
 How it fits together:
