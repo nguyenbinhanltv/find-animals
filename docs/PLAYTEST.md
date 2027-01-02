@@ -51,14 +51,14 @@ The tables above and the seasons below are from the map of 96 × 76 m. This is t
 
 | season, seen by | high | medium | low | draw calls and triangles on high |
 |---|---:|---:|---:|---|
-| summer, the farmer | 119 FPS | 72 FPS | 99 FPS | 167, 897k |
-| winter, the farmer | 120 FPS | 114 FPS | 120 FPS | 187, 922k |
-| spring, a hider | 118 FPS | 114 FPS | 120 FPS | 76, 498k |
+| summer, a hider | 120 FPS | 120 FPS | 120 FPS | 143, 825k |
+| summer, a hider, once more | 120 FPS | 120 FPS | 120 FPS | 51, 342k |
+| winter, a hider | 113 FPS | 120 FPS | 120 FPS | 55, 350k |
+| spring, a hider, a few hours earlier | 118 FPS | 114 FPS | 120 FPS | 76, 498k |
 
-- Medium and low in summer were disturbed by other programs: both draw less than high does.
-- On the same evening, with another program working on the same graphics card, high quality in summer gave 95 FPS, and 87 to 103 during the events.
-- In one of those busy runs the page crashed. It did not happen again in the next run, and the cause was not found.
-- On a processor slowed down four times the three qualities gave between 16 and 38 FPS. The graphics card was still a 3060 Ti.
+- During the ten events high quality stayed at 119 to 120 FPS in summer and 112 to 120 in winter.
+- While another program worked on the same graphics card, high quality in summer gave 95 FPS, and 87 to 103 during the events. In another busy run the page crashed. It did not happen in the four runs after that, and the cause was not found.
+- On a processor slowed down four times the three qualities gave between 35 and 52 FPS. The graphics card was still a 3060 Ti.
 - The first download is **2.70 MB** in 33 requests.
 
 ### The seasons
