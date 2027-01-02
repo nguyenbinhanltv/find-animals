@@ -127,6 +127,7 @@ const states: Record<string, () => void> = {
   'chore-done': () => { H({}); H({ done: 6, chores: [{ ...list[0], done: true, left: 0, way: null }, list[1], list[2]] }); ui.chore('egg', true); },
   'chore-part': () => { H({}); H({ chores: [list[0], { ...list[1], left: 1 }, list[2]] }); ui.chore('carrots', false); },
   'bar-big': () => H({ done: 15, total: 16, chores: [todo('bells'), todo('guard'), todo('rope')] }),
+  'hider-eight': () => H({ done: 29, total: 47, seconds: 57, left: 5, chores: [...long, todo('bells')].slice(0, 8) }),
   'hider-seven': () => H({ done: 9, total: 30, seconds: 561, chores: long }),
   'hider-hurry2': () => H({ done: 11, total: 15, seconds: 118, chores: long.slice(0, 5) }),
   'hider-hurry1': () => hapOf('roll', { done: 14, total: 15, seconds: 58, chores: long.slice(0, 5) }),

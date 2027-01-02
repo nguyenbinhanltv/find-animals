@@ -106,23 +106,23 @@ Jumps are counted over the whole herd. On the bad line most of them are small an
 - *still*: hiders stand in place. *perform*: they eat, follow the herd, answer the bell, work through their lists, and change when it is safe.
 - *spray*: the Farmer photographs whatever is nearest. *observe*: waits for evidence.
 
-**Two sides that both know what they are doing** (*perform* against *observe*), on the wide map of January 2027, 90 rounds for every number. Farmer wins:
+**Two sides that both know what they are doing** (*perform* against *observe*), rounds of 6 to 10 minutes, January 2027, 16 to 30 rounds for every number. Farmer wins:
 
-| players | enough chores | hunt | summer | autumn | winter | spring |
-|---:|---|---:|---:|---:|---:|---:|
-| 2 | 3 of 3 | 220 s | 56 % | 47 % | 54 % | 59 % |
-| 3 | 4 of 6 | 220 s | 52 % | 47 % | 60 % | 52 % |
-| 4 | 6 of 9 | 240 s | 52 % | 64 % | 61 % | 56 % |
-| 5 | 9 of 12 | 240 s | 49 % | 62 % | 50 % | 52 % |
-| 6 | 11 of 15 | 250 s | 48 % | 60 % | 60 % | 48 % |
-| 7 | 13 of 18 | 250 s | 48 % | 52 % | 40 % | 36 % |
-| 8 | 15 of 21 | 255 s | 40 % | 56 % | 40 % | 41 % |
+| players | enough chores | photos needed | hunt | summer | autumn | winter | spring |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 2 | 5 of 5 | 1 | 6 min | 43 % | 56 % | 63 % | 50 % |
+| 3 | 9 of 14 | 1 | 7 min | 42 % | 56 % | 50 % | 38 % |
+| 4 | 17 of 21 | 2 | 7 min | 33 % | 44 % | 50 % | 63 % |
+| 5 | 23 of 28 | 2 | 8 min | 38 % | 50 % | 56 % | 44 % |
+| 6 | 31 of 40 | 2 | 9 min | 38 % | 56 % | 38 % | 50 % |
+| 7 | 35 of 48 | 2 | 9 min | 40 % | 56 % | 50 % | 38 % |
+| 8 | 47 of 56 | 3 | 10 min | 55 % | 63 % | 50 % | 56 % |
 
-The aim was 35 to 65 % everywhere. Spring rounds are 30 s longer than the table says: without that the Farmer won 64 to 74 % there, because everybody spends two showers under a roof.
+**These are first numbers.** With so few rounds one of them can easily be 20 points off, and the targets were chosen from these same rounds, which flatters them. The aim is 35 to 65 %. The real baseline, 400 rounds for every number, comes once the yard is smaller (step 5 of wave I).
 
-With up to four players a fifth to two fifths of the rounds end with enough photos. From six players on it is mostly less than one in ten: the clock or the chores decide. Of the hiders 8 to 20 % are caught in a round, in a duel 22 to 37 %.
+Spring rounds are 30 s longer than the table says, because everybody spends two showers under a roof. On a day without events the hiders need up to two chores more at some tables. In summer the Farmer then won 54, 58, 45 and 50 % with three, five, six and eight players.
 
-Without events the numbers were last measured on the smaller map before it (48 / 33 / 40 / 52 / 58 / 54 / 48 % with two to eight players, 78 to 160 rounds each), and not again since.
+In a round 20 to 45 % of the hiders are caught, in a duel 31 to 63 %. With up to three players most of the Farmer's wins come from photos. With eight it is mostly the clock: 6 to 19 % of the rounds end with enough photos in autumn, winter and spring.
 
 **Two ways to play badly:**
 
@@ -131,11 +131,11 @@ Without events the numbers were last measured on the smaller map before it (48 /
 | Farmer photographs everything, hiders play well | 3 % | 7 % | 3 % | 0 % |
 | Farmer watches, hiders stand still | 87 % | 100 % | 97 % | 100 % |
 
-(30 rounds each, summer, wide map, Farmer wins.)
+(30 rounds each, summer, wide map, Farmer wins. Measured with rounds of four minutes and three chores each, not repeated since.)
 
 **What this says.** Both sides have to do something. Photographing at random runs out of film, and standing still loses nearly always. Between two sides that play properly it is close to even at every size of table.
 
-**How the numbers were found.** Every table size got its own number of chores and its own clock. For that the bots played about 1,650 long rounds in which the moment of every chore and every catch was written down. Any bar and any clock can be judged from such a list afterwards, without playing again.
+**How the numbers were found.** Every table size got its own number of chores and its own clock. For that the bots played several hundred whole rounds (`scripts/pace.ts`) in which the moment of every chore and every catch was written down. Any bar and any clock can be judged from such a list afterwards, without playing again.
 
 **What it does not say.** Bots are not people, who laugh, panic and watch better than this Farmer does. With seven and eight players the Farmer wins mostly on time and hardly ever with enough photos, and only an evening with friends can tell whether that feels right.
 

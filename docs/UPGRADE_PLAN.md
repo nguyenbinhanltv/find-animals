@@ -16,7 +16,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
 | **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
 | **H** | A wider, more beautiful map that stays a Western farm | L | Done. The owner approved it both times |
-| **I** | Fixes from the playtest, two Farmers, bare-handed rounds, cutscenes for a catch, roles and species from the hat | L | Approved as a whole on 2 January 2027. Step 1 is built, not released yet. See section 10 |
+| **I** | Fixes from the playtest, two Farmers, bare-handed rounds, cutscenes for a catch, roles and species from the hat | L | Approved as a whole on 2 January 2027. Steps 1 and 3 are built. See section 10 |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -478,7 +478,7 @@ The water buffalo becomes a dairy cow: another shape, name, icon and voice, the 
 
 ## 10. Wave I: two Farmers, bare-handed rounds, roles and species from the hat
 
-Asked for by the owner on 2 January 2027. **Approved as a whole the same day.** Step 1 is built: in 1,000 simulated calendars nothing overlaps or comes within 45 s, and the thickest crowd is about 8 animals instead of 26 (5 players). Without the carts the hiders finish sooner, so enough is now 3, 5, 7, 11, 13, 15 and 17 chores for two to eight players. Grabbing used to be on the list of things not to do, because it would replace the photograph. It is done now because rounds with the camera stay as they are beside it.
+Asked for by the owner on 2 January 2027. **Approved as a whole the same day.** Steps 1 and 3 are built. In 1,000 simulated calendars nothing overlaps or comes within 45 s, and the thickest crowd is about 8 animals instead of 26 (5 players). Rounds last 6 to 10 minutes, with longer lists than planned, see I5. Grabbing used to be on the list of things not to do, because it would replace the photograph. It is done now because rounds with the camera stay as they are beside it.
 
 Added on the same day: up to two Farmers, a female Farmer, and chance decides who farms and who is an animal. Then came what the owner and the team found when they played, see I5. Those fixes go first, because they mend the version that is live.
 
@@ -606,21 +606,21 @@ The numbers under "today" were measured on 2 January 2027 in simulated rounds, a
 - While a cutscene plays or the yard stands still, so does the calendar.
 - Tools and cards are not in it, because players choose when to use them.
 
-**Time and chores**
+**Time and chores**, as built in step 3:
 
-| Players | Hunt | Chores each | Enough, of all |
-|---:|---:|---:|---:|
-| 2 | 6 min | 4 | 4 of 4 |
-| 3 | 7 min | 5 | 7 of 10 |
-| 4 | 7 min | 5 | 10 of 15 |
-| 5 | 8 min | 5 | 15 of 20 |
-| 6 | 9 min | 6 | 18 of 24 |
-| 7 | 9 min | 6 | 22 of 30 |
-| 8 | 10 min | 7 | 30 of 42 |
+| Players | Hunt | Chores each (planned) | Enough, of all (planned) | Photos needed (before) |
+|---:|---:|---:|---:|---:|
+| 2 | 6 min | 5 (4) | 5 of 5 (4 of 4) | 1 |
+| 3 | 7 min | 7 (5) | 9 of 14 (7 of 10) | 1 |
+| 4 | 7 min | 7 (5) | 17 of 21 (10 of 15) | 2 (1) |
+| 5 | 8 min | 7 (5) | 23 of 28 (15 of 20) | 2 |
+| 6 | 9 min | 8 (6) | 31 of 40 (18 of 24) | 2 |
+| 7 | 9 min | 8 (6) | 35 of 48 (22 of 30) | 2 (3) |
+| 8 | 10 min | 8 (7) | 47 of 56 (30 of 42) | 3 |
 
-From 6 players on this counts two Farmers. Until the second one exists the share stays the same. No list has the same kind of chore twice.
+The planned lists were too short. Without carts nobody has to run from a bell every 15 s, and with slower hunger there is more time to work, so with seven players the hiders were done long before the clock and the Farmer won 7 % at most. The table counts one Farmer. Steps 6 and 11 set the numbers from 6 players on anew. No list has the same kind of chore twice.
 
-**Time running out.** With 2 minutes and with 1 minute left the hiders read: "1 minute left, 4 chores missing". For the last 30 s the clock changes colour and ticks. The results say it plainly: "Time is up, 4 chores were missing. The hiders have lost." The Farmer sees only the clock, and a bar that is 10 s late, as today.
+**Time running out.** With 2 minutes and with 1 minute left the hiders read: "1 minute left, 4 chores missing", and the same through the last 30 s. For those the clock changes colour and ticks. The results say it plainly: "Time is up with 4 of 31 chores still missing. The hiders have lost." The Farmer sees only the clock, and a bar that is 10 s late, as today.
 
 **A smaller yard.** Farmhouse, duck pond and one wheat field move inside the fence, because they matter to play. Spruce wood, sunflowers, lavender and the maple grove become scenery beyond it: in sight, out of reach. The smaller yard has only 7 carrot beds and 4 places to dive left, enough for two people and for one, so both need more.
 
@@ -673,9 +673,9 @@ Steps 1 to 4 mend the version that is live. Each is released as soon as it is do
 
 | # | Work | Size | Done when |
 |---|---|---|---|
-| 1 | **No grain carts, one calendar**, a limit for every heap of food | M | In 1,000 simulated rounds no two things overlap or come within 45 s of each other. The thickest crowd is 10 animals or fewer on average |
+| 1 | **Built.** No grain carts, one calendar, a limit for every heap of food | M | In 1,000 simulated rounds no two things overlap or come within 45 s of each other. The thickest crowd is 10 animals or fewer on average |
 | 2 | **Smaller yard, herd spread out** | L | No area holds more than 1.5 times its share of the ground. **The owner sees the new yard from above before it is released** |
-| 3 | **Rounds of 6 to 10 minutes:** chores, hunger, time running out | M | Bots play to the end at every table size. Whoever loses on time can read why |
+| 3 | **Built.** Rounds of 6 to 10 minutes: chores, hunger, time running out | M | Bots play to the end at every table size. Whoever loses on time can read why |
 | 4 | **Roles and species from the hat**, 4 rounds a match, points set anew | M | Everybody has the same chance. Nobody gets a useless species. The two roles are at most 1 point apart per round on average |
 | 5 | **A new baseline.** Balance of camera rounds, 400 rounds per cell. It replaces the one still owed from wave H, because yard, time and herd have all changed | S | The Farmer wins 35–65 %. Two seasons are at most 10 points apart |
 | 6 | **Two Farmers:** rules, radio, bots. For now the man twice, in two colours | L | Tables of 6 to 8 can play a whole round. Somebody far away receives no packet of the radio |
