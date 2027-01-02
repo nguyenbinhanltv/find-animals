@@ -1,6 +1,6 @@
 // What a season does to the rules, seen from inside a real page: leaves that hide, rain that says when to run, trails that
 // survive a broken line, a practice that goes on through the year, and no hitch when the year turns.
-// Needs `npm run build` (or DIST=<folder>). About a minute.
+// Needs `npm run build` (or DIST=<folder>). About two minutes; names of parts (leaves rain year frost) run only those.
 import { act, dbg, launch, OUT, seat, serve, shot, sleep, until, type Seat } from './lib.ts';
 
 const t0 = Date.now(), fails: string[] = [], ok = (c: unknown, what: string): void => { console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s ${c ? 'ok  ' : 'FAIL'} ${what}`); if (!c) fails.push(what); };
@@ -71,5 +71,6 @@ const frost = async (): Promise<void> => {
   for (const q of [f, h]) { const bad = q.errors.filter((e) => !/WebSocket/.test(e)); ok(!bad.length, `frost: no errors ${bad[0] ?? ''}`); await q.ctx.close(); }
 };
 
-await Promise.all([leaves(), rain()]); await Promise.all([year(), frost()]);
+const PARTS = { leaves, rain, year, frost }, only = process.argv.slice(2) as (keyof typeof PARTS)[], run = (...k: (keyof typeof PARTS)[]): Promise<unknown> => Promise.all(k.filter((p) => !only.length || only.includes(p)).map((p) => PARTS[p]()));
+await run('leaves', 'rain'); await run('year', 'frost');
 console.log(fails.length ? `\n${fails.length} failed` : `\nall good in ${((Date.now() - t0) / 1000).toFixed(0)} s, pictures in ${OUT}`); stop();
