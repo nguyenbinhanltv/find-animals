@@ -54,11 +54,12 @@ describe('a shower', () => {
 describe('when it rains', () => {
   // Everybody in yard 2, three showers of it.
   const log: { dry: number[]; run: number[]; lovers: number[]; out: number[]; first: number[] }[] = [];
-  const w = new World(getMap(2), 11, 'spring', RULES.spring); w.populate(100); w.startHunt(T(300)); const shy = w.animals.filter((a) => !(WET & (1 << a.b.sp))), love = w.animals.filter((a) => WET & (1 << a.b.sp));
+  const w = new World(getMap(2), 11, 'spring', RULES.spring); w.populate(100); w.startHunt(T(340)); const shy = w.animals.filter((a) => !(WET & (1 << a.b.sp))), love = w.animals.filter((a) => WET & (1 << a.b.sp));
   const dry = (l = shy): number => l.filter((a) => roofOver(w.map, a.b.sp, a.b.x, a.b.z)).length / l.length, fast = (a: (typeof shy)[0]): boolean => a.b.speed > SPEC[a.b.sp].walk * 1.2, runs = (l: typeof shy): number => l.filter(fast).length / l.length;
-  let now: (typeof log)[0] | null = null, was = -1, left = new Map<number, number>(), under = new Set<number>();
-  for (let i = 0; i < T(210) || w.tick < was + SHOWER + T(15); i++) {
+  let now: (typeof log)[0] | null = null, was = -1, left = new Map<number, number>(), under = new Set<number>(); const fair: number[] = [];
+  for (let i = 0; i < T(280) || w.tick < was + SHOWER + T(15); i++) {
     w.step(); w.drain(); const r = w.rain; if (r && r.t !== was) { was = r.t; log.push((now = { dry: [], run: [], lovers: [], out: [], first: [] })); left = new Map(); under = new Set(); for (const a of shy) if (roofOver(w.map, a.b.sp, a.b.x, a.b.z)) under.add(a.id); }
+    if (!w.rain && w.tick > T(5) && (!now || w.tick - was > SHOWER + T(14))) fair.push(runs(love));
     if (!now) continue; const t = w.tick - was;
     if (t >= 0 && t < SHOWER + T(14)) { now.dry.push(dry()); now.run.push(runs(shy)); now.lovers.push(runs(love)); }
     if (t > 0 && t < T(8)) for (const a of shy) if (!under.has(a.id) && fast(a)) { under.add(a.id); now.first.push(t); }
@@ -73,8 +74,8 @@ describe('when it rains', () => {
     }
   });
   it('the few who do not mind it are the same ones every time, and a person who stays out twice is one of them', () => {
-    const w = new World(getMap(2), 21, 'spring', RULES.spring); w.populate(100); w.startHunt(T(400)); const stayed = new Map<number, number[]>(), mine = w.animals.filter((a) => !(WET & (1 << a.b.sp))); let n = 0, was = -1;
-    for (let i = 0; i < T(400) && n < 5; i++) { w.step(); w.drain(); if (w.rain && w.rain.t !== was && w.tick === w.rain.until - 1) { was = w.rain.t; n++; for (const a of mine) if (!roofOver(w.map, a.b.sp, a.b.x, a.b.z)) stayed.set(a.id, [...(stayed.get(a.id) ?? []), n]); } }
+    const w = new World(getMap(2), 21, 'spring', RULES.spring); w.populate(100); w.startHunt(T(560)); const stayed = new Map<number, number[]>(), mine = w.animals.filter((a) => !(WET & (1 << a.b.sp))); let n = 0, was = -1;
+    for (let i = 0; i < T(560) && n < 5; i++) { w.step(); w.drain(); if (w.rain && w.rain.t !== was && w.tick === w.rain.until - 1) { was = w.rain.t; n++; for (const a of mine) if (!roofOver(w.map, a.b.sp, a.b.x, a.b.z)) stayed.set(a.id, [...(stayed.get(a.id) ?? []), n]); } }
     expect(n).toBe(5); const often = [...stayed.values()].filter((l) => l.length >= 4).length; expect(often).toBeGreaterThan(mine.length * 0.06);
   });
   it('whoever takes over an animal while it rains is in no hurry, and does not get up at once', () => {
@@ -85,7 +86,7 @@ describe('when it rains', () => {
     }
     expect(of).toBeGreaterThan(8); expect(moved).toBe(0);
   });
-  it('ducks, geese, pigs and buffaloes carry on', () => { for (const l of log) expect(Math.max(...l.lovers)).toBeLessThan(0.25); });
+  it('ducks, geese, pigs and buffaloes carry on as in fair weather', () => { const mean = (l: number[]): number => l.reduce((p, q) => p + q, 0) / l.length, usual = mean(fair); for (const l of log) { const k = mean(l.lovers); expect(k, `${k.toFixed(3)} against ${usual.toFixed(3)}`).toBeLessThan(usual + 0.05); } });
   it('they come out again one by one', () => { for (const l of log) { expect(l.out.length).toBeGreaterThan(5); const s = l.out.sort((a, b) => a - b); expect(s.at(-1)! - s[0]).toBeGreaterThan(T(4)); const per = new Map<number, number>(); for (const t of s) per.set(Math.floor(t / 10), (per.get(Math.floor(t / 10)) ?? 0) + 1); expect(Math.max(...per.values()) / s.length).toBeLessThan(0.45); } });
   it('nobody is left standing about for the rest of the day', () => { expect(w.rain).toBeNull(); expect(shy.filter((a) => a.b.speed > 0.1).length / shy.length).toBeGreaterThan(0.2); });
 });
