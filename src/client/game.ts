@@ -453,7 +453,7 @@ export class Game {
     const b = this.me$.animal;
     if ((id && id === this.me?.animal) || (b && Math.hypot(x - b.x, z - b.z) < 0.9)) return;
     // Whoever reads noises instead of hearing them hears no further through the rain than everybody else.
-    if (this.pour > 0.5 && (kind === 'morph' || kind === 'growl' || kind === 'steps')) reach *= RAIN_EARS;
+    if (this.pour > 0.5 && (kind === 'morph' || kind === 'growl' || kind === 'steps' || kind === 'hooves' || kind === 'flap')) reach *= RAIN_EARS;
     const d = Math.hypot(x - this.ear.x, z - this.ear.z);
     if (d > reach || d < 0.8) return;
     this.p.ui.cue(kind, -wrap(yawTo(this.ear.x, this.ear.z, x, z) - this.yawNow()), 1 - d / reach);
@@ -488,7 +488,7 @@ export class Game {
         this.hap = ev.h; this.heard = Math.max(0, this.tl.view - ev.h.t - 30);
         if (this.heard === 0) { audio.play('speaker'); ui.speaker(ev.h.k, ev.h.v as Species); }
         break;
-      case 'rain': this.shower = { t: ev.t, until: ev.until }; break;
+      case 'rain': this.shower = { t: ev.t, until: ev.until }; if (!late && this.tl.view < ev.t) { audio.play('thunder'); ui.cue('thunder', 0, 1); } break;
       case 'upshot': {
         const mine = !!this.me?.animal && ev.ids.includes(this.me.animal), a = ev.ids.length === 1 ? this.list.find((q) => q.id === ev.ids[0]) : undefined;
         if (ev.k === 'three') this.smears = { ids: ev.ids, until: this.tl.view + 5 * TICK_RATE };

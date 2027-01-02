@@ -1,0 +1,75 @@
+/* the notice board: five pictures in a row, in turn or always the same */
+.ld .board .year { flex-wrap: wrap; row-gap: .2rem; padding-top: .25rem; }
+.ld .board .year > div:first-child { display: flex; align-items: baseline; gap: .6rem; }
+.ld .board .year .seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: .2rem; width: 100%; }
+.ld .board .year .seg[hidden] { display: none; }
+.ld .board .year .seg label > span { display: grid; justify-items: center; gap: .1rem; padding: .22rem .1rem .2rem; }
+.ld .board .year .seg .ic { width: 1.5rem; padding: 0; border: 0; }
+.ld .board .year .seg b { font: 700 .74rem/1.15 var(--txt); }
+.ld .board .year .seg input:checked + span { background: #F2C14E; color: var(--ink); }
+
+/* the calendar leaf: what the next round is going to be like */
+.ld .leaf { position: relative; display: flex; align-items: center; gap: .7rem; width: fit-content; max-width: calc(100% - 1rem); margin: 1.1rem auto 0; padding: .45rem 1.1rem .5rem .75rem; rotate: -1.2deg; }
+.ld .leaf .string { position: absolute; left: 22%; bottom: 100%; width: .15rem; height: 1.25rem; background: #6B4729; }
+.ld .leaf .string + .string { left: 78%; }
+.ld .leaf .ic { width: 2.5rem; }
+.ld .leaf div { display: grid; }
+.ld .leaf b { font: 800 1.12rem/1.2 var(--disp); color: var(--red2); padding-top: .12rem; }
+.ld .leaf span:not(.ic) { font: 400 1.08rem/1.15 var(--hand); text-wrap: balance; }
+.ld .board.alone { padding-top: 0; rotate: none; }
+.ld .board.alone .leaf { margin-left: 0; }
+
+/* before the round: one picture, one line, one rule */
+.ld .almanac-line { display: flex; align-items: center; gap: .7rem; }
+.ld .almanac-line .ic { width: 2.1rem; }
+.ld .almanac-line b { font: 800 1.08rem/1.2 var(--disp); }
+.ld .brief > .almanac-line { padding-top: .5rem; border-top: .13rem dashed #B99A6C; font: 500 .96rem/1.35 var(--txt); text-align: left; }
+.ld .brief > .almanac-line b { color: var(--red2); }
+.ld .dark .note { position: absolute; left: calc(50% + 7.4rem); right: 13.2rem; top: 2.5rem; max-width: 25rem; padding: .7rem 1rem .75rem .8rem; rotate: 1deg; color: #2A0A08; --edge: var(--p-glow); --bg: #E5987F; }
+.ld .dark .note .peg { position: absolute; left: 50%; top: -1.4rem; width: 1.25rem; margin-left: -.62rem; z-index: 2; line-height: 0; }
+.ld .dark .note .almanac-line { font: 500 .98rem/1.36 var(--txt); }
+.ld .dark .note b { color: #5A130B; }
+
+/* results */
+.ld .acts .next { display: flex; align-items: center; gap: .45rem; padding: .3rem .9rem .3rem .55rem; white-space: nowrap; }
+.ld .acts .next .ic { width: 1.7rem; }
+/* With the voice box open there is a quarter less table. */
+@media (max-width: 1060px) { .ld[data-mode=results]:has(.talkbox:not([hidden], .closed)) .acts { gap: .55rem; } }
+
+/* rain: smaller than the news, because it comes every minute */
+.ld .rainy { display: flex; align-items: center; gap: .6rem; padding: .3rem .7rem .3rem .6rem; animation: ld-unroll .32s cubic-bezier(.2, 1.3, .5, 1) backwards; rotate: .25deg; }
+.ld .rainy > .ic { width: 2.1rem; }
+.ld .rainy .words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
+.ld .rainy .sky { font: 400 1.14rem/1.15 var(--hand); color: var(--ink2); white-space: nowrap; }
+.ld .rainy .now { font: 700 .95rem/1.2 var(--txt); }
+.ld .rainy .tminus { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding-top: .16rem; border: .14rem solid var(--ink); border-radius: 50%; background: var(--pale); font-size: 1.2rem; line-height: 1; }
+.ld .rainy.mine { --edge: var(--p-yellow); --bg: #F2C14E; }
+.ld .rainy.mine .now { font: 800 1.1rem/1.14 var(--disp); padding-top: .1rem; }
+.ld .rainy.mine .sky { color: #4A3526; }
+.ld .rainy.watch .now { color: var(--red2); }
+/* Thunder is everywhere. An arrow would be a lie. */
+.ld .cue.sky .way { display: none; }
+
+/* the book */
+.ld .rules .year li { align-items: flex-start; }
+.ld .rules .year b::first-letter { text-transform: uppercase; }
+.ld .rules .wets { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.6rem; }
+.ld .rules .wets > span:not(.ic) { display: inline-flex; align-items: center; gap: .3rem; }
+.ld .rules .wets .ic { width: 1.9rem; }
+.ld .rules .wets > .ic { width: 2.4rem; }
+.ld .rules .wets b { font: 800 1.02rem/1.2 var(--disp); padding: .1rem .3rem 0 0; }
+
+/* A small window has no room under the board: the board grows wider instead of longer, and the leaf hangs beside it. */
+@media (max-width: 1000px) {
+  .ld .board:not(.alone) .leaf { position: absolute; left: calc(100% + 1.2rem); top: -.35rem; width: 18.3rem; max-width: none; rotate: .6deg; }
+  .ld:has(.board:not(.alone)):not(:has(.talkbox:not([hidden]))) .lesson { top: 6.6rem; }
+  .ld:has(.talkbox:not([hidden])) .lesson { top: 15rem; } .ld .lesson { padding: .8rem 1.1rem .3rem; } .ld .lesson li { min-height: 2.1rem; }
+  .ld[data-mode=menu]:has(.board:not(.alone)) .news { right: auto; left: 1.4rem; max-width: 20.5rem; justify-items: start; }
+}
+@media (max-width: 1000px), (max-height: 640px) {
+  .ld .dark .note { top: 1.5rem; right: 12.6rem; left: calc(50% + 6.6rem); padding: .55rem .75rem .6rem .6rem; gap: .5rem; }
+  .ld .dark .note .almanac-line { font-size: .86rem; line-height: 1.3; gap: .5rem; } .ld .dark .note .ic { width: 1.7rem; }
+  .ld .dark .wire { top: 25%; padding: 0 11vw 0 3vw; } .ld .dark .hung { width: 8.4rem; }
+}
+/* The rack of costumes stands right under the brief, and there is a line more on it now. */
+@media (max-height: 640px) { .ld[data-picking] .brief { top: 6.5rem; gap: .3rem; padding-block: .6rem .5rem; } .ld[data-picking] .brief .almanac-line { padding-top: .25rem; } .ld[data-picking] .brief .almanac-line .ic { width: 1.7rem; } .ld[data-picking] .brief { width: min(60rem, calc(100vw - 2rem)); } }

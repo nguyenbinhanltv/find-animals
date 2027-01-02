@@ -1,6 +1,6 @@
 // Fills the sound cache in the background: in a worker when there is one, otherwise in idle slices.
 import { ALL_SPECIES, SPECIES_KEYS } from '../../shared/species.ts';
-import { BANK, hybridTake, HYBRID_TAKES, NAMES, render } from './bank.ts';
+import { BANK, hybridTake, HYBRID_TAKES, NAMES, OF_SEASON, render } from './bank.ts';
 import type { SoundName } from './bank.ts';
 import { SR } from './dsp.ts';
 import type { Job, Made } from './worker.ts';
@@ -10,8 +10,12 @@ const id = (name: SoundName, take: number): string => `${name}.${take}`;
 const FIRST: readonly SoundName[] = ['uiTick', 'uiOpen', 'uiGood', 'uiBad', 'stamp', 'wind', 'insects', 'banjo', 'banjoSoft', 'tuba', 'block', 'jawHarp', 'countdown', ...SPECIES_KEYS, 'darkroom'];
 /** Nothing of this happens in the first half minute of a hunt, so it waits until every change of costume is ready. The tune is the longest job of all. */
 const LAST: readonly SoundName[] = ['bow', 'groupShot', 'prank', 'speaker', 'stroke', 'exposure', 'powerOff', 'powerOn', 'crash', 'lid', 'rumble', 'whoosh', 'gale', 'hissOn', 'spray', 'hissOff', 'yap', 'trot', 'feathers', 'saucerIn', 'saucer', 'saucerLift', 'saucerDrop', 'saucerOut', 'onBeat', 'offBeat', 'radio'];
+/** Nobody makes snow in summer. fetch() has them made when it is time. */
+const LATER: ReadonlySet<SoundName> = new Set(Object.values(OF_SEASON).flat());
 /** Short, because what is wanted at once has to wait for whatever is already on its way. */
 const IN_FLIGHT = 2;
+
+const takes = (names: readonly SoundName[]): Job[] => names.flatMap((name) => Array.from({ length: BANK[name].takes }, (_, take) => ({ name, take })));
 
 export class Loader {
   /** Synthesis time so far, ms. */
@@ -21,11 +25,11 @@ export class Loader {
   private waiting = new Map<string, ((b: AudioBuffer) => void)[]>();
   private worker: Worker | null = null;
   private flying = new Map<string, Job>();
-  private idle = false;
+  private idle = false; private begun = false;
 
   constructor() {
-    const line = (names: readonly SoundName[]): void => { for (const name of names) for (let take = 0; take < BANK[name].takes; take++) this.queue.push({ name, take }); };
-    line([...FIRST, ...NAMES.filter((n) => n !== 'hybrid' && !FIRST.includes(n) && !LAST.includes(n))]);
+    const line = (names: readonly SoundName[]): void => { this.queue.push(...takes(names)); };
+    line([...FIRST, ...NAMES.filter((n) => n !== 'hybrid' && !FIRST.includes(n) && !LAST.includes(n) && !LATER.has(n))]);
     // Ninety changes of costume in two takes would be 33 MB. One take of each lies ready, and heard() swaps it for the other.
     for (const a of ALL_SPECIES) for (const b of ALL_SPECIES) if (a !== b) this.queue.push({ name: 'hybrid', take: hybridTake(a, b, 0) });
     line(LAST);
@@ -58,6 +62,19 @@ export class Loader {
     if (this.worker) this.pump(); else this.slice();
   }
 
+  /** A season's own sounds: behind what can be heard at once, ahead of all that can wait. */
+  fetch(names: readonly SoundName[]): void {
+    let i = 0;
+    this.queue.forEach((j, n) => { if (FIRST.includes(j.name)) i = n + 1; });
+    this.queue.splice(i, 0, ...takes(names).filter((j) => { const k = id(j.name, j.take); return !this.bufs.has(k) && !this.flying.has(k) && !this.queue.some((q) => q.name === j.name && q.take === j.take); }));
+    if (this.worker) this.pump(); else if (this.begun) this.slice();
+  }
+  /** Gone until next year. Whoever still plays one of them keeps it until they have finished. */
+  drop(names: readonly SoundName[]): void {
+    for (const j of takes(names)) this.bufs.delete(id(j.name, j.take));
+    this.queue = this.queue.filter((j) => !names.includes(j.name) || this.waiting.has(id(j.name, j.take)));
+  }
+
   /** This change has been heard. The next one of its kind will use the other take, so that is what is worth keeping. */
   heard(a: number, b: number, v: number): void {
     const take = hybridTake(a, b, (v + 1) % HYBRID_TAKES);
@@ -68,7 +85,7 @@ export class Loader {
   }
 
   /** Without a worker nothing is rendered until the player has clicked something. */
-  start(): void { if (!this.worker) this.slice(); }
+  start(): void { this.begun = true; if (!this.worker) this.slice(); }
 
   private pump(): void {
     while (this.worker && this.flying.size < IN_FLIGHT && this.queue.length) {

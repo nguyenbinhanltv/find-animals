@@ -8,6 +8,7 @@ import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setAttrs } from './dom.ts';
 import { DICE, GATE, HAT, LINK, TAIL, WHEEL, WIND_UP } from './icons.ts';
 import { NAMES, type Key } from './i18n.ts';
+import { leaf } from './season.ts';
 import { loadName, saveName } from './settings.ts';
 
 export interface TitleOpts { code: string; error?: TitleError }
@@ -101,8 +102,10 @@ export function createMenu(ctx: Ctx): Menu {
     if (start && few) start.disabled = true;
     const why = o.running ? '' : few && start ? t('needTwo') : !start ? t('waitStart', { n: host?.name ?? t('isHost') }) : '';
     board.set(o.board, !!me?.host && !o.running);
+    // What comes next hangs from the board, or by itself where there is no board.
+    const next = leaf(ctx, o.next); board.el.querySelector('.leaf')?.remove(); if (!o.practice) board.el.append(next);
     el.replaceChildren(
-      o.practice ? '' : board.el,
+      o.practice ? h('div', { class: 'board alone' }, next) : board.el,
       h('div', { class: 'post' }, h('i', { class: 'pole', attrs: { 'aria-hidden': 'true' } }), o.practice ? null : ticket, roster, start, why ? h('p', { class: 'why', text: why, attrs: { id: 'ld-why' } }) : null),
       corner(h('button', { class: 'chip', attrs: { type: 'button' }, on: { click: () => ctx.actions.leave() } }, icon(GATE), t('leave'))),
       o.running ? '' : h('p', { class: 'hint' }, t('lobbyHint'), h('span', { class: 'walk' }, ...['W', 'A', 'S', 'D'].map(key), t('help.move'), key('Shift'), t('help.run'), h('i', { text: t('lobbyMouse') }))));

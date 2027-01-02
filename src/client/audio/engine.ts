@@ -11,11 +11,11 @@ import { SPECIES_KEYS } from '../../shared/species.ts';
 import type { AudioApi, AudioScene, Sfx, SfxOpts } from '../contracts.ts';
 import { createAmbience } from './ambience.ts';
 import type { Ambience } from './ambience.ts';
-import { hybridTake, TAPE } from './bank.ts';
+import { hybridTake, OF_SEASON, TAPE } from './bank.ts';
 import type { LoopName } from './bank.ts';
 import { Loader, Shuffle } from './loader.ts';
 import { Music } from './music.ts';
-import { edge, heard, RANGE } from './ranges.ts';
+import { edge, heard, RANGE, through } from './ranges.ts';
 import type { Range } from './ranges.ts';
 import { Station } from './station.ts';
 
@@ -29,6 +29,8 @@ const LATE = 180;
 const VITAL = 500;
 /** Two sounds closer than this (m) come from one running animal. */
 const SAME_BODY = 1.7;
+/** The sounds of last season are kept for so long (ms): the yard needs about two seconds to change, and another four to stop its tapes. */
+const KEEP = 9000;
 
 interface Slot {
   air: BiquadFilterNode; gain: GainNode; pan: PannerNode;
@@ -62,6 +64,7 @@ export class Engine implements AudioApi {
   private slots: Slot[] = []; private flats = new Set<Flat>(); private loops = new Map<string, Loop>();
   private vol = { master: 0.8, sfx: 1, ambience: 0.8, music: 0.6 };
   private where: AudioScene = 'off';
+  private time: Season | null = null; private pour = 0;
   private ears = { x: 0, y: EAR_Y, z: 0, yaw: 0 };
   private unlockedAt = -1e9; private early: [Sfx, SfxOpts | undefined][] = [];
 
@@ -102,6 +105,7 @@ export class Engine implements AudioApi {
       this.slots.push({ air, gain: g, pan, src: null, name: 'pad', q: RANGE.pad, x: 0, y: 0, z: 0, level: 0, score: 0, t0: 0 });
     }
     this.places = createAmbience(ctx, this.amb, this.bank, this.deck);
+    this.places.yard.season(this.time ?? 'summer'); this.places.yard.rain(this.pour);
     this.music = new Music(ctx, this.musicFade, this.bank);
     // The tune is part of the game, so it listens to the slider for effects, not to the one for music.
     this.station = new Station(ctx, this.sfx, bed, this.bank);
@@ -204,7 +208,7 @@ export class Engine implements AudioApi {
       if (!positional && performance.now() - this.unlockedAt < 600 && this.early.length < 4) this.early.push([name, opts]);
       return;
     }
-    if (positional && (SCENES[this.where].world === 0 || this.range(opts) > RANGE[name].gone)) { this.stats.culled++; return; }
+    if (positional && (SCENES[this.where].world === 0 || this.range(opts) > through(name, this.pour).gone)) { this.stats.culled++; return; }
     if ((opts?.gain ?? 1) <= 0) return;
     let take: number, used: (() => void) | undefined;
     if (name === 'hybrid') {
@@ -220,7 +224,7 @@ export class Engine implements AudioApi {
   private range(o: SfxOpts): number { return Math.hypot((o.x ?? 0) - this.ears.x, (o.z ?? 0) - this.ears.z); }
 
   private sound(name: Sfx, buf: AudioBuffer, o: SfxOpts | undefined, positional: boolean): void {
-    const ctx = this.ctx as AudioContext, q = RANGE[name], level = clamp(o?.gain ?? 1, 0, 4), now = ctx.currentTime;
+    const ctx = this.ctx as AudioContext, q = through(name, this.pour), level = clamp(o?.gain ?? 1, 0, 4), now = ctx.currentTime;
     if (positional && q.gap && this.slots.some((s) => s.src && s.name === name && now - s.t0 < (q.gap as number) && Math.hypot(s.x - (o?.x ?? 0), s.z - (o?.z ?? 0)) < SAME_BODY)) return;
     const score = q.prio * 10 + 20 * Math.log10(Math.max(1e-4, level * (positional ? heard(q, this.range(o as SfxOpts)) : 1))) / 6;
     if (!this.room(name, q, score)) { this.stats.culled++; return; }
@@ -312,9 +316,17 @@ export class Engine implements AudioApi {
     src.start(ctx.currentTime, Math.random() * b.duration);
   }
 
-  // ---------------------------------------------------------------- the country station
-  season(_s: Season): void { /* to come */ }
-  rain(_k: number): void { /* to come */ }
+  // ---------------------------------------------------------------- the time of year, and the country station
+  season(s: Season): void {
+    const was = this.time;
+    if (s === was) return;
+    this.time = s;
+    this.bank.fetch(OF_SEASON[s]);
+    if (this.ctx) this.places.yard.season(s);
+    if (was) setTimeout(() => { if (this.time !== was) this.bank.drop(OF_SEASON[was]); }, KEEP);
+  }
+  /** Every frame. What is already under way keeps the reach it set out with. */
+  rain(k: number): void { if (k === this.pour) return; this.pour = k; if (this.ctx) this.places.yard.rain(k); }
   radio(at: number | null): void { if (this.ctx?.state === 'running') this.station.tune(at); }
 
   /** Five times a second: everything that need not happen every frame. */
