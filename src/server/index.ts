@@ -33,8 +33,8 @@ const MISSES_PER_MINUTE = 10, ROOMS_PER_MINUTE = 20, SOCKETS_PER_IP = 64;
 const ROOMS_PER_IP = Math.max(3, Math.ceil(MAX_ROOMS / 10));
 /** Nothing at all from a client for this long: its animal is on its own, and after the second figure so is its seat. */
 const SILENT_MS = 2500, DEAD_MS = 9000, BEAT_MS = 1000;
-/** A server that is being replaced lets the rounds on it finish, but not forever. Kubernetes waits a little longer than this (k8s/deployment.yaml). */
-const DRAIN_MS = Number(process.env.DRAIN_MS ?? 300_000);
+/** A server that is being replaced lets the rounds on it finish, but not forever: the longest one takes ten and a half minutes, and something before and after. Kubernetes waits a little longer than this (k8s/deployment.yaml). */
+const DRAIN_MS = Number(process.env.DRAIN_MS ?? 720_000);
 /** A table at which one person has sat alone in the lobby for this long is given away. */
 const LONELY_MS = 30 * 60_000;
 /** A socket this far behind is dead weight. */

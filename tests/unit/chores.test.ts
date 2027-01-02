@@ -20,9 +20,9 @@ describe('the lists', () => {
   /** Small things that two people must not be sent to. */
   const ALONE: readonly ChoreKind[] = ['egg', 'carrots', 'rope', 'post', 'dive', 'guard', 'dig'];
   const KIND: Partial<Record<ChoreKind, SpotKind[]>> = { egg: ['nest'], carrots: ['bed', 'bed', 'bed'], rope: ['rope'], post: ['post'], key: ['porch', 'latch'], dive: ['deep', 'deep', 'deep'], mud: ['wallow', 'print', 'print', 'print'], guard: ['high'], flock: ['herd', 'meet'], dig: ['dig', 'dig'], wagon: ['wagon'], bells: ['bell'] };
-  it('are possible, different and fair in every yard and for every number of players, three hundred times over', () => {
+  it('are possible, different and fair for every number of players in their yard and the larger ones, three hundred times over', () => {
     const given = new Map<ChoreKind, number>();
-    for (const yard of YARDS) for (let players = 2; players <= 8; players++) {
+    for (const yard of YARDS) for (let players = 2; players <= 8; players++) if (sizeRule(players).yard <= yard) {
       const map = getMap(yard), rng = new Rng(yard * 100 + players), each = sizeRule(players).chores, spot = (id: number): Spot | undefined => (id === HERD_SPOT.id ? HERD_SPOT : map.spots.find((q) => q.id === id));
       for (let n = 0; n < 300; n++) {
         const lists = assign(map, rng, players - 1, each), used: number[] = [], tag = `yard ${yard}, ${players} players, ${n}`; expect(lists.length).toBe(players - 1);

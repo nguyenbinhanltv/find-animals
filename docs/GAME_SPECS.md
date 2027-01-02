@@ -2,9 +2,9 @@
 
 [Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in three sizes · 4 seasons · 10 species · Vietnamese and English
 
-State of 2 January 2027: waves A to H of the plan and step 1 of wave I, network protocol 8. This describes the game as it is in the code, not as it was planned. What was planned and why is in [UPGRADE_PLAN.md](UPGRADE_PLAN.md). Measurements are in [PLAYTEST.md](PLAYTEST.md), hosting is in [DEPLOY.md](DEPLOY.md), models are in [ART.md](ART.md).
+State of 3 January 2027: waves A to H of the plan and steps 1 and 3 of wave I, network protocol 8. This describes the game as it is in the code, not as it was planned. What was planned and why is in [UPGRADE_PLAN.md](UPGRADE_PLAN.md). Measurements are in [PLAYTEST.md](PLAYTEST.md), hosting is in [DEPLOY.md](DEPLOY.md), models are in [ART.md](ART.md).
 
-**The idea.** One player is the Farmer and has a camera. Everybody else is one animal among up to a hundred and twenty real ones, on a farm with a lake, a cornfield and a market. Each of them has a private list of chores that real animals also seem to do. The hiders win when enough of the chores are done. The Farmer has to photograph enough impostors before that. A wrong photo jams the camera and costs a frame. An animal that never eats gets a loud stomach.
+**The idea.** One player is the Farmer and has a camera. Everybody else is one animal among up to ninety real ones, on a farm with a lake, a cornfield and a market. Each of them has a private list of chores that real animals also seem to do. The hiders win when enough of the chores are done. The Farmer has to photograph enough impostors before that. A wrong photo jams the camera and costs a frame. An animal that never eats gets a loud stomach.
 
 ## 1. Round flow
 
@@ -13,7 +13,7 @@ State of 2 January 2027: waves A to H of the plan and step 1 of wave I, network 
 | Lobby | open | Everybody runs around the yard as an animal, with name tags and free changes of species. 34 NPCs keep them company. Nobody can be photographed. The host starts the round. |
 | Loading | up to 12 s | Ends as soon as every connected player has loaded. |
 | Preparation | 15 s | Hiders see their list and pick a species within 5 s, or the farm picks one that can do their first chore. They start next to animals of that kind and can already move, act and change. Chores cannot be started yet, so this is the time to find the way to the first one. The Farmer waits in a darkroom and receives nothing from the yard. |
-| Hunt | 220 to 255 s, in spring 30 s more | See the table below. |
+| Hunt | 6 to 10 minutes, in spring 30 s more | See the table below. |
 | Results | open | The photo of the round stays for up to 8 s (each player can skip it), then the report. |
 
 In the darkroom the Farmer knows only the clock, the season, the number of hiders and of chores, how many photos are needed, how much film there is, which round of the game it is, their own two cards, and who is in the room.
@@ -27,19 +27,21 @@ In the darkroom the Farmer knows only the clock, the season, the number of hider
 
 Sitting still is therefore no way to win.
 
+- **Time running out.** With two minutes and with one minute left, for nine seconds each, and for the whole last half minute, hiders and ghosts read under the bar how many chores are missing. For the last 30 s the clock is red and ticks, for everybody, and louder from 10 s on. The Farmer has only the clock. The report says how many chores were missing and that the hiders have lost.
+
 - **The bar.** From three players on it is full before every list is, so that one unlucky list does not lose the evening for everybody. In a round for two the hider needs the whole list. With the events switched off, tables of five or more are asked for one or two chores more, because there is more time for them.
 - **The film.** Only wrong photos and group portraits cost film, and a portrait never takes the last frame.
 - **Leaving.** Somebody who leaves does not count as a photo, not even if they had already been photographed. The chores they have finished stay on the bar, the unfinished ones are no longer asked for. The Farmer never needs more photos than there are hiders left to take.
 
 | Players | Hiders | Chores each | Enough, of all | Enough without events | Photos needed | Film | Real animals | Hunt | Yard |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 2 | 1 | 3 | 3 of 3 | 3 | 1 | 3 | 50 | 220 s | small |
-| 3 | 2 | 3 | 5 of 6 | 5 | 1 | 3 | 70 | 220 s | middle |
-| 4 | 3 | 3 | 7 of 9 | 7 | 1 | 4 | 77 | 240 s | middle |
-| 5 | 4 | 3 | 11 of 12 | 11 | 2 | 5 | 84 | 240 s | middle |
-| 6 | 5 | 3 | 13 of 15 | 13 | 2 | 6 | 100 | 250 s | large |
-| 7 | 6 | 3 | 15 of 18 | 16 | 3 | 7 | 110 | 250 s | large |
-| 8 | 7 | 3 | 17 of 21 | 18 | 3 | 8 | 120 | 255 s | large |
+| 2 | 1 | 5 | 5 of 5 | 5 | 1 | 3 | 50 | 6 min | small |
+| 3 | 2 | 7 | 9 of 14 | 9 | 1 | 3 | 60 | 7 min | middle |
+| 4 | 3 | 7 | 17 of 21 | 17 | 2 | 4 | 66 | 7 min | middle |
+| 5 | 4 | 7 | 23 of 28 | 24 | 2 | 5 | 72 | 8 min | middle |
+| 6 | 5 | 8 | 31 of 40 | 33 | 2 | 6 | 80 | 9 min | large |
+| 7 | 6 | 8 | 35 of 48 | 36 | 2 | 7 | 85 | 9 min | large |
+| 8 | 7 | 8 | 47 of 56 | 48 | 3 | 8 | 90 | 10 min | large |
 
 **Who is the Farmer.** Picked at random among those who have farmed least, and not the same person twice in a row if somebody else is due. Bots always hide as long as there are two people at the table. Somebody who is alone with bots is the Farmer first, and after that a bot and the person take turns.
 
@@ -161,11 +163,11 @@ Every animal has a stomach, players and NPCs alike. It starts over when the hunt
 
 | Since the last meal | Cow | Cat | Effect |
 |---|---:|---:|---|
-| 35 s | 52.5 s | 49 s | A private warning on the hider's screen |
-| 40 s | 60 s | 56 s | The stomach growls. Anyone within about 15 m hears where it came from |
-| every 10 s more | 15 s | 14 s | It growls again |
+| 60 s | 90 s | 84 s | A private warning on the hider's screen |
+| 70 s | 105 s | 98 s | The stomach growls. Anyone within about 15 m hears where it came from |
+| every 15 s more | 22.5 s | 21 s | It growls again |
 
-Changing species does not fill the stomach. The time runs on and is measured by the appetite of the new species, so a cow that has not eaten for 50 s growls as soon as it is a chicken.
+Changing species does not fill the stomach. The time runs on and is measured by the appetite of the new species, so a cow that has not eaten for 80 s growls as soon as it is a chicken.
 
 A meal counts when the eating action is carried through at a food spot that suits the species **and is not the one used last time**. The eating key lights up near food, or says "Same spot". Only the last spot is remembered, also through a change of species, so two neighbouring ones are enough. Food never runs out.
 
@@ -184,7 +186,7 @@ There are 33 places in the small yard, 84 in the middle one and 136 in the large
 
 ## 4. Chores
 
-Everybody has three, seen by nobody else. An arrow on the list shows the way and the distance. Golden rings mark the places on the ground, but only within 45 m and only while you are a species that can do the chore. Otherwise the list shows who can. At least two species are needed for every list, so everybody has to change costume, and changing makes a noise.
+Everybody has five to eight, never two of a kind, seen by nobody else. An arrow on the list shows the way and the distance. Golden rings mark the places on the ground, but only within 45 m and only while you are a species that can do the chore. Otherwise the list shows who can. At least two species are needed for every list, so everybody has to change costume, and changing makes a noise.
 
 **How.** Be there as the right animal and hold `E`. The animal does what real animals also do there. The view narrows. It sticks up to three times in a step, most often at the rope and the wagon and never on guard or at the bells. Then `A` or `D`, as the screen says, has to be held for 0.2 s. Letting go loses the progress of this step, not the steps before it.
 
@@ -290,7 +292,7 @@ NPC minds can only press the keys a player has. Each one has its own energy, app
 | Cat | sleep in the sun, ignore most things |
 | Rabbit | freeze at a noise, dive into burrows |
 
-- **How many of each.** Every species is there in every round, but the numbers are drawn anew: 3 to 7 of each with two players, usually 5 to 12 with three to five, 8 to 14 with six to eight. So counting heads proves nothing.
+- **How many of each.** Every species is there in every round, but the numbers are drawn anew: 3 to 7 of each with two players, usually 4 to 9 with three to five, 6 to 11 with six to eight. So counting heads proves nothing.
 - **Everyday life.** They graze, stay put for a while and lie down, follow a friend, run their errands, and stroll. They live in groups around their favourite places.
 - **Things only a person would do.** They also walk in circles, run for no reason, turn on their heel, call three times in a row, or stare at the Farmer. That is deliberate, so that odd behaviour is a hint and never proof.
 - **Reactions.** They notice the farm bells, grain, a wrong photo and the whistle after a random delay of 0.1 to 2 s. A share of them ignores each one. Only a wrong photo is never ignored.
@@ -382,7 +384,7 @@ With the events switched off on the board there is no snowfall, but geese and sh
 
 ## 13. Practice alone
 
-The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s (270 s in spring), no duel. All ten events can come from the first round on. There are no points and no prizes, and the next round can start at once. You keep your role until you swap it.
+The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 66 real animals, 7 minutes (half a minute more in spring), no duel. All ten events can come from the first round on. There are no points and no prizes, and the next round can start at once. You keep your role until you swap it.
 
 Every round is in the next season, and the browser remembers where the year has got to. With `?season=winter` (or `summer`, `autumn`, `spring`) at the end of the address every practice round stays in that season. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 15.
 
@@ -441,7 +443,7 @@ The server notices a closed tab at once. If a hider's line says nothing for 2.5 
 | The host leaves or loses the connection | The next connected player becomes the host at once. A host who comes back in time gets the role back. |
 | One person sits alone in a lobby for 30 min | The room closes. |
 | Everybody has gone | The room closes at once, or within 30 s after the last line was lost. Its code no longer works. |
-| The server is replaced by a new version | Running rounds are finished first, for up to 5 minutes, and broken off after that. A table in the lobby moves to the new server at once, one at the results 16 s after the end of the round. It keeps its code and, as a rule, its host. Wins, points, the board and the order of the seasons start from the beginning. |
+| The server is replaced by a new version | Running rounds are finished first, for up to 12 minutes, and broken off after that. A table in the lobby moves to the new server at once, one at the results 16 s after the end of the round. It keeps its code and, as a rule, its host. Wins, points, the board and the order of the seasons start from the beginning. |
 | The server crashes | All rooms are lost. |
 
 **How good is the line?** A corner shows the time to the server and back, and the frames per second. It can be switched off in the settings. Hold `Tab` for more: jitter and late messages. If something is wrong for more than 3 s, a hint appears by itself and says whether the network or the computer is the problem: more than 200 ms, more than 15 % late messages, or fewer than 28 frames per second. In the lobby everybody sees everybody's number. During a round nobody does, since a bad line could give a hider away.

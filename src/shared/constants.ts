@@ -43,13 +43,16 @@ export interface SizeRule {
   film: number;
 }
 /** One column per table size, two players to eight. Enough means this many of all chores: one unlucky list must not lose the evening for everybody. */
-const CALM = [3, 5, 7, 11, 13, 16, 18], BUSY = [3, 5, 7, 11, 13, 15, 17];
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 250, 250, 255], HERD = [50, 70, 77, 84, 100, 110, 120], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
+const CALM = [5, 9, 17, 24, 33, 36, 48], BUSY = [5, 9, 17, 23, 31, 35, 47];
+const NEED = [1, 1, 2, 2, 2, 2, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [5, 7, 7, 7, 8, 8, 8], HUNT = [360, 420, 420, 480, 540, 540, 600], HERD = [50, 60, 66, 72, 80, 85, 90], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;
   const all = CHORES[i] * (i + 1);
   return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], calm: CALM[i] / all, busy: BUSY[i] / all, need: NEED[i], film: FILM[i] };
 }
+
+/** From here on the clock is red and ticks. */
+export const LAST_SECONDS = 30;
 
 // --- Chores -----------------------------------------------------------------
 /** Pulling the right way for this long gets a job past a hitch. */
@@ -80,9 +83,9 @@ export const MORPH_COOLDOWN = T(12);
 export const MORPH_HEAR = 14;
 
 // --- Hunger -----------------------------------------------------------------
-export const HUNGER_WARN = T(35);
-export const HUNGER_GROWL = T(40);
-export const HUNGER_EVERY = T(10);
+export const HUNGER_WARN = T(60);
+export const HUNGER_GROWL = T(70);
+export const HUNGER_EVERY = T(15);
 
 // --- Heaps of food ----------------------------------------------------------
 /** So many real animals come to one heap, at least and at most. The others see the crowd and walk on. Not always the same number: whoever counts the guests must not find out that one of them is a person. */

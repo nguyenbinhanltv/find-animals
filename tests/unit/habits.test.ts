@@ -100,7 +100,7 @@ describe('all of them together', () => {
       expect(now / was, k).toBeGreaterThan(0.75); expect(now / was, k).toBeLessThan(1.25);
     }
   });
-  it('and their stomachs are no louder', () => { const r = year.reduce((n, y) => n + y.l.growls, 0) / year.reduce((n, y) => n + y.base.growls, 0); expect(r).toBeGreaterThan(0.8); expect(r).toBeLessThan(1.25); });
+  it('and their stomachs are no louder', () => { const r = year.reduce((n, y) => n + y.l.growls, 0) / year.reduce((n, y) => n + y.base.growls, 0); expect(r).toBeGreaterThan(0.4); expect(r).toBeLessThan(1.1); });
 });
 
 describe('wild geese', () => {

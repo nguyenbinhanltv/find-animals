@@ -21,7 +21,7 @@ spec:
       enableServiceLinks: false
       nodeSelector: { kubernetes.io/arch: amd64 }
       # A little more than DRAIN_MS in src/server/index.ts. An empty server leaves at once.
-      terminationGracePeriodSeconds: 320
+      terminationGracePeriodSeconds: 740
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buried } from '../../src/shared/body.ts';
 import { fits, groundAt } from '../../src/shared/collide.ts';
-import { MUD_TICKS, T, WAGON_TICKS } from '../../src/shared/constants.ts';
+import { HUNGER_GROWL, MUD_TICKS, T, WAGON_TICKS } from '../../src/shared/constants.ts';
 import { getMap, WAGON, type Burrow } from '../../src/shared/map.ts';
 import { dist } from '../../src/shared/math.ts';
 import { Props, type Trace } from '../../src/shared/props.ts';
@@ -82,5 +82,5 @@ describe('the book of traces', () => {
 
 describe('mud and stomach', () => {
   it('a buffalo gets muddy like a pig, a chicken does not', () => { const m = { x: 31, z: -13.5 }; for (const [sp, dirty] of [[PIG, true], [BUFFALO, true], [CHICKEN, false]] as const) { s = new Stage(1); const a = s.hider('a', sp, m.x, m.z); s.w.startHunt(); s.tick(2); press2('a', SPEC[sp].act2.peak + 3); expect(a.b.mud > MUD_TICKS - 20, SPECIES_KEYS[sp]).toBe(dirty); } });
-  it('a buffalo stays full half as long again', () => { const growl = (sp: Species): number => { s = new Stage(1); s.hider('a', sp, 0, 2); s.w.startHunt(); for (let i = 1; i < 2000; i++) { s.tick(); if (s.log.some((e) => e.e === 'growl')) return i; } return -1; }; const a = growl(PIG), b = growl(BUFFALO); expect(b / a).toBeCloseTo(1.5, 2); });
+  it('a buffalo stays full half as long again', () => { const growl = (sp: Species): number => { s = new Stage(1); s.hider('a', sp, 0, 2); s.w.startHunt(); for (let i = 1; i < 2 * HUNGER_GROWL; i++) { s.tick(); if (s.log.some((e) => e.e === 'growl')) return i; } return -1; }; const a = growl(PIG), b = growl(BUFFALO); expect(b / a).toBeCloseTo(1.5, 2); });
 });

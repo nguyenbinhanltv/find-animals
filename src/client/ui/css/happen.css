@@ -86,7 +86,7 @@
 .ld .lesson .won { animation: ld-won .7s cubic-bezier(.2, 1.5, .4, 1); }
 .ld .lesson .bye { padding: .3rem 0 .15rem; font: 400 1.2rem/1.2 var(--hand); color: var(--red2); text-align: center; border-top: 1px dashed #BFA277; }
 
-.ld.steady :is(.happen .late, .vane .mill) { animation: none !important; }
+.ld.steady :is(.happen .late, .chorebar .hurry, .vane .mill) { animation: none !important; }
 /* The strip moves the other notices one floor down, and sounds from ahead stay below it. */
 .ld:has(:is(.happen, .rainy):not([hidden])) .ring { --lid: calc(17.9rem - 53.5vh); }
 .ld[data-mode=round]:has(:is(.happen, .rainy):not([hidden])) :is(.offline, .hold) { top: 16.9rem; }

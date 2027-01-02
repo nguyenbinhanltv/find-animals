@@ -1,6 +1,6 @@
 // The conductor: connection, phases, your body, the camera, and who hears what.
 import * as THREE from 'three';
-import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, GROUP_EVERY, MORPH_TICKS, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
+import { ECHO_RANGE, EYE, FOCUS_TICKS, FOV_AIM, FOV_HIP, GRAIN_COOLDOWN, GRAIN_RANGE, GROUP_EVERY, LAST_SECONDS, MORPH_TICKS, PHOTO_TICKS, RECONNECT_MS, TICK_RATE } from '../shared/constants.ts';
 import { buried, GHOST, handle, moveDir, morphBlock, type MorphBlock } from '../shared/body.ts';
 import { NO_SOLIDS, nestle, raycast, type Cloud } from '../shared/collide.ts';
 import { getMap, GATE, pondAt, streamAt, type Collider, type FarmMap } from '../shared/map.ts';
@@ -810,7 +810,13 @@ export class Game {
     }
     if (ph.phase === 'loading') { ui.hud(null); return; }
     const sec = left ?? -1;
-    if (sec !== this.lastSecond) { if (ph.phase !== 'lobby' && sec > 0 && sec <= (ph.phase === 'hunt' ? 10 : 5) && this.lastSecond > sec) audio.play('countdown', { gain: 0.6 }); this.lastSecond = sec; }
+    if (sec !== this.lastSecond) {
+      const on = sec > 0 && this.lastSecond > sec;
+      // The last half minute ticks, the last ten seconds louder. Hiders are also told when two minutes and one are left.
+      if (on && ph.phase === 'hunt' && sec <= LAST_SECONDS) audio.play('countdown', { gain: sec <= 10 ? 0.6 : 0.28 }); else if (on && ph.phase === 'prep' && sec <= 5) audio.play('countdown', { gain: 0.6 });
+      else if (on && ph.phase === 'hunt' && ph.role !== 'farmer' && (sec === 120 || sec === 60)) audio.play('uiBad');
+      this.lastSecond = sec;
+    }
     if (ph.phase === 'prep' && ph.role === 'farmer') { ui.darkroom({ seconds: left ?? 0, card: me?.card ?? null, hiders: ph.hiders, need: ph.need, film: ph.film, total: ph.total, hand: me?.hand ?? null, match: ph.match, season: ph.season }); return; }
     if (ph.phase === 'prep' && ph.role === 'hider') ui.picker(me && !me.picked ? Math.max(0, (left ?? 0) - 10) : null, helpers(me?.jobs ?? []));
 

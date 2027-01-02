@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
+import { FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
 import { POND } from '../../src/shared/map.ts';
 import { dist, yawTo } from '../../src/shared/math.ts';
 import { B, type CardId } from '../../src/shared/protocol.ts';
@@ -93,9 +93,9 @@ describe('lying down', () => {
 });
 
 describe('hunger', () => {
-  it('warns at 35 s, growls at 40 s and every 10 s, and is private until it growls', () => {
+  it('warns after a minute, growls ten seconds later and then every 15 s, and is private until it growls', () => {
     s.hider('a', GOAT, 0, 2); s.w.startHunt(); s.tick(HUNGER_WARN + 1); expect(s.w.meFor('a', 'hider').hunger).toBe(1); expect(s.log.some((e) => e.e === 'growl')).toBe(false);
-    s.tick(HUNGER_GROWL - HUNGER_WARN); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(1); s.tick(T(20)); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(3);
+    s.tick(HUNGER_GROWL - HUNGER_WARN); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(1); s.tick(2 * HUNGER_EVERY); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(3); expect([HUNGER_WARN, HUNGER_GROWL, HUNGER_EVERY]).toEqual([T(60), T(70), T(15)]);
   });
   it('resets only by finishing the right action at a different spot', () => {
     const [p, q] = s.w.map.food.filter((f) => f.kind === 'grass'), a = s.hider('a', GOAT, p.x, p.z); s.w.startHunt(); s.tick(100);

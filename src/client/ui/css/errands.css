@@ -9,6 +9,8 @@
 .ld .notches i { flex: 1; height: .68rem; border: .11rem solid var(--ink); border-radius: .16rem .24rem .2rem .18rem; background: #D5BC8E; transition: background .3s; }
 .ld .notches .in { background: var(--teal); }
 .ld .top .chorebar { position: absolute; left: 50%; top: calc(100% + .7rem); width: 20rem; margin-left: -10rem; padding: .42rem .9rem .42rem .7rem; rotate: .4deg; transform-origin: 50% -1rem; }
+.ld .chorebar .hurry { grid-column: 1 / -1; margin-top: -.25rem; padding-top: .2rem; border-top: 1px dashed #BFA277; text-align: center; font: 800 1.02rem/1.25 var(--txt); color: #A3291C; animation: ld-beat 1s ease-in-out infinite; }
+.ld .top:has(.chorebar.hurried) .strips { top: calc(100% + 6.05rem); }
 .ld[data-wheel] .chorebar { opacity: 0; }
 .ld .top .chorebar .string { position: absolute; bottom: 100%; left: 42%; width: .16rem; height: 1.1rem; background: #6B4729; }
 .ld .top .chorebar .string + .string { left: 58%; }

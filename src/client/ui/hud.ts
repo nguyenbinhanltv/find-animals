@@ -6,7 +6,7 @@
 // which animal is in the frame.
 import type { ChoreKind } from '../../shared/chores.ts';
 import type { HudState } from '../contracts.ts';
-import { HUNGER_GROWL, HUNGER_WARN, TICK_RATE } from '../../shared/constants.ts';
+import { HUNGER_GROWL, HUNGER_WARN, LAST_SECONDS, TICK_RATE } from '../../shared/constants.ts';
 import { SPEC } from '../../shared/species.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, mmss, setText, wiggle } from './dom.ts';
@@ -30,6 +30,12 @@ const JAM_FRAMES = 8;
 const CARD_NOTE_MS = 15_000;
 /** A family photo stays on the wall for so long. */
 const GROUP_MS = 9000;
+/** The hiders are told twice how much is missing, for a few seconds each, and then until the end. The Farmer has only the clock. */
+const HURRY_SECONDS = 9;
+export function hurryOf(s: HudState): 0 | 1 | 2 | null {
+  if (s.phase !== 'hunt' || s.role === 'farmer' || s.seconds === null || s.done >= s.total) return null;
+  return s.seconds <= LAST_SECONDS ? 0 : s.seconds <= 60 && s.seconds > 60 - HURRY_SECONDS ? 1 : s.seconds <= 120 && s.seconds > 120 - HURRY_SECONDS ? 2 : null;
+}
 const pct = (v: number, steps: number): number => Math.round(Math.min(1, Math.max(0, v)) * steps) / steps;
 
 export function createHud(ctx: Ctx): Hud {
@@ -41,7 +47,9 @@ export function createHud(ctx: Ctx): Hud {
   const reelWord = h('span'), reel = h('div', { class: 'film reel' }), reelTag = h('div', { class: 'hang reeltag' }, h('i', { class: 'string' }), h('div', { class: 'row' }, reelWord), reel);
   // One notch per chore, all hiders together.
   const barWord = h('span'), barLate = h('em'), notches = h('div', { class: 'notches' }), barNum = h('b', { class: 'num' });
-  const barTag = h('div', { class: 'chorebar' }, h('i', { class: 'string' }), h('i', { class: 'string' }), icon(LIST), h('div', {}, h('div', { class: 'row' }, barWord, barLate), notches), barNum);
+  // Whoever runs out of time has lost. That must not come as a surprise.
+  const hurry = h('div', { class: 'hurry', attrs: { role: 'status', hidden: true } });
+  const barTag = h('div', { class: 'chorebar' }, h('i', { class: 'string' }), h('i', { class: 'string' }), icon(LIST), h('div', {}, h('div', { class: 'row' }, barWord, barLate), notches), barNum, hurry);
   const errands = createErrands(ctx), gear = createGear(ctx), happen = createHappen(ctx), lesson = createLesson(ctx);
   const top = h('div', { class: 'top' }, countTag, clockTag, reelTag, barTag, happen.strip);
 
@@ -165,8 +173,10 @@ export function createHud(ctx: Ctx): Hud {
     if (!p || s.seconds !== p.seconds || s.phase !== p.phase) {
       clockTag.hidden = s.seconds === null;
       if (s.seconds !== null) setText(clock, mmss(s.seconds));
-      clockTag.classList.toggle('late', s.phase === 'hunt' && s.seconds !== null && s.seconds <= 15);
+      clockTag.classList.toggle('late', s.phase === 'hunt' && s.seconds !== null && s.seconds <= LAST_SECONDS);
     }
+    const now = hurryOf(s), miss = s.total - s.done;
+    if (!p || now !== hurryOf(p) || miss !== p.total - p.done) { hurry.hidden = now === null; barTag.classList.toggle('hurried', now !== null); if (now !== null) setText(hurry, `${t(`hurry.${now}`)}, ${t(miss === 1 ? 'short1' : 'short', { n: miss })}`); }
     if (!p || s.match?.n !== p.match?.n || s.match?.of !== p.match?.of) { roundNo.hidden = !s.match; if (s.match) setText(roundNo, t('round', s.match)); }
     if (!p || s.film !== p.film || s.filmMax !== p.filmMax || s.phase !== p.phase) {
       reelTag.hidden = s.phase !== 'hunt' || s.filmMax === 0;
