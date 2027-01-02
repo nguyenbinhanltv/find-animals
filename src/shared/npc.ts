@@ -298,7 +298,7 @@ export class Mind {
 
   // ------------------------------------------------------------ rain
   /** Runs from it, or would. */
-  protected shuns(sp: number): boolean { return this.heed && this.odd >= HARDY && !(WET & (1 << sp)); }
+  private shuns(sp: number): boolean { return this.heed && this.odd >= HARDY && !(WET & (1 << sp)); }
   /** Has been here all along: what has begun is no news, and there is no hurry. */
   settle(w: World): void { if (!w.rain) return; this.heard = w.rain.t; this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 4)) }]; }
   /** Feathers and mud do not mind. Everybody else would rather be somewhere dry, some of them sooner, and some never think of it. */
@@ -310,11 +310,9 @@ export class Mind {
     if (WET & (1 << a.b.sp)) { if (!this.pending && r.chance(0.55)) this.pending = { at: s.t + T(r.range(1, 7)), weight: 1, on: true, tasks: () => (this.busy() || !w.wet ? [] : [{ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(0.5, 3)) }, { k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }]) }; return; }
     if (this.shuns(a.b.sp) && r.chance(0.94)) this.pending = { at: s.t + T(r.chance(0.12) ? -r.range(0.3, 2.3) : r.range(0.2, 2.8)), weight: 4, tasks: () => (this.busy() || (this.hollow(w, a) && r.chance(0.35)) ? this.q : this.shelter(w, a, s.until) ?? this.q) };
   }
-  /** How long somebody may stay under a roof once it is dry again, in seconds at most. */
-  protected linger = 9;
   /** To the nearest roof at a run, and there until it is over, or until hunger is worse than getting wet. They come out one by one. */
   private shelter(w: World, a: Animal, until: number): Task[] | null {
-    const b = a.b, r = this.rng, end = Math.min(until + T(r.range(0.4, this.linger)), Math.max(this.peckish(a) + T(3), w.tick + T(5))), stay: Task = { k: 'wait', n: end - w.tick, until: end };
+    const b = a.b, r = this.rng, end = Math.min(until + T(r.range(0.4, 9)), Math.max(this.peckish(a) + T(3), w.tick + T(5))), stay: Task = { k: 'wait', n: end - w.tick, until: end };
     this.roof = roofOver(w.map, b.sp, b.x, b.z); if (this.roof) return [stay];
     const near = roofs(w.map, b.sp).map(([n, far]) => ({ n, s: (dist(n.x, n.z, b.x, b.z) + far) * r.range(0.8, 1.2) })).filter((q) => q.s < FAR + 6).sort((p, q) => p.s - q.s);
     for (const { n } of near.slice(0, 12)) { const p = this.berth(w, a, n); if (p) { this.roof = n; return [this.go(p.x, p.z, r.chance(0.94)), stay]; } }

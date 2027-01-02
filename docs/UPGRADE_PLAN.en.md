@@ -358,9 +358,9 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 | Planned | Built | Why |
 |---|---|---|
 | Release 2 after a real evening | Both releases at once | You asked for the whole wave. Every rule has its own switch in `src/shared/season.ts`, so an evening with friends can still undo one without touching the look |
-| An iron fire barrel | Small fires in rings of field stones, barn lanterns | Everything in the yard is now what a Western family farm puts out |
+| The herd lies down by an iron fire barrel | The barrel stands outside the fence. Inside, where the herd lies down, are small fires in rings of field stones, and barn lanterns hang on the gate and the barn | Everything there is now what a Western family farm puts out |
 | One sees 0.7 m into a heap | 0.65 m, and small animals sink up to 26 cm into the leaves | The head of a hen stuck out of the top and was seen from everywhere |
-| At least 20 % of each species ignore the season | About one in eight never cares, others skip it now and then | A fixed trait keeps the same animal from changing its mind, which would look like a person |
+| At least 20 % of each species ignore the season | As planned, and it is the same ones all round. About one in eight never minds the rain either | An animal that keeps changing its mind would look like a person |
 | Geese look up when wild geese pass | Everybody hears them and many species look up, as a small event of its own | Otherwise only the sound would have been there |
 | 18 seconds of rain in every minute | 14 seconds, every minute and a half | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
 | Snow replaces the sprinklers in winter | And there are no sprinklers in spring either | A lawn sprinkler in the rain makes no sense |

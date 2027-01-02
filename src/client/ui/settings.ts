@@ -1,11 +1,10 @@
 import type { Quality, Settings } from '../contracts.ts';
+import { forever } from '../keep.ts';
 import { calm } from './dom.ts';
 
 const KEY = 'lo-duoi.settings', NAME = 'lo-duoi.name';
 
-const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
-/** Private windows and locked-down browsers may refuse storage; the game still has to run. */
-const write = (key: string, value: string): void => { try { localStorage.setItem(key, value); } catch { /* not remembered */ } };
+const read = forever.get, write = forever.set;
 
 const num = (v: unknown, min: number, max: number, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);

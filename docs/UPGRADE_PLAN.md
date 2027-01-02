@@ -304,7 +304,7 @@ Mỗi mùa nhiều nhất một luật. Luật nào cũng có phần lợi cho c
 
 | # | Việc | Cỡ | Đạt khi |
 |---|---|---|---|
-| 1 | **Số mùa.** Một số 0–3 do máy chủ gửi, bảng chủ sân, báo trước mùa kế tiếp ở màn kết quả | S | Hai phòng khác mùa chạy cùng lúc không lẫn nhau. Người vào muộn thấy đúng mùa. Cùng một ván cho kết quả y hệt ở cả bốn mùa |
+| 1 | **Số mùa.** Tên mùa do máy chủ gửi, bảng chủ sân, báo trước mùa kế tiếp ở màn kết quả | S | Hai phòng khác mùa chạy cùng lúc không lẫn nhau. Người vào muộn thấy đúng mùa. Cùng một ván cho kết quả y hệt ở cả bốn mùa |
 | 2 | **Cây, cỏ, ánh sáng.** Đổi màu ngay trong lúc vẽ, không vẽ lại mặt đất. Tán lá tách riêng để mùa đông trơ cành | M | Đổi mùa không khựng quá 20 ms. Mỗi mùa chậm hơn hiện nay không quá 5 %. Chủ phòng bấm mùa nào thì sảnh đổi ngay |
 | 3 | **Mặt đông.** Trắng ở chỗ ngửa lên trời, không trắng dưới mái. Mép hồ có băng | M | Cả 40 bộ lông nhìn rõ trên bốn loại nền ở 10 m và 30 m |
 | 4 | **Không khí.** Cánh hoa, mưa, lá, tuyết chung một lớp vẽ | S | Một lượt vẽ. Mức hình nào cũng thấy như nhau |
@@ -320,7 +320,7 @@ Lần tải đầu hiện là 3,05 MB, đúng sát trần khoảng 3 MB. Con cá
 | 7 | **Bot biết nhìn dấu vết**, giải đấu bot nhận thêm mùa | M | Có mốc 400 ván cho mỗi số người, chưa bật luật mùa |
 | 8 | **Vết trong sương** | M | Không tốn thêm băng thông. Người và thú đi cùng đường thì vệt giống hệt. Nông Dân chỉ lần theo vệt thắng dưới 50 % |
 | 9 | **Đống lá** | M | Con nào cũng chụp được từ 1,5 m và khuất từ 6 m. Ai nằm lì trong lá cả ván thắng dưới 10 % |
-| 10 | **Mưa rào** | S–M | Hai phe nghe cùng một tầm. Không mưa trong 4 giây trước sự kiện cần nghe |
+| 10 | **Mưa rào** | S–M | Hai phe nghe cùng một tầm. Không cơn mưa nào bắt đầu trong vòng 4 giây trước hoặc sau sự kiện cần nghe |
 | 11 | **Chốt số** bằng giải đấu bot, 400 ván mỗi mùa và mỗi số người | M | Nông Dân thắng 35–65 % ở mọi mùa. Hai mùa lệch nhau không quá 10 điểm |
 
 Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nhất. Nếu thiếu thời gian, bản 1 cộng việc số 6 đã đủ để trại có bốn mùa thật.
@@ -330,9 +330,9 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 | Kế hoạch | Đã làm | Lý do |
 |---|---|---|
 | Bản 2 chờ một buổi chơi thật | Làm cả hai bản một lượt | Bạn bảo làm trọn đợt. Mỗi luật có công tắc riêng trong `src/shared/season.ts`, chơi thật thấy luật nào dở thì tắt luật đó, cảnh vẫn giữ |
-| Thùng sắt đốt lửa | Bếp lửa nhỏ quây đá, đèn bão | Đồ vật trong sân giờ toàn là thứ một nông trại phương Tây bày ra |
+| Thú nằm quanh thùng sắt đốt lửa | Thùng lửa đặt ngoài hàng rào. Trong sân, chỗ thú nằm, là bếp lửa nhỏ quây đá; cổng và chuồng treo đèn bão | Đồ vật giờ toàn là thứ một nông trại phương Tây bày ra |
 | Nhìn sâu 0,7 m vào đống lá | 0,65 m, và con nhỏ lún xuống tới 26 cm | Đầu gà ló ra trên đống lá, đứng đâu cũng thấy |
-| Ít nhất 20 % mỗi loài không theo mùa | Khoảng một phần tám không bao giờ theo, số khác lâu lâu bỏ qua | Tính nết cố định thì con vật không đổi ý giữa chừng, kẻo trông giống người |
+| Ít nhất 20 % mỗi loài không theo mùa | Đúng như vậy, và là những con cố định suốt ván. Thêm khoảng một phần tám không bao giờ sợ mưa | Con vật cứ đổi ý thì trông giống người |
 | Ngỗng ngẩng đầu khi ngỗng trời bay qua | Cả trại cùng nghe, nhiều loài cùng ngẩng lên, thành một chuyện nhỏ riêng | Nếu không thì chỉ có mỗi tiếng kêu |
 | Mỗi phút khoảng 18 giây mưa | 14 giây, khoảng phút rưỡi một trận | Trú mưa lâu quá thì phe trốn (bot) không kịp làm việc vặt, Nông Dân thắng tới 65–70 % |
 | Mùa đông tuyết rơi thay vòi tưới | Mùa xuân cũng không có vòi tưới | Trời mưa mà tưới cỏ thì vô lý |

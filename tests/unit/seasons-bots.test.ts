@@ -94,11 +94,8 @@ describe('hiders and the year', () => {
     const a = inside(true), b = inside(false); expect(a, `${a.toFixed(3)} against ${b.toFixed(3)}`).toBeGreaterThan(b + 0.01); expect(a).toBeLessThan(0.5);
   });
   it('in the rain most of those who hate it run for a roof, and the others could not care less', () => {
-    const knobs = WISE as unknown as Record<string, number>, was = knobs.alone;
-    const dryOnes = (heed: boolean, alone = 999): number => { knobs.alone = alone; let n = 0, all = 0; for (let seed = 1; seed <= 5; seed++) { const s = party('spring', heed, seed, (i) => [CHICKEN, SHEEP, GOAT, RABBIT, CHICKEN, SHEEP][i] as Species, () => undefined, T(8)); s.w.rain = { t: s.w.tick + 1, until: s.w.tick + T(18) }; for (let i = 0; i < T(13); i++) { s.w.step(); s.w.drain(); } for (const a of s.w.animals) if (!(WET & (1 << a.b.sp))) { all++; if (dry(s.w.map, a.b.sp, a.b.x, a.b.z)) n++; } } knobs.alone = was; return n / all; };
+    const dryOnes = (heed: boolean): number => { let n = 0, all = 0; for (let seed = 1; seed <= 5; seed++) { const s = party('spring', heed, seed, (i) => [CHICKEN, SHEEP, GOAT, RABBIT, CHICKEN, SHEEP][i] as Species, () => undefined, T(8)); s.w.rain = { t: s.w.tick + 1, until: s.w.tick + T(18) }; for (let i = 0; i < T(13); i++) { s.w.step(); s.w.drain(); } for (const a of s.w.animals) if (!(WET & (1 << a.b.sp))) { all++; if (dry(s.w.map, a.b.sp, a.b.x, a.b.z)) n++; } } return n / all; };
     const a = dryOnes(true), b = dryOnes(false); expect(a, `${a.toFixed(3)} against ${b.toFixed(3)}`).toBeGreaterThan(0.3); expect(a).toBeGreaterThan(b + 0.15);
-    // With nobody near who could wonder about it, a list is more important than dry feathers.
-    const c = dryOnes(true, 0); expect(c, `${c.toFixed(3)} against ${a.toFixed(3)}`).toBeLessThan(a - 0.05);
   });
 });
 

@@ -9,6 +9,7 @@ import { B, BOARD, type Board, type ClientMsg, type InputMsg, type MeMsg, type P
 import { Props, type Trace } from '../shared/props.ts';
 import { RAIN_EARS, RULES, type Season } from '../shared/season.ts';
 import { Tracks } from '../shared/tracks.ts';
+import { forever, visit } from './keep.ts';
 import { frosty } from '../shared/frost.ts';
 import { dry } from '../shared/habits.ts';
 import { BAR, blow, dimness, DRY, EXPOSE, foxPose, GUST_FROM, onBar, PRANK_TICKS, STROKES, UFO_DROP, UFO_LIFT, UFO_OVER, ufoPose, WET, type Hap } from '../shared/happenings.ts';
@@ -79,7 +80,7 @@ export class Game {
   private hap: Hap | null = null; private heard = 0; private bow: { id: number; until: number } | null = null; private smears: { ids: number[]; until: number } | null = null;
   private board: Board = { ...BOARD };
   /** The first minute: what has been tried in the lobby. Once all of it has, nobody is told again. */
-  private readonly lesson = { eat: false, change: false, chore: false, over: false, was: -1, taught: localStorage.getItem(LESSON) === '1' };
+  private readonly lesson = { eat: false, change: false, chore: false, over: false, was: -1, taught: forever.get(LESSON) === '1' };
   /** Pictures still to be developed for the strip. */
   private darkroom: ResultMsg['strip'] = [];
   private result: ResultMsg | null = null; private resultAt = 0; private resultShown = false;
@@ -144,7 +145,7 @@ export class Game {
     rematch: () => { this.conn?.send({ t: 'rematch' }); if (this.conn?.local && this.ph?.role === 'farmer') this.input.lock(); },
     swapRole: () => { this.conn?.send({ t: 'swap' }); if (this.ph?.role !== 'farmer') this.input.lock(); },
     toLobby: () => { if (this.conn?.local) this.toTitle(); else this.conn?.send({ t: 'lobby' }); },
-    leave: () => { this.conn?.send({ t: 'leave' }); sessionStorage.removeItem(SESSION); this.toTitle(); },
+    leave: () => { this.conn?.send({ t: 'leave' }); visit.drop(SESSION); this.toTitle(); },
     pick: (sp) => { this.conn?.send({ t: 'pick', sp }); this.input.lock(); },
     react: (r) => this.conn?.send({ t: 'react', r }),
     settings: (s) => this.applySettings(s),
@@ -177,14 +178,14 @@ export class Game {
   };
   /** First screen: a private yard with nobody else's rules in it. */
   boot(code: string): void {
-    const seat = sessionStorage.getItem(SESSION), moved = sessionStorage.getItem(MOVE);
-    sessionStorage.removeItem(MOVE);
+    const seat = visit.get(SESSION), moved = visit.get(MOVE);
+    visit.drop(MOVE);
     this.toTitle(code);
     // The old server was replaced: everybody meets again under the same code.
     try { const m = JSON.parse(moved ?? 'null') as { code: string; name: string; at: number } | null; if (m && Date.now() - m.at < MOVE_MS) { this.movedUntil = performance.now() + MOVE_MS; this.name = m.name; this.knock(hello.join(m.code, m.name, true)); return; } } catch { /* then not */ }
     if (!seat) return;
     // Same tab after a reload: take the old seat back.
-    try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { sessionStorage.removeItem(SESSION); }
+    try { const s = JSON.parse(seat) as { code: string; token: string; name: string }; if (!code || code === s.code) { this.name = s.name; this.open(hello.resume(s.code, s.token)); } } catch { visit.drop(SESSION); }
   }
   toTitle(code = '', error?: TitleError): void {
     this.drop(); this.conn?.close(); this.talk.leave(); this.reset(); this.me = null; this.mode = 'title'; this.lostAt = 0; this.p.ui.offline(false);
@@ -213,7 +214,7 @@ export class Game {
         if (this.conn !== c) {
           // Stay where we are until the server has actually let us in.
           if (this.pending?.c !== c) return;
-          if (m.t === 'err') { const back = !!this.lostAt; this.drop(); sessionStorage.removeItem(SESSION); this.toTitle(back ? '' : room(), m.key); return; }
+          if (m.t === 'err') { const back = !!this.lostAt; this.drop(); visit.drop(SESSION); this.toTitle(back ? '' : room(), m.key); return; }
           if (m.t !== 'welcome') return;
           this.pending = null; this.conn?.close(); this.conn = c; this.p.ui.offline(false);
           this.meter.reset(performance.now());
@@ -242,10 +243,10 @@ export class Game {
   }
   private retry(now: number): void {
     if (!this.lostAt || now < this.retryAt) return;
-    if (now - this.lostAt > RECONNECT_MS + 1500) { sessionStorage.removeItem(SESSION); this.toTitle('', 'expired'); return; }
+    if (now - this.lostAt > RECONNECT_MS + 1500) { visit.drop(SESSION); this.toTitle('', 'expired'); return; }
     // A slow answer is still an answer. Only give up on a socket that has been silent for a while.
     if (this.pending && now - this.pending.at < 5000) return;
-    const s = JSON.parse(sessionStorage.getItem(SESSION) ?? 'null') as { code: string; token: string } | null;
+    const s = JSON.parse(visit.get(SESSION) ?? 'null') as { code: string; token: string } | null;
     if (!s) { this.toTitle('', 'expired'); return; }
     this.knock(hello.resume(s.code, s.token));
   }
@@ -261,7 +262,7 @@ export class Game {
   /** This server goes away. Come back to its successor, the host first. */
   private move(): void {
     const host = !!this.players.find((q) => q.id === this.myId)?.host;
-    sessionStorage.removeItem(SESSION); sessionStorage.setItem(MOVE, JSON.stringify({ code: this.code, name: this.name, at: Date.now() }));
+    visit.drop(SESSION); visit.set(MOVE, JSON.stringify({ code: this.code, name: this.name, at: Date.now() }));
     this.conn?.close(); this.p.ui.loading(0);
     setTimeout(() => location.reload(), host ? 500 : 1500 + Math.random() * 900);
   }
@@ -297,7 +298,7 @@ export class Game {
         // Back on the line: the trails that were on the screen a moment ago are still out there, and nobody sends them again.
         this.reset(!this.conn?.local && m.code === this.code && !!this.trail); this.me = null; this.me$.restart(); this.myId = m.id; this.code = m.code;
         if (!this.conn?.local) {
-          this.mode = 'room'; sessionStorage.setItem(SESSION, JSON.stringify({ code: m.code, token: m.token, name: this.name }));
+          this.mode = 'room'; visit.set(SESSION, JSON.stringify({ code: m.code, token: m.token, name: this.name }));
           const u = new URL(location.href); u.searchParams.set('room', m.code); history.replaceState(null, '', u);
           this.talk.enter(m.code, m.token);
         }
@@ -324,7 +325,7 @@ export class Game {
       case 'result': this.result = m; this.resultShown = false; this.resultAt = performance.now() + (m.winner === 'farmer' && m.caught.some((c) => !c.gone) ? 1900 : 500); if (this.ph?.role !== 'waiting') audio.play(this.won(m) ? 'win' : 'lose'); break;
       case 'react': ui.reaction(m.from, m.r); break;
       case 'toast': if (this.mode === 'room') ui.toast(m.key, m.name); if (m.key === 'cardFail' || m.key === 'echoFar' || m.key === 'noFriends' || m.key === 'noJam' || m.key === 'noBow' || m.key === 'fewSitters' || m.key === 'lastFrame') audio.play('uiBad'); break;
-      case 'err': if (m.key === 'kicked' || m.key === 'expired') { sessionStorage.removeItem(SESSION); this.toTitle('', m.key); } break;
+      case 'err': if (m.key === 'kicked' || m.key === 'expired') { visit.drop(SESSION); this.toTitle('', m.key); } break;
       case 'pong': this.meter.pong(performance.now(), m.c); break;
       case 'pings': ui.pings(new Map(m.list)); break;
       case 'move': this.move(); break;
@@ -854,7 +855,7 @@ export class Game {
     const e = SPEC[a.sp], n = a.act === Act.Act1 ? 1 : a.act === Act.Act2 ? 2 : 0;
     if (n === e.eat && this.me?.food && a.actT >= (n === 1 ? e.act1 : e.act2).peak) l.eat = true;
     if (jobs.length && jobs.every((j) => j.done)) l.chore = true;
-    if (!l.over && l.eat && l.change && l.chore) { l.over = true; this.p.audio.play('uiGood'); setTimeout(() => { l.taught = true; localStorage.setItem(LESSON, '1'); }, 3000); }
+    if (!l.over && l.eat && l.change && l.chore) { l.over = true; this.p.audio.play('uiGood'); setTimeout(() => { l.taught = true; forever.set(LESSON, '1'); }, 3000); }
   }
 
   /** Sounds and remarks about the Farmer's own bicycle and tower. */

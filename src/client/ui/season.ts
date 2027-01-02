@@ -34,8 +34,8 @@ export function createYear(ctx: Ctx): Year {
   let now: SeasonPick = 'turn', host = false, next: Season = 'summer';
   function draw(): void {
     setText(word, t('season')); seg.setAttribute('aria-label', t('season')); setText(why, t(now === 'turn' ? 'pickx.turn' : 'pickx.fix'));
-    // Only for windows too small for the leaf.
-    setText(due, t('season.next', { s: t(`season.${next}`) })); el.classList.toggle('turns', now === 'turn');
+    // Only for windows too small for the leaf. The return leg of a duel is in the same season as the first, whatever the host has pinned since.
+    setText(due, t('season.next', { s: t(`season.${next}`) })); el.classList.toggle('tells', now !== next);
     seg.hidden = !host; state.hidden = host; setText(state, t(`season.${now}`)); state.className = now === 'turn' ? '' : 'on';
     for (const p of picks) { p.input.checked = p.s === now; setText(p.name, t(`pick.${p.s}`)); }
   }

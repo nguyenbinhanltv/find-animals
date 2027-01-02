@@ -71,7 +71,7 @@
 /* Smaller still, and there is no room beside it either. What comes next moves into the line about the season. */
 @media (max-width: 939px) {
   .ld .board { width: clamp(18.6rem, calc(100vw - 43rem), 24.4rem); } .ld .board:not(.alone) .leaf { display: none; }
-  .ld .board .year.turns small { display: none; } .ld .board .year.turns .due { display: inline; }
+  .ld .board .year.tells small { display: none; } .ld .board .year.tells .due { display: inline; }
 }
 /* And where it is low as well, every line that wraps would push the board over the tools. */
 @media (max-width: 939px) and (max-height: 640px) { .ld .board .seg span { padding-inline: .35rem; } .ld .board li small { font-size: .84rem; line-height: 1.05; } }
