@@ -36,7 +36,7 @@ export const WISE = {
   /** Farmer, spring: whoever stays out although it hates the rain and all the others have run. */
   soaked: 6,
   /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. */
-  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3,
+  detour: 0.5, nap: 0.04, dive: 0.15, runs: 0.55, duck: 0.3,
   /** And how much of the lazy life of the herd somebody can afford who has a list: how often, and for how long. */
   lazy: 0.12, doze: 0.4,
 } as const;

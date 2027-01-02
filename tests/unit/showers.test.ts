@@ -1,4 +1,4 @@
-// Spring: it rains two or three times a round, whoever is out there, and never when somebody has to listen.
+// Spring: it rains twice or so in a round, whoever is out there, and never when somebody has to listen.
 import { describe, expect, it } from 'vitest';
 import { T } from '../../src/shared/constants.ts';
 import { roofOver } from '../../src/shared/habits.ts';

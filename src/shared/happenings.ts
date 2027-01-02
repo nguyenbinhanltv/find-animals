@@ -15,8 +15,8 @@ export const HAPS: readonly HapKind[] = ['three', 'roll', 'dark', 'ufo', 'fox', 
 export const EARS: readonly HapKind[] = ['three', 'roll', 'radio'];
 /** So far apart are the first drops and anything that is meant for the ears. */
 export const HUSH = T(4);
-/** Seconds from the start of the hunt to the first drops, and from one shower to the next: two or three in a round. With one a minute the herd spent so long under a roof that the hiders hardly got through their lists. */
-export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [84, 96] as const;
+/** Seconds from the start of the hunt to the first drops, and from one shower to the next: two in most rounds. With one a minute the herd spent so long under a roof that the hiders hardly got through their lists. */
+export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [100, 115] as const;
 /** Autumn: seconds until wild geese pass for the first time, and from one flight to the next. */
 export const GEESE_FIRST = [14, 40] as const, GEESE_GAP = [42, 85] as const;
 /** For people who have never been here: what these ask for is written all over them. */
