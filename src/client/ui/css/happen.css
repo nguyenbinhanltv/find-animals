@@ -1,9 +1,10 @@
 /* what the loudspeaker says: one strip of paper on two strings, under the chore bar */
-.ld .happen { --w: min(33rem, calc(100vw - 37.6rem)); position: absolute; left: 50%; top: calc(100% + 4.35rem); width: var(--w); margin-left: calc(var(--w) / -2); display: flex; align-items: center; gap: .7rem; padding: .42rem .95rem .46rem .7rem; transform-origin: 50% -1rem; rotate: -.3deg; animation: ld-unroll .32s cubic-bezier(.2, 1.3, .5, 1) backwards; }
+.ld .strips { --w: min(33rem, calc(100vw - 37.6rem)); position: absolute; left: 50%; top: calc(100% + 4.35rem); width: var(--w); margin-left: calc(var(--w) / -2); display: grid; gap: .8rem; }
+.ld .happen { position: relative; display: flex; align-items: center; gap: .7rem; padding: .42rem .95rem .46rem .7rem; transform-origin: 50% -1rem; rotate: -.3deg; animation: ld-unroll .32s cubic-bezier(.2, 1.3, .5, 1) backwards; }
 @keyframes ld-unroll { from { opacity: 0; transform: translateY(-1.1rem) scaleY(.55); } }
 .ld .happen .string { position: absolute; bottom: 100%; left: 30%; width: .16rem; height: .95rem; background: #6B4729; }
 .ld .happen .string + .string { left: 70%; }
-.ld .top:has(.chorebar[hidden]) .happen { top: calc(100% + 1rem); }
+.ld .top:has(.chorebar[hidden]) .strips { top: calc(100% + 1rem); }
 .ld .happen > .ic { width: 2.5rem; }
 .ld .happen .words { flex: 1; min-width: 0; display: grid; gap: .08rem; }
 .ld .happen .say { font: 400 1.04rem/1.15 var(--hand); color: var(--ink2); text-wrap: balance; }
@@ -87,8 +88,11 @@
 
 .ld.steady :is(.happen .late, .vane .mill) { animation: none !important; }
 /* The strip moves the other notices one floor down, and sounds from ahead stay below it. */
-.ld:has(.happen:not([hidden])) .ring { --lid: calc(17.9rem - 53.5vh); }
-.ld[data-mode=round]:has(.happen:not([hidden])) :is(.offline, .hold) { top: 16.9rem; }
+.ld:has(:is(.happen, .rainy):not([hidden])) .ring { --lid: calc(17.9rem - 53.5vh); }
+.ld[data-mode=round]:has(:is(.happen, .rainy):not([hidden])) :is(.offline, .hold) { top: 16.9rem; }
+/* Both at once: one more floor. */
+.ld:has(.happen:not([hidden]) + .rainy:not([hidden])) .ring { --lid: calc(21.6rem - 53.5vh); }
+.ld[data-mode=round]:has(.happen:not([hidden]) + .rainy:not([hidden])) :is(.offline, .hold) { top: 20.6rem; }
 @media (max-width: 1000px) {
   .ld .happen { gap: .5rem; padding-inline: .55rem .6rem; }
   .ld .happen > .ic { width: 2.1rem; }

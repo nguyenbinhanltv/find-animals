@@ -1,16 +1,17 @@
 // End of a round: first the photograph, then the paperwork.
 import { PHOTO_TICKS, TICK_RATE } from '../../shared/constants.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
+import type { Season } from '../../shared/season.ts';
 import type { ResultView, StripShot } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, mmss, type Child } from './dom.ts';
-import { CHECK, GATE, HAT, LIST, PRIZE, SPECIES_HEAD, WIND_UP } from './icons.ts';
+import { CHECK, GATE, HAT, LIST, PRIZE, SEASON, SPECIES_HEAD, WIND_UP } from './icons.ts';
 import { caption, type Key } from './i18n.ts';
 import { marks } from './marks.ts';
 import { pictureOf } from './photo.ts';
 import { createReel } from './strip.ts';
 
-export interface ReadyOpts { canRematch: boolean; isHost: boolean; players: PlayerInfo[]; meId: string }
+export interface ReadyOpts { canRematch: boolean; isHost: boolean; players: PlayerInfo[]; meId: string; next: Season }
 export interface Results extends View { set(r: ResultView | null): void; strip(s: StripShot): void; ready(o: ReadyOpts): void; readonly open: boolean }
 
 export function createResults(ctx: Ctx): Results {
@@ -101,14 +102,15 @@ export function createResults(ctx: Ctx): Results {
     const count = !r.practice && others.length > 0 ? h('div', { class: 'readies', attrs: { role: 'status' } },
       h('b', { text: t('readyCount', { n: others.filter((p) => p.ready).length, m: others.length }) }),
       h('ul', {}, ...others.map((p) => h('li', { class: p.ready ? 'yes' : '' }, p.ready && icon(CHECK), p.name)))) : null;
-    const now = JSON.stringify([stage, ctx.settings.lang, r.practice, isHost, can, done, firstLeg, host?.name, others.map((p) => [p.name, p.ready])]);
+    const next = rdy ? h('p', { class: 'why next' }, icon(SEASON[rdy.next]), h('span', { text: t('season.next', { s: t(`season.${rdy.next}`) }) })) : null;
+    const now = JSON.stringify([stage, rdy?.next, ctx.settings.lang, r.practice, isHost, can, done, firstLeg, host?.name, others.map((p) => [p.name, p.ready])]);
     if (now === drawn) return;
     drawn = now;
     const had = foot.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.keep : undefined;
     // The last round of a walk around the farm is not over before the prizes.
     if (r.final && stage === 'sheet') { foot.replaceChildren(h('button', { class: 'plank red', attrs: { type: 'button' }, on: { click: () => turn('prizes') } }, h('span', { class: 'paint', text: t('toPrizes') }))); return; }
     const small = (k: Key, keep: string, fn: () => void, svg?: string): HTMLElement => h('button', { class: 'chip', attrs: { type: 'button', 'data-keep': keep }, on: { click: fn } }, svg ? icon(svg) : null, t(k));
-    foot.replaceChildren(...[stage === 'prizes' ? small('toReport', 'report', () => turn('sheet')) : null, count, note ? h('p', { class: 'why', text: note }) : null, main,
+    foot.replaceChildren(...[stage === 'prizes' ? small('toReport', 'report', () => turn('sheet')) : null, count, note ? h('p', { class: 'why', text: note }) : null, next, main,
       r.practice ? h('button', { class: 'plank teal', attrs: { type: 'button', 'data-keep': 'swap' }, on: { click: () => ctx.actions.swapRole() } }, h('span', { class: 'paint', text: t('swapRole') })) : null,
       r.practice || isHost ? small('toLobby', 'lobby', () => ctx.actions.toLobby()) : null, small('quit', 'quit', () => ctx.actions.leave(), GATE)].filter((c): c is HTMLElement => !!c));
     if (had) foot.querySelector<HTMLElement>(`[data-keep="${had}"]`)?.focus();

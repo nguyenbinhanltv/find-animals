@@ -220,7 +220,7 @@ export interface ResultView {
   duel: DuelState | null;
   meId: string;
 }
-export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps';
+export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps' | 'thunder';
 
 export interface UiApi {
   readonly settings: Settings;
@@ -312,6 +312,7 @@ export type Sfx =
   | 'yap' | 'feathers'                              // the fox, and what it leaves behind
   | 'hissOn' | 'hissOff'                            // sprinklers
   | 'lid' | 'rumble'                                // burnt rice: a pot lid, and everybody's stomach
+  | 'thunder'                                       // three seconds before a shower; flat
   | 'crash'                                         // the cart goes over
   | 'whoosh'                                        // the gust picks up; flat
   | 'prank' | 'onBeat' | 'offBeat'                  // flat

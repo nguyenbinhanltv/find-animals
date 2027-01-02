@@ -72,7 +72,7 @@ export function createNotes(ctx: Ctx): Notes {
     let c = cues.get(id);
     if (c) clearTimeout(c.timer);
     else {
-      const a = (dir / DIRS) * Math.PI * 2, el = h('div', { class: 'cue' }, h('i', { class: 'way', style: `transform:rotate(${dir * 45}deg)` }), icon(CUE[kind]), h('span', { text: ctx.t(`cue.${kind}` as Key) }));
+      const a = (dir / DIRS) * Math.PI * 2, el = h('div', { class: kind === 'thunder' ? 'cue sky' : 'cue' }, h('i', { class: 'way', style: `transform:rotate(${dir * 45}deg)` }), icon(CUE[kind]), h('span', { text: ctx.t(`cue.${kind}` as Key) }));
       el.style.setProperty('--x', Math.sin(a).toFixed(3));
       el.style.setProperty('--y', (-Math.cos(a)).toFixed(3));
       // Two different sounds from one side sit next to each other, not on top of each other; from behind they grow away from the tools.
