@@ -243,7 +243,7 @@ Ngoài ra, luôn bật: **né ủng**, thú dạt ra khi Nông Dân chạy tới
 | Ai chọn mùa? | Mặc định xoay vòng: **hạ, thu, đông, xuân**, mỗi ván một mùa. Chủ phòng khóa được một mùa | Khóa theo lịch thật thì nhiều người chơi cả tuần chỉ thấy một mùa. Hạ đứng đầu vì các số cân bằng hiện tại đo ở cảnh này |
 | Đổi mùa giữa ván? | Không | 4 phút quá ngắn để học lại luật |
 | Hai lượt đấu đôi | Cùng một mùa | Để so thời gian cho công bằng |
-| Mùa đông là tuyết hay sương muối? | **Sương muối:** mái nhà, rơm, ngọn cỏ trắng. Sân, đường và gốc cây vẫn trơ đất | Gần với miền Bắc thật hơn. Cả trại trắng xóa thì con thú lông trắng gần như tàng hình, con lông đen thì lộ rõ |
+| Mùa đông là tuyết hay sương muối? | **Sương muối:** mái nhà, rơm, ngọn cỏ trắng. Sân, đường và gốc cây vẫn trơ đất | Cả trại trắng xóa thì con thú lông trắng gần như tàng hình, con lông đen thì lộ rõ |
 | Đi trên hồ đóng băng? | Chưa. Chỉ có băng mỏng và hơi nước ở mép hồ | Phải làm lại đường đi và cách phanh của mọi con thú, lại lấy mất việc lặn của vịt và ngỗng |
 | Mùa nào làm lệch cân bằng thì sao? | Tắt luật của mùa đó, giữ cảnh | Cảnh và luật có công tắc riêng |
 
@@ -252,8 +252,8 @@ Ngoài ra, luôn bật: **né ủng**, thú dạt ra khi Nông Dân chạy tới
 | | Xuân | Hạ | Thu | Đông |
 |---|---|---|---|---|
 | **Ánh sáng** | Sáng dịu, mưa bụi | Trưa, xanh và trong | Chiều vàng như hiện nay | Sáng sớm, hơi xanh, sương mỏng |
-| **Cây cối** | Đào hồng, mận trắng, cây gạo đỏ ở cổng | Tán xanh đậm, sen nở trong hồ, cây phượng | Tán vàng cam, lá rụng đầy gốc, cúc vàng | Cành trơ, cây bàng lá đỏ, luống cải |
-| **Đồ vật riêng** | Nồi bánh chưng trên bếp củi, sạp bán đào và quất | Rơm phơi trên đường, chum nước gáo dừa | Đèn ông sao ở chợ, bó lúa | Đống trấu âm ỉ khói, máng cỏ khô đầy |
+| **Cây cối** | Hoa táo, hoa anh đào, cây mộc lan ở cổng, tulip và thuỷ tiên vàng | Tán xanh đậm, hoa súng trong hồ, một cây anh đào trĩu quả | Cây phong vàng cam, lá rụng đầy gốc, cúc vàng | Cành trơ, một cây thanh lương trà đầy quả đỏ, luống bắp cải mùa đông |
+| **Đồ vật riêng** | Nồi đồng treo trên bếp củi, xe bán tulip và thuỷ tiên | Cỏ cắt phơi trên đường, thùng gỗ hứng nước mưa với gáo thiếc | Bí ngô khắc mặt trên cổng và cọc, bó lúa mì | Thùng sắt đốt lửa, máng cỏ khô đầy |
 | **Trong không khí** | Cánh hoa, mưa bụi | Không có gì, trời quang | Lá bay | Hạt sương, lúc có tuyết rơi thì thành bông |
 | **Âm thanh** | Mưa nhỏ, mái nhỏ giọt, ếch | Ve kêu rồi im bặt cùng lúc | Dế, lá khô, ngỗng trời bay qua | Không côn trùng, gió thấp, củi nổ lách tách |
 | **Câu trên phiếu** | Nhìn xem ai chạy mưa. | Tìm bóng râm mà nằm. | Đống lá nào cũng có thể đang thở. | Đừng nằm một mình. |
@@ -272,9 +272,9 @@ Không loài nào có phím mới. Mùa chỉ đổi **chỗ nằm, chỗ đứn
 | Heo | Ủi đất mềm | Đầm bùn rồi nằm râm | Ủi dưới gốc cây | Chen nhau trong chuồng |
 | Dê | Chạy mưa | Nằm chỗ cao có gió | Gặm đống lá | Ở trên kiện rơm |
 | Cừu | Đứng dưới mái khi mưa | Túm dưới một gốc cây | Tản ra gặm cỏ | Đứng khít bên máng cỏ |
-| Trâu | Mặc kệ mưa | Đầm lâu, lười đi | Nhai bên bó lúa | Nằm cạnh đống trấu |
+| Trâu | Mặc kệ mưa | Đầm lâu, lười đi | Nhai bên bó lúa mì | Nằm cạnh thùng lửa |
 | Chó | Chạy nhảy, lấm bùn | Nằm dưới gốc cây | Tha que, lăn trong lá | Chạy vòng vòng |
-| Mèo | Nép dưới hiên | Duỗi dài trên đá mát | Phơi nắng trên mẹt | Cuộn tròn bên đống trấu |
+| Mèo | Nép dưới hiên | Duỗi dài trên đá mát | Phơi nắng trên khay gỗ | Cuộn tròn bên thùng lửa |
 | Thỏ | Gặm mầm non | Ở trong hang lúc trưa | Quanh luống rau | Nhanh nhẹn hơn, hay đào |
 
 Mức khởi điểm: 70 % con vật chọn chỗ nằm theo mùa, nhiều nhất 45 % đàn ở đó cùng lúc, và ít nhất 20 % mỗi loài không theo. Nhờ vậy làm khác đàn chỉ đáng ngờ chứ không phải bằng chứng.

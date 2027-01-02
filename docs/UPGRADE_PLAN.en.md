@@ -269,7 +269,7 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | Who picks the season? | By default it goes round: **summer, autumn, winter, spring**, one per round. The host can fix one | Seasons tied to the real calendar lock people out. Summer comes first because today's balance was measured in that setting |
 | Change during a round? | No | Four minutes are too short to learn the rules again |
 | The two legs of a duel | Same season | The times have to be comparable |
-| Is winter snow or frost? | **Hoar frost:** white roofs, hay and grass tips. Yard, roads and the ground under trees stay bare | Closer to northern Vietnam. On an all-white farm white coats vanish and dark ones stand out |
+| Is winter snow or frost? | **Hoar frost:** white roofs, hay and grass tips. Yard, roads and the ground under trees stay bare | On an all-white farm white coats vanish and dark ones stand out |
 | Can the frozen lake be walked on? | Not yet. Thin ice and mist at the rim only | It needs new walking maps and new braking for every animal, and takes the diving chore from ducks and geese |
 | What if a season upsets the balance? | Its rule is switched off, its look stays | Look and rule have separate switches |
 
@@ -278,8 +278,8 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
 | **Light** | Soft morning, drizzle | Noon, green and clear | Golden afternoon, as today | Early morning, bluish, thin mist |
-| **Plants** | Peach and plum blossom, a red cotton tree at the gate | Dark green crowns, lotus on the lake, a flame tree | Orange crowns, leaves on the ground, yellow daisies | Bare branches, one red-leaved almond tree, rows of mustard |
-| **Props** | A cake pot on a wood fire, a stall with peach branches and kumquats | Straw drying on the paths, a water jar with a coconut ladle | Star lanterns at the market, rice sheaves | Smouldering husk heaps, full hay racks |
+| **Plants** | Apple and cherry blossom, a magnolia at the gate, tulips and daffodils | Dark green crowns, water lilies on the lake, one cherry tree full of fruit | Maples in orange and rust, leaves on the ground, yellow daisies | Bare branches, one rowan with red berries, rows of winter cabbage |
+| **Props** | A copper kettle on a wood fire, a cart with tulips and daffodils | Cut hay drying on the paths, a rain barrel with a tin dipper | Carved pumpkins on the gate and the posts, wheat sheaves | An iron fire barrel, full hay racks |
 | **In the air** | Petals, drizzle | Nothing, clear sky | Leaves | Frost dust, flakes when it snows |
 | **Sound** | Light rain, dripping eaves, frogs | Cicadas that all stop at once | Crickets, dry leaves, wild geese passing | No insects, low wind, a crackling fire |
 | **On the briefing** | Watch who runs from the rain. | Find some shade. | Any heap of leaves may be breathing. | Do not lie alone. |
@@ -298,9 +298,9 @@ No species gets a new key. A season only changes **where animals rest, where the
 | Pig | Roots in soft earth | Wallows, then rests in the shade | Roots under the trees | Piles up in the barn |
 | Goat | Runs from the rain | High up where there is a breeze | Eats the leaf heaps | Stays on the bales |
 | Sheep | Under a roof when it rains | All under one tree | Spreads out to graze | Tight together at the hay |
-| Buffalo | Ignores the rain | Long wallow, hardly walks | Chews by the sheaves | Lies by the husk heap |
+| Buffalo | Ignores the rain | Long wallow, hardly walks | Chews by the sheaves | Lies by the fire barrel |
 | Dog | Chases about, muddy | Lies under a tree | Carries sticks, rolls in leaves | Runs in circles |
-| Cat | Under the eaves | Stretched out on cool stone | In the sun on a tray | Curled up by the husk heap |
+| Cat | Under the eaves | Stretched out on cool stone | In the sun on a tray | Curled up by the fire barrel |
 | Rabbit | Nibbles shoots | In the burrow at noon | Near the vegetables | Livelier, digs more |
 
 Starting values: 70 % of the animals choose a seasonal place to rest, at most 45 % of the herd is there at once, and at least 20 % of each species ignore the season. Behaving differently is therefore suspicious and never proof.
