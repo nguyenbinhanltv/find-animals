@@ -1,6 +1,6 @@
-// Frame cost of the busiest scene: 8 players, 100 NPCs, whole yard in view, 1920x1080, and then what the events add to
+// Frame cost of the busiest scene: 8 players, 120 NPCs, whole yard in view, 1920x1080, and then what the events add to
 // it. About a minute and a half.
-// Usage: node --import tsx scripts/perf.ts [NPCs instead of the usual 100]   (needs `npm run build`; SEASON=winter in front for another season than summer)
+// Usage: node --import tsx scripts/perf.ts [NPCs instead of the usual 120]   (needs `npm run build`; SEASON=winter in front for another season than summer)
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
 import { PROTOCOL } from '../src/shared/protocol.ts';

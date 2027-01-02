@@ -144,7 +144,9 @@ void main() {
     vCol *= instanceColor;
   #endif
   vN = n; vP = p;
-  vHaze = uHaze * smoothstep( 40.0, 320.0, length( p.xz ) );
+  float far = length( p.xz );
+  // The air turns things pale, and then blue.
+  vHaze = uHaze * smoothstep( 40.0, 320.0, far ) * ( 1.0 - 0.42 * smoothstep( 290.0, 335.0, far ) );
   gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
 }`;
 const HILL_FRAG = /* glsl */`
@@ -164,7 +166,7 @@ uniform vec4 uFrost;
 uniform vec3 uRime;
 void main() {
   vec3 n = normalize( vN ), own = vCol; float value = dot( own, vec3( 0.3, 0.55, 0.15 ) );
-  if ( vTree > 0.0 ) own = mix( own, ( vTree < uWoods2.a ? uWoods2.rgb : uWoods.rgb ) * value, uWoods.a * smoothstep( - 0.06, 0.06, 1.0 - own.r / own.g ) * smoothstep( 1.35, 1.7, own.g / own.b ) );
+  if ( vTree > 0.0 ) own = mix( own, ( vTree < uWoods2.a ? uWoods2.rgb : uWoods.rgb ) * value, uWoods.a * smoothstep( - 0.55, - 0.2, 1.0 - own.r / own.g ) * smoothstep( 1.35, 1.7, own.g / own.b ) );
   else own = mix( own, uHills.rgb * value, uHills.a );
   vec4 b = texture2D( uBrush, vec2( vP.x + vP.z * 0.6, vP.y * 2.4 + vP.z * 0.2 ) * 0.035 );
   float lit = smoothstep( -0.35, 0.8, dot( n, uSunDir ) + ( b.r - 0.5 ) * 0.5 );
@@ -184,6 +186,8 @@ const RANGES: readonly Range[] = [
   { r: 128, h: 13, rough: 9, seed: 3, color: '#a3a262', crest: '#8f9a5a' },
   { r: 186, h: 24, rough: 16, seed: 17, color: '#8fa072', crest: '#82966c' },
   { r: 262, h: 40, rough: 26, seed: 29, color: '#8aa092', crest: '#8ba398' },
+  // Mountains, as far as the eye of the camera goes. Somebody else's.
+  { r: 352, h: 70, rough: 58, seed: 41, color: '#6f8ea0', crest: '#7d9db0' },
 ];
 /** Crest height of a range at an angle. */
 const crest = (g: Range, a: number): number => {
@@ -221,6 +225,8 @@ function hills(): THREE.BufferGeometry {
 
 export class Sky {
   readonly group = new THREE.Group();
+  /** For whatever else stands so far away that the haze gets it. */
+  readonly haze: THREE.Material;
   private readonly trash: { dispose(): void }[] = [];
   tris = 0;
   private readonly horizon = new THREE.Color(LOOK.fogColor); private readonly day = new THREE.Color(LOOK.fogColor); private readonly night = new THREE.Color(DARK.horizon);
@@ -242,6 +248,7 @@ export class Sky {
     const hillMat = new THREE.ShaderMaterial({
       uniforms: { ...shared, uHaze: this.u.uHaze, uHills: YEAR.uHills, uWoods: YEAR.uWoods, uWoods2: YEAR.uWoods2, uFrost: YEAR.uFrost, uRime: YEAR.uRime }, vertexShader: HILL_VERT, fragmentShader: HILL_FRAG, vertexColors: true, toneMapped: false, fog: false,
     });
+    this.haze = hillMat;
     const hillGeo = hills(), hill = new THREE.Mesh(hillGeo, hillMat);
     hill.frustumCulled = false; hill.renderOrder = 4; hill.name = 'hills'; hill.matrixAutoUpdate = false;
     this.group.add(dome, hill);
@@ -271,9 +278,6 @@ export class Sky {
         const r = g.r + rng.range(-5, 1);
         spots.push({ x: Math.cos(t) * r, y: crest(g, t) * lerp(0.84, 0.98, clamp((r - g.r + 5) / 6, 0, 1)) - 1.6, z: Math.sin(t) * r, h: rng.range(h0, h1), c: tone() });
       }
-    }
-    for (const [x, z, n] of [[-58, -74, 6], [40, -68, 4], [80, -46, 5], [-76, 4, 5], [76, 40, 6], [-56, 66, 5], [34, 72, 5], [-16, -84, 5], [-82, -30, 4], [84, 6, 4]] as const) {
-      for (let i = 0; i < n; i++) { const px = x + rng.range(-7, 7), pz = z + rng.range(-3, 3); spots.push({ x: px, y: groundY(px, pz) - 0.2, z: pz, h: rng.range(4, 7), c: tone() }); }
     }
     const mesh = new THREE.InstancedMesh(part.geo, mat, spots.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();
     spots.forEach((s, i) => {

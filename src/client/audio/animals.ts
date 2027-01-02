@@ -188,25 +188,25 @@ function sheep(v: number, r: Rng): Buf {
   return o;
 }
 
-// ---------------------------------------------------------------- buffalo
-/** "ngh-EEE… ọ": up through the nose, across the rice field, and down a well. */
-export const low = (p = 1, d = 1.5, peak = 0.5, drop = 0.64): Script => ({
+// ---------------------------------------------------------------- buffalo, who is a cow
+/** "mmm-OOOO": begins behind closed lips, comes out when it is ready, and sags a little at the end. */
+export const low = (p = 1, d = 1.5, peak = 0.5, drop = 0.8): Script => ({
   dur: d,
   at(t, v) {
-    const u = t / d, mouth = key(u, [0, 0, 0.12, 0.15, peak, 1, 0.8, 0.75, 1, 0.1]);
-    v.f0 = p * key(u, [0, 70, 0.16, 84, peak, 104, 0.78, 95, 1, 95 * drop]) * (1 + 0.012 * Math.sin(TAU * 5.1 * t) * u);
-    v.amp = key(u, [0, 0, 0.06, 0.45, peak * 0.8, 1, 0.76, 0.95, 0.9, 0.6, 1, 0]);
-    v.buzz = 0.58; v.breath = 0.14; v.flutter = 0.8; v.rough = key(u, [0, 0.4, 0.3, 0.2, 0.7, 0.24, 1, 0.65]); v.jitter = 0.014; v.tilt = 2700; v.low = 0.28;
-    // Small loudspeakers have no cellar: the depth has to be told upstairs, in the formants.
-    set4(v.F, lerp(270, 500, mouth), lerp(680, 900, mouth), 2100, 3000); set4(v.B, 80, 100, 220, 400); set4(v.G, 0.9, lerp(0.35, 0.95, mouth), 0.18, 0.05);
+    const u = t / d, mouth = key(u, [0, 0, peak * 0.36, 0.06, peak * 0.9, 1, 0.8, 0.88, 1, 0.25]);
+    v.f0 = p * key(u, [0, 122, peak * 0.4, 134, peak, 174, 0.78, 166, 1, 166 * drop]) * (1 + 0.008 * Math.sin(TAU * 4.6 * t) * u);
+    v.amp = key(u, [0, 0, 0.07, 0.42, peak * 0.4, 0.5, peak, 1, 0.78, 0.95, 0.92, 0.55, 1, 0]);
+    v.buzz = lerp(0.2, 0.42, mouth); v.breath = 0.05 + 0.04 * mouth; v.flutter = 0.7; v.rough = key(u, [0, 0.06, 0.6, 0.1, 1, 0.34]); v.jitter = 0.01; v.tilt = lerp(1100, 2900, mouth); v.low = lerp(0.5, 0.26, mouth);
+    // Lips shut: one hum through the nose. Lips round: an "oo" that small loudspeakers, having no cellar, know by its second formant.
+    set4(v.F, lerp(255, 440, mouth), lerp(980, 810, mouth), 2250, 3100); set4(v.B, lerp(60, 85, mouth), lerp(240, 95, mouth), 240, 420); set4(v.G, 1, lerp(0.12, 0.9, mouth), lerp(0.04, 0.15, mouth), 0.04);
   },
 });
 function buffalo(v: number, r: Rng): Buf {
   const o = secs(1.8);
   if (v === 0) sing(o, 0.005, low(1, 1.5), r);
-  else if (v === 1) sing(o, 0.005, low(0.9, 1.75, 0.35, 0.6), r);
-  else if (v === 2) { sing(o, 0.005, low(0.94, 0.42, 0.45, 0.8), r, 0.7); sing(o, 0.5, low(1.03, 1.2, 0.45), r); }
-  else sing(o, 0.005, low(1.08, 1.35, 0.68, 0.8), r);
+  else if (v === 1) sing(o, 0.005, low(0.92, 1.75, 0.4, 0.76), r);
+  else if (v === 2) { sing(o, 0.005, low(0.95, 0.42, 0.55, 0.88), r, 0.7); sing(o, 0.5, low(1.03, 1.2, 0.45), r); }
+  else sing(o, 0.005, low(1.08, 1.35, 0.64, 0.86), r);
   return o;
 }
 

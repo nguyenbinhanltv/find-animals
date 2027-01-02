@@ -6,7 +6,7 @@ import type { HapKind } from '../../shared/happenings.ts';
 import type { CardId, PrizeKind } from '../../shared/protocol.ts';
 import type { Season, SeasonPick } from '../../shared/season.ts';
 
-const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC', BRASS = '#D9A636', WOOL = '#F2E8D2', SLATE = '#918983', TAN = '#D29A5B', HARE = '#B79A7C';
+const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC', BRASS = '#D9A636', WOOL = '#F2E8D2', HIDE = '#4B403D', TAN = '#D29A5B', HARE = '#B79A7C';
 const INK = '#2F2118';
 
 const svg = (box: number, body: string, w = 3): string =>
@@ -79,15 +79,17 @@ export const SPECIES_HEAD: readonly string[] = [
     p('M33 36C29 28 37 22 43 26C47 19 57 20 59 27C66 27 68 35 62 38C57 42 51 40 48 38C44 42 36 42 33 36Z', WOOL) +
     p('M42 66H54L48 73Z', MUD, 'stroke-width="2.6"') + p('M48 73V77M41 79C45 81 51 81 55 79', 'none', 'stroke-width="2.8"') +
     eye(38, 53, 1) + eye(58, 53, -1)),
-  // buffalo: retired, still attends
+  // cow: retired, still attends
   head(
-    p('M36 33C22 37 9 29 5 11C-2 29 9 50 32 46Z', '#CDBB98') + p('M60 33C74 37 87 29 91 11C98 29 87 50 64 46Z', '#CDBB98') +
-    p('M28 50C17 46 8 50 5 58C13 64 25 61 31 56Z', '#736C67') + p('M68 50C79 46 88 50 91 58C83 64 71 61 65 56Z', '#736C67') +
-    p('M48 24C64 24 72 34 71 48C70 64 66 88 48 90C30 88 26 64 25 48C24 34 32 24 48 24Z', SLATE) +
-    p('M36 27C38 35 43 38 48 32C53 38 58 35 60 27C54 22 42 22 36 27Z', '#4E443E') +
-    p('M48 62C61 62 68 69 67 78C66 88 57 92 48 92S30 88 29 78C28 69 35 62 48 62Z', '#BDB1A8') +
-    `<ellipse cx="40" cy="73" rx="3.6" ry="3" fill="${INK}" stroke="none"/><ellipse cx="56" cy="73" rx="3.6" ry="3" fill="${INK}" stroke="none"/>` + p('M39 83C45 86 51 86 57 83', 'none', 'stroke-width="3"') +
-    eye(36, 50, 1) + eye(60, 50, -1)),
+    p('M39 25C32 22 27 15 28 6C36 8 43 14 46 22Z', '#CDBB98') + p('M57 25C64 22 69 15 68 6C60 8 53 14 50 22Z', '#CDBB98') +
+    p('M30 36C22 26 10 25 3 32C6 44 19 50 31 46Z', HIDE) + p('M27 37C21 32 14 31 9 34C13 41 21 44 28 42Z', PINKD, 'stroke="none"') +
+    p('M66 36C74 26 86 25 93 32C90 44 77 50 65 46Z', HIDE) + p('M69 37C75 32 82 31 87 34C83 41 75 44 68 42Z', PINKD, 'stroke="none"') +
+    p('M48 18C62 18 69 27 69 40C69 56 68 72 64 80C60 88 36 88 32 80C28 72 27 56 27 40C27 27 34 18 48 18Z', CREAM) +
+    p('M55 20C64 22 67.4 30 67.4 40C67.4 48 67 54 66 60C58 62 52 55 52 45C52 36 57 29 55 20Z', HIDE, 'stroke="none"') +
+    p('M38 23C43 28 50 28 56 22M41 29C46 32 51 31 55 27', 'none', 'stroke="#CDBB98" stroke-width="3"') +
+    p('M48 60C63 60 72 66 71 76C70 87 60 92 48 92S26 87 25 76C24 66 33 60 48 60Z', '#D79C90') +
+    `<ellipse cx="37" cy="72" rx="3.8" ry="3" fill="${INK}" stroke="none"/><ellipse cx="59" cy="72" rx="3.8" ry="3" fill="${INK}" stroke="none"/>` + p('M37 83C44 86 52 86 59 83', 'none', 'stroke-width="3"') +
+    eye(37, 46, 1) + dot(60, 46.4, 5.2, '#D8C6A2') + eye(60, 46, -1)),
   // dog: loves this job
   head(
     p('M21 42L17 9C30 11 40 18 44 28Z', '#A66A36') + p('M75 42L79 9C66 11 56 18 52 28Z', '#A66A36') + p('M25 31L24 19C30 21 34 24 36 28Z', PINKD, 'stroke="none"') + p('M71 31L72 19C66 21 62 24 60 28Z', PINKD, 'stroke="none"') +
@@ -133,8 +135,8 @@ const SIFT = s48(limb('M44 30C44 12 30 6 23 16', CREAM) + p('M15 15C20 10 29 13 
 const WOOLLY = (x: number, y: number): string => p(`M${x} ${y}c-5-2-5-9 1-10c0-6 8-8 11-4c4-4 11-2 11 3c6 1 7 8 2 11c0 6-8 7-11 4c-4 4-12 2-14-4z`, WOOL);
 const GRAZE = s48(WOOLLY(21, 20) + p('M9 20C12 13 23 14 24 22C25 31 21 39 14 39C8 39 6 28 9 20Z', '#D9BFA0') + p('M22 20C26 18 30 20 30 24C27 26 24 26 22 24Z', '#B99472') + dot(15, 25, 2) + p('M10 35h6', 'none', 'stroke-width="2.4"') + grass(3, 45) + grass(20, 45) + grass(34, 45));
 const SHAKE = s48(WOOLLY(13, 28) + p('M16 21c2 3 5 3 7 0M26 24c2 3 5 3 7 0M18 30c2 3 5 3 7 0', 'none', 'stroke="#CDBB98" stroke-width="2.4"') + p('M7 15C4 20 4 28 7 33M41 15C44 20 44 28 41 33', 'none') + p('M8 42c2-3 6-2 6 1M33 43c1-4 6-3 6 0M36 7c2-3 6-1 5 2M6 7c1-3 5-3 6 0', 'none', 'stroke-width="2.4"'));
-const CUD = s48(p('M6 15C8 6 16 3 24 3S40 6 42 15C44 27 38 34 24 34S4 27 6 15Z', '#BDB1A8') + `<ellipse cx="16" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/><ellipse cx="32" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/>` + p('M11 24C18 29 30 29 37 24', 'none') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', 'stroke-width="5.2"') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', `stroke="${HAY}" stroke-width="2.4"`) + p('M8 42H24M12 38L8 42L12 46M20 38L24 42L20 46', 'none'));
-const WALLOW = s48(p('M17 17C9 18 4 13 3 5C-1 15 5 25 16 24Z', '#CDBB98') + p('M31 17C39 18 44 13 45 5C49 15 43 25 32 24Z', '#CDBB98') + p('M24 12C32 12 35 18 35 24L34 38H14L13 24C13 18 16 12 24 12Z', SLATE) + p('M15 20.5H21M27 20.5H33', 'none', 'stroke-width="3.2"') + dot(18, 23.6, 1.7) + dot(30, 23.6, 1.7) + dot(20.4, 30, 1.6) + dot(27.6, 30, 1.6) + p('M2 38C8 32 12 36 16 35C21 32 27 32 32 35C37 37 41 32 46 38V45H2Z', MUD) + p('M9 41h8M27 41h10', 'none', 'stroke="#B38A66" stroke-width="2.4"'));
+const CUD = s48(p('M6 15C8 6 16 3 24 3S40 6 42 15C44 27 38 34 24 34S4 27 6 15Z', '#D79C90') + `<ellipse cx="16" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/><ellipse cx="32" cy="13" rx="3.4" ry="2.8" fill="${INK}" stroke="none"/>` + p('M11 24C18 29 30 29 37 24', 'none') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', 'stroke-width="5.2"') + p('M30 27C36 30 41 33 45 32M28 28C33 33 38 38 43 39', 'none', `stroke="${HAY}" stroke-width="2.4"`) + p('M8 42H24M12 38L8 42L12 46M20 38L24 42L20 46', 'none'));
+const WALLOW = s48(p('M19 13C15 11 13 8 14 3C18 4 21 7 22 11Z', '#CDBB98') + p('M29 13C33 11 35 8 34 3C30 4 27 7 26 11Z', '#CDBB98') + p('M15 19C11 14 5 13 2 16C4 22 10 25 15 24Z', HIDE) + p('M33 19C37 14 43 13 46 16C44 22 38 25 33 24Z', HIDE) + p('M24 10C32 10 35 15 35 22L34 38H14L13 22C13 15 16 10 24 10Z', CREAM) + p('M27 11.4C32 12.4 33.6 17 33.6 22L33.4 27C29 28 26 25 26 20C26 17 28 15 27 11.4Z', HIDE, 'stroke="none"') + dot(30, 21.8, 2.7, '#D8C6A2') + p('M15 18.5H21M27 18.5H33', 'none', 'stroke-width="3.2"') + dot(18, 21.8, 1.7) + dot(30, 21.8, 1.7) + p('M14.4 38C13 31 18 28.6 24 28.6S35 31 33.6 38Z', '#D79C90', 'stroke-width="2.4"') + dot(20, 32, 1.6) + dot(28, 32, 1.6) + p('M2 38C8 33 12 37 16 36C21 34 27 34 32 36C37 38 41 33 46 38V45H2Z', MUD) + p('M9 41h8M27 41h10', 'none', 'stroke="#B38A66" stroke-width="2.4"'));
 const SUPPER = s48(p('M5 27H43L38 43H10Z', METAL) + p('M14 27C16 20 32 20 34 27Z', CREAM) + p('M10 34H38', 'none', `stroke="${BARN}" stroke-width="3.4"`) + p('M16 15C13 10 18 6 21 9L28 14C31 10 37 12 35 16C38 19 34 23 31 20L23 15C22 19 17 19 16 15Z', CREAM));
 const BOW = s48(p('M37 18C45 15 45 8 41 4', 'none', 'stroke-width="6.6"') + p('M37 18C45 15 45 8 41 4', 'none', `stroke="${TAN}" stroke-width="2"`) + p('M39 40V24C39 17 32 16 28 20L18 27C15 29 15 31 17 33L26 32L31 29L33 40Z', TAN) + p('M5 25C4 20 9 17 14 18C20 18 22 25 20 30C17 34 11 34 7 31L3 30C2 28 3 26 5 25Z', TAN) + p('M13 18L17 11L20 21Z', '#A66A36') + dot(11.4, 24, 1.8) + p('M18 33L6 38H2M25 32L14 39H9', 'none', 'stroke-width="4"') + p('M2 43H46M45 21l-4 2M34 6l3 4', 'none'));
 const LAP = s48(p('M17 3H31V14C31 24 17 24 17 14Z', '#D98577') + p('M24 6V15', 'none', 'stroke-width="2.4"') + p('M4 29H44C43 38 35 42 24 42S5 38 4 29Z', CREAM) + `<ellipse cx="24" cy="29" rx="20" ry="5.4" fill="#FFFBF0"/>` + p('M17 29C20 31 28 31 31 29', 'none', 'stroke-width="2.4"') + p('M12 22l-3-4M36 22l3-4', 'none') + p('M10 36C18 39 30 39 38 36', 'none', `stroke="${TEAL}" stroke-width="2.8"`));

@@ -4,17 +4,17 @@ import { clamp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { SEASONS, type Season } from '../../shared/season.ts';
 import type { Part, PartName } from './farm-kit.ts';
 
-type V3 = readonly [number, number, number];
-type RGB = V3;
+export type V3 = readonly [number, number, number];
+export type RGB = V3;
 /** Dark core, body, sunny side. sRGB, as on the palette; linear only when it is written down. */
-interface Ramp { dark: RGB; mid: RGB; light: RGB }
+export interface Ramp { dark: RGB; mid: RGB; light: RGB }
 /** Indexed, like a Part, but in plain arrays. */
 export interface Leafage { P: Float32Array; N: Float32Array; K: Float32Array; I: Uint32Array }
 export interface Room { verts: number; index: number }
 
-const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as RGB;
-const ramp = (dark: string, mid: string, light: string): Ramp => ({ dark: rgb(dark), mid: rgb(mid), light: rgb(light) });
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as RGB;
+export const ramp = (dark: string, mid: string, light: string): Ramp => ({ dark: rgb(dark), mid: rgb(mid), light: rgb(light) });
+export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const WARM = rgb('#FFE9BE'), DUSK = rgb('#33222F');
 /** The lighter stroke on an edge, and the same colour in the shade: both as in the Blender kits. */
 const lit = (c: RGB, k: number): RGB => mix(c, WARM, k);
@@ -22,10 +22,10 @@ const dim = (c: RGB, k: number): RGB => mix(c, [c[0] * 0.4 + DUSK[0] * 0.1, c[1]
 const on = (r: Ramp, k: number): RGB => (k < 0.5 ? mix(r.dark, r.mid, clamp(k * 2, 0, 1)) : mix(r.mid, r.light, clamp(k * 2 - 1, 0, 1)));
 const lin = (c: number): number => (c <= 0.04045 ? Math.max(0, c) / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
-const unit = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+export const unit = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const lerp3 = (a: V3, b: V3, t: number): V3 => mix(a, b, t);
 /** Two directions square to n. */
@@ -131,16 +131,16 @@ export class Grower {
 const FORK: V3 = [0.02, 2.62, 0.05], STUMPS: readonly V3[] = [[0.93, 2.63, 0.34], [-0.78, 2.68, -0.29]];
 /** The trunk's own last seven corners, read off the kit, and the bark it wears there. */
 export const RIM: readonly V3[] = [[-0.07, 2.676, 0.282], [0.146, 2.686, 0.266], [0.267, 2.706, 0.087], [0.202, 2.722, -0.12], [0, 2.721, -0.198], [-0.187, 2.704, -0.09], [-0.218, 2.685, 0.124]], RIM_BARK = rgb('#69503B');
-const BARK = rgb('#866A4E'), BARK_RED = rgb('#6E4F44'), BARK_PALE = rgb('#9A8A78');
+export const BARK = rgb('#866A4E'), BARK_RED = rgb('#6E4F44'), BARK_PALE = rgb('#9A8A78');
 /** The lightest paint a blossom may wear. On the screen that is no brighter than the frost: an animal with a white coat has to win. */
 const WHITE = rgb('#CAB7B2');
 
 // No rime in the paint: hoar frost is the business of paint.ts, which knows about roofs, the hour and the sun.
-const bark = (c: RGB): Paint => (p, n) => dim(n[1] > 0 ? lit(c, 0.16 * n[1]) : dim(c, -0.55 * n[1]), 0.18 * (0.5 + 0.5 * mottle(p, 2)));
-const around = (a: number, up: number): V3 => unit([Math.sin(a), up, Math.cos(a)]);
+export const bark = (c: RGB): Paint => (p, n) => dim(n[1] > 0 ? lit(c, 0.16 * n[1]) : dim(c, -0.55 * n[1]), 0.18 * (0.5 + 0.5 * mottle(p, 2)));
+export const around = (a: number, up: number): V3 => unit([Math.sin(a), up, Math.cos(a)]);
 
 /** Limbs that fork and fork again. Calls back with every joint and every end, so that something can grow there. */
-function branches(g: Grower, from: V3, dir: V3, l: number, r: number, depth: number, paint: Paint, grow: (p: V3, d: V3, depth: number) => void, wide = 0.75, lift = 0.16, deep = depth): void {
+export function branches(g: Grower, from: V3, dir: V3, l: number, r: number, depth: number, paint: Paint, grow: (p: V3, d: V3, depth: number) => void, wide = 0.75, lift = 0.16, deep = depth): void {
   const rng = g.rng, a = add(from, dir, l * 0.52), d = unit(add(dir, [rng.range(-0.22, 0.22), rng.range(0, 0.22) + lift, rng.range(-0.22, 0.22)])), b = add(a, d, l * 0.48), thin = 0.62;
   g.limb(depth ? [from, a, b] : [from, b], depth ? [r, r * 0.8, r * thin] : [r, 0], clamp(depth + 2, 3, 5), paint);
   grow(b, d, depth);
@@ -154,9 +154,9 @@ function branches(g: Grower, from: V3, dir: V3, l: number, r: number, depth: num
   }
 }
 
-const GREEN = { summer: ramp('#293D22', '#466331', '#76934A'), spring: ramp('#5E8038', '#8FB04C', '#C0D274') } as const;
+export const GREEN = { summer: ramp('#293D22', '#466331', '#76934A'), spring: ramp('#5E8038', '#8FB04C', '#C0D274') } as const;
 /** Pink in the shade, or a white tree against the light is a grey one. */
-const CHERRY = ramp('#CB7395', '#EDA5BA', '#F7D0D8'), APPLE: Ramp = { dark: rgb('#CB8799'), mid: rgb('#D2B0B4'), light: WHITE };
+export const CHERRY = ramp('#CB7395', '#EDA5BA', '#F7D0D8'), APPLE: Ramp = { dark: rgb('#CB8799'), mid: rgb('#D2B0B4'), light: WHITE };
 
 /** Limbs all around a trunk, storey by storey: how high, how long, how many, from which side on. */
 function storeys(g: Grower, paint: Paint, grow: (p: V3, d: V3) => void, rows: readonly (readonly [y: number, l: number, n: number, a0: number])[], up: number, depth: number, wide: number, lift: number): void {
@@ -282,14 +282,17 @@ const join = (a: Leafage, b: Leafage): Leafage => {
 // ------------------------------------------------------------------ the kit's own green in other colours
 /** What the kits call leaf_dark, leaf and leaf_light: how bright, to the eye. */
 const DARKEST = 0.335, MIDDLE = 0.465, LIGHTEST = 0.59;
-export interface Coat { leaf: Ramp; petal?: (r: number, g: number, b: number) => RGB | null; /** two colours in blotches instead of one */ also?: Ramp }
+export interface Coat { leaf: Ramp; petal?: (r: number, g: number, b: number) => RGB | null; /** two colours in blotches instead of one */ also?: Ramp;
+  /** Not only what is green, but everything that is no redder than this (red to green): needles, ripe wheat, a maple in October. */ all?: number;
+  /** Or says for itself what is a leaf. */ leafy?: (r: number, g: number, b: number) => boolean }
 
 /** Repaints what is green and leaves alone what is not. All of the light, the shade and the brushwork in the old paint stays. */
 export function recolour(P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLike<number>, coat: Coat): Float32Array {
   const out = new Float32Array(K.length);
   for (let i = 0; i < K.length; i += 3) {
     // Gamma 2 is close enough to sRGB for telling a leaf from a plank, and a square root is cheap.
-    const r = Math.sqrt(K[i]), g = Math.sqrt(K[i + 1]), b = Math.sqrt(K[i + 2]), green = smooth((g - r + 0.035) / 0.05) * smooth((g - b - 0.02) / 0.05) * smooth((r - b + 0.03) / 0.05), v = r * 0.3 + g * 0.55 + b * 0.15;
+    const r = Math.sqrt(K[i]), g = Math.sqrt(K[i + 1]), b = Math.sqrt(K[i + 2]), v = r * 0.3 + g * 0.55 + b * 0.15;
+    const green = coat.leafy ? +coat.leafy(r, g, b) : coat.all !== undefined ? +(r < g * coat.all) : smooth((g - r + 0.035) / 0.05) * smooth((g - b - 0.02) / 0.05) * smooth((r - b + 0.03) / 0.05);
     let c: RGB = [r, g, b];
     if (green > 0) {
       const k = v < DARKEST ? 0 : v < MIDDLE ? (v - DARKEST) / (MIDDLE - DARKEST) * 0.5 : Math.min(1, 0.5 + (v - MIDDLE) / (LIGHTEST - MIDDLE) * 0.5), low = Math.min(1, v / DARKEST);
@@ -304,14 +307,14 @@ export function recolour(P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLik
 
 // season colours: here. Whatever stands in the static chunks is repainted from this table; a general tint in the shader would come on top of it.
 // A bush stays green all year: a brown or a grey one with a round back has been photographed as a sheep.
-const BUSH: Record<Season, Coat> = {
+export const BUSH: Record<Season, Coat> = {
   summer: { leaf: ramp('#2F4526', '#4F6B36', '#7D9649') }, autumn: { leaf: ramp('#54591F', '#87882F', '#BDB14A'), also: ramp('#6A6320', '#A39034', '#D0B44E') },
   winter: { leaf: ramp('#2C3A27', '#455736', '#64754A') }, spring: { leaf: ramp('#5A7638', '#8AA24C', '#B9C770') },
 };
-const WEED: Record<Season, Coat> = { ...BUSH, autumn: { leaf: ramp('#6A6230', '#A08F45', '#C9B265') }, winter: { leaf: ramp('#5C5B40', '#858262', '#ABA88C') } };
+export const WEED: Record<Season, Coat> = { ...BUSH, autumn: { leaf: ramp('#6A6230', '#A08F45', '#C9B265') }, winter: { leaf: ramp('#5C5B40', '#858262', '#ABA88C') } };
 const yellow = (r: number, g: number, b: number): boolean => r > 0.62 && g > 0.36 && r > g * 1.08 && g > b * 1.35;
 /** Discs: brown, and darker than any petal. */
-const COATS: Partial<Record<PartName, Record<Season, Coat>>> = {
+export const COATS: Partial<Record<PartName, Record<Season, Coat>>> = {
   bush: BUSH, hedge: { ...BUSH, autumn: { leaf: ramp('#4F5527', '#7E7F38', '#A89F4E') }, winter: { leaf: ramp('#3A472D', '#5A6A40', '#7F8E5C') } },
   // In spring they are still in bud, in winter nobody has cut them down. As high and as thick as ever: this row hides people.
   sunflowers: {
@@ -328,8 +331,8 @@ const COATS: Partial<Record<PartName, Record<Season, Coat>>> = {
     winter: { leaf: ramp('#6F6146', '#9A8864', '#BDAE8C'), petal: (r, g, b) => (yellow(r, g, b) ? [r * 0.84, g * 0.86, b * 1.25] : null) }, spring: { leaf: ramp('#5C7A3B', '#8CA750', '#BBCA76') },
   },
 };
-/** Stalls sell what they sell, whatever the month. */
-const PRODUCE = new Set<PartName>(['stallRed', 'stallBlue', 'tree', 'stone']);
+/** Stalls sell what they sell, whatever the month. Paint stays paint, and it is always May under glass. */
+const PRODUCE = new Set<PartName>(['stallRed', 'stallBlue', 'tree', 'stone', 'pump', 'beehive', 'milkCans', 'greenhouse', 'rowboat']);
 
 const coats = new WeakMap<Part, Partial<Record<Season, Float32Array | null>>>();
 /** The colours of a part in a season, or null if nothing on it grows. */
@@ -338,7 +341,7 @@ export function coatOf(name: PartName, part: Part, s: Season): Float32Array | nu
   const hit = all[s]; if (hit !== undefined) return hit;
   const a = part.geo.attributes, K = a.color.array; let green = 0;
   if (!PRODUCE.has(name)) for (let i = 0; i < K.length; i += 3) if (K[i + 1] > K[i] && K[i + 1] > K[i + 2] * 1.25) green++;
-  return all[s] = green > 8 ? recolour(a.position.array, a.normal.array, K, (COATS[name] ?? WEED)[s]) : null;
+  return all[s] = green > 8 || (part.real && COATS[name]) ? recolour(a.position.array, a.normal.array, K, (COATS[name] ?? WEED)[s]) : null;
 }
 
 // ------------------------------------------------------------------ small things that grow
@@ -347,8 +350,8 @@ const MEADOW: Record<Season, Coat> = {
   winter: { leaf: ramp('#62664A', '#8D8F70', '#ADB09A') }, spring: { leaf: ramp('#5E7C3A', '#8DA84E', '#C0CE7A') },
 };
 /** season colours: here. By the name of the instanced part. */
-export const GROWS: Record<'grassTuft' | 'flower' | 'reed' | 'lilypad', Record<Season, Coat>> = {
-  grassTuft: MEADOW, flower: { ...MEADOW, winter: { leaf: MEADOW.winter.leaf } },
+export const GROWS: Record<'grassTuft' | 'flower' | 'lupine' | 'reed' | 'lilypad', Record<Season, Coat>> = {
+  grassTuft: MEADOW, lupine: MEADOW, flower: { ...MEADOW, winter: { leaf: MEADOW.winter.leaf } },
   reed: { summer: { leaf: ramp('#33502F', '#54753F', '#88A258') }, autumn: { leaf: ramp('#77703A', '#A99C4F', '#D2C27A') }, winter: { leaf: ramp('#75684A', '#A5946C', '#CBBB96') }, spring: { leaf: ramp('#58793C', '#88A652', '#BACB7C') } },
   lilypad: { summer: { leaf: ramp('#2F5535', '#4F7C48', '#84A660') }, autumn: { leaf: ramp('#6B682F', '#9A8E40', '#C2AE5C') }, winter: { leaf: ramp('#3F3A2C', '#5C5440', '#736A54') }, spring: { leaf: ramp('#56853E', '#87B252', '#B8D47A') } },
 };
@@ -415,7 +418,7 @@ const unripe: Coat['petal'] = (r, g, b) => (r > g * 1.5 ? [r * 0.78, r * 0.8, b 
 /** Nobody has ever picked an apple from a maple. */
 const fruitless = (r: Ramp): Coat['petal'] => (R, G) => (R > G * 1.5 ? on(r, clamp(R * 0.5, 0, 1)) : null);
 const maple = (leaf: Ramp, also: Ramp): Coat => ({ leaf, also, petal: fruitless(leaf) });
-const TREE: Partial<Record<CrownName, Coat>> = {
+export const TREE: Partial<Record<CrownName, Coat>> = {
   green: { leaf: GREEN.summer, petal: unripe }, cherries: { leaf: GREEN.summer, petal: fruitless(GREEN.summer) }, orange: maple(ramp('#A04A1E', '#E07E2C', '#F7B354'), ramp('#A95A1F', '#EA9C35', '#F9CB63')),
   rust: maple(ramp('#7C3020', '#BA512A', '#E08441'), ramp('#8C401E', '#CE6E2F', '#EA9E50')), yellow: maple(ramp('#C98A22', '#F5B934', '#FFE27C'), ramp('#B98E2C', '#EBC247', '#FBE78C')), sugar: maple(ramp('#C88418', '#F4B52A', '#FFDC68'), ramp('#C8741C', '#EFA02A', '#FCC850')),
 };

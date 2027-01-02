@@ -15,6 +15,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **E** | Ten events | L | Done |
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
 | **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
+| **H** | A wider, more beautiful map that stays a Western farm | L | Done. The owner approved it both times |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -186,9 +187,9 @@ The biggest change: **when time runs out, the Farmer wins**. Sitting still is no
 | 3 | 3 | 1 of 2 | 3 | 220 s |
 | 4 | 3 | 1 of 3 | 4 | 240 s |
 | 5 | 3 | 2 of 4 | 5 | 240 s |
-| 6 | 3 | 2 of 5 | 6 | 240 s |
-| 7 | 3 | 3 of 6 | 7 | 240 s |
-| 8 | 3 | 3 of 7 | 8 | 240 s |
+| 6 | 3 | 2 of 5 | 6 | 250 s, on the map of wave H |
+| 7 | 3 | 3 of 6 | 7 | 250 s, on the map of wave H |
+| 8 | 3 | 3 of 7 | 8 | 255 s, on the map of wave H |
 
 These are the tuned numbers. The first draft had four chores each for small groups and hunts from 120 seconds. Bots on both sides showed that nobody finishes that.
 
@@ -362,7 +363,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 | One sees 0.7 m into a heap | 0.65 m, and small animals sink up to 26 cm into the leaves | The head of a hen stuck out of the top and was seen from everywhere |
 | At least 20 % of each species ignore the season | As planned, and it is the same ones all round. About one in eight never minds the rain either | An animal that keeps changing its mind would look like a person |
 | Geese look up when wild geese pass | Everybody hears them and many species look up, as a small event of its own | Otherwise only the sound would have been there |
-| 18 seconds of rain in every minute | 14 seconds, every two minutes or so, and the round is 12 seconds longer | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
+| 18 seconds of rain in every minute | 14 seconds, every two minutes or so, and the round is 12 seconds longer (30 on the map of wave H) | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
 | Snow replaces the sprinklers in winter | And there are no sprinklers in spring either | A lawn sprinkler in the rain makes no sense |
 | Petals, leaves and frost have one draw call | One for the air, two for all props of a season | The parts that shine in the dark need a material of their own |
 
@@ -380,7 +381,99 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 - Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not. The coats were checked against the ground by calculation, but not by people.
 - How well people follow marks, and whether they enjoy it.
 
-## 9. Not included
+## 9. Wave H: a wider map that stays a Western farm
+
+**State on 2 January 2027:** the owner rejected the style of the first version (a communal hall, bamboo, lotus and flooded rice lost in a Western farm) and then approved the whole plan below, including the buffalo becoming a dairy cow. The six main models and the dairy cow were approved by pictures the same day. Steps 1 to 6 are done on the version joined with the seasons. Balance: 90 rounds for every table size and every season, and the Farmer wins between 36 and 64 %. To get there a hunt takes 250 s with six or seven players and 255 s with eight, and 30 s more in spring for the time under a roof. First download 2.70 MB. All numbers are in `PLAYTEST.md`. Step 7: the owner approved it the second time the same evening.
+
+### H1. The original plan
+
+Wave C set one farm in three sizes (48 × 38, 76 × 60, 96 × 76 m): middle yard, red barn, coop, hay field, mud hole, vegetable garden, apple orchard, lake and stream, cornfield, windmill, market, old machine yard, rabbit burrows. All of it is a Western farm.
+
+This wave was asked for three things: **wider, tidier, more beautiful**. Nobody asked for another setting. The first version took a Vietnamese village as its model only because the text in the game is Vietnamese. That was a wrong guess.
+
+### H2. Review of the first version
+
+| | |
+|---|---|
+| **Style** | Failed. 97 of the 715 objects in the yard are Eastern, and they fill nearly all of the new land in the west and north. Limestone peaks, tiled houses, palms and bamboo stand all round the horizon, so they are in view from everywhere |
+| **Layout** | Usable. Three sizes, loops, the third bridge, cover and collisions all work. Kept |
+| **Density of animals** | Thin. On the large yard one animal per 110 m² instead of 73 m², because the area grew by 51 % and the herd stayed at 100 |
+| **Distances** | Across the large yard about 25 seconds at a run instead of 20, and 15 by bicycle instead of 12. Acceptable, but it should not grow further |
+| **Trees** | Repetitive. One apple tree stands 32 times in the yard and again beyond the fence. The leaves of the sunflowers look like green lumps |
+| **Beyond the fence** | Far more depth than before, but the fields are all yellow and the haystacks identical |
+| **Speed** | Good. 118–120 FPS with 107 animals, RTX 3060 Ti, 1920 × 1080, high quality |
+| **First download** | 3.29 MB, over the limit of about 3 MB |
+| **Balance** | No verdict yet. Bots have played 47 rounds over six room sizes; the Farmer won 40–63 % |
+
+### H3. The rule of style
+
+**One question for everything:** put it next to the red barn and the windmill. Does it need explaining? Then it goes.
+
+- **The model:** a wooden farm in New England. Red barn, white clapboard house, wooden fences, low stone walls, maples and spruces, rolling hills.
+- **Not used:** curved roofs, village gates, bamboo, areca, banana, palms, banyan, lotus, flooded rice, limestone peaks, clay jars, mud huts with thatch, straw stacks on a pole, sampans.
+- **The text in the game stays Vietnamese first.** Only the pictures are Western.
+
+Sources for this list: the [Michigan](https://www.miplace.org/4aa9a1/contentassets/2ffaed1087314174b767633a78b31c1e/agricultural-landscape-of-michigan.pdf) inventory of farm landscapes names farmhouse, barns, outbuildings, fields, lanes, hedgerows, landmark trees and wood lots. The [NRCS](https://www.nrcs.usda.gov/conservation-basics/land/forests/agroforestry-systems/farmstead-windbreak) describes windbreaks planted close to the house. [Vermont farm pictures](https://newengland.com/travel/vermont/red-and-white/) give the pair of red barn and white house. The makers of [New World](https://www.creativebloq.com/3d/video-game-design/designing-the-creative-cultural-mix-of-new-world-aeternums-environments-has-meant-its-developers-have-to-be-magicians) give each region its own palette, light and shapes, so that the map is varied and still holds together.
+
+### H4. District by district
+
+Places, collision sizes and paths stay almost as they are, so the rules need no new work.
+
+| Where | Now | Becomes | In play |
+|---|---|---|---|
+| West | Communal hall | **The Farmer's house**: white clapboard, green shutters, brick chimney, a deep porch one can walk into | The porch is cover with a roof. The tall landmark of the west |
+| West | Village gate | **Wooden ranch gate** with a hanging sign and climbing roses | Way in to the house |
+| West | Lotus pond | **Duck pond**: short jetty, rowing boat, willow, cattails, water lilies | Ducks and geese swim and dive |
+| West | Banyan | **Old oak** with a tyre swing | Shade, a place where animals gather |
+| West | Two thatched huts | **Greenhouse** and **log shed** | Block the view |
+| West | Bananas, areca, jars, stone well | **Hydrangeas, poplars, milk cans, a hand pump** | Small cover |
+| North-west | Bamboo grove | **Spruces and birches**, stumps, mushrooms | Branches down to the ground hide whoever stands behind, as the bamboo does now |
+| North | Flooded rice | **Wheat field**, dry and golden, with a scarecrow | Small animals are half hidden, the tops shake |
+| North | Silo, water tower, sacks | Kept | Tall landmarks of the north |
+| North-east | Sunflowers | Kept, new leaves | Tall cover |
+| East | Tea rows | **Lavender** beside the beehives | Low rows, the colour of the east |
+| South-east | Crape myrtles | **Maples** in red and orange with sap buckets | The colour of the south-east corner, changes with the seasons |
+
+### H5. Beyond the fence
+
+| Now | Becomes |
+|---|---|
+| Tiled hamlet | **A small town**: white clapboard houses, red barns, one white church steeple as a landmark |
+| Bamboo, palms | Rows of poplars against the wind, maples, oaks |
+| Limestone peaks | Soft blue mountains in several layers |
+| Flooded fields | Wheat, maize, pasture with low stone walls |
+| Buffaloes | Dairy cows and sheep, never closer than 26 m, so that nobody takes them for animals in the yard |
+| Straw stacks on poles, sampan | Round hay bales, a horse cart |
+| Egrets, kites | Swallows, wild geese in a V, one hot-air balloon |
+| Power line, smoke, standing crops | Kept |
+
+### H6. More beautiful, tidier
+
+1. Four kinds of tree in the yard instead of one: apple, oak, maple, spruce. Each turned and tinted.
+2. Wild flowers and tall grass in clusters at corners, fence posts and the water's edge. The middle of a meadow stays open.
+3. Stone walls and rows of trees divide the districts, so that players know where they are without a map.
+4. Fields beyond the fence in three colours with verges and cart tracks. No haystack twice in one view.
+5. Five "postcard" views have to look good in a photograph: the porch, the duck pond, the spruces, the wheat, and the town from the watchtower.
+
+### H7. Steps
+
+| # | Work | Done when |
+|---|---|---|
+| 1 | **Clear out.** Everything Eastern leaves the map, the models, the horizon and the documents | Nothing on the list of H3 is left |
+| 2 | **Six main models:** house, ranch gate, oak, spruce, wheat, maple | **The owner sees pictures and approves, first time** |
+| 3 | **The other models**, duck pond, lavender, sunflower leaves, beyond the fence | Tables H4 and H5 are complete |
+| 4 | **Dressing** after H6 | The five postcards hold |
+| 5 | **Play:** the herd of the large yard grows from 100 to about 120, every new district has at least two chores | Bots play 60 rounds or more per size, the Farmer wins 35–65 % |
+| 6 | **Checks:** tests, a play-through in the browser, FPS, download, joined with the seasons | At least 110 FPS on the machine above, first download at most 3.2 MB |
+| 7 | **The owner plays the whole thing and approves, second time**, then it is merged | The owner agrees |
+
+### H8. Decided
+
+The seasonal props become Western as well; that is done in wave G. Three tropical trees by the gate (a flame tree in summer, a red cotton tree in spring, a tropical almond in winter) were replaced when the two were joined: a cherry tree in fruit, a magnolia, and a rowan full of red berries. The lotus is a water lily now. Through the year spruces stay green with a little frost on top, while maples are fresh green in spring, coloured in autumn and bare in winter.
+
+The water buffalo becomes a dairy cow: another shape, name, icon and voice, the same rules, sizes and speeds. In the source and in file names it is still `buffalo`, where no player ever sees it.
+
+## 10. Not included
 
 | What | Why |
 |---|---|
@@ -389,7 +482,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 | Grabbing and struggling | It would replace the photograph, which is what this game is about |
 | A round-up of all species at once, fainting goats, dogs playing dead, backfiring tractors | Signature features of the other game |
 
-## 10. Technical design
+## 11. Technical design
 
 **Kept from version 1**
 - One deterministic simulation in `src/shared` runs on the server, in practice mode in the browser, and ahead of the server for your own animal.
@@ -408,7 +501,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 | Rendering | Shared simplified meshes for distant animals, no animation outside the picture |
 | Server | `/voice` beside `/ws`. When told to stop it finishes running rounds first |
 
-## 11. Risks
+## 12. Risks
 
 1. **Weak computers.** 107 animals are almost three times as many as today. The load test in wave A answers this before the new species go in.
 2. **Too much to remember.** Ten species, twelve chores and ten events are a lot for newcomers. The first round of every group has only the five easiest events: what they ask for can be seen in the yard.
@@ -416,7 +509,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 4. **Secrets.** Chores, voice, ghosts and ping could each give a player away.
 5. **Voice over TCP.** It is the simplest way to host it ourselves and may stutter on bad Wi-Fi. If a real group finds it poor, the fallback is Cloudflare's relay.
 
-## 12. Release targets
+## 13. Release targets
 
 - Each side wins 35–65 % of rounds at every group size, measured over at least 150 bot rounds per size.
 - A Farmer who observes clearly beats one who photographs at random.

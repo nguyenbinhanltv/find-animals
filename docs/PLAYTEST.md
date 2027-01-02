@@ -8,7 +8,7 @@ Measured on 2 January 2027, with the big farm, ten species, chores, the ten even
 
 | Check | Command | Result |
 |---|---|---|
-| Rules, rooms, prediction, who hears whom, real server over sockets | `npm test` | 583 of 583 passed |
+| Rules, rooms, prediction, who hears whom, real server over sockets | `npm test` | 590 of 590 passed |
 | Two people in two separate browser processes, three stories | `npm run test:e2e` | all three passed |
 | Six rounds in one room, counting leftovers | `npm run test:rematch -- 6` | nothing piled up |
 | Saucer, three o'clock, power cut and radio in two browsers, a family portrait, and the strip afterwards | `node --import tsx tests/e2e/events.ts` | passed |
@@ -44,6 +44,22 @@ During each of the ten events, one after the other, high quality stayed at 120 F
 - **The 60 FPS laptop target is not proven.** It needs a run on a real laptop.
 
 Initial load: **3.05 MB** over the wire in 30 requests (target: about 3 MB). The fox already loads after the title page. So must everything that comes next.
+
+### The wide map
+
+The tables above and the seasons below are from the map of 96 × 76 m. This is the one of 120 × 92 m, with 127 animals, at 1920×1080, on the same machine:
+
+| season, seen by | high | medium | low | draw calls and triangles on high |
+|---|---:|---:|---:|---|
+| summer, a hider | 120 FPS | 120 FPS | 120 FPS | 143, 825k |
+| summer, a hider, once more | 120 FPS | 120 FPS | 120 FPS | 51, 342k |
+| winter, a hider | 113 FPS | 120 FPS | 120 FPS | 55, 350k |
+| spring, a hider, a few hours earlier | 118 FPS | 114 FPS | 120 FPS | 76, 498k |
+
+- During the ten events high quality stayed at 119 to 120 FPS in summer and 112 to 120 in winter.
+- While another program worked on the same graphics card, high quality in summer gave 95 FPS, and 87 to 103 during the events. In another busy run the page crashed. It did not happen in the four runs after that, and the cause was not found.
+- On a processor slowed down four times the three qualities gave between 35 and 52 FPS. The graphics card was still a 3060 Ti.
+- The first download is **2.70 MB** in 33 requests.
 
 ### The seasons
 
@@ -90,30 +106,32 @@ Jumps are counted over the whole herd. On the bad line most of them are small an
 - *still*: hiders stand in place. *perform*: they eat, follow the herd, answer the bell, work through their lists, and change when it is safe.
 - *spray*: the Farmer photographs whatever is nearest. *observe*: waits for evidence.
 
-**Two sides that both know what they are doing** (*perform* against *observe*):
+**Two sides that both know what they are doing** (*perform* against *observe*), on the wide map of January 2027, 90 rounds for every number. Farmer wins:
 
-| players | enough chores | rounds | Farmer wins | by photos | chores done in time | out of film | traces by real animals |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 2 | 3 of 3 | 160 | **51 %** | 25 % | 29 % | 20 % | 23 % |
-| 3 | 4 of 6 | 160 | **44 %** | 23 % | 39 % | 17 % | 24 % |
-| 4 | 6 of 9 | 107 | **54 %** | 33 % | 41 % | 5 % | 20 % |
-| 5 | 9 of 12 | 77 | **48 %** | 12 % | 36 % | 16 % | 21 % |
-| 6 | 11 of 15 | 156 | **57 %** | 15 % | 38 % | 5 % | 20 % |
-| 7 | 13 of 18 | 78 | **50 %** | 1 % | 47 % | 3 % | 21 % |
-| 8 | 15 of 21 | 70 | **47 %** | 6 % | 51 % | 1 % | 19 % |
+| players | enough chores | hunt | summer | autumn | winter | spring |
+|---:|---|---:|---:|---:|---:|---:|
+| 2 | 3 of 3 | 220 s | 56 % | 47 % | 54 % | 59 % |
+| 3 | 4 of 6 | 220 s | 52 % | 47 % | 60 % | 52 % |
+| 4 | 6 of 9 | 240 s | 52 % | 64 % | 61 % | 56 % |
+| 5 | 9 of 12 | 240 s | 49 % | 62 % | 50 % | 52 % |
+| 6 | 11 of 15 | 250 s | 48 % | 60 % | 60 % | 48 % |
+| 7 | 13 of 18 | 250 s | 48 % | 52 % | 40 % | 36 % |
+| 8 | 15 of 21 | 255 s | 40 % | 56 % | 40 % | 41 % |
 
-What is missing from 100 % in the Farmer's column beyond the photos is the clock: the hiders had not finished.
+The aim was 35 to 65 % everywhere. Spring rounds are 30 s longer than the table says: without that the Farmer won 64 to 74 % there, because everybody spends two showers under a roof.
 
-With the events switched off the Farmer won 48 / 33 / 40 / 52 / 58 / 54 / 48 % with two to eight players (78 to 160 rounds each). Three players are the weak spot there. With one chore more, and 20 seconds more, the Farmer won 66 %.
+With up to four players a fifth to two fifths of the rounds end with enough photos. From six players on it is mostly less than one in ten: the clock or the chores decide. Of the hiders 8 to 20 % are caught in a round, in a duel 22 to 37 %.
+
+Without events the numbers were last measured on the smaller map before it (48 / 33 / 40 / 52 / 58 / 54 / 48 % with two to eight players, 78 to 160 rounds each), and not again since.
 
 **Two ways to play badly:**
 
 | players | 2 | 4 | 6 | 8 |
 |---|---:|---:|---:|---:|
-| Farmer photographs everything, hiders play well | 7 % | 15 % | 2 % | 0 % |
-| Farmer watches, hiders stand still | 98 % | 97 % | 97 % | 100 % |
+| Farmer photographs everything, hiders play well | 3 % | 7 % | 3 % | 0 % |
+| Farmer watches, hiders stand still | 87 % | 100 % | 97 % | 100 % |
 
-(30 to 60 rounds each, Farmer wins.)
+(30 rounds each, summer, wide map, Farmer wins.)
 
 **What this says.** Both sides have to do something. Photographing at random runs out of film, and standing still loses nearly always. Between two sides that play properly it is close to even at every size of table.
 
@@ -121,7 +139,7 @@ With the events switched off the Farmer won 48 / 33 / 40 / 52 / 58 / 54 / 48 % w
 
 **What it does not say.** Bots are not people, who laugh, panic and watch better than this Farmer does. With seven and eight players the Farmer wins mostly on time and hardly ever with enough photos, and only an evening with friends can tell whether that feels right.
 
-### The seasons
+### The seasons on the smaller map
 
 `npm run balance -- 400 2000 2,4,7 perform observe season=winter`, and the same for the others. Farmer wins:
 

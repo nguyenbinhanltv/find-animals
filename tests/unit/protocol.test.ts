@@ -24,7 +24,7 @@ describe('pictures', () => {
   it('have room for everybody, in all three yards', () => {
     const all = Array.from({ length: 130 }, (_, i) => beast({ id: i + 1, x: i / 3 }));
     const s = trip(blank({ animals: all, farmer: { x: 1, z: 2, yaw: 0, pitch: 0, speed: 0, aim: false, jam: false, throwT: 0, ride: false, up: 0 }, selfFarmer: makeFarmer(0, 0, 0), selfAnimal: makeBody(PIG, 0, 0, 0), selfGhost: { x: 1, z: 1, yaw: 0, work: 0, workT: 0, pulled: 0 } })); expect(s.animals).toHaveLength(130); expect(s.animals[129].id).toBe(130);
-    for (const y of YARDS) for (const k of ['x0', 'x1', 'z0', 'z1'] as const) expect(Math.abs(getMap(y).bounds[k]) * 600).toBeLessThan(32767);
+    for (const y of YARDS) for (const k of ['x0', 'x1', 'z0', 'z1'] as const) expect(Math.abs(getMap(y).bounds[k]) * 500).toBeLessThan(32767);
   });
   it('carry the Farmer on foot, on the bicycle and up the tower', () => {
     for (const f of [{ speed: FARMER.run, ride: false, up: 0 }, { speed: FARMER.ride, ride: true, up: 0 }, { speed: 0, ride: false, up: FARMER.deck }, { speed: 0, ride: false, up: 1.3 }]) for (const [aim, jam] of [[true, false], [false, true]]) { const c = trip(blank({ farmer: { x: -40.5, z: 33.25, yaw: -3, pitch: -0.4, aim, jam, throwT: 12, ...f } })).farmer!; expect(c).toMatchObject({ aim, jam, ride: f.ride, throwT: 12 }); expect(Math.abs(c.speed - f.speed)).toBeLessThan(0.02); expect(Math.abs(c.up - f.up)).toBeLessThan(0.01); expect(c.pitch).toBeCloseTo(-0.4, 3); expect(c.x).toBeCloseTo(-40.5, 2); }

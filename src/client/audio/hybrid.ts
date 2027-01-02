@@ -37,7 +37,7 @@ const HOOKS: readonly ((p: number) => Hook)[] = [
   (p) => ({ s: bleat(p, 0.62, 10), cut: 0.36, join: 0.1, g: 1.15 }),
   (p) => ({ s: honk(p, 0.4, 0.2), cut: 0.29, join: 0.11, g: 1.95, last: (o, t, r, g) => sing(o, t, honk(0.95, 0.26, 0.16), r, 0.8 * g) }),
   (p) => ({ s: baa(p, 0.68, 7.4), cut: 0.38, join: 0.085, g: 1.7 }),
-  (p) => ({ s: low(p, 0.82, 0.42), cut: 0.4, join: 0.1, g: 1.8 }),
+  (p) => ({ s: low(p, 0.82, 0.42), cut: 0.4, join: 0.1, g: 1.25 }),
   (p) => ({ s: wuf(p, 0.19), cut: 0.085, join: 0.02, g: 1.1, lead: [0.24, (o, t, r, g) => sing(o, t, wuf(p * 1.02), r, g)], last: (o, t, r, g) => sing(o, t + 0.05, wuf(0.95), r, g) }),
   (p) => ({ s: meow(p, 0.62), cut: 0.34, join: 0.09, g: 0.7 }),
   () => ({ s: held, cut: 0.07, join: 0.22, g: 0.36, lead: [0.24, drum], last: drum }),

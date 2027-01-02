@@ -161,10 +161,12 @@ export class Director {
       case 'roll': {
         const meets = map.spots.filter((s) => s.kind === 'meet'), kinds = ALL_SPECIES.filter((s) => live.filter((a) => a.b.sp === s).length >= 3);
         if (!meets.length || !kinds.length) return null;
-        h.v = r.pick(kinds);
-        // The nearest sign for most of them, so that nobody needs wings.
-        const way = (m: { x: number; z: number }): number => live.reduce((n, a) => n + (a.b.sp === h.v ? dist(a.b.x, a.b.z, m.x, m.z) : 0), 0), m = meets.reduce((a, b) => (way(b) < way(a) ? b : a));
-        h.x = m.x; h.z = m.z;
+        // The nearest sign for most of them, and a kind that is not spread over the whole farm, so that nobody needs wings.
+        const calls = kinds.map((sp) => {
+          const all = live.filter((a) => a.b.sp === sp), way = (m: { x: number; z: number }): number => all.reduce((n, a) => n + dist(a.b.x, a.b.z, m.x, m.z), 0), m = meets.reduce((a, b) => (way(b) < way(a) ? b : a));
+          return { sp, m, late: all.filter((a) => ((dist(a.b.x, a.b.z, m.x, m.z) - 6) * 1.33) / SPEC[sp].run > LASTS.roll / T(1) - 3).length / all.length };
+        }), near = calls.filter((c) => c.late <= 0.15), c = near.length ? r.pick(near) : calls.reduce((a, b) => (b.late < a.late ? b : a));
+        h.v = c.sp; h.x = c.m.x; h.z = c.m.z;
         break;
       }
       case 'ufo': {

@@ -4,7 +4,7 @@ import { NO_INPUT, type AnimalInput } from './body.ts';
 import { hitch, HERD_SPOT, WORK } from './chores.ts';
 import { CROWD, FAR, HABITS, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
 import { BAR, BEAT, DRY, EXPOSE, onBar, SPRAY, UFO_DROP, WET, type Hap } from './happenings.ts';
-import { BARN_DOOR, MUD, POND, type FoodSpot, type Spot, type Zone } from './map.ts';
+import { BARN_DOOR, MUD, pondAt, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
 import { dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { Act, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOAT, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
@@ -292,6 +292,7 @@ export class Mind {
       case 'lap': {
         const nav = getNav(w.map, navClass(sp)), run = sp === DOG && r.chance(0.7), size = r.range(1.5, 2.6), from = r.range(0, 6.28), way = r.chance(0.5) ? 0.9 : -0.9;
         for (let i = 0; i < 7; i++) { const t = from + i * way, x = n.x + Math.sin(t) * size, z = n.z + Math.cos(t) * size; if (nav.open(x, z)) out.push(this.go(x, z, run, 0.4)); }
+        out.push(this.go(p.x, p.z)); // Not where the last lap happened to end: that may be a door.
       }
     }
   }
@@ -408,7 +409,8 @@ export class Mind {
       if (!(WORK[k]!.who & (1 << sp)) || (k === 'latch' && !mouth) || (k === 'porch' && mouth)) continue;
       let t: Task[] | null = null;
       if (k === 'herd') { if (w.animals.filter((o) => o !== a && o.b.sp === sp && o.caughtAt < 0 && dist(o.b.x, o.b.z, x, z) < 7).length >= FLOCK_NEED) t = [{ k: 'work', at: HERD_SPOT, n: 0, started: false, lag: T(this.rng.range(0.15, 0.7)), quit: Infinity }]; }
-      else for (const s of this.rng.shuffle(w.map.spots.filter((o) => o.kind === k && dist(o.x, o.z, x, z) < 24)).slice(0, 4)) if ((t = this.labour(w, a, s))) break;
+      // Of some things there is only one on the farm, and for those one has to come from further away.
+      else for (const s of this.rng.shuffle(w.map.spots.filter((o) => o.kind === k && dist(o.x, o.z, x, z) < (k === 'latch' || k === 'wagon' ? 48 : 24))).slice(0, 4)) if ((t = this.labour(w, a, s))) break;
       if (t) { w.errands.splice(w.errands.indexOf(k), 1); return t; }
     }
     return null;
@@ -533,9 +535,9 @@ export class Mind {
     switch (b.sp) {
       case CHICKEN: return [{ k: 'act', w: 2, started: false, n: 0 }, { k: 'steer', yaw: b.yaw, n: 6, turn: 0 }, { k: 'act', w: 1, started: false, n: 0 }];
       case DUCK: case GOOSE: {
-        if (dist(b.x, b.z, POND.x, POND.z) > 17) return [{ k: 'act', w: 1, started: false, n: 0 }];
+        const pond = pondAt(b.x); if (dist(b.x, b.z, pond.x, pond.z) > 17) return [{ k: 'act', w: 1, started: false, n: 0 }];
         const out: Task[] = [];
-        for (let i = 1 + r.int(3); i > 0; i--) { const t = r.range(0, 6.28), k = r.range(0.2, 0.8); out.push(this.go(POND.x + Math.sin(t) * POND.rx * k, POND.z + Math.cos(t) * POND.rz * k)); if (r.chance(0.5)) out.push({ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }); }
+        for (let i = 1 + r.int(3); i > 0; i--) { const t = r.range(0, 6.28), k = r.range(0.2, 0.8); out.push(this.go(pond.x + Math.sin(t) * pond.rx * k, pond.z + Math.cos(t) * pond.rz * k)); if (r.chance(0.5)) out.push({ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }); }
         out.push({ k: 'wait', n: T(r.range(1, 5)) });
         return out;
       }

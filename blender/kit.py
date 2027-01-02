@@ -572,22 +572,78 @@ def flower_head(p, r, n=9, petal=("orange", "sunflower"), disc="wood_dark", back
             p.face([(r0 * math.cos(t0), r0 * math.sin(t0), z0), (r0 * math.cos(t1), r0 * math.sin(t1), z0), (r1 * math.cos(t1), r1 * math.sin(t1), z1), (r1 * math.cos(t0), r1 * math.sin(t0), z1)], [c0, c0, c1, c1], g, out=(0, 0, 1))
 
 
-@piece(37, dust=0.2, reach=0.5)
+def heart(p, o, tip, nn, w, c):
+    """One big heart-shaped leaf, folded along the rib. nn: the side that looks at the sky."""
+    o, tip = np.array(o, float), np.array(tip, float)
+    d = tip - o
+    s = unit(np.cross(d, nn))
+    n, back = unit(np.cross(s, d) * (1 if np.dot(np.cross(s, d), nn) > 0 else -1)), []
+    for k in (1, -1):
+        lobe, side = o - d * 0.12 + s * k * w * 0.3 + n * 0.02, o + d * 0.3 + s * k * w * 0.5 - n * 0.045
+        a = lit(c, 0.09) if k > 0 else dim(c, 0.07)
+        cols = [dim(a, 0.16), a, lit(a, 0.05), lit(a, 0.2)]
+        soft = unit(n + s * k * 0.35 + v3(0, 0.45, 0))
+        p.face([o, lobe, side, tip], cols, None, out=n, shade=soft)
+        back.append((side, dim(a, 0.18)))
+    p.face([o, back[0][0], tip, back[1][0]], [dim(c, 0.3), back[0][1], dim(c, 0.1), back[1][1]], None, out=-n, shade=unit(v3(0, 0.45, 0) - n))
+
+
+def sun_head(p, r, n=8):
+    """Cheaper than flower_head and with a green back; faces local +Z."""
+    a, b, d = C("orange"), lit("sunflower", 0.04), C("wood_dark")
+    rim = []
+    for i in range(2 * n):
+        t, q = TAU * (i + 0.5) / (2 * n), r * (1 + p.j(0.07)) if i % 2 == 0 else r * 0.7
+        rim.append(v3(q * math.cos(t), q * math.sin(t), -0.03 if i % 2 == 0 else 0.0))
+    for i in range(2 * n):
+        odd = i % 2
+        k = lit if odd else (lambda c, v: dim(c, v * 1.6))
+        cols = [mix(a, b, 0.25), lit(b, 0.16), mix(a, b, 0.55)] if not odd else [mix(a, b, 0.25), mix(a, b, 0.55), lit(b, 0.16)]
+        p.face([(0, 0, 0.05), rim[i], rim[(i + 1) % (2 * n)]], [k(c, 0.07) for c in cols], None, out=(0, 0, 1))
+    p.face(rim, [mix(a, b, 0.5) if i % 2 == 0 else C("leaf") for i in range(2 * n)], None, out=(0, 0, -1))
+    eye = [v3(r * 0.43 * math.cos(TAU * i / 7), r * 0.43 * math.sin(TAU * i / 7), 0.055) for i in range(7)]
+    g = p.group(crease=60)
+    for i in range(7):
+        p.face([(0, 0, 0.1), eye[i], eye[(i + 1) % 7]], [lit(d, 0.16), dim(d, 0.4), dim(d, 0.4)], g, out=(0, 0, 1))
+
+
+@piece(37, dust=0.06, reach=0.35, ao=0.5)
 def sunflowers(p):
-    # A dense leafy wall first: this row hides people.
-    plants = [(-1.72, 1.16), (-1.15, 1.34), (-0.58, 1.14), (0.0, 1.34), (0.57, 1.14), (1.14, 1.34), (1.70, 1.16)]
-    V, F = blob(spheres([(x + p.j(0.02), h * 0.5 - 0.1, p.j(0.02), 0.355, h * 0.5 + 0.12, 0.27) for x, h in plants], 0.03),
-                (-2.15, -0.02, -0.4), (2.15, 1.45, 0.4), 0.045, 132)
-    F = [f for f in F if V[list(f)][:, 1].max() > 0.08]
-    leafy(p, V, F, 1.25, facet=0.5, seed=1, leaves=15, leaf=0.42, min_y=0.55)
+    deep, leaf_, light = mix("leaf_dark", "ink", 0.12), mix(mix("leaf_dark", "leaf", 0.7), "turquoise_dark", 0.12), mix(mix("leaf", "leaf_light", 0.5), "turquoise", 0.1)
+    # The dark between the stalks. Nobody in there, as far as the farmer knows.
+    k = 9
+    xs = [-1.84 + 3.68 * i / k for i in range(k + 1)]
+    top = [(0.98 if i in (0, k) else 1.3 if i % 2 else 1.02) + p.j(0.05) for i in range(k + 1)]
+    zig = [0.07 * (1 if i % 2 else -1) for i in range(k + 1)]
+    for i in range(k):
+        q = [(xs[i], 0, zig[i]), (xs[i + 1], 0, zig[i + 1]), (xs[i + 1], top[i + 1], zig[i + 1]), (xs[i], top[i], zig[i])]
+        for s in (1, -1):
+            p.face(q, [dim(deep, 0.1)] * 2 + [mix(leaf_, light, 0.1)] * 2, None, out=(0, 0, s))
+    heads = [(-1.74, 1.33, 0.29, -0.12, 0.08), (-1.24, 1.47, 0.295, 0.16, -0.06), (-0.74, 1.3, 0.3, 0.3, 0.2), (-0.24, 1.46, 0.3, -0.1, 0.0), (0.27, 1.31, 0.29, -0.35, 0.12), (0.77, 1.47, 0.295, 0.12, -0.1), (1.26, 1.29, 0.29, 2.85, 0.1), (1.74, 1.44, 0.29, -0.15, 0.06)]
+    for i, (x, y, r, yaw, pitch) in enumerate(heads):
+        z, f = (0.1, 1) if abs(yaw) < 2 else (-0.1, -1)
+        c = p.tone(mix("leaf_light", "grass_light", 0.3), 0.06)
+        a, b = v3(x + p.j(0.1), -0.01, z * 1.1), v3(x, y - 0.02, z * 0.8)
+        p.sweep([a, b], ngon(0.032, 3), [dim(c, 0.3), c], tags=[0] * 3, caps=(None, None), up=(0, 0, 1), scale=[1.25, 0.8], crease=80)
+        with p.at(x, y, z * 1.5, ry=yaw):
+            with p.at(rx=pitch, rz=p.j(0.5)):
+                sun_head(p, r)
+    spots = [(-1.86, 0.5, -1), (-1.86, 0.98, -1), (1.86, 0.62, 1), (1.86, 1.08, 1)]
+    for s, rows in ((1, ((0.47, 7), (0.84, 8), (1.2, 8))), (-1, ((0.48, 7), (0.85, 7), (1.2, 7)))):
+        for k, (y, m) in enumerate(rows):
+            for i in range(m):
+                x = (-1.72 + 0.26 * (k % 2)) + (3.44 - 0.26 * (k % 2) - 0.2 * (k == 2)) * i / (m - 1) + p.j(0.07)
+                spots.append((x, y + p.j(0.06), s * 1j))
+    for x, y, s in spots:                                  # j: front or back; otherwise one of the ends
+        l, out = 0.5 + p.j(0.05), v3(0, 0, s.imag) if isinstance(s, complex) else v3(s, 0, 0)
+        o = v3(x, y, 0) + out * ((0.12 + p.j(0.02)) if out[2] else 0)
+        sway = np.clip(p.j(0.2), -1.95 - x, 1.95 - x) if out[2] else 0
+        tip = o + v3(sway, -l * 0.9, 0 if out[2] else p.j(0.12)) + out * (0.18 + p.j(0.02))
+        tip[1] = max(tip[1], 0.02)
+        c = p.tone(mix(leaf_, light, np.clip(0.1 + 0.62 * y / 1.2 + p.j(0.2), 0, 1)), 0.07, 0.02)
+        heart(p, o, tip, out + v3(0, 0.55, 0), 0.54 + p.j(0.05), c)
     for f in p.faces:
         f.p[:, 0] = np.clip(f.p[:, 0], -2.05, 2.05)
-    heads = [(-1.68, 1.27, 0.32, -0.12, 0.05), (-1.14, 1.45, 0.33, 0.1, -0.1), (-0.58, 1.2, 0.33, 0.3, 0.34), (0.0, 1.44, 0.34, -0.06, -0.05), (0.57, 1.24, 0.32, -0.5, 0.05), (1.13, 1.45, 0.33, 0.12, -0.2), (1.68, 1.27, 0.32, 2.75, 0.15)]
-    for i, (x, y, r, yaw, pitch) in enumerate(heads):
-        z = 0.1 if abs(yaw) < 2 else -0.1
-        with p.at(x, y, z, rx=0, ry=yaw):
-            with p.at(rx=pitch, rz=p.j(0.5)):
-                flower_head(p, r)
 
 
 @piece(39, dust=0.25, reach=0.35, dust_h=0.12)

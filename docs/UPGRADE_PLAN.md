@@ -15,7 +15,7 @@ Các phần này cần nhau:
 
 ## 2. Thứ tự làm
 
-**Tiến độ ngày 2/1/2027:** cả bảy đợt A, B, C, D, E, F, G đã xong. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
+**Tiến độ ngày 2/1/2027:** cả tám đợt A, B, C, D, E, F, G, H đã xong. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
 
 | Đợt | Nội dung | Cỡ | Vì sao ở vị trí này |
 |---|---|---|---|
@@ -26,6 +26,7 @@ Các phần này cần nhau:
 | **E** | 10 sự kiện | L | Cần đủ loài và khu vực |
 | **F** | Dải ảnh, tính điểm cả buổi, thẻ mới, hướng dẫn | M | Hoàn thiện, làm sau khi có nhóm thật chơi |
 | **G** | Bốn mùa: xuân, hạ, thu, đông | L | Cần đủ loài, việc vặt và sự kiện thì mùa mới có gì để thay đổi |
+| **H** | Bản đồ rộng hơn, đẹp hơn, vẫn là nông trại phương Tây | L | Cần đủ loài, việc vặt và sự kiện để lấp đầy chỗ mới. Xong, chủ dự án đã duyệt cả hai lần |
 
 ## 3. Đợt A: nền móng
 
@@ -160,9 +161,9 @@ Mỗi loài có một thói quen riêng mà thú thật hay làm. Đóng loài n
 | 3 | 3 | 1 trên 2 | 3 | 220 giây |
 | 4 | 3 | 1 trên 3 | 4 | 240 giây |
 | 5 | 3 | 2 trên 4 | 5 | 240 giây |
-| 6 | 3 | 2 trên 5 | 6 | 240 giây |
-| 7 | 3 | 3 trên 6 | 7 | 240 giây |
-| 8 | 3 | 3 trên 7 | 8 | 240 giây |
+| 6 | 3 | 2 trên 5 | 6 | 250 giây, trên bản đồ của đợt H |
+| 7 | 3 | 3 trên 6 | 7 | 250 giây, trên bản đồ của đợt H |
+| 8 | 3 | 3 trên 7 | 8 | 255 giây, trên bản đồ của đợt H |
 
 **Thanh việc đầy trước khi mọi danh sách xong.** Một danh sách xui không được làm hỏng cả buổi, nên khoảng ba phần tư số việc là đủ. Mỗi cỡ bàn có con số riêng, dò bằng bot ở cả hai phe: từ hai tới tám người là 3/3, 4/6, 6/9, 9/12, 11/15, 13/18 và 15/21. Tắt sự kiện của đợt E thì phải làm thêm tối đa hai việc.
 
@@ -334,7 +335,7 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 | Nhìn sâu 0,7 m vào đống lá | 0,65 m, và con nhỏ lún xuống tới 26 cm | Đầu gà ló ra trên đống lá, đứng đâu cũng thấy |
 | Ít nhất 20 % mỗi loài không theo mùa | Đúng như vậy, và là những con cố định suốt ván. Thêm khoảng một phần tám không bao giờ sợ mưa | Con vật cứ đổi ý thì trông giống người |
 | Ngỗng ngẩng đầu khi ngỗng trời bay qua | Cả trại cùng nghe, nhiều loài cùng ngẩng lên, thành một chuyện nhỏ riêng | Nếu không thì chỉ có mỗi tiếng kêu |
-| Mỗi phút khoảng 18 giây mưa | 14 giây, khoảng hai phút một trận, và ván dài thêm 12 giây | Trú mưa lâu quá thì phe trốn (bot) không kịp làm việc vặt, Nông Dân thắng tới 65–70 % |
+| Mỗi phút khoảng 18 giây mưa | 14 giây, khoảng hai phút một trận, và ván dài thêm 12 giây (30 giây trên bản đồ của đợt H) | Trú mưa lâu quá thì phe trốn (bot) không kịp làm việc vặt, Nông Dân thắng tới 65–70 % |
 | Mùa đông tuyết rơi thay vòi tưới | Mùa xuân cũng không có vòi tưới | Trời mưa mà tưới cỏ thì vô lý |
 | Cánh hoa, lá, sương chung một lượt vẽ | Một lượt cho không khí, hai lượt cho mọi đồ vật của mùa | Phần phát sáng trong tối cần chất liệu riêng |
 
@@ -352,7 +353,99 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 - Bot không thấy màu lông, sương hay cành trơ. Giải đấu bot có thể báo cân bằng trong khi người thật thấy lệch. Độ tương phản của bộ lông với mặt đất mới được tính bằng máy, chưa có người nhìn thử.
 - Người thật lần theo vệt giỏi tới đâu, và có thấy vui không.
 
-## 10. Những thứ vẫn không lấy
+## 10. Đợt H: bản đồ rộng hơn, vẫn là nông trại phương Tây
+
+**Trạng thái 2/1/2027:** chủ dự án bác phong cách của bản thử đầu tiên (đình làng, tre, sen, ruộng nước nằm lạc trong một nông trại kiểu Tây), rồi duyệt cả plan dưới đây, kể cả đổi trâu thành bò sữa. Sáu mẫu chính và bò sữa đã được duyệt qua ảnh cùng ngày. Bước 1 đến 6 đã xong trên bản ghép với bốn mùa. Cân bằng: 90 ván cho mỗi cỡ bàn và mỗi mùa, Nông Dân thắng từ 36 % tới 64 %. Để đạt mức đó, ván của bàn 6–7 người dài 250 giây, bàn 8 người 255 giây, và mùa xuân dài thêm 30 giây vì phải trú mưa. Tải lần đầu 2,70 MB. Số đo đầy đủ nằm trong `PLAYTEST.md`. Bước 7: chủ dự án duyệt lần 2 tối cùng ngày.
+
+### H1. Plan ban đầu
+
+Đợt C đặt ra một trại duy nhất mở ba cỡ (48 × 38, 76 × 60, 96 × 76 m), gồm sân giữa, chuồng lớn mái đỏ, chuồng gà, bãi rơm, hố bùn, vườn rau, vườn táo, hồ và suối, ruộng ngô, cối xay gió, chợ phiên, bãi máy cũ, hang thỏ. Tất cả đều là nông trại phương Tây.
+
+Đợt này chỉ cần ba việc: **rộng hơn, chỉn chu hơn, đẹp hơn**. Không có yêu cầu nào đổi bối cảnh. Bản thử đầu lấy bố cục làng Việt làm mẫu chỉ vì chữ trong game là tiếng Việt. Đó là suy diễn sai.
+
+### H2. Đánh giá bản thử
+
+| Mặt | Nhận xét |
+|---|---|
+| **Phong cách** | Hỏng. 97 trên 715 đồ vật trong sân là đồ phương Đông, và chúng chiếm gần hết phần đất mới phía tây và phía bắc. Núi đá vôi, xóm mái ngói, cọ và tre bao quanh chân trời nên đứng ở đâu cũng thấy |
+| **Bố cục** | Dùng được. Ba cỡ sân, lối đi vòng, cây cầu thứ ba, chỗ nấp và va chạm đều chạy đúng. Giữ nguyên |
+| **Mật độ thú** | Loãng. Sân lớn từ 73 m² một con thành 110 m² một con, vì diện tích tăng 51 % mà đàn vẫn 100 con |
+| **Đường đi** | Băng ngang sân lớn: chạy bộ từ khoảng 20 lên 25 giây, xe đạp từ 12 lên 15 giây. Chấp nhận được, không nên rộng thêm nữa |
+| **Cây cối** | Lặp. Một mẫu cây táo dùng 32 lần trong sân và dùng lại cả ngoài rào. Lá hướng dương trông như cục đất xanh |
+| **Ngoài rào** | Có chiều sâu hơn hẳn trước, nhưng ruộng một màu vàng và đống rơm giống hệt nhau |
+| **Tốc độ** | Tốt. 118–120 FPS với 107 con thú, RTX 3060 Ti, 1920 × 1080, chất lượng cao |
+| **Tải lần đầu** | 3,29 MB, quá mức khoảng 3 MB |
+| **Cân bằng** | Chưa kết luận được. Bot mới đấu 47 ván cho sáu cỡ phòng, Nông Dân thắng 40–63 % |
+
+### H3. Luật phong cách
+
+**Một câu để thử mọi thứ:** đặt nó cạnh chuồng đỏ và cối xay gió, nó có cần giải thích không? Cần thì bỏ.
+
+- **Mẫu chung:** nông trại gỗ kiểu New England. Chuồng đỏ, nhà ván trắng, rào gỗ, tường đá thấp, phong và vân sam, đồi thoải.
+- **Không dùng:** mái cong, cổng tam quan, tre, cau, chuối, cọ, đa, sen, ruộng nước, núi đá vôi, chum sành, nhà tranh vách đất, cây rơm có cọc, thuyền tam bản.
+- **Chữ trong game vẫn là tiếng Việt.** Chỉ hình ảnh theo phương Tây.
+
+Nguồn cho danh sách này: hồ sơ cảnh quan nông nghiệp [bang Michigan](https://www.miplace.org/4aa9a1/contentassets/2ffaed1087314174b767633a78b31c1e/agricultural-landscape-of-michigan.pdf) kể nhà chính, chuồng, nhà phụ, ruộng, lối đi, hàng cây ranh, cây mốc và khoảnh rừng. [Cơ quan bảo tồn NRCS](https://www.nrcs.usda.gov/conservation-basics/land/forests/agroforestry-systems/farmstead-windbreak) mô tả hàng cây chắn gió trồng dày sát nhà. [Ảnh nông trại Vermont](https://newengland.com/travel/vermont/red-and-white/) cho cặp chuồng đỏ và nhà trắng. Nhóm làm [New World](https://www.creativebloq.com/3d/video-game-design/designing-the-creative-cultural-mix-of-new-world-aeternums-environments-has-meant-its-developers-have-to-be-magicians) cho mỗi vùng một bảng màu, ánh sáng và hình dáng riêng để bản đồ đa dạng mà vẫn liền mạch.
+
+### H4. Đổi từng khu
+
+Vị trí, kích thước va chạm và đường đi giữ gần như cũ, nên không phải làm lại luật chơi.
+
+| Chỗ | Đang có | Đổi thành | Dùng trong trò chơi |
+|---|---|---|---|
+| Tây | Đình làng | **Nhà chính của Nông Dân**: ván trắng, cửa chớp xanh, ống khói gạch, hiên rộng đi vào được | Hiên là chỗ nấp có mái. Mốc cao của phía tây |
+| Tây | Cổng làng | **Cổng trại bằng gỗ**, biển treo, hoa hồng leo | Lối vào khu nhà chính |
+| Tây | Ao sen | **Ao vịt**: cầu gỗ ngắn, thuyền chèo, liễu rủ, cỏ nến, bông súng | Vịt, ngỗng bơi và lặn |
+| Tây | Cây đa | **Cây sồi già** có xích đu lốp xe | Bóng râm, chỗ thú tụ |
+| Tây | Hai nhà tranh | **Nhà kính** và **nhà gỗ chứa củi** | Che tầm nhìn |
+| Tây | Chuối, cau, chum, giếng đá | **Bụi cẩm tú cầu, dương cao, bình sữa nhôm, bơm nước tay** | Chỗ nấp nhỏ |
+| Tây bắc | Rừng tre | **Rừng vân sam và bạch dương**, gốc cây cưa, nấm | Cành rủ sát đất che người đứng sau, như bụi tre hiện giờ |
+| Bắc | Ruộng lúa nước | **Ruộng lúa mì** khô, vàng, có bù nhìn | Con nhỏ khuất nửa người, ngọn rung |
+| Bắc | Silo, tháp nước, bao | Giữ | Mốc cao phía bắc |
+| Đông bắc | Hướng dương | Giữ, làm lại lá | Chỗ nấp cao |
+| Đông | Luống chè | **Luống oải hương** tím cạnh tổ ong | Luống thấp, màu riêng của phía đông |
+| Đông nam | Bằng lăng | **Vườn phong** đỏ cam, xô hứng nhựa trên thân | Màu riêng của góc đông nam, đổi theo mùa |
+
+### H5. Ngoài hàng rào
+
+| Đang có | Đổi thành |
+|---|---|
+| Xóm mái ngói | **Thị trấn nhỏ**: nhà ván trắng, chuồng đỏ, một tháp chuông nhà thờ trắng làm mốc |
+| Tre, cọ | Hàng dương chắn gió, phong, sồi |
+| Núi đá vôi | Núi xanh lam thoải nhiều lớp |
+| Ruộng nước | Lúa mì, ngô, đồng cỏ có tường đá thấp |
+| Trâu | Bò sữa và cừu, chỉ đặt từ 26 m trở ra để không bị nhầm với thú trong sân |
+| Cây rơm có cọc, thuyền tam bản | Cuộn cỏ khô tròn, xe ngựa kéo |
+| Cò, diều | Én bay, ngỗng trời xếp chữ V, một khinh khí cầu |
+| Dây điện, khói bếp, lúa đứng | Giữ |
+
+### H6. Đẹp và chỉn chu hơn
+
+1. Bốn mẫu cây trong sân thay cho một: táo, sồi, phong, vân sam. Mỗi mẫu xoay và đổi sắc.
+2. Hoa dại và cỏ cao mọc thành đám ở góc tường, chân rào, mép nước. Giữa đồng để trống.
+3. Tường đá và hàng cây chia khu, để người chơi biết mình đang ở đâu mà không cần bản đồ.
+4. Ruộng ngoài rào ba màu xen nhau, có bờ và lối xe. Không đống rơm nào đứng hai lần trong một khung nhìn.
+5. Năm góc nhìn "bưu thiếp" phải đẹp khi chụp: hiên nhà chính, ao vịt, rừng vân sam, ruộng lúa mì, chòi canh nhìn về thị trấn.
+
+### H7. Các bước
+
+| # | Việc | Xong khi |
+|---|---|---|
+| 1 | **Dọn.** Gỡ hết đồ phương Đông khỏi bản đồ, mẫu 3D, cảnh xa, tài liệu | Không còn mẫu nào trong danh sách cấm |
+| 2 | **Sáu mẫu chính:** nhà chính, cổng trại, sồi, vân sam, lúa mì, phong | **Bạn xem ảnh và duyệt lần 1** |
+| 3 | **Các mẫu còn lại**, ao vịt, oải hương, lá hướng dương, cảnh ngoài rào | Đủ bảng H4 và H5 |
+| 4 | **Trang trí** theo H6 | Năm góc bưu thiếp đạt |
+| 5 | **Lối chơi:** tăng đàn sân lớn từ 100 lên khoảng 120 con, mỗi khu mới có ít nhất hai việc vặt | Bot đấu từ 60 ván mỗi cỡ, Nông Dân thắng 35–65 % |
+| 6 | **Kiểm tra:** test, chơi thử bằng trình duyệt, FPS, dung lượng, ghép với bốn mùa | Từ 110 FPS ở máy trên, tải lần đầu không quá 3,2 MB |
+| 7 | **Bạn chơi thử bản đầy đủ và duyệt lần 2**, rồi mới merge | Bạn đồng ý |
+
+### H8. Đã quyết
+
+Đồ vật bốn mùa cũng chuyển sang phương Tây, phần đó làm trong đợt G. Ba cây nhiệt đới gần cổng (phượng mùa hè, gạo đỏ mùa xuân, bàng lá đỏ mùa đông) được thay khi ghép: mùa hè là anh đào sai quả, mùa xuân là mộc lan, mùa đông là thanh lương trà trĩu quả đỏ. Hoa sen thành hoa súng. Theo mùa, vân sam luôn xanh và chỉ bám chút sương ở ngọn, còn phong xanh non mùa xuân, đổi màu mùa thu, trụi lá mùa đông.
+
+Loài trâu nước thành bò sữa: đổi hình, tên, biểu tượng và tiếng kêu, giữ nguyên luật, kích thước và tốc độ. Trong mã nguồn và tên file nó vẫn là `buffalo`, người chơi không thấy chỗ nào.
+
+## 11. Những thứ vẫn không lấy
 
 | Thứ | Lý do |
 |---|---|
@@ -361,7 +454,7 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 | Tóm tận tay, vật lộn | Thay mất tấm ảnh, bản sắc của game |
 | Gom mọi loài về các điểm hẹn cùng lúc, dê ngất, chó giả chết, máy cày nổ | Là nét riêng của game kia |
 
-## 11. Rủi ro lớn nhất
+## 12. Rủi ro lớn nhất
 
 1. **Máy yếu.** 107 con thú gần gấp ba hiện tại. Thử tải ở A6 cho câu trả lời trước khi tốn công vẽ loài mới.
 2. **Quá nhiều thứ phải nhớ.** 10 loài, 12 việc và 10 sự kiện là nhiều với người mới. Ván đầu của mỗi nhóm chỉ có năm sự kiện dễ nhất, nhìn sân là biết phải làm gì.
@@ -370,7 +463,7 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 
 **Mức đạt khi phát hành:** mỗi phe thắng 35–65 % ở mọi số người, đo ít nhất 150 ván bot mỗi hàng; quan sát kỹ thắng hơn hẳn chụp bừa; trốn im một chỗ gần như không thắng; các kiểm thử hiện có vẫn đạt.
 
-## 12. Đã quyết
+## 13. Đã quyết
 
 | Câu hỏi | Quyết định |
 |---|---|
@@ -379,7 +472,7 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 | "Nói là phải kêu" | Bật sẵn, chủ phòng tắt được |
 | Sáu loài mới | Ngỗng, cừu, trâu, chó, mèo, thỏ |
 
-## 13. Bạn bổ sung ở đây
+## 14. Bạn bổ sung ở đây
 
 | Ý của bạn | Vì sao | Muốn có ở đợt nào |
 |---|---|---|

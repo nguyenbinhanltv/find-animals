@@ -7,9 +7,9 @@ import { PAINTED, shore, wear } from './soil.ts';
 /** Cells to the metre. */
 export const FROST_RES = 2, FROST_W = PAINTED.w * FROST_RES, FROST_H = PAINTED.d * FROST_RES;
 /** Roofs, as half width and half depth with the eaves. */
-const ROOF: Partial<Record<Kind, readonly [number, number]>> = { barn: [6.7, 5.7], coop: [2.1, 1.7], shed: [2, 2.1], stallRed: [1.9, 1.3], stallBlue: [1.9, 1.3], corn: [2.2, 0.7] };
+const ROOF: Partial<Record<Kind, readonly [number, number]>> = { barn: [6.7, 5.7], coop: [2.1, 1.7], shed: [2, 2.1], stallRed: [1.9, 1.3], stallBlue: [1.9, 1.3], corn: [2.2, 0.7], house: [4.9, 3.5], greenhouse: [2.9, 2.2], logShed: [3, 2.3], wheat: [2.1, 1.3] };
 /** Under a crown, or hard against something that gives off a little warmth. */
-const LEE: Partial<Record<Kind, number>> = { tree: 2.1, haystack: 2, watchtower: 1.5, windmill: 2.7, well: 1.3, bush: 0.8 };
+const LEE: Partial<Record<Kind, number>> = { tree: 2.1, haystack: 2, watchtower: 1.5, windmill: 2.7, well: 1.3, bush: 0.8, spruce: 1.3, oak: 4.2, maple: 1.9, birch: 1.1, willow: 2, hydrangea: 0.8, silo: 2.8, waterTower: 1.5 };
 
 let mask: Uint8Array | null = null;
 /** 0 = bare, 255 = white. Worked out once, for the whole farm. */

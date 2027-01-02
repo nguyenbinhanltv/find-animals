@@ -8,8 +8,8 @@ export interface Gait { walk: number; run: number; aimWalk?: number }
 export interface Assets {
   animals: (GLTF | null)[];
   farmer: GLTF | null; camera: GLTF | null; cart: GLTF | null;
-  /** Props: the old yard, the landmarks of the big farm, small things. Nodes by name, see docs/ART.md. */
-  kit: GLTF | null; kit2: GLTF | null; kit3: GLTF | null;
+  /** Props: the old yard, the landmarks of the big farm, small things, the house with its fields and trees. Nodes by name, see docs/ART.md. */
+  kit: GLTF | null; kit2: GLTF | null; kit3: GLTF | null; kit4: GLTF | null;
   gait: Record<string, Gait>;
 }
 
@@ -21,7 +21,7 @@ export const loadSeason = (s: Season): Promise<GLTF | null> => new GLTFLoader().
 
 export async function loadAssets(progress: (p: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
-  const names = [...SPECIES_KEYS, 'farmer', 'camera', 'cart', 'kit', 'kit2', 'kit3'], n = SPECIES_KEYS.length;
+  const names = [...SPECIES_KEYS, 'farmer', 'camera', 'cart', 'kit', 'kit2', 'kit3', 'kit4'], n = SPECIES_KEYS.length;
   let done = 0;
   const tick = (): void => progress(++done / (names.length + 1));
   const one = async (n: string): Promise<GLTF | null> => {
@@ -29,7 +29,7 @@ export async function loadAssets(progress: (p: number) => void): Promise<Assets>
   };
   const meta = fetch(new URL('models/anim.json', document.baseURI)).then((r) => r.json() as Promise<Record<string, Gait>>).catch(() => ({})).finally(tick);
   const [list, gait] = await Promise.all([Promise.all(names.map(one)), meta]);
-  return { animals: list.slice(0, n), farmer: list[n], camera: list[n + 1], cart: list[n + 2], kit: list[n + 3], kit2: list[n + 4], kit3: list[n + 5], gait };
+  return { animals: list.slice(0, n), farmer: list[n], camera: list[n + 1], cart: list[n + 2], kit: list[n + 3], kit2: list[n + 4], kit3: list[n + 5], kit4: list[n + 6], gait };
 }
 
 export function skinnedMeshes(o: THREE.Object3D): THREE.SkinnedMesh[] {

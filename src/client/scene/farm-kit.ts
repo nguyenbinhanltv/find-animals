@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { KINDS, type Kind, type KindDef } from '../../shared/map.ts';
 import { Rng, TAU } from '../../shared/math.ts';
 
-export type ExtraPart = 'grassTuft' | 'flower' | 'reed' | 'lilypad' | 'stone' | 'farmhouse' | 'hillTree' | 'weathervane';
+export type ExtraPart = 'grassTuft' | 'flower' | 'reed' | 'lilypad' | 'stone' | 'farmhouse' | 'hillTree' | 'weathervane' | 'pole' | 'lupine'
+  // Seen from fifteen metres and more.
+  | 'church' | 'townHouse1' | 'townHouse2' | 'roundBale' | 'farCow' | 'farSheep' | 'horseCart' | 'balloon';
 export type PartName = Kind | ExtraPart;
 /** Always indexed, with float position, normal and colour (linear). Origin at the ground under the centre. */
 export interface Part { geo: THREE.BufferGeometry; tris: number; box: THREE.Box3; real: boolean }
@@ -13,6 +15,7 @@ const C = {
   turq: '#43A59C', turqDark: '#2F7C78', yellow: '#E8B13A', yellowDark: '#B97F26', hay: '#DDB55A', hayDark: '#B38A3D', hayLight: '#EFD07F',
   grass: '#8C9556', leaf: '#74834A', leafDark: '#516238', leafLight: '#98A25B', dirt: '#C79D6C', stone: '#A79C8A', stoneDark: '#7B7265',
   metal: '#8D9492', ink: '#2B211B', white: '#F6EEDD', orange: '#DE8A35', pumpkin: '#D9772E', sun: '#EDB735', plaid: '#B6493B', skin: '#DDA27C', denim: '#4F6E86', straw: '#E0BC68',
+  glass: '#B9CFC4', glassDark: '#9DB9AE', lavender: '#8F7BB8', lavenderLight: '#AC9ACD', bloom: '#8EA4CC', bloomLight: '#B9C3E2',
 } as const;
 type Col = keyof typeof C;
 
@@ -112,6 +115,29 @@ function standIn(name: PartName): THREE.BufferGeometry {
       k.cyl(2.3, 2.3, 0.2, 'wood', 0, 6, 0, 16).cyl(2, 2.05, 3, 'turq', 0, 7.6, 0, 16).cyl(0.1, 2.35, 1.3, 'turqDark', 0, 9.75, 0, 16);
       break;
     case 'silo': k.cyl(2, 2, 9, 'stone', 0, 4.5, 0, 16).ball(2.05, 'metal', 0, 9, 0, 0.7, 0, 14); break;
+    case 'greenhouse':
+      k.box(5.1, 0.55, 3.7, 'stone', 0, 0.27, 0).box(5, 1.5, 3.6, 'glass', 0, 1.3, 0);
+      for (const s of [-1, 1]) k.box(5.1, 0.06, 2.25, 'glassDark', 0, 2.55, s * 0.92, s * 0.6);
+      for (const x of [-2.52, 2.52]) for (let i = 0; i < 4; i++) k.box(0.05, 0.3, 3.3 - i * 0.95, 'glass', x * 0.99, 2.18 + i * 0.28, 0);
+      for (let i = 0; i <= 5; i++) for (const s of [-1, 1]) k.box(0.07, 1.55, 0.07, 'white', -2.5 + i, 1.3, s * 1.82).box(0.07, 0.07, 2.3, 'white', -2.5 + i, 2.59, s * 0.92, s * 0.6);
+      for (const s of [-1, 1]) k.box(5.15, 0.09, 0.09, 'white', 0, 2.05, s * 1.83).box(0.08, 2, 0.95, 'white', s * 2.54, 1, 0).box(0.1, 1.5, 0.7, 'glassDark', s * 2.55, 1.15, 0);
+      k.box(5.2, 0.12, 0.14, 'white', 0, 3.2, 0);
+      break;
+    case 'logShed':
+      k.box(5.1, 2.3, 0.12, 'wood', 0, 1.15, -1.8).box(0.12, 2.3, 3.6, 'woodDark', -2.5, 1.15, 0).box(0.12, 2.3, 3.6, 'woodDark', 2.5, 1.15, 0).box(5.7, 0.12, 4.4, 'roof', 0, 2.72, 0.05, 0.16);
+      for (const x of [-2.45, 0, 2.45]) k.box(0.18, 2.95, 0.18, 'wood', x, 1.47, 1.75);
+      for (let r = 0; r < 6; r++) for (let i = 0; i < 13; i++) k.cyl(0.18, 0.18, 2.9, (i * 3 + r) % 4 ? 'woodLight' : 'wood', -2.2 + i * 0.365 + (r % 2) * 0.1, 0.19 + r * 0.33, 0, 6, Math.PI / 2);
+      break;
+    case 'pump': k.box(1.1, 0.5, 0.75, 'stone', 0.18, 0.25, 0).box(0.9, 0.04, 0.55, 'turqDark', 0.18, 0.47, 0).cyl(0.09, 0.12, 1.15, 'turq', -0.55, 0.57, 0, 9).ball(0.13, 'turq', -0.55, 1.18, 0, 0.9, 0, 8).box(0.42, 0.07, 0.07, 'turq', -0.34, 0.98, 0, 0, 0, -0.2).box(0.62, 0.05, 0.05, 'metal', -0.72, 1.3, 0, 0, 0.3, 0.5); break;
+    case 'milkCans':
+      k.box(1.5, 0.08, 0.85, 'woodLight', 0, 0.3, 0); for (const x of [-0.65, 0.65]) k.box(0.1, 0.3, 0.8, 'woodDark', x, 0.14, 0);
+      for (const [x, z] of [[-0.5, 0.05], [0, -0.08], [0.48, 0.06]] as const) k.cyl(0.2, 0.21, 0.42, 'metal', x, 0.55, z, 11).cyl(0.11, 0.2, 0.12, 'metal', x, 0.82, z, 11).cyl(0.15, 0.13, 0.1, 'grey', x, 0.95, z, 11);
+      break;
+    case 'hydrangea': k.ball(0.55, 'leafDark', 0, 0.42, 0, 0.8, 0.08); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 0.14 + 0.38 * Math.sqrt(i / 13); k.ball(0.15, i % 3 ? 'bloom' : 'bloomLight', Math.cos(a) * r, 0.98 - r * 0.7, Math.sin(a) * r, 0.85, 0.08, 6); } break;
+    case 'poplar': k.cyl(0.14, 0.2, 2, 'grey', 0, 1, 0, 7); k.ball(0.78, 'leaf', 0, 4.4, 0, 4.1, 0.1, 12).ball(0.5, 'leafLight', 0.28, 3.6, 0.2, 4.2, 0.12, 9).ball(0.5, 'leafDark', -0.26, 4.1, -0.2, 4.6, 0.12, 9); break;
+    case 'lavender':
+      for (let i = 0; i < 9; i++) { const x = -1.76 + i * 0.44; k.ball(0.33, i % 2 ? 'grass' : 'leaf', x, 0.18, (i % 2) * 0.08 - 0.04, 0.75, 0.1, 6); for (let j = 0; j < 9; j++) { const a = j * 2.4 + i, r = 0.11 * Math.sqrt(j); k.add(new THREE.ConeGeometry(0.05, 0.3, 4), (i + j) % 3 ? C.lavender : C.lavenderLight, x + Math.cos(a) * r * 1.5, 0.58 - r * 0.3, Math.sin(a) * r * 1.5, Math.sin(a) * r, 0, -Math.cos(a) * r).add(new THREE.BoxGeometry(0.015, 0.3, 0.015), C.leaf, x + Math.cos(a) * r, 0.34, Math.sin(a) * r); } }
+      break;
     case 'grassTuft': for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; k.add(new THREE.ConeGeometry(0.035, 0.3 + (i % 3) * 0.07, 3), i % 2 ? C.grass : C.leafLight, Math.cos(a) * 0.07, 0.14, Math.sin(a) * 0.07, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); } break;
     case 'flower': k.cyl(0.01, 0.014, 0.26, 'leaf', 0, 0.13, 0, 4).cyl(0.06, 0.03, 0.03, 'white', 0, 0.27, 0, 7).ball(0.022, 'sun', 0, 0.29, 0, 1, 0, 5); break;
     case 'reed': for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.09, h = 0.9 + (i * 3 % 4) * 0.16; k.cyl(0.012, 0.02, h, 'leaf', x, h / 2, (i % 2) * 0.1, 4, 0, -x * 0.5); if (i % 2) k.cyl(0.035, 0.035, 0.18, 'woodDark', x * 1.5, h, 0.1, 6); } break;
@@ -125,7 +151,7 @@ function standIn(name: PartName): THREE.BufferGeometry {
     case 'weathervane': k.cyl(0.03, 0.03, 0.9, 'ink', 0, 0.45, 0, 5).box(0.9, 0.05, 0.04, 'ink', 0, 0.8, 0).ball(0.16, 'ink', -0.05, 0.98, 0, 0.8, 0, 7).box(0.16, 0.2, 0.04, 'ink', -0.3, 1.02, 0); break;
     // Anything newer: the shape it is bumped into as, or a flat something.
     default: {
-      const def: KindDef | undefined = KINDS[name];
+      const def: KindDef | undefined = KINDS[name as Kind];
       if (def?.circle) k.cyl(def.circle[0] * 0.9, def.circle[0], def.circle[1], 'wood', 0, def.circle[1] / 2, 0, 10);
       else if (def?.boxes) for (const [x, z, w, d, h] of def.boxes) k.box(w, h, d, 'wood', x, h / 2, z);
       else k.cyl(0.3, 0.38, 0.12, 'straw', 0, 0.06, 0, 12);

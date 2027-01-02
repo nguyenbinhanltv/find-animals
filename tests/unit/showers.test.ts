@@ -29,9 +29,9 @@ describe('a shower', () => {
     const wet: number[] = [], on: number[] = []; const { rain } = day(3, 120, 0, (w) => { if (w.wet) wet.push(w.tick); if (w.rain) on.push(w.tick); });
     expect(wet.length).toBe(rain.length * SHOWER); expect(wet[0]).toBe(rain[0].t); for (const t of on) expect(rain.some((r) => t >= r.at && t < r.until)).toBe(true); expect(on.length).toBeGreaterThan(wet.length);
   });
-  it('makes the round twelve seconds longer, and no other season does', () => {
+  it('makes the round half a minute longer, and no other season does', () => {
     for (const season of SEASONS) {
-      const t = new Table(NAMES.slice(0, 3), 5, { yard: 0, npcs: 10, season, rules: RULES[season] }); t.hunt(() => DUCK); const from = t.r.world.tick, long = sizeRule(3).huntTicks + (season === 'spring' ? T(12) : 0);
+      const t = new Table(NAMES.slice(0, 3), 5, { yard: 0, npcs: 10, season, rules: RULES[season] }); t.hunt(() => DUCK); const from = t.r.world.tick, long = sizeRule(3).huntTicks + (season === 'spring' ? T(30) : 0);
       t.run(long - 5); expect(t.r.phase, season).toBe('hunt'); t.run(6); expect(t.r.phase, season).toBe('results'); expect(t.r.world.tick - from).toBeGreaterThan(long - 5);
     }
   });
@@ -92,7 +92,7 @@ describe('when it rains', () => {
     }
     expect(of).toBeGreaterThan(8); expect(moved).toBe(0);
   });
-  it('ducks, geese, pigs and buffaloes carry on as in fair weather', () => { const mean = (l: number[]): number => l.reduce((p, q) => p + q, 0) / l.length, usual = mean(fair); for (const l of log) { const k = mean(l.lovers); expect(k, `${k.toFixed(3)} against ${usual.toFixed(3)}`).toBeLessThan(usual + 0.05); } });
+  it('ducks, geese, pigs and cows carry on as in fair weather', () => { const mean = (l: number[]): number => l.reduce((p, q) => p + q, 0) / l.length, usual = mean(fair); for (const l of log) { const k = mean(l.lovers); expect(k, `${k.toFixed(3)} against ${usual.toFixed(3)}`).toBeLessThan(usual + 0.05); } });
   it('they come out again one by one', () => { for (const l of log) { expect(l.out.length).toBeGreaterThan(5); const s = l.out.sort((a, b) => a - b); expect(s.at(-1)! - s[0]).toBeGreaterThan(T(4)); const per = new Map<number, number>(); for (const t of s) per.set(Math.floor(t / 10), (per.get(Math.floor(t / 10)) ?? 0) + 1); expect(Math.max(...per.values()) / s.length).toBeLessThan(0.45); } });
   it('nobody is left standing about for the rest of the day', () => { expect(w.rain).toBeNull(); expect(shy.filter((a) => a.b.speed > 0.1).length / shy.length).toBeGreaterThan(0.2); });
 });

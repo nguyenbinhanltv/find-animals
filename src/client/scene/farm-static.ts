@@ -1,26 +1,28 @@
 // Merges every static prop into spatial chunks, bakes the sun's shade onto the ground, and keeps the corn apart, because corn talks.
 // Whatever grows is written anew into the same chunks with every season: same places, same trunks, not one draw call more.
 import * as THREE from 'three';
-import { FULL, GATE, POND, type FarmMap, type Kind } from '../../shared/map.ts';
+import { DUCK_POND, FULL, GATE, POND, type FarmMap, type Kind } from '../../shared/map.ts';
 import { clamp, Rng, smooth } from '../../shared/math.ts';
 import { SEASONS, type Season } from '../../shared/season.ts';
 import type { Kit, Part, PartName } from './farm-kit.ts';
 import { LIVE } from './farm-props.ts';
-import { coatOf, Trees, type Leafage } from './farm-trees.ts';
+import { coatOf, type Leafage } from './farm-trees.ts';
 import { courseX, groundY, PAINTED, shore, wear } from './ground.ts';
 import { paintMaterial, patchPaint } from './paint.ts';
+import { Woods } from './woods.ts';
 
 interface Placed { part: PartName; x: number; y: number; z: number; rot: number; tilt: number; s: number; sy: number; v: number }
 
 /** Props that stand perfectly straight; everything else leans a touch. */
-const PLUMB = new Set<PartName>(['barn', 'coop', 'gate', 'waterTower', 'silo', 'well', 'trough', 'coopTray', 'bridge', 'windmill', 'stallRed', 'stallBlue', 'watchtower', 'shed', 'sideGate', 'carrotBed', 'tractor', 'burrow', 'bellPost', 'pinwheel', 'bowl', 'cushion', 'nest']);
+const PLUMB = new Set<PartName>(['barn', 'coop', 'gate', 'waterTower', 'silo', 'well', 'trough', 'coopTray', 'bridge', 'windmill', 'stallRed', 'stallBlue', 'watchtower', 'shed', 'sideGate', 'carrotBed', 'tractor', 'burrow', 'bellPost', 'pinwheel', 'bowl', 'cushion', 'nest', 'house', 'jetty', 'rowboat', 'greenhouse', 'logShed', 'ranchGate', 'pump', 'milkCans', 'wheat', 'lavender', 'beehive', 'sacks']);
 /** Too low to have a dark foot. */
-const FLAT = new Set<PartName>(['bridge', 'nest', 'bowl', 'cushion', 'carrotBed']);
+const FLAT = new Set<PartName>(['bridge', 'jetty', 'rowboat', 'nest', 'bowl', 'cushion', 'carrotBed', 'wheat']);
 /** Round things sink into the grass a little, or they hover over their own shadow. */
 const SINK: Partial<Record<PartName, number>> = { pumpkin: 0.045, bush: 0.07, haystack: 0.03 };
 /** How much wind a vertex at height y catches, in units of 10 cm. */
 const SWAY: Partial<Record<PartName, (y: number) => number>> = {
   tree: (y) => smooth((y - 1.2) / 3) * 0.6, bush: (y) => y * 0.25, hedge: (y) => y * 0.1,
+  spruce: (y) => smooth((y - 1) / 6) * 0.5, oak: (y) => smooth((y - 2.4) / 6) * 0.35, birch: (y) => smooth((y - 1.6) / 4) * 0.75, willow: (y) => smooth((y - 0.6) / 2) * 0.55, maple: (y) => smooth((y - 1.2) / 3) * 0.6, hydrangea: (y) => y * 0.2, poplar: (y) => smooth(y / 7) * 0.7, wheat: (y) => y * 0.45, lavender: (y) => y * 0.3,
   sunflowers: (y) => Math.min(1, y * y * 0.26), scarecrow: (y) => y * 0.1, corn: (y) => Math.min(1, y * y * 0.16), carrotBed: (y) => Math.max(0, y - 0.16) * 0.3,
 };
 
@@ -40,18 +42,23 @@ function place(map: FarmMap): Placed[] {
     const a = i / 46 * Math.PI * 2 + rng.range(-0.06, 0.06), k = rng.range(1.0, 1.045), x = POND.x + Math.cos(a) * POND.rx * k, z = POND.z + Math.sin(a) * POND.rz * k;
     if (Math.sin(a * 3 + 1) + rng.range(-0.5, 0.5) > -0.25 && Math.abs(x - courseX(z)) > 2.2) stone(x, z, rng.range(0.45, 1.15));
   }
-  for (let i = 0; i < 400 && out.length < props + 130; i++) {
-    const z = rng.range(-46, 46), x = courseX(z) + rng.range(1.5, 1.9) * (rng.chance(0.5) ? 1 : -1), s = shore(x, z);
+  // The duck pond got a ring of stones, and then somebody needed a few of them.
+  for (let i = 0; i < 40; i++) {
+    const a = i / 40 * Math.PI * 2 + rng.range(-0.06, 0.06), k = rng.range(1.02, 1.07);
+    if (Math.sin(a * 4 + 2) + rng.range(-0.5, 0.5) > -0.4) stone(DUCK_POND.x + Math.cos(a) * DUCK_POND.rx * k, DUCK_POND.z + Math.sin(a) * DUCK_POND.rz * k, rng.range(0.5, 1.2));
+  }
+  for (let i = 0; i < 500 && out.length < props + 180; i++) {
+    const z = rng.range(PAINTED.z, PAINTED.z + PAINTED.d), x = courseX(z) + rng.range(1.5, 1.9) * (rng.chance(0.5) ? 1 : -1), s = shore(x, z);
     if (s > -0.1 && s < 0.35 && Math.sin(z * 1.3 + x) > 0 && !near(x, z)) stone(x, z, rng.range(0.35, 1));
   }
-  for (let i = 0; i < 2600 && out.length < props + 250; i++) {
+  for (let i = 0; i < 4200 && out.length < props + 350; i++) {
     const x = rng.range(FULL.x0, FULL.x1), z = rng.range(FULL.z0, FULL.z1), w = wear(x, z);
     if (w > 0.15 && w < 0.5 && shore(x, z) > 0.5 && !near(x, z)) stone(x, z, rng.range(0.25, 0.5));
   }
   return out;
 }
 
-const CX = 5, CZ = 4;
+const CX = 6, CZ = 5;
 
 // ------------------------------------------------------------------ corn
 /** Who pushes through the corn is out of sight, but not out of mind: a map of how restless it is, two cells to the metre, tiled over the farm. */
@@ -170,28 +177,28 @@ function stamp(c: Chunk, p: Placed, P: ArrayLike<number>, N: ArrayLike<number>, 
 }
 
 /** One kit, one set of crowns, for every yard. */
-const grown = new WeakMap<Kit, Trees>();
+const grown = new WeakMap<Kit, Woods>();
 
 export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: THREE.Material): StaticWorld {
   const placed = place(map);
-  let trees = grown.get(kit); if (!trees) grown.set(kit, trees = new Trees(kit.get('tree')));
+  let trees = grown.get(kit); if (!trees) grown.set(kit, trees = new Woods(kit.get('tree'), Object.fromEntries(Woods.GROVE.map((n) => [n, kit.get(n)]))));
   const woods = trees, off = (p: Placed): number => Math.hypot(p.x - GATE.x, p.z - GATE.z), star = placed.filter((p) => p.part === 'tree').reduce<Placed | null>((s, p) => (s && off(s) < off(p) ? s : p), null);
-  // The last two chunks are the two cornfields.
-  const cells: Placed[][] = Array.from({ length: CX * CZ + 2 }, () => []);
+  // The last three chunks are the two cornfields and the wheat.
+  const cells: Placed[][] = Array.from({ length: CX * CZ + 3 }, () => []);
   for (const p of placed) {
     const i = clamp(Math.floor((p.x - FULL.x0) / (FULL.x1 - FULL.x0) * CX), 0, CX - 1), j = clamp(Math.floor((p.z - FULL.z0) / (FULL.z1 - FULL.z0) * CZ), 0, CZ - 1);
-    cells[p.part === 'corn' ? CX * CZ + (p.z > 0 ? 0 : 1) : j * CX + i].push(p);
+    cells[p.part === 'corn' ? CX * CZ + (p.z > 0 ? 0 : 1) : p.part === 'wheat' ? CX * CZ + 2 : j * CX + i].push(p);
   }
   // The greens of the season are written into the chunks, so nobody has to dye them.
   const shade = new Shade(sun), group = new THREE.Group(), mat = paintMaterial({ scale: 0.8, sway: 'attr', brush: 0.6, season: false }), chunks: Chunk[] = [];
-  const part = (p: Placed): Part => (p.part === 'tree' ? woods.trunk : kit.get(p.part));
+  const part = (p: Placed): Part => woods.of(p.part)?.trunk ?? kit.get(p.part), crownOf = (s: Season) => (p: Placed): Leafage => woods.of(p.part)!.crown(s, p.v, p === star), oldCrown = (p: Placed): Leafage => woods.of(p.part)!.old;
   let fixed = 0;
   for (const [ci, cell] of cells.entries()) {
     if (!cell.length) continue;
-    const soft = cell.filter((p) => coatOf(p.part, part(p), 'summer')), hard = cell.filter((p) => !soft.includes(p)), stand = cell.filter((p) => p.part === 'tree');
+    const soft = cell.filter((p) => coatOf(p.part, part(p), 'summer')), hard = cell.filter((p) => !soft.includes(p)), stand = cell.filter((p) => woods.of(p.part));
     let crownV = 0, crownI = 0, softV = 0;
     for (const p of cell) { const g = part(p).geo, n = g.attributes.position.count; crownV += n; crownI += g.index!.count; if (!soft.includes(p)) softV += n; }
-    let nv = crownV, ni = crownI; for (const p of stand) { const r = woods.room(p.v, p === star); nv += r.verts; ni += r.index; }
+    let nv = crownV, ni = crownI; for (const p of stand) { const r = woods.of(p.part)!.room(p.v, p === star); nv += r.verts; ni += r.index; }
     const c: Chunk = { geo: new THREE.BufferGeometry(), pos: new Float32Array(nv * 3), nor: new Int8Array(nv * 4), col: new Uint16Array(nv * 4), idx: new Uint32Array(ni), soft: [], trees: stand, softV, crownV, crownI, mid: new THREE.Vector3(), r: 0 };
     let v0 = 0, i0 = 0;
     for (const p of [...hard, ...soft]) {
@@ -218,10 +225,10 @@ export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: TH
     return [v, i];
   };
   const shadeWith = (leaf: (p: Placed) => Leafage): Uint8Array<ArrayBuffer> => { const layer = shade.layer(); for (const c of chunks) shade.add(c.pos, c.idx, c.crownI, plant(c, leaf)[1] - c.crownI, layer); return shade.finish(layer); };
-  const bare = shadeWith((p) => woods.crown('winter', p.v, p === star)), full = shadeWith(() => woods.old), tex = shade.texture(full);
+  const bare = shadeWith(crownOf('winter')), full = shadeWith(oldCrown), tex = shade.texture(full);
   // The full crowns are still on: the sphere around a chunk is the one it has always had. Only what sticks out of it later makes it grow.
   for (const c of chunks) {
-    const end = c.crownV + c.trees.length * woods.old.P.length / 3, box = new THREE.Box3().setFromArray(c.pos.subarray(0, end * 3)), r = reach(c.pos, 0, c.crownV, box.getCenter(c.mid));
+    const end = c.crownV + c.trees.reduce((n, p) => n + oldCrown(p).P.length / 3, 0), box = new THREE.Box3().setFromArray(c.pos.subarray(0, end * 3)), r = reach(c.pos, 0, c.crownV, box.getCenter(c.mid));
     c.r = r; c.geo.boundingSphere = new THREE.Sphere(c.mid, r);
   }
 
@@ -235,7 +242,7 @@ export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: TH
     for (const c of chunks) {
       const { position, normal, color } = c.geo.attributes as Record<string, THREE.BufferAttribute>, index = c.geo.index!;
       for (const o of c.soft) wash(c, o.p, coatOf(o.p.part, o.part, s)!, o.v0);
-      const [last, end] = plant(c, (p) => woods.crown(s, p.v, p === star));
+      const [last, end] = plant(c, crownOf(s));
       c.geo.boundingSphere!.radius = Math.max(c.r, reach(c.pos, c.crownV, last, c.mid));
       c.geo.setDrawRange(0, end); world.tris += (end - c.crownI) / 3;
       if (last > c.softV) send(color, c.softV * 4, last * 4);

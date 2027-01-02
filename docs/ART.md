@@ -29,10 +29,10 @@
 
 Same factory (`blender/lib.py`), same rules as above. One script per animal, one GLB per animal, ≤ 2 400 triangles and ≤ 330 KB, four coats that are easy to tell apart at 15 m. Dimensions and timings are a contract with `SPEC` in `src/shared/species.ts`: the hit spheres are `[forward, up, radius]` in metres and have to lie inside the visible body.
 
-| | goose | sheep | buffalo | dog | cat | rabbit |
+| | goose | sheep | cow (`buffalo` in files and code) | dog | cat | rabbit |
 |---|---|---|---|---|---|---|
 | who it is | the landlord | a committee member without opinions | a retired minister | the only one who enjoys working here | the owner of the farm | a witness |
-| top of head | 0.86 m | 0.86 m | 1.42 m | 0.74 m | 0.42 m | 0.34 m, ears to 0.52 m |
+| top of head | 0.86 m | 0.86 m | 1.42 m, blunt horns to 1.5 m | 0.74 m | 0.42 m | 0.34 m, ears to 0.52 m |
 | nose to tail | 0.75 m | 1.05 m | 2.3 m | 0.95 m | 0.6 m + tail | 0.42 m |
 | body radius | 0.26 | 0.38 | 0.62 | 0.3 | 0.2 | 0.19 |
 | walk / run m/s | 1.35 / 3.6 | 1.4 / 4.2 | 1.15 / 3.6 | 1.7 / 5.0 | 1.5 / 5.2 | 1.5 / 5.6 |
@@ -41,11 +41,11 @@ Same factory (`blender/lib.py`), same rules as above. One script per animal, one
 | `Act2` s (peak) | 1.8 (1.0) **graze and sift** with the bill on the ground | 1.4 (0.7) **shake** the whole fleece | 2.6 (1.3) **wallow**: kneel, sink, roll the flank, get up | 1.6 (0.8) **play bow**, then wag | 1.9 (1.0) **wash** a raised hind leg or a paw, maintaining eye contact | 1.5 (0.7) **periscope**: up on the hind legs, ears up, dead still |
 | `Call` s | 1.0 honk, neck up | 1.1 baa, tongue out | 1.5 moo, chin up | 0.8 two barks | 0.9 meow | 0.7 **thump** of a hind foot (the only silent mouth on the farm) |
 | extra clip | `Swim` 1.0 loop | none | none | none | `Hop` 0.65, airborne from 0.2 | `Burrow` 0.6, dives head first into a hole at its feet until nothing is left above ground |
-| coats | white, grey greylag, brown-saddled, buff | cream, black face, chocolate, grey badger | slate, near-black, mud brown, rare pale pink | tan village dog, black with tan, white with patches, brindle | ginger tabby, black, calico, grey | brown, grey, white, black and white Dutch |
+| coats | white, grey greylag, brown-saddled, buff | cream, black face, chocolate, grey badger | black-and-white patches, fawn with a dark face, red-brown with a white face, rare dark one with a white belt | tan village dog, black with tan, white with patches, brindle | ginger tabby, black, calico, grey | brown, grey, white, black and white Dutch |
 
 `fox.glb` is no suspect, only a visitor: the dog's build, narrower, orange with a white bib, a big brush of a tail. Clips `Idle`, `Walk` (1.4 m/s), `Run` (5.4 m/s), `Sniff` (1.2 s), one coat.
 
-**Props.** `kit2.glb` (`blender/kit2.py`, landmarks) and `kit3.glb` (`blender/kit3.py`, small things and visitors) follow `kit.py`: one top-level node per name, painted vertex colour, no textures, built with `hard.py`. Triangles are counted per frame on weak laptops: landmarks ≤ 1 800, things that stand around in numbers ≤ 350.
+**Props.** `kit2.glb` (`blender/kit2.py`, landmarks), `kit3.glb` (`blender/kit3.py`, small things and visitors) and `kit4.glb` (`blender/kit4.py`, the Farmer's house, his gate and the trees round them) follow `kit.py`: one top-level node per name, painted vertex colour, no textures, built with `hard.py`. Triangles are counted per frame on weak laptops: landmarks ≤ 1 800, things that stand around in numbers ≤ 350. `kit4.glb` has limits of its own: the house ≤ 2 800, a tile of wheat ≤ 1 300, the willow ≤ 950, greenhouse and log shed ≤ 800; what stands in rows or is instanced less (lavender ≤ 420, birch ≤ 340, stone wall ≤ 170, lupine ≤ 70). Its second half (church to balloon) is made for 15 m and more: flat windows, no small parts, church ≤ 520, a house in town ≤ 260.
 
 Footprints are `width (x) × depth (z) × height` in metres, centred on the origin, ground at 0; they are the collision volumes in `src/shared/map.ts`, so nothing that looks solid may stick out further than 5 cm. The front is +Z.
 
@@ -87,6 +87,37 @@ Footprints are `width (x) × depth (z) × height` in metres, centred on the orig
 | `cushion` | a sunny sack, radius 0.42, 0.14 high, dented by a cat |
 | `redBow` | satin bow 0.26 wide, pivot at the knot |
 
+| `kit4.glb` | |
+|---|---|
+| `house` | the Farmer's home: body 9.0 × 3.8 at z = −3.0 … 0.8, eaves 5.0, ridge 7.2 along x, chimney at (2.65, −1.0) up to 8.3; open porch to z = 3.0, deck flush at 0.04, posts 0.24 square (feet 0.29) at x = ±4.2, ±1.5, z = 2.75, roof from 2.7; bench and rocking chair against the wall, not beyond z = 1.25 |
+| `ranchGate` | walked through along z: timber posts 0.42 on fieldstone feet 0.6 square at x = ±1.9, crossbeam at 3.4, low truss to 4.4, hanging board with a horseshoe from 2.64 up, lantern at (1.9, 2.3, 0.44), roses on the −x post |
+| `oak` | white oak, root flare within radius 0.95, domed crown from 3 to 8.7, radius 4.6; tyre swing at x = 2.7, z = 0, from 0.43 to 1.13 high |
+| `spruce` | 7 high, branches to the ground within radius 0.95, blocks sight up to 2.2 |
+| `wheat` | tile 4 × 2.5, 0.6 to 0.8 high: six ragged rows along x, repeats in x and z, the ground shows between the rows |
+| `maple` | sugar maple in autumn, trunk radius 0.3, crown radius 2.2, 5.5 high, sap bucket on +z at 0.9 |
+| `beehive` | painted box hive on legs, 0.6 × 0.6 × 1.05, entrance on +z |
+| `sacks` | six grain sacks in two layers, 1.5 × 1.0 × 0.75, flat top |
+| `pole` | electricity pole 7 high, arm along x, insulators at x = −0.72 and 0.86, y ≈ 6.75 |
+| `greenhouse` | 5.1 × 3.7, ridge along x at 3.2, fieldstone wall to 0.5, opaque painted panes, door in the +x gable, one roof pane up on +z |
+| `logShed` | 5.1 × 3.7 × 3.1, open to +z between three posts; logs to 2.0 (x < −0.1) and 1.2 (x > −0.1), chopping block with axe at (1.4, 1.2) |
+| `pump` | 1.5 × 0.8; cast-iron pump at x = −0.5 up to 1.32, stone trough x = −0.23 … 0.75, rim 0.55, water 0.47 |
+| `milkCans` | bench 1.5 × 0.85, top at 0.31, three cans up to 1.0 |
+| `hydrangea` | bush, radius 0.6, 1.05 high, leaves to the ground, 16 flower heads |
+| `poplar` | Lombardy poplar 8.8 high, trunk radius 0.2, crown from 1.3, widest (0.8) at 3 |
+| `lavender` | row 4.0 × 0.9 × 0.7, six cushions along x, repeats in x |
+| `birch` | 6.6 high, trunk radius 0.17, crown radius 1.5 from 2.9 |
+| `stump` | radius 0.38, 0.42 high, flat top, mushrooms on the +x +z side |
+| `willow` | 6.4 high, trunk radius 0.4, crown radius 2.95, strands down to 0.85 – 2.2 |
+| `jetty` | 1.3 wide, z = −2.2 (water) … 0.8 (bank), top at 0.16, piles to −0.75, mooring posts at x = ±0.55, z = −2.02 up to 0.75 |
+| `rowboat` | 1.1 × 2.7, bow to +z, origin at the waterline: hull to −0.15, rim 0.4 – 0.47 |
+| `stoneWall` | 2.0 (x) × 0.5 × 0.8 dry-stone wall, flat ends at x = ±1: pieces touch |
+| `lupine` | three flower spikes, 0.55 high, near white: tint with an instance colour |
+| `church` | body 6 × 10 (z), tower on +z, spire to 14.75, vane 15.05, steps to z = 6.9 |
+| `townHouse1` `townHouse2` | white house with porch on +z (7 × 5.2, porch to z = 4.65, ridge 6.5); red saltbox (6.8 × 5.7, ridge 6.3, long slope to −z) |
+| `roundBale` | axis along x, 1.3 high, 1.2 long |
+| `farCow` `farSheep` | grazing, head to +z; 1.4 and 0.85 high |
+| `horseCart` | horse at z = 0.3 … 2.5, two-wheeled hay cart behind it to −2.6, load to 2.3 |
+| `balloon` | 9 high, radius 3.3, origin under the basket (basket 0.8 high, a duck in it) |
 **Plants of the season.** Trees, flowers, lilies and cabbages are built in code when the page loads (`src/client/scene/farm-trees.ts` and its neighbours), so they cost no download. The orchard has dark crowns in summer, orange, rust and yellow ones in autumn, bare boughs in winter, and apple and cherry blossom in spring. One tree by the gate is the star of its season: a cherry full of fruit, a sugar maple, a rowan with red berries, a magnolia. A winter tree must look like an oak or an apple tree: a short trunk, boughs that fork, and no fat stem with a tuft on top. The trunks stand in the same places in every season, because the rules know them. Crowns and plants of a season may add at most 30 000 triangles to the large yard, about 5 % of its heaviest view (`tests/unit/trees.test.ts`). The props come on top, at most 42 000 (`tests/unit/season-props.test.ts`).
 
 **Props of the season.** What a family farm in the West puts out: `blender/seasons_props.py` builds all four files, each under 150 KB before anybody compresses it. Corners are stored in shorts and normals in bytes (`KHR_mesh_quantization`, which three.js reads by itself), and most shade is painted by hand so that corners that meet are one corner. Otherwise the same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm. The one exception is `fireRing`, which the herd lies down round. `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.

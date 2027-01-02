@@ -1,19 +1,22 @@
 // The painted ground: one canvas for the whole farm, a gently shaped terrain with the lake and the stream in it, and its material.
 import * as THREE from 'three';
-import { getMap, MUD, POND, rotX, rotZ, ROUTES, type MapObject } from '../../shared/map.ts';
+import { DUCK_POND, getMap, MUD, POND, rotX, rotZ, ROUTES, type MapObject } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { cellAt, COURSE, courseX, FH, FW, ground, lakeside, noise2, PAINTED, RES, shore, wear, type Pt2 } from '../../shared/soil.ts';
+import { LAND, paintLand } from './land.ts';
 import { brushTexture, FOG_END, LIES_PARS, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
 import { YEAR } from './seasons.ts';
 
 /** The numbers behind the picture are shared with the server; whoever only paints finds them here. */
 export { courseX, noise2, PAINTED, shore, wear };
 
+/** Level ground: the farm and a stone's throw beyond its fence. */
+const FLAT = { x0: -71, x1: 67, z0: -62, z1: 51 } as const;
 /** Ground height. 0 everywhere bodies walk, except the beds of the lake and the stream. */
 export function groundY(x: number, z: number): number {
   const s = shore(x, z);
   if (s < 0.35) return -0.2 * smooth(0.35 - s) - 0.34 * smooth((-0.6 - s) / 2.2);
-  const out = Math.max(Math.abs(x) - 56, Math.abs(z) - 51, 0);
+  const out = Math.max(FLAT.x0 - x, x - FLAT.x1, FLAT.z0 - z, z - FLAT.z1, 0);
   if (out <= 0) return 0;
   // The stream keeps its level, so the hills have to let it through.
   return (smooth(out / 90) * (7 + 6 * noise2(x * 0.022 + 9, z * 0.022)) + smooth(out / 14) * (noise2(x * 0.06, z * 0.06 + 5) - 0.45) * 1.2) * smooth((s - 1) / 18);
@@ -30,6 +33,7 @@ const DIRT = hex('#c49c6e'), DUST = hex('#d6b88c'), DIRT_DEEP = hex('#a97f55');
 const SOIL = hex('#7b573b'), SOIL_DARK = hex('#604129'), SOIL_LIT = hex('#9c7550');
 const CLOVER = [hex('#6f8c48'), hex('#7f9c52'), hex('#5f7c40'), hex('#8fa95a')];
 const SAND = hex('#bfa377'), DAMP = hex('#8f7753'), BED = hex('#5f8a7c'), DEEP = hex('#3c6f6b');
+const SLAB = hex('#b3a78f'), NEEDLE = [hex('#9a7a4c'), hex('#84683f'), hex('#b08f5a')];
 const FLOOR = hex('#a98459'), STRAW = [hex('#dcb864'), hex('#ecd089'), hex('#c69a4c')];
 
 /** What the ground wants to be at a point, before the brush touches it. */
@@ -160,6 +164,29 @@ export function paintGround(px: number): PaintedGround {
       for (let i = 0; i < 46; i++) { const [dx, dz] = disc(2.3); spot(o.x + dx, o.z + dz, 0.07, 0.045, rng.next() * 3, css(rng.pick([DRY, CLOVER[3], STRAW[2]]), rng.range(-10, 10)), 0.6); }
     } else if (o.kind === 'sunflowers') till(o, 2.2, 0.55, 90, [SOIL, SOIL_LIT, SOIL_DARK]);
     else if (o.kind === 'corn') { till(o, 2.1, 0.75, 46, [SOIL_LIT, DIRT_DEEP], 0.5); till(o, 2.1, 0.45, 56, [SOIL, SOIL_LIT, SOIL_DARK]); straw(o.x, o.z, 0.3, 2, 14, 0.5); }
+    else if (o.kind === 'wheat') { till(o, 2, 1.25, 60, [SOIL_LIT, DIRT_DEEP, DRY], 0.6); straw(o.x, o.z, 0.2, 2.2, 40, 0.5); }
+    else if (o.kind === 'lavender') { till(o, 2.2, 0.95, 70, [SOIL_LIT, DIRT_DEEP, hex('#8c5a3c')], 0.55); till(o, 2.1, 0.5, 50, [SOIL, SOIL_DARK], 0.6); }
+    else if (o.kind === 'spruce') { blob(o.x, o.z, 1.8, css(NEEDLE[0]), 0.45, 0.3, o.v); for (let i = 0; i < 90; i++) { const [dx, dz] = disc(2.3); dab(o.x + dx, o.z + dz, rng.next() * TAU, rng.range(0.08, 0.2), 0.022, css(rng.pick(NEEDLE), rng.range(-12, 12)), 0.75); } }
+    else if (o.kind === 'oak') {
+      blob(o.x, o.z, 3.4, css(DIRT), 0.5, 0.2, 3); blob(o.x, o.z, 2.1, css(DIRT_DEEP), 0.5, 0.2, 8);
+      for (let i = 0; i < 190; i++) { const [dx, dz] = disc(5); spot(o.x + dx, o.z + dz, 0.09, 0.05, rng.next() * 3, css(rng.pick([DRY, CLOVER[3], STRAW[2], hex('#b88a3e')]), rng.range(-10, 10)), 0.65); }
+    } else if (o.kind === 'maple') {
+      // The leaves of October are not painted here: they come and go with the season.
+      for (let i = 0; i < 46; i++) { const [dx, dz] = disc(2.5); spot(o.x + dx, o.z + dz, 0.07, 0.045, rng.next() * 3, css(rng.pick([DRY, CLOVER[3], STRAW[2]]), rng.range(-10, 10)), 0.6); }
+    } else if (o.kind === 'house') {
+      // Flagstones from the porch to the ranch gate, and a bed along the wall for what the Farmer calls flowers.
+      const walk: readonly Pt2[] = [[-55.4, -7.9], [-55.3, -7], [-54.4, -6.3], [-53.3, -6.2], [-52.2, -6.4], [-51.2, -6.9], [-50.3, -7.7], [-49.4, -8.5], [-48.5, -9.1]];
+      for (let i = 1; i < walk.length; i++) for (const t of [0.15, 0.6]) {
+        const x = lerp(walk[i - 1][0], walk[i][0], t), z = lerp(walk[i - 1][1], walk[i][1], t), a = rng.range(-0.4, 0.4), r = rng.range(0.26, 0.38);
+        spot(x + 0.03, z + 0.05, r * 1.12, r * 0.86, a, css(SOIL_LIT), 0.55); spot(x, z, r, r * 0.76, a, css(SLAB, rng.range(-12, 12)), 0.95); dab(x - 0.05, z - 0.06, a, r, 0.07, css(SLAB, 20), 0.5);
+      }
+      for (const side of [-1, 1]) for (let i = 0; i < 90; i++) dab(o.x + side * rng.range(1.9, 4.6), o.z + 3.25 + rng.range(-0.15, 0.25), rng.range(-0.4, 0.4), rng.range(0.15, 0.4), rng.range(0.06, 0.12), css(rng.pick([SOIL, SOIL_DARK, CLOVER[1], CLOVER[2]]), rng.range(-8, 8)), 0.7);
+    } else if (o.kind === 'greenhouse' || o.kind === 'logShed') { blob(o.x, o.z, 3.5, css(DIRT), 0.45, 0.16, o.v); straw(o.x, o.z, 2.4, 3.9, 90, 0.5); }
+    else if (o.kind === 'pump') { blob(o.x, o.z, 1.5, css(DAMP), 0.45, 0.25, 4); specks(o.x, o.z, 1.5, 40, [CLOVER[1], SOIL_LIT], 0.04, 0.6); }
+    else if (o.kind === 'silo') { blob(o.x, o.z, 2.9, css(DUST), 0.55, 0.14, 6); specks(o.x + 1.6, o.z + 1.8, 1.6, 120, [STRAW[0], STRAW[1]], 0.03, 0.85); }
+    else if (o.kind === 'waterTower') { blob(o.x, o.z, 1.7, css(DAMP), 0.5, 0.3, 2); blob(o.x + 0.3, o.z + 0.5, 0.8, css(SOIL), 0.4, 0.35, 9); }
+    else if (o.kind === 'sacks') specks(o.x, o.z, 1.4, 60, [hex('#efe6cf'), STRAW[1]], 0.03, 0.7);
+    else if (o.kind === 'hydrangea' || o.kind === 'milkCans') { blob(o.x, o.z, 1, css(o.kind === 'milkCans' ? DAMP : SOIL_LIT), 0.4, 0.3, o.v); specks(o.x, o.z, 1.1, 24, [CLOVER[1], DRY], 0.05, 0.6); }
     else if (o.kind === 'carrotBed') till(o, 1.6, 0.75, 100, [SOIL, SOIL_LIT, SOIL_DARK]);
     else if (o.kind === 'burrow') { blob(o.x, o.z, 1, css(SOIL_LIT), 0.5, 0.25, o.v); specks(o.x + Math.sin(o.rot) * 0.7, o.z + Math.cos(o.rot) * 0.7, 0.8, 50, [SOIL, SOIL_LIT]); }
     else if (o.kind === 'nest') straw(o.x, o.z, 0.2, 0.95, 46, 0.7);
@@ -221,11 +248,11 @@ export function paintGround(px: number): PaintedGround {
 
 // ------------------------------------------------------------------ terrain
 /** Columns left and right of the strip that follows the stream, and its half-width. */
-const LEFT = [-170, -159, -148, -137, -126, -115, -104, -93, -82, -73, -64, -56, -36, -12], STRIP = 9.6, RIGHT = [40, 56, 64, 73, 82, 93, 104, 115, 126, 137, 148, 159, 170];
+const LEFT = [-170, -159, -148, -137, -126, -115, -104, -93, -82, -71, -64, ...Array.from({ length: 21 }, (_, i) => DUCK_POND.x - 5 + i * 0.5), -36, -12], STRIP = 9.6, RIGHT = [40, 56, 67, 74, 82, 93, 104, 115, 126, 137, 148, 159, 170];
 /** Rows: dense along the lake, coarse in the hills, and one wherever the stream bends. */
 const ROWS = ((): number[] => {
   const z: number[] = [], run = (a: number, b: number, d: number): void => { for (let v = a; v < b - 1e-6; v += d) z.push(v); };
-  run(-170, -120, 10); run(-120, -45, 5); run(-45, -4.4, 1.35); run(-4.4, 10.4, 0.4); run(10.4, 45, 1.35); run(45, 120, 5); run(120, 171, 10);
+  run(-170, -120, 10); run(-120, -62, 5); run(-62, -4.4, 1.35); run(-4.4, 10.4, 0.4); run(10.4, 45, 1.35); run(45, 120, 5); run(120, 171, 10);
   const bends = COURSE.map((p) => p[1]);
   return [...z.filter((v) => !bends.some((b) => Math.abs(b - v) < 0.3)), ...bends].sort((a, b) => a - b);
 })();
@@ -233,29 +260,7 @@ const COLS: readonly number[] = [...LEFT, ...Array.from({ length: 49 }, (_, i) =
 /** A column of the weave at z: the strip moves with the stream, everything beside it gives way. */
 function weave(k: number, z: number): number {
   const x = COLS[k], c = courseX(z) - 20, a = LEFT.length, b = a + 48;
-  return k < a ? x + c * clamp((x + 64) / 74.4, 0, 1) : k > b ? x + c * clamp((64 - x) / 34.4, 0, 1) : x + c;
-}
-
-const FIELDS = ['#a5a468', '#b9a86a', '#98a061', '#c6ae74', '#8c9a5c', '#adab70'].map((h) => new THREE.Color(h));
-
-const BANK = new THREE.Color('#a9966a'), WET = new THREE.Color('#4f7a6e');
-
-/** Half-width of the land and of the picture of it. */
-const LAND = 170, LANDPX = 256;
-/** Patchwork of distant fields, slanted so it never lines up with the fence, with the stream running through. */
-function paintFields(): THREE.DataTexture {
-  const out = new Uint8Array(LANDPX * LANDPX * 4), c = new THREE.Color(), step = LAND * 2 / LANDPX;
-  for (let j = 0, i = 0; j < LANDPX; j++) for (let k = 0; k < LANDPX; k++, i += 4) {
-    const x = (k + 0.5) * step - LAND, z = (j + 0.5) * step - LAND, s = Math.abs(x - courseX(z)) < 16 ? shore(x, z) : 9;
-    const u = Math.floor((x * 0.94 + z * 0.34) / 26 + noise2(z * 0.03, 3)), v = Math.floor((z * 0.94 - x * 0.34) / 19 + noise2(x * 0.03, 8));
-    c.copy(FIELDS[((u * 7 + v * 13) % 6 + 6) % 6]).multiplyScalar(0.94 + noise2(x * 0.1, z * 0.1) * 0.14);
-    if (s < 2) c.lerp(s < 0 ? WET : BANK, smooth((2 - s) / 2));
-    c.convertLinearToSRGB();
-    out[i] = c.r * 255; out[i + 1] = c.g * 255; out[i + 2] = c.b * 255; out[i + 3] = 255;
-  }
-  const t = new THREE.DataTexture(out, LANDPX, LANDPX);
-  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-  return t;
+  return k < a ? x + c * clamp((x + 48) / 58.4, 0, 1) : k > b ? x + c * clamp((64 - x) / 34.4, 0, 1) : x + c;
 }
 
 function terrain(): THREE.BufferGeometry {
@@ -296,6 +301,13 @@ export function waterSheet(y: number): THREE.BufferGeometry {
     const p = vertex(j, k), q = vertex(j, k + 1), r = vertex(j + 1, k), s = vertex(j + 1, k + 1);
     idx.push(p, r, q, q, r, s);
   }
+  // The duck pond is a small cloth of its own.
+  const sheet = (x0: number, z0: number, x1: number, z1: number, step: number, h: number, wet: (x: number, z: number) => number): void => {
+    const nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), from = edge.length, d: number[] = [];
+    for (let j = 0; j <= nz; j++) for (let k = 0; k <= nx; k++) { const x = x0 + (x1 - x0) * k / nx, z = z0 + (z1 - z0) * j / nz, e = wet(x, z); d.push(e); pos.push(x, h, z); edge.push(e); flow.push(0, 0, 0); }
+    for (let j = 0; j < nz; j++) for (let k = 0; k < nx; k++) { const p = j * (nx + 1) + k, q = p + nx + 1; if (Math.min(d[p], d[p + 1], d[q], d[q + 1]) < 0.1) idx.push(from + p, from + q, from + p + 1, from + p + 1, from + q, from + q + 1); }
+  };
+  sheet(DUCK_POND.x - DUCK_POND.rx - 0.4, DUCK_POND.z - DUCK_POND.rz - 0.4, DUCK_POND.x + DUCK_POND.rx + 0.4, DUCK_POND.z + DUCK_POND.rz + 0.4, 0.5, y, (x, z) => shore(x, z) * 1.8);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -317,6 +329,7 @@ uniform vec4 uGrass;
 uniform vec4 uFields;
 uniform vec4 uLitter;
 uniform vec3 uLitter2;
+uniform float uOaks;
 ${LIES_PARS}varying vec3 vPaintW;
 vec2 gShade = vec2( 0.0 );
 /** A leaf, or a petal, in every cell that has drawn a lucky number: how much of it is here, and which one it is. From far away they run together. */
@@ -348,7 +361,7 @@ const GROUND_COLOR = /* glsl */`
   near = mix( near, uGrass.rgb * dot( near, vec3( 0.3, 0.55, 0.15 ) ), green * min( 1.0, uGrass.a * early ) );
   far = mix( far, uFields.rgb * dot( far, vec3( 0.3, 0.55, 0.15 ) ), crop * uFields.a );
   // What has come down from the trees, in two colours and two layers, thick by the trunk.
-  float px = length( fwidth( w ) ), fallen = uLitter.a * lies.g * ( 0.7 + 0.8 * broad.b );
+  float px = length( fwidth( w ) ), fallen = uLitter.a * max( lies.g, lies.a * uOaks ) * ( 0.7 + 0.8 * broad.b );
   if ( fallen > 0.004 ) {
     vec2 one = strewn( w * 5.2, fallen, px * 5.2 ), two = strewn( mat2( 0.8, 0.6, - 0.6, 0.8 ) * w * 6.3 + 7.0, fallen * 0.8, px * 6.3 );
     near = mix( near, mix( uLitter2, uLitter.rgb, two.y ) * ( 0.75 + 0.3 * two.y ), two.x * 0.9 ); near = mix( near, mix( uLitter.rgb, uLitter2, step( 0.5, one.y ) ), one.x * 0.92 );
@@ -384,7 +397,7 @@ export class Ground {
   ms = 0;
   private tex: THREE.CanvasTexture<HTMLCanvasElement> | null = null;
   private readonly uGround = { value: null as THREE.Texture | null };
-  private readonly fields = paintFields();
+  private readonly fields = paintLand();
   private readonly uShade = { value: null as THREE.Texture | null };
   private readonly mat: THREE.MeshLambertMaterial;
 

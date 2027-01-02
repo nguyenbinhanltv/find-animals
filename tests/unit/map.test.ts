@@ -55,7 +55,7 @@ describe.each(YARDS)('yard %i', (yard) => {
     for (const c of map.objects.filter((o) => o.kind === 'cushion' && o.x > map.bounds.x0 && o.x < map.bounds.x1 && o.z > map.bounds.z0 && o.z < map.bounds.z1)) expect(gets(map, CAT, c, 0.4), `cushion ${c.x},${c.z}`).toBe(true);
   });
   it('has holes in pairs, with room to come out', () => {
-    expect(map.burrows.length).toBe([2, 4, 6][yard]);
+    expect(map.burrows.length).toBe([2, 4, 8][yard]);
     map.burrows.forEach((h, i) => {
       expect(map.burrows[h.to].to).toBe(i); expect(dist(h.x, h.z, map.burrows[h.to].x, map.burrows[h.to].z)).toBeGreaterThan(20); expect(gets(map, RABBIT, h, 0.95)).toBe(true);
       const x = h.x + Math.sin(h.yaw) * 0.8, z = h.z + Math.cos(h.yaw) * 0.8; expect(fits(map, x, z, SPEC[RABBIT].radius, 0, false, false, NO_SOLIDS), `${h.x},${h.z}`).toBe(true); expect(getNav(map, 'small').open(x, z), `${h.x},${h.z}`).toBe(true);
@@ -64,8 +64,9 @@ describe.each(YARDS)('yard %i', (yard) => {
   it('keeps everything dry that is not meant to be wet', () => {
     const b = map.bounds, wet = (p: P, what: string, grow = 0): void => expect(inWater(p.x, p.z, grow), `${what} ${p.x},${p.z}`).toBe(false);
     // Hurdles may stand in the stream: that is what a water gate is.
-    for (const o of map.objects) if (o.kind !== 'bridge' && o.kind !== 'fence') wet(o, o.kind);
-    for (const c of map.colliders) if (!c.over && !(c.hd === 0.07)) for (const [u, v] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const lx = c.box ? c.hw * u : c.r * u * 0.7, lz = c.box ? c.hd * v : c.r * v * 0.7, p = { x: c.x + lx * c.cos + lz * c.sin, z: c.z - lx * c.sin + lz * c.cos }; if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) wet(p, `corner of something ${c.h} m high at ${c.x},${c.z}`); }
+    for (const o of map.objects) if (o.kind !== 'bridge' && o.kind !== 'fence' && o.kind !== 'rowboat') wet(o, o.kind);
+    const boats = map.objects.filter((o) => o.kind === 'rowboat');
+    for (const c of map.colliders) if (!c.over && !(c.hd === 0.07) && !boats.some((o) => o.x === c.x && o.z === c.z)) for (const [u, v] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const lx = c.box ? c.hw * u : c.r * u * 0.7, lz = c.box ? c.hd * v : c.r * v * 0.7, p = { x: c.x + lx * c.cos + lz * c.sin, z: c.z - lx * c.sin + lz * c.cos }; if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) wet(p, `corner of something ${c.h} m high at ${c.x},${c.z}`); }
     for (const f of map.food) if (f.kind !== 'water') wet(f, f.kind);
     for (const s of map.spots) if (s.kind !== 'deep') wet(s, s.kind); else expect(inWater(s.x, s.z, -0.15)).toBe(true);
     for (const p of map.rests) wet(p, 'rest'); for (const p of map.burrows) wet(p, 'burrow', 0.2); for (const p of [...map.traps, map.tower, map.bike, map.farmerStart, ...(map.wagon ?? [])]) wet(p, 'equipment', 0.3);

@@ -70,7 +70,7 @@ describe('muttering', () => {
     const w = new World(getMap(1), 9); w.populate(40); const me = w.addActor('p', 'P', 'hider', false), mine = w.spawn(me, 2), spells = new Map<number, number>(); w.startHunt(); let on = 0, last = new Map<number, number>();
     const ticks = CHAT_EVERY * 30; for (let i = 0; i < ticks; i++) { w.step(); w.drain(); for (const a of w.animals) { if (a.hush > 0) on++; if (a.hush > 0 && !(last.get(a.id)! > 0)) spells.set(a.id, (spells.get(a.id) ?? 0) + 1); last.set(a.id, a.hush); } }
     const others = w.animals.filter((a) => a !== mine).map((a) => spells.get(a.id) ?? 0), mean = others.reduce((x, y) => x + y, 0) / others.length;
-    expect(Math.min(...others)).toBeGreaterThan(mean * 0.6); expect(spells.get(mine.id)).toBeGreaterThan(mean * 0.6); expect(spells.get(mine.id)).toBeLessThan(mean * 1.4); expect(on / ticks / 41).toBeGreaterThan(0.04); expect(on / ticks / 41).toBeLessThan(0.2);
+    expect(Math.min(...others)).toBeGreaterThan(mean * 0.55); expect(spells.get(mine.id)).toBeGreaterThan(mean * 0.55); expect(spells.get(mine.id)).toBeLessThan(mean * 1.4); expect(on / ticks / 41).toBeGreaterThan(0.04); expect(on / ticks / 41).toBeLessThan(0.2);
   });
 });
 

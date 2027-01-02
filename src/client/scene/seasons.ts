@@ -84,10 +84,11 @@ const v4 = (): { value: THREE.Vector4 } => ({ value: new THREE.Vector4() }), rgb
 export const YEAR = {
   /** Dyes for what is green: rgb is what paint of value 1 turns into, a how much of it. */
   uLeaves: v4(), uGrass: v4(), uFields: v4(), uHills: v4(), uWoods: v4(), uWoods2: v4(),
-  uLitter: v4(), uLitter2: rgb(),
+  /** `uOaks`: whether anything comes down under the trees that have no blossom. */
+  uLitter: v4(), uLitter2: rgb(), uOaks: { value: 0 },
   /** On things, on tips, on the meadow, far away: the frost of the season, less of it in the dark. */
   uFrost: v4(), uRime: rgb(),
-  /** R: where the frost lies, G: where trees drop things, B: the height of whatever keeps the sky off, in units of ROOFS metres. */
+  /** R: where the frost lies, G: where trees drop things, B: the height of whatever keeps the sky off, in units of ROOFS metres, A: where only leaves come down. */
   uLies: { value: null as THREE.Texture | null }, uLand: { value: new THREE.Vector4(PAINTED.x, PAINTED.z, PAINTED.w, PAINTED.d) },
   uBounce: { value: new THREE.Vector3() }, uPuddle: rgb(), uShafts: rgb(),
   uShallow: rgb(), uDeep: rgb(), uSkyTint: rgb(), uGlint: rgb(),
@@ -103,7 +104,7 @@ const dye = (u: { value: THREE.Vector4 }, [to, k]: Dye, value: number): void => 
 export function turn(l: Look): void {
   const y = YEAR, w = l.water, f = l.frost;
   dye(y.uLeaves, l.leaves, VALUE.leaves); dye(y.uGrass, l.grass, VALUE.grass); dye(y.uFields, l.fields, VALUE.fields); dye(y.uHills, l.hills, VALUE.hills); dye(y.uWoods, l.woods, VALUE.woods); dye(y.uWoods2, l.woods2, VALUE.woods);
-  y.uLitter.value.set(l.litter.a.r, l.litter.a.g, l.litter.a.b, l.litter.amount); y.uLitter2.value.copy(l.litter.b);
+  y.uLitter.value.set(l.litter.a.r, l.litter.a.g, l.litter.a.b, l.litter.amount); y.uLitter2.value.copy(l.litter.b); y.uOaks.value = l === LOOKS.autumn ? 1 : 0;
   y.uRime.value.copy(f.color); // how much of it there is, FarmView says: that depends on the hour
   y.uBounce.value.fromArray(l.fill.bounce); y.uPuddle.value.copy(l.puddle); y.uShafts.value.copy(l.shafts);
   y.uShallow.value.copy(w.shallow); y.uDeep.value.copy(w.deep); y.uSkyTint.value.copy(w.sky); y.uGlint.value.copy(w.glint); y.uCold.value.set(w.ice, w.mist);
@@ -111,11 +112,11 @@ export function turn(l: Look): void {
 turn(LOOKS.summer);
 
 /** Everything with room for an animal below it. Crowns do not count: in winter there are none. */
-const SHELTERS: ReadonlySet<Kind> = new Set<Kind>(['barn', 'coop', 'shed', 'stallRed', 'stallBlue', 'watchtower', 'well']);
+const SHELTERS: ReadonlySet<Kind> = new Set<Kind>(['barn', 'coop', 'shed', 'stallRed', 'stallBlue', 'watchtower', 'well', 'house', 'greenhouse', 'logShed']);
 /** Metres that 255 stands for. */
 export const ROOFS = 12;
-/** How far the leaves fall from the trunk. */
-const FALL = 3.1;
+/** How far the leaves fall from the trunk. The blossoms of spring only come down under the first of them. */
+const FALL: Partial<Record<Kind, number>> = { tree: 3.1, maple: 3.1, oak: 5.4, birch: 2.2 };
 /** Frost, litter and roofs on one sheet, the same for every yard. Goes up once, with the first picture. */
 export function landTexture(shape: (k: Kind) => THREE.BufferGeometry): THREE.DataTexture {
   const mask = frostMask(), out = new Uint8Array(FROST_W * FROST_H * 4), at = (i: number, o: number): number => o + (i + 0.5) / FROST_RES;
@@ -125,7 +126,8 @@ export function landTexture(shape: (k: Kind) => THREE.BufferGeometry): THREE.Dat
       for (let k = Math.max(0, Math.ceil((x0 - PAINTED.x) * FROST_RES - 0.5)); k < Math.min(FROST_W, (x1 - PAINTED.x) * FROST_RES + 0.5); k++) f((j * FROST_W + k) * 4, at(k, PAINTED.x), at(j, PAINTED.z));
   };
   for (const o of getMap(2).objects) {
-    if (o.kind === 'tree') cells(o.x - FALL, o.z - FALL, o.x + FALL, o.z + FALL, (i, x, z) => { out[i + 1] = Math.max(out[i + 1], 255 * smooth((FALL - Math.hypot(x - o.x, z - o.z)) / (FALL * 0.8))); });
+    const fall = FALL[o.kind], at = o.kind === 'tree' ? 1 : 3;
+    if (fall) cells(o.x - fall, o.z - fall, o.x + fall, o.z + fall, (i, x, z) => { out[i + at] = Math.max(out[i + at], 255 * smooth((fall - Math.hypot(x - o.x, z - o.z)) / (fall * 0.8))); });
     if (!SHELTERS.has(o.kind)) continue;
     // Seen from above, like the rain sees it: the topmost thing in the middle of each cell.
     const g = shape(o.kind), p = g.attributes.position, ix = g.index!, X = (i: number): number => o.x + rotX(p.getX(i), p.getZ(i), o.rot), Z = (i: number): number => o.z + rotZ(p.getX(i), p.getZ(i), o.rot);

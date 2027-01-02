@@ -32,10 +32,10 @@ describe('burrows', () => {
     s.place(h.x, h.z + 4); s.shoot(a); expect(s.shots()).toHaveLength(0);
   });
   it('a hole that was dug twice leads to the far end of the nearest tunnel', () => {
-    const p = s.spots('dig')[0], a = s.hider('a', RABBIT, 0, 0), j = s.list('a', 'dig', [p.id, p.id]); s.w.startHunt(); s.stand(a, p, 0.5); s.tick(3); expect(s.work('a', () => j.at.length === 1)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(6); s.stand(a, p, 0.5); s.tick(3); press2('a', 50); expect(dist(a.b.x, a.b.z, p.x, p.z)).toBeLessThan(2);
-    expect(s.work('a', () => j.done)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(7); const near = s.w.map.burrows.reduce((m, h) => (dist(h.x, h.z, p.x, p.z) < dist(m.x, m.z, p.x, p.z) ? h : m)), far = s.w.map.burrows[near.to]; s.stand(a, p, 0.5); s.tick(3); press2('a', BURROW_TICKS + 2); expect(dist(a.b.x, a.b.z, far.x, far.z)).toBeLessThan(1.1);
+    const p = s.spots('dig')[0], a = s.hider('a', RABBIT, 0, 0), j = s.list('a', 'dig', [p.id, p.id]); s.w.startHunt(); s.stand(a, p, 0.5); s.tick(3); expect(s.work('a', () => j.at.length === 1)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(8); s.stand(a, p, 0.5); s.tick(3); press2('a', 50); expect(dist(a.b.x, a.b.z, p.x, p.z)).toBeLessThan(2);
+    expect(s.work('a', () => j.done)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(9); const near = s.w.map.burrows.reduce((m, h) => (dist(h.x, h.z, p.x, p.z) < dist(m.x, m.z, p.x, p.z) ? h : m)), far = s.w.map.burrows[near.to]; s.stand(a, p, 0.5); s.tick(3); press2('a', BURROW_TICKS + 2); expect(dist(a.b.x, a.b.z, far.x, far.z)).toBeLessThan(1.1);
     // Digging on does not make a second hole out of it.
-    s.stand(a, p, 0.5); s.w.actors.get('a')!.jobs = []; s.tick(3); expect(s.work('a', () => s.w.props.count('heap', p.id) === 3)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(7);
+    s.stand(a, p, 0.5); s.w.actors.get('a')!.jobs = []; s.tick(3); expect(s.work('a', () => s.w.props.count('heap', p.id) === 3)).toBeGreaterThan(0); expect(s.w.props.holes.length).toBe(9);
   });
 });
 
@@ -76,7 +76,7 @@ describe('the book of traces', () => {
     // The same seat on a new line, with an empty book.
     for (const g of [hs[1], f]) { const again = new Guest(); t.r.detach(g.p, g); t.r.resume(g.token, again); expect(state(read(new Props(w.map), again), w.tick, w.epoch)).toEqual(truth); }
   });
-  it('starts empty in every round', () => { const a = new Props(getMap(2)); a.apply({ k: 'trap', id: 0, n: 1, t: 3, x: 0, z: 0, yaw: 0 }); const b = new Props(getMap(2)); expect(b.askew).toEqual([false, false]); expect([...b.all()]).toHaveLength(0); expect(b.holes).toHaveLength(6); expect(getMap(2).burrows).toHaveLength(6); });
+  it('starts empty in every round', () => { const a = new Props(getMap(2)); a.apply({ k: 'trap', id: 0, n: 1, t: 3, x: 0, z: 0, yaw: 0 }); const b = new Props(getMap(2)); expect(b.askew).toEqual([false, false]); expect([...b.all()]).toHaveLength(0); expect(b.holes).toHaveLength(8); expect(getMap(2).burrows).toHaveLength(8); });
   it('has no wagon and no second cart in the small yard', () => { const p = new Props(getMap(0)); expect(p.wagon(100)).toBeNull(); expect(p.solids(500, 0)).toHaveLength(1); expect(new Props(getMap(1)).solids(500, 0)).toHaveLength(3); });
 });
 

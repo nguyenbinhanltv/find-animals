@@ -14,6 +14,8 @@ export interface PaintOptions {
   scale?: number;
   /** 'attr' sways by the vertex colour's alpha, 'height' by local height (instanced plants). */
   sway?: 'attr' | 'height';
+  /** Standing crops and thin paper: lit by their own normal, whichever side faces the lens. */
+  upright?: boolean;
   /** false: this one brings colours of its own for every season, so its green is not dyed a second time. Means nothing without `sway`. See seasons.ts. */
   season?: boolean;
 }
@@ -348,7 +350,7 @@ export function patchPaint(shader: THREE.WebGLProgramParametersWithUniforms, sca
     .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${LIGHT_PARS}`)
     .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_COLOR}`)
     // Blades and petals are lit like the meadow around them, whichever side faces the lens.
-    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef SWAY_HEIGHT\n  normal = normalize( vNormal );\n#endif')
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#if defined( SWAY_HEIGHT ) || defined( UPRIGHT )\n  normal = normalize( vNormal );\n#endif')
     .replace('#include <lights_fragment_begin>', lightLoop('1.0'))
     .replace('#include <aomap_fragment>', LIGHT_END)
     .replace('#include <fog_fragment>', FOG_END);
@@ -361,12 +363,13 @@ export function paintMaterial(opts: PaintOptions = {}): THREE.MeshLambertMateria
   const tint = new THREE.Color(opts.tint ?? 0xffffff), opacity = opts.opacity ?? 1;
   const transparent = opts.transparent ?? opacity < 1;
   const side = opts.side ?? THREE.FrontSide, brush = opts.brush ?? 1, scale = opts.scale ?? 1.7, sway = opts.sway ?? '', season = opts.season ?? true;
-  const key = [tint.getHexString(), transparent, opacity, side, brush, scale, sway, season].join('|');
+  const key = [tint.getHexString(), transparent, opacity, side, brush, scale, sway, season, opts.upright].join('|');
   const hit = cache.get(key);
   if (hit) return hit;
   brushTexture();
   const mat = new THREE.MeshLambertMaterial({ color: tint, vertexColors: true, transparent, opacity, side });
   if (sway) mat.defines = { ...mat.defines, [sway === 'attr' ? 'SWAY_ATTR' : 'SWAY_HEIGHT']: '' };
+  if (opts.upright) mat.defines = { ...mat.defines, UPRIGHT: '' };
   mat.onBeforeCompile = (shader) => patchPaint(shader, scale, brush, season ? sway === 'height' ? 'tufts' : 'leaves' : null);
   mat.customProgramCacheKey = () => `paint|${sway}`;
   mat.name = `paint ${key}`;

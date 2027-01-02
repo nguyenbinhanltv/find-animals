@@ -12,6 +12,8 @@ import { Plants } from './farm-plants.ts';
 import { PropsView } from './farm-props.ts';
 import { buildStatic, Rustle, type StaticWorld } from './farm-static.ts';
 import { Ground } from './ground.ts';
+import { Life } from './life.ts';
+import { Outland } from './outland.ts';
 import { PAINT, paintMaterial, TORCHLIGHT } from './paint.ts';
 import { landTexture, LOOKS, turn, YEAR, type Look } from './seasons.ts';
 import { Sign } from './sign.ts';
@@ -23,12 +25,12 @@ export { WATER_Y } from './water.ts';
 export { groundY } from './ground.ts';
 
 /** Width of the painted ground in pixels. */
-const CANVAS = { low: 2048, medium: 2048, high: 3072 } as const;
+const CANVAS = { low: 2048, medium: 2560, high: 3584 } as const;
 const SHADOW = { low: 0, medium: 1024, high: 2048 } as const;
 /** Half-size of the shadow frustum across, in metres. */
 const REACH = { low: 0, medium: 20, high: 27 } as const;
 
-export interface FarmParts { kit: THREE.Object3D | null; kit2: THREE.Object3D | null; kit3: THREE.Object3D | null; cart: THREE.Object3D | null }
+export interface FarmParts { kit: THREE.Object3D | null; kit2: THREE.Object3D | null; kit3: THREE.Object3D | null; kit4: THREE.Object3D | null; cart: THREE.Object3D | null }
 /** The moon, and the light from everywhere when the power is gone. By day both are up to the season. In the dark all of them are alike. */
 const MOON = { color: new THREE.Color('#86a8ff'), power: 0.13 } as const;
 const GLOOM = { sky: new THREE.Color('#5a80f0'), ground: new THREE.Color('#22357c'), power: 0.15, fog: new THREE.Color(DARK.fog), clear: new THREE.Color(DARK.clear) } as const;
@@ -47,6 +49,8 @@ export class FarmView {
   private readonly ground = new Ground();
   private readonly water = new Water();
   private readonly sky: Sky;
+  private readonly outland: Outland;
+  private readonly life: Life;
   private readonly carts: readonly CartView[];
   private readonly props: PropsView;
   private readonly corn = new Rustle();
@@ -71,7 +75,7 @@ export class FarmView {
 
   constructor(private readonly scene: THREE.Scene, parts: FarmParts, quality: Quality) {
     this.quality = quality;
-    this.kit = new Kit([parts.kit, parts.kit2, parts.kit3]);
+    this.kit = new Kit([parts.kit, parts.kit2, parts.kit3, parts.kit4]);
     this.root.name = 'farm';
     scene.fog = new THREE.Fog(LOOK.fogColor, LOOK.fogNear, LOOK.fogFar);
     scene.background = new THREE.Color(LOOK.clear);
@@ -85,12 +89,13 @@ export class FarmView {
     this.fill = new THREE.HemisphereLight();
 
     this.sky = new Sky(this.kit);
+    this.outland = new Outland(this.kit); this.outland.dress(this.season); this.life = new Life(this.kit);
     this.carts = [new CartView(parts.cart), new CartView(parts.cart, true)];
     this.props = new PropsView(parts.kit2, parts.kit3);
     this.shafts = lightShafts();
     // Half a second of brushwork belongs to the loading screen, not to the first round.
     this.ground.paint(CANVAS[quality]);
-    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam, ...this.carts.map((c) => c.root));
+    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.outland.group, this.life.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam, ...this.carts.map((c) => c.root));
     scene.add(this.root);
     this.setQuality(quality); this.dye();
     this.follow(0, 0);
@@ -145,7 +150,7 @@ export class FarmView {
   /** Another time of the year, at once. Costs no more than a frame, and nothing at all when it is that season already. */
   setSeason(s: Season): void {
     if (s === this.season) return;
-    this.season = s; this.dye(); this.now?.world.dress(s); this.now?.plants.dress(s);
+    this.season = s; this.dye(); this.now?.world.dress(s); this.now?.plants.dress(s); this.outland.dress(s); this.life.setSeason(s);
   }
   private dye(): void { this.look = LOOKS[this.season]; turn(this.look); this.sky.setLook(this.look); this.shine(); }
   season: Season = 'summer';
@@ -170,7 +175,7 @@ export class FarmView {
    */
   setNight(dark: number, torch: TorchPose | null, farmer: boolean): void {
     if (!dark && !this.dark) return;
-    this.dark = dark; this.his = farmer; this.shine();
+    this.dark = dark; this.his = farmer; this.shine(); this.life.setNight(dark);
     this.shafts.visible = this.quality !== 'low' && !dark;
     this.torch.set(dark, torch, farmer, this.map);
   }
@@ -198,7 +203,7 @@ export class FarmView {
       c.left = -r; c.right = r; c.top = r * 0.86; c.bottom = -r * 0.86;
       c.updateProjectionMatrix();
     }
-    this.now?.plants.setLush(q !== 'low');
+    this.now?.plants.setLush(q !== 'low'); this.outland.setLush(q !== 'low');
     this.water.setFancy(q !== 'low');
     this.shafts.visible = q !== 'low' && !this.dark;
   }
@@ -214,20 +219,20 @@ export class FarmView {
 
   update(dt: number, time: number): void {
     PAINT.uPaintTime.value = time;
-    this.now?.plants.update(time);
+    this.now?.plants.update(time); this.life.update(time);
     this.corn.update(dt); this.props.update(dt, time); this.torch.update(dt);
     if (this.vane) { const w = PAINT.uWind.value, idle = 0.5 + Math.sin(time * 0.23) * 0.7 + Math.sin(time * 1.1) * 0.12; this.vane.rotation.y = idle + wrap(Math.atan2(w.y, -w.x) + Math.sin(time * 9) * 0.07 - idle) * smooth(w.z); }
   }
 
   /** Triangles by layer, for the dev page. */
-  stats(): Record<string, number> { return { props: this.now?.world.tris ?? 0, plants: this.now?.plants.tris ?? 0, water: this.water.mesh.geometry.index!.count / 3, sky: this.sky.tris, ground: this.ground.mesh.geometry.index!.count / 3, paintMs: this.ground.ms }; }
+  stats(): Record<string, number> { return { props: this.now?.world.tris ?? 0, plants: this.now?.plants.tris ?? 0, water: this.water.mesh.geometry.index!.count / 3, sky: this.sky.tris, outland: this.outland.tris + this.life.tris, ground: this.ground.mesh.geometry.index!.count / 3, paintMs: this.ground.ms }; }
   missing(): string[] { return this.kit.missing(); }
 
   dispose(): void {
     for (const { world, plants } of this.yards.values()) { for (const m of world.group.children) (m as THREE.Mesh).geometry.dispose(); world.shade.dispose(); plants.dispose(); }
     this.yards.clear(); this.now = null;
     this.root.removeFromParent();
-    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
+    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); this.outland.dispose(); this.life.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
     this.shafts.geometry.dispose(); (this.shafts.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose(); this.sun.dispose(); this.fill.dispose();
     this.scene.fog = null; this.scene.background = null; YEAR.uLies.value?.dispose(); YEAR.uLies.value = null;
