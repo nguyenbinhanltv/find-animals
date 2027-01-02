@@ -35,8 +35,8 @@ export const WISE = {
   rake: 0.4, lodger: 8,
   /** Farmer, spring: whoever stays out although it hates the rain and all the others have run. */
   soaked: 6,
-  /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. With the Farmer farther off than this (m) only so many of them bother. */
-  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3, alone: 28, dare: 0.3,
+  /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. With the Farmer farther off than this (m) only so many of them bother. And nobody with a list waits longer than this (s) once it is dry. */
+  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3, alone: 28, dare: 0.3, linger: 2.5,
   /** And how much of the lazy life of the herd somebody can afford who has a list: how often, and for how long. */
   lazy: 0.12, doze: 0.4,
 } as const;
@@ -71,7 +71,7 @@ export class HiderMind extends Mind {
   /** Gets wet this time, with its eyes open. */
   private dares = false;
   constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
-    super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze;
+    super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze; this.linger = WISE.linger;
     this.nextMorph = T(this.rng.range(50, 120));
   }
 

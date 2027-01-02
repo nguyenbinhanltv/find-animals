@@ -311,8 +311,10 @@ export class Mind {
     if (this.shuns(a.b.sp) && r.chance(0.94)) this.pending = { at: s.t + T(r.chance(0.12) ? -r.range(0.3, 2.3) : r.range(0.2, 2.8)), weight: 4, tasks: () => (this.busy() || (this.hollow(w, a) && r.chance(0.35)) ? this.q : this.shelter(w, a, s.until) ?? this.q) };
   }
   /** To the nearest roof at a run, and there until it is over, or until hunger is worse than getting wet. They come out one by one. */
+  /** How long somebody may stay under a roof once it is dry again, in seconds at most. */
+  protected linger = 9;
   private shelter(w: World, a: Animal, until: number): Task[] | null {
-    const b = a.b, r = this.rng, end = Math.min(until + T(r.range(0.4, 9)), Math.max(this.peckish(a) + T(3), w.tick + T(5))), stay: Task = { k: 'wait', n: end - w.tick, until: end };
+    const b = a.b, r = this.rng, end = Math.min(until + T(r.range(0.4, this.linger)), Math.max(this.peckish(a) + T(3), w.tick + T(5))), stay: Task = { k: 'wait', n: end - w.tick, until: end };
     this.roof = roofOver(w.map, b.sp, b.x, b.z); if (this.roof) return [stay];
     const near = roofs(w.map, b.sp).map(([n, far]) => ({ n, s: (dist(n.x, n.z, b.x, b.z) + far) * r.range(0.8, 1.2) })).filter((q) => q.s < FAR + 6).sort((p, q) => p.s - q.s);
     for (const { n } of near.slice(0, 12)) { const p = this.berth(w, a, n); if (p) { this.roof = n; return [this.go(p.x, p.z, r.chance(0.94)), stay]; } }
