@@ -231,7 +231,7 @@ export class Mind {
     }
   }
   /** In the middle of a piece of work that would be lost. */
-  private busy(): boolean { return this.q.some((t) => t.k === 'work'); }
+  protected busy(): boolean { return this.q.some((t) => t.k === 'work'); }
 
   // ------------------------------------------------------------ the time of year
   /** Somewhere that suits the season, and what its kind does there. Null = the good places are taken, or too far away. */

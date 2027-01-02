@@ -109,6 +109,8 @@ export class HiderMind extends Mind {
     return inp;
   }
 
+  /** A list can wait, as long as nothing has been begun. */
+  protected override busy(): boolean { return this.q[0]?.k === 'work'; }
   /** Most run like everybody else, and take their time like everybody else. But nobody hears a change in the rain, and a duck may go on with its list. */
   protected override thunder(w: World, a: Animal, s: { t: number; until: number }): void {
     if (!this.heed) return;
