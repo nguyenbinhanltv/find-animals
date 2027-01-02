@@ -8,6 +8,7 @@ import { dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zc } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { frostMask } from '../shared/frost.ts';
 import { PROTOCOL, type ClientMsg, type ErrKey, type ServerMsg } from '../shared/protocol.ts';
 import { getMap, YARDS } from '../shared/map.ts';
 import { getNav, NAV_CLASSES } from '../shared/nav.ts';
@@ -230,6 +231,8 @@ function loop(): void {
 }
 loop();
 
+// Where the frost lies takes a tenth of a second to find out. Nobody is playing yet.
+frostMask();
 http.listen(PORT, HOST, () => console.log(`Lộ Đuôi! → http://localhost:${PORT}${root ? '' : '  (client not built; use npm run dev)'}`));
 
 // ------------------------------------------------------------ goodbye
