@@ -13,7 +13,7 @@ This describes the game as it is in the code, not as it was planned. What is pla
 | Lobby | open | Everybody runs around the yard as an animal, with name tags and free changes of species. 34 NPCs keep them company. Nobody can be photographed. The host starts the round. |
 | Loading | up to 12 s | Ends as soon as every connected player has loaded. |
 | Preparation | 15 s | Hiders see their list and pick a species within 5 s, or the farm picks one. They start next to animals of that kind and can already move, act and change. The Farmer waits in a darkroom and receives nothing from the yard: only the clock, the number of hiders and of chores, their own card, and who is in the room. |
-| Hunt | 220 or 240 s | See the table below. |
+| Hunt | 220 or 240 s | See the table below. 12 s longer in spring. |
 | Results | open | The photo of the round stays for up to 8 s (each player can skip it), then the report. |
 
 **Who wins.**
@@ -282,7 +282,7 @@ Every round has one: summer, autumn, winter, spring, and round again. Both legs 
 | Winter | **Tracks**: where the ground is white, every foot leaves a mark for 20 s. Meadows are white. Paths, yards, and the ground under trees and roofs are not. Marks have no direction and no species, and people and animals leave the same. Every animal that stands for a moment melts a clean patch around itself, so a change of species cannot be read from the ground. The Farmer's boots melt nothing, so stopping to read a trail does not wipe it out. An Echo leaves no patch on frost, and that can give it away. Trails are still there after a dropped line |
 | Autumn | **Wild geese** pass now and then, never during an event. Everybody hears them, and many of the herd look up |
 | Winter | **Snowfall** takes the place of the sprinklers among the events: for 12 s old tracks vanish and new ones do not stay |
-| Spring | **Showers**: the first after 16 to 40 s, then one every 100 to 115 s, so two in most rounds. Thunder comes 3 s ahead, the rain lasts 14 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof, and a tree counts as one. Duck, goose, pig and buffalo stay out, and so does about one in eight of the others, the same ones all round. The strip at the top tells a hider when to run, when to stay, and when the place is dry. There are no sprinklers, and no shower begins during three o'clock, the roll call or the radio, or within 4 s of them. They may begin while it is raining already |
+| Spring | **Showers**: the first after 16 to 40 s, then one every 100 to 115 s, so two in most rounds. Thunder comes 3 s ahead, the rain lasts 14 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof, and a tree counts as one. Duck, goose, pig and buffalo stay out, and so does about one in eight of the others, the same ones all round. The strip at the top tells a hider when to run, when to stay, and when the place is dry. There are no sprinklers, and no shower begins during three o'clock, the roll call or the radio, or within 4 s of them. They may begin while it is raining already. Waiting under a roof costs the hiders time, so the round is 12 s longer |
 
 Each rule can be switched off by itself in `src/shared/season.ts`. The look stays.
 

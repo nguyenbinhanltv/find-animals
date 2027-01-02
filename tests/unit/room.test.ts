@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AWAY_TICKS, JAM_TICKS, PREP_TICKS, RECONNECT_MS, RESUME_TICKS, sizeRule, T } from '../../src/shared/constants.ts';
 import { B, decodeSnapshot, type ServerMsg, type Snapshot } from '../../src/shared/protocol.ts';
 import { cleanName, Room, type Link, type Player, type RoundReport } from '../../src/shared/room.ts';
+import { huntFor, RULES } from '../../src/shared/season.ts';
 import { Act, ALL_SPECIES, GOAT, PIG } from '../../src/shared/species.ts';
 
 class Guest implements Link {
@@ -56,7 +57,7 @@ describe('rounds', () => {
     for (let i = 0; i < 4; i++) {
       hunt(gs); expect(r.world.animals.filter((a) => a.owner).length).toBe(2); expect(r.world.animals.length).toBe(22); expect(r.world.actors.size).toBe(3); expect([...r.world.props.all()]).toHaveLength(0); expect(r.world.piles.length).toBe(0); expect(r.world.clouds.length).toBe(0);
       const t0 = r.world.tick; run(50); expect(r.world.tick).toBe(t0 + 50); for (const g of gs) expect(g.now('me').cardUsed).toBe(false);
-      const before = gs[0].get('result').length; run(sizeRule(3).huntTicks); expect(gs[0].get('result').length).toBe(before + 1); run(T(8) + 1); expect(r.canRematch).toBe(true);
+      const before = gs[0].get('result').length; run(huntFor(sizeRule(3).huntTicks, RULES[r.world.season])); expect(gs[0].get('result').length).toBe(before + 1); run(T(8) + 1); expect(r.canRematch).toBe(true);
     }
   });
   it('holds rematch until the photo has had its eight seconds', () => {

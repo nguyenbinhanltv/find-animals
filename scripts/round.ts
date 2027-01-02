@@ -6,7 +6,7 @@ import { HAPS } from '../src/shared/happenings.ts';
 import { getMap } from '../src/shared/map.ts';
 import { Rng } from '../src/shared/math.ts';
 import { FARMER_CARDS, HIDER_CARDS } from '../src/shared/protocol.ts';
-import { NO_RULES, type Season, type SeasonRules } from '../src/shared/season.ts';
+import { huntFor, NO_RULES, type Season, type SeasonRules } from '../src/shared/season.ts';
 import { ALL_SPECIES, type Species } from '../src/shared/species.ts';
 import { World } from '../src/shared/world.ts';
 
@@ -16,7 +16,7 @@ export interface Stat { rounds: number; farmerWins: number; photos: number; dry:
 
 export function round(c: Cell, seed: number, s: Stat): void {
   Object.assign(WISE, c.knobs);
-  const rng = new Rng(seed), rule = sizeRule(c.players), w = new World(getMap(rule.yard, c.rules.piles), rng.int(1e9), c.season, c.rules), blind = (who: string): boolean => c.ignore === who || c.ignore === 'both';
+  const rng = new Rng(seed), size = sizeRule(c.players), rule = { ...size, huntTicks: huntFor(size.huntTicks, c.rules) }, w = new World(getMap(rule.yard, c.rules.piles), rng.int(1e9), c.season, c.rules), blind = (who: string): boolean => c.ignore === who || c.ignore === 'both';
   w.populate(rule.npcs);
   const f = w.addActor('f', 'F', 'farmer', true, rule.film); f.card = rng.pick(FARMER_CARDS);
   const hs = Array.from({ length: c.players - 1 }, (_, i) => { const a = w.addActor('h' + i, 'H' + i, 'hider', true); a.card = rng.pick(HIDER_CARDS); return a; });

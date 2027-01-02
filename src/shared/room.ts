@@ -14,7 +14,7 @@ import {
 } from './protocol.ts';
 import { CHORE_WHO, lesson } from './chores.ts';
 import { EASY_HAPS, HAPS, type HapKind } from './happenings.ts';
-import { isPick, RULES, seasonAt, type Season, type SeasonRules } from './season.ts';
+import { huntFor, isPick, RULES, seasonAt, type Season, type SeasonRules } from './season.ts';
 import { ALL_SPECIES, type Species } from './species.ts';
 import { CH, channel, type Channel } from './voice.ts';
 import { World, type Actor } from './world.ts';
@@ -302,9 +302,8 @@ export class Room {
     const farmer = this.chooseFarmer(here);
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
     if (this.match) { const n = this.match.n + 1; this.match = { n, of: n + this.humans.filter((p) => p !== farmer && !this.turns.has(p.id)).length }; this.over = false; }
-    const rule = (this.rule = sizeRule(here.length));
     this.season = this.forced?.season ?? this.next;
-    const rules = this.forced?.rules ?? RULES[this.season], w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard, rules.piles), this.rng.fork(), this.season, rules));
+    const rules = this.forced?.rules ?? RULES[this.season], size = sizeRule(here.length), rule = (this.rule = { ...size, huntTicks: huntFor(size.huntTicks, rules) }), w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard, rules.piles), this.rng.fork(), this.season, rules));
     w.populate(this.forced?.npcs ?? rule.npcs);
     for (const p of here) {
       w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);

@@ -362,7 +362,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 | One sees 0.7 m into a heap | 0.65 m, and small animals sink up to 26 cm into the leaves | The head of a hen stuck out of the top and was seen from everywhere |
 | At least 20 % of each species ignore the season | As planned, and it is the same ones all round. About one in eight never minds the rain either | An animal that keeps changing its mind would look like a person |
 | Geese look up when wild geese pass | Everybody hears them and many species look up, as a small event of its own | Otherwise only the sound would have been there |
-| 18 seconds of rain in every minute | 14 seconds, every two minutes or so | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
+| 18 seconds of rain in every minute | 14 seconds, every two minutes or so, and the round is 12 seconds longer | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
 | Snow replaces the sprinklers in winter | And there are no sprinklers in spring either | A lawn sprinkler in the rain makes no sense |
 | Petals, leaves and frost have one draw call | One for the air, two for all props of a season | The parts that shine in the dark need a material of their own |
 

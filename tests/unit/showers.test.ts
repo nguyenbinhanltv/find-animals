@@ -1,10 +1,10 @@
 // Spring: it rains twice or so in a round, whoever is out there, and never when somebody has to listen.
 import { describe, expect, it } from 'vitest';
-import { T } from '../../src/shared/constants.ts';
+import { sizeRule, T } from '../../src/shared/constants.ts';
 import { roofOver } from '../../src/shared/habits.ts';
 import { EARS, HAPS, HUSH, LASTS, SHOWER_FIRST, SHOWER_GAP, WET, type HapKind } from '../../src/shared/happenings.ts';
 import { getMap, type Yard } from '../../src/shared/map.ts';
-import { RULES, SHOWER, THUNDER } from '../../src/shared/season.ts';
+import { RULES, SEASONS, SHOWER, THUNDER } from '../../src/shared/season.ts';
 import { DUCK, SHEEP, SPEC } from '../../src/shared/species.ts';
 import { World } from '../../src/shared/world.ts';
 import { Guest, NAMES, SHAPES, Table } from './kit.ts';
@@ -28,6 +28,12 @@ describe('a shower', () => {
   it('is over when it is over, and it is only wet while it rains', () => {
     const wet: number[] = [], on: number[] = []; const { rain } = day(3, 120, 0, (w) => { if (w.wet) wet.push(w.tick); if (w.rain) on.push(w.tick); });
     expect(wet.length).toBe(rain.length * SHOWER); expect(wet[0]).toBe(rain[0].t); for (const t of on) expect(rain.some((r) => t >= r.at && t < r.until)).toBe(true); expect(on.length).toBeGreaterThan(wet.length);
+  });
+  it('makes the round twelve seconds longer, and no other season does', () => {
+    for (const season of SEASONS) {
+      const t = new Table(NAMES.slice(0, 3), 5, { yard: 0, npcs: 10, season, rules: RULES[season] }); t.hunt(() => DUCK); const from = t.r.world.tick, long = sizeRule(3).huntTicks + (season === 'spring' ? T(12) : 0);
+      t.run(long - 5); expect(t.r.phase, season).toBe('hunt'); t.run(6); expect(t.r.phase, season).toBe('results'); expect(t.r.world.tick - from).toBeGreaterThan(long - 5);
+    }
   });
   it('comes in no other season', () => { for (const s of ['summer', 'autumn', 'winter'] as const) { const w = new World(getMap(0), 3, s, RULES[s]); w.startHunt(T(120), HAPS); for (let i = 0; i < T(120); i++) { w.step(); expect(w.rain).toBeNull(); } } });
   it('leaves four seconds between the first drops and anything that one has to hear, wishes included', () => {
