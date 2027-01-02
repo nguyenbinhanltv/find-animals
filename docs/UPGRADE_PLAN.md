@@ -340,6 +340,8 @@ Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nh�
 
 **Việc vặt.** Thú thật vẫn làm mỗi loại việc vặt nhiều như trước, lệch không quá 25 %, trừ một việc: chốt cổng bị nghịch ít hơn khoảng một phần ba.
 
+**Chưa chứng minh được.** Mỗi mùa tốn thêm dưới 5 % thời gian mỗi khung hình (đo ra từ −6 đến +3 %, nhưng lúc đó máy đang bận việc khác), và 9 trên 10 người nhìn ảnh gọi đúng tên mùa, vì chưa hỏi ai. Số đo: [PLAYTEST.md](PLAYTEST.md).
+
 ### G7. Để sau, và không làm
 
 - **Để sau:** trâu mặc áo bao tải (có thật: dưới 12 °C người ta may áo cho trâu bằng bao tải hoặc chăn), ruộng lúa đổi màu ngoài hàng rào, băng đi được trên hồ.

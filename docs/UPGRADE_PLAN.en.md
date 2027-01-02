@@ -368,6 +368,8 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 
 **Errands.** Real animals do each kind of chore as often as before, within 25 %, with one exception: the gate latch is tried about a third less often.
 
+**Not shown yet.** That a season costs less than 5 % more frame time (the measurements lie between −6 and +3 %, on a computer that was busy with other things), and that 9 of 10 people name the season from a picture, because nobody has been asked. Numbers: [PLAYTEST.md](PLAYTEST.md).
+
 ### Later, and never
 
 - **Later:** a sack coat for the buffalo (real: below 12 °C they are dressed in sacks or blankets), rice fields that change colour outside the fence, ice that can be walked on.
