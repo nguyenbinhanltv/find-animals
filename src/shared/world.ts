@@ -8,7 +8,7 @@ import {
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
-import { Director, PRANK_TICKS, SHOWER_FIRST, SHOWER_GAP, type HapKind } from './happenings.ts';
+import { Director, GEESE_FIRST, GEESE_GAP, PRANK_TICKS, SHOWER_FIRST, SHOWER_GAP, type HapKind } from './happenings.ts';
 import { DEAF } from './habits.ts';
 import { NO_RULES, RAIN_EARS, SHOWER, THUNDER, type Season, type SeasonRules } from './season.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
@@ -124,7 +124,9 @@ export class World {
   /** Right now, and not just about to. */
   get wet(): boolean { return !!this.rain && this.tick >= this.rain.t && this.tick < this.rain.until; }
   /** The sky throws its own dice, and looks at nobody while it does: first drops of the shower before and of the one to come, and when the day is over. */
-  private readonly sky: Rng; private rained = -Infinity; private pours = Infinity; private dusk = Infinity;
+  private readonly sky: Rng; private rained = -Infinity; private pours = Infinity; private dusk = Infinity; private flies = Infinity;
+  /** When wild geese last passed over the farm. Everybody hears them at the same moment, and most animals look up. */
+  geese = -Infinity;
   /** Does a shower begin between these two ticks? Only good for the next minute. */
   breaks(from: number, to: number): boolean { return (this.rained >= from && this.rained <= to) || (this.pours >= from && this.pours <= to); }
   private pranks = 0;
@@ -261,6 +263,7 @@ export class World {
     this.errandEvery = this.idle.length ? ticks / (this.idle.length * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
     for (const a of this.actors.values()) a.hand = null;
     this.dusk = this.tick + ticks; if (this.rules.showers) this.pours = this.tick + T(this.sky.range(SHOWER_FIRST[0], SHOWER_FIRST[1]));
+    if (this.season === 'autumn' && this.rules.habits) this.flies = this.tick + T(this.sky.range(GEESE_FIRST[0], GEESE_FIRST[1]));
     this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick; this.pranks = 0; this.show.begin(ticks, haps);
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
@@ -298,6 +301,7 @@ export class World {
     if (!p.animal) return;
     p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.fork(1e9)) : null;
     if (p.animal.mind && this.rules.habits) p.animal.mind.cares = this.rng.chance(1 - DEAF[1]);
+    p.animal.mind?.settle(this);
   }
   /** A reloaded client counts from one again. */
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
@@ -343,6 +347,8 @@ export class World {
 
   /** Thunder, rain, and blue again. A shower that has begun pours itself out, whatever becomes of the round; but none begins just to be cut off. */
   private stepSky(t: number): void {
+    // They wait until nothing else is going on: a yard that holds its breath for a photograph has no eyes for the sky.
+    if (this.hunting && t >= this.flies && !this.show.now) { this.geese = t; this.flies = t + T(this.sky.range(GEESE_GAP[0], GEESE_GAP[1])); this.emit({ e: 'geese' }); }
     if (this.rain && t >= this.rain.until) this.rain = null;
     if (!this.hunting || t < this.pours - THUNDER || this.pours > this.dusk - T(6)) return;
     const s = (this.rain = { t: this.pours, until: this.pours + SHOWER }); this.rained = s.t; this.pours += T(this.sky.range(SHOWER_GAP[0], SHOWER_GAP[1])); this.emit({ e: 'rain', ...s });
@@ -731,7 +737,7 @@ export class World {
     const gx = f.b.x + (x - f.b.x) * k, gz = f.b.z + (z - f.b.z) * k;
     const bd = this.map.bounds;
     const px = clamp(gx, bd.x0 + 0.3, bd.x1 - 0.3), pz = clamp(gz, bd.z0 + 0.3, bd.z1 - 0.3);
-    if (f.b.ride || f.b.up > 0 || !clearLine(this.map, this.env.solids, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz)) return false;
+    if (f.b.ride || f.b.up > 0 || !clearLine(this.map, this.env.solids, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz, true)) return false;
     f.grainAt = this.tick + GRAIN_COOLDOWN; f.throwAt = this.tick;
     const p = this.pile('grain', px, pz, this.tick + GRAIN_LIFE);
     this.emit({ e: 'grain', id: p.id, x: px, z: pz, fx: f.b.x, fz: f.b.z, until: p.until });
@@ -751,7 +757,7 @@ export class World {
         if (!a || x === undefined || z === undefined || !Number.isFinite(x) || !Number.isFinite(z)) return fail('echoFar');
         if (dist(a.b.x, a.b.z, x, z) > ECHO_RANGE) return fail('echoFar');
         const eye = a.b.y + SPEC[a.b.sp].camY;
-        if (!clearLine(this.map, this.env.solids, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z)) return fail('echoFar');
+        if (!clearLine(this.map, this.env.solids, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z, true)) return fail('echoFar');
         const n = ALL_SPECIES.length, from = this.rng.int(n) as Species, to = ((from + 1 + this.rng.int(n - 1)) % n) as Species;
         this.emit({ e: 'morph', x, z, a: from, b: to }, x, z, MORPH_HEAR + 3);
         break;

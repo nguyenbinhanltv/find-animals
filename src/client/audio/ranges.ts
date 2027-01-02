@@ -1,6 +1,6 @@
 // How far each sound carries and who gets to speak when everybody does at once.
 import { RAIN_EARS } from '../../shared/season.ts';
-import type { Sfx } from '../contracts.ts';
+import type { CueKind, Sfx } from '../contracts.ts';
 import type { LoopName } from './bank.ts';
 
 export interface Range {
@@ -63,6 +63,8 @@ export const RANGE: Record<Sfx | LoopName, Range> = {
 
 /** What gives somebody away. A downpour swallows the far end of it, for both sides and as far as the server says; what is close by stays as loud as it was. */
 export const DROWNS: ReadonlySet<Sfx> = new Set<Sfx>(['hybrid', 'burst', 'growl', 'boots', 'hoof', 'pad', 'flap']);
+/** The same for whoever reads noises instead of hearing them. */
+export const DROWNED_CUES: ReadonlySet<CueKind> = new Set<CueKind>(['morph', 'growl', 'steps', 'hooves', 'flap']);
 /** `k` 0..1: how hard it pours. */
 export const through = (name: Sfx, k: number): Range => {
   const q = RANGE[name], e = 1 - (1 - RAIN_EARS) * k;

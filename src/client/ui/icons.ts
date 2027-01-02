@@ -263,6 +263,7 @@ export const CUE: Record<CueKind, string> = {
   printer: s48(p('M6 8H42V24H6Z', BARN) + p('M13 18H35V43H13Z', CREAM) + p('M17 22H31V34H17Z', GRASS) + p('M18 38.5H28', 'none', 'stroke-width="2.2"')),
   shutter: s48(`<circle cx="24" cy="24" r="18" fill="${METAL}"/>` + p('M24 15L32 19.5V28.5L24 33L16 28.5V19.5Z', CREAM) + p('M24 15L38 13M32 19.5L41 31M32 28.5L26 42M24 33L10 35M16 28.5L7 17M16 19.5L22 6', 'none', 'stroke-width="2.4"')),
   sneeze: CARD.hayfever, thunder: THUNDER,
+  geese: s48([[24, 10], [13, 20], [35, 20], [5, 32], [43, 32]].map(([x, y]) => p(`M${x - 5} ${y + 3}C${x - 3} ${y - 1} ${x - 1} ${y} ${x} ${y + 2}C${x + 1} ${y} ${x + 3} ${y - 1} ${x + 5} ${y + 3}`, 'none', 'stroke-width="3"')).join('')),
   grain: GRAIN,
   whistle: CARD.quitting,
   steps: s48(p('M8 4H19V24C25 27 29 28 29 34H8Z', GRASS) + p('M8 34H29V38H8Z', '#6B5040') + p('M8 11H19', 'none') + p('M35 20c4 1 5 5 3 9M41 15c5 3 6 11 3 17', 'none')),

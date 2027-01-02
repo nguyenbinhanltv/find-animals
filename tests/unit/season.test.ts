@@ -4,7 +4,10 @@ import type { Board } from '../../src/shared/protocol.ts';
 import { Room, type RoundReport } from '../../src/shared/room.ts';
 import { isPick, NO_RULES, SEASONS, seasonAt, type Season } from '../../src/shared/season.ts';
 import { EYE, T } from '../../src/shared/constants.ts';
-import { clearLine } from '../../src/shared/collide.ts';
+import { clearLine, nestle } from '../../src/shared/collide.ts';
+import { aimDir, inPicture, pickTarget, type Target } from '../../src/shared/sight.ts';
+import { ALL_SPECIES, CAT, CHICKEN, DUCK, RABBIT, SPEC, type Species } from '../../src/shared/species.ts';
+import { LOW } from '../../src/shared/bots.ts';
 import { frosty, frostMask } from '../../src/shared/frost.ts';
 import { shore, wear } from '../../src/shared/soil.ts';
 import { World } from '../../src/shared/world.ts';
@@ -30,6 +33,16 @@ describe('the year on the farm', () => {
   });
   it('is the same for both legs of a duel', () => {
     const t = new Table(['A', 'B']); expect([play(t), play(t), play(t), play(t), play(t)]).toEqual(['summer', 'summer', 'autumn', 'autumn', 'winter']);
+  });
+  it('the board says what will be played, also when a duel does not go on', () => {
+    const t = new Table(['A', 'B']), told = (): Season => t.gs[0].now('players').next, really = (): Season => { const said = told(), s = play(t); expect(s).toBe(said); return s; };
+    expect(really()).toBe('summer'); expect(told()).toBe('summer');
+    // Somebody else sits down: no second leg, and the year goes on from where it was.
+    t.sit('C'); expect(told()).toBe(t.r.next); const s = really(); expect(SEASONS).toContain(s); really(); really();
+    const u = new Table(['A', 'B']); play(u); u.r.toLobby(); u.r.handle(u.gs[0].p, { t: 'board', b: { fill: 4 } }); expect(u.gs[0].now('players').next).toBe(u.r.next); const said = u.r.next, { hs } = u.hunt(); expect(u.r.world.season).toBe(said); for (const h of hs) u.nab(h.id);
+  });
+  it('goes on in the next practice where the last one has stopped', () => {
+    for (let i = 0; i < 5; i++) { const r = new Room('SOLO', 4, 'hider'); r.from(i); expect(r.next).toBe(seasonAt(i)); }
   });
   it('comes again when a round is called off', () => {
     const t = new Table(['A', 'B', 'C', 'D']); play(t); const { f } = t.hunt(); expect(t.r.world.season).toBe('autumn');
@@ -70,7 +83,38 @@ describe('a heap', () => {
   it('hides what lies in it from six metres, but not from one and a half', () => {
     const open = getMap(2), share = (map: typeof m, d: number): number => { let n = 0, k = 0; for (const [x, z] of LEAVES) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, ox = x + Math.sin(a) * d, oz = z + Math.cos(a) * d; if (!clearLine(open, [], [], 0, ox, EYE, oz, x, 0.3, z)) continue; n++; if (clearLine(map, [], [], 0, ox, EYE, oz, x, 0.3, z)) k++; } expect(n).toBeGreaterThan(100); return k / n; };
     expect(share(m, 1.5)).toBe(1); expect(share(m, 6)).toBe(0); expect(share(m, 3)).toBe(0); expect(share(open, 6)).toBe(1);
+    // What is thrown over it does not care.
+    for (const [x, z] of LEAVES) expect(clearLine(m, [], [], 0, x - 4, EYE, z, x + 1.5, 0.35, z, true)).toBe(clearLine(open, [], [], 0, x - 4, EYE, z, x + 1.5, 0.35, z));
     // A buffalo in a heap is a buffalo in a heap.
     const [x, z] = LEAVES[3]; expect(clearLine(m, [], [], 0, x - 5, EYE, z, x, 1.2, z)).toBe(true);
+  });
+  // The lens, all over the animal and not only at its middle.
+  const open = getMap(2), at = (sp: Species, x: number, z: number, yaw: number): Target => ({ id: 1, sp, x, y: 0, z, yaw, size: 1, act: 0 } as unknown as Target);
+  const locks = (map: typeof m, sp: Species, d: number, off: number): number => {
+    let hit = 0, of = 0;
+    for (const [x, z] of LEAVES.slice(0, 8)) for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2, ox = x + Math.sin(a) * d, oz = z + Math.cos(a) * d, t = at(sp, x + off * Math.cos(a * 3), z + off * Math.sin(a * 3), i);
+      if (!clearLine(open, [], [], 0, ox, EYE, oz, t.x, 0.3, t.z)) continue; of++;
+      const y0 = Math.atan2(t.x - ox, t.z - oz); let got = false;
+      for (let u = -6; u <= 6 && !got; u++) for (let v = 0; v <= 14 && !got; v++) got = pickTarget({ map, solids: [], clouds: [] }, [t], ox, EYE, oz, aimDir(y0 + (u * 0.08) / d, Math.atan2(v * 0.06 - EYE, d)), 0) === 1;
+      if (got) hit++;
+    }
+    expect(of).toBeGreaterThan(40); return hit / of;
+  };
+  it('gives the lens nothing to hold on to from six metres, whichever of the four lies in it, and everything from one and a half', () => {
+    for (const sp of ALL_SPECIES.filter((q) => LOW & (1 << q))) { const k = String(SPEC[sp].radius); expect(locks(open, sp, 6, 0), k).toBe(1); for (const d of [8, 6, 4]) expect(locks(m, sp, d, 0), `${k} from ${d} m`).toBe(0); expect(locks(m, sp, 1.5, 0), k).toBe(1);
+      // Whoever does not lie in the middle sticks out on one side, and is seen from there.
+      expect(locks(m, sp, 6, 0.3), k).toBeLessThan(0.5); expect(locks(m, sp, 1.5, 0.3), k).toBeGreaterThan(0.95);
+    }
+  }, 60_000);
+  it('makes them sink in by where they are, in autumn only, and nobody else', () => {
+    const [x, z] = LEAVES[2]; for (const sp of ALL_SPECIES) { const deep = nestle(m, sp, x, z); expect(nestle(open, sp, x, z)).toBe(0); expect(nestle(m, sp, x + LEAF.r + 0.3, z)).toBe(0); expect(nestle(m, sp, x + 0.3, z)).toBe(deep); if (![CHICKEN, DUCK, CAT].includes(sp as never)) expect(deep).toBe(0); else expect(deep).toBeGreaterThan(0); }
+    expect(LOW & (1 << RABBIT)).toBeTruthy();
+    // No step in it: nobody drops all at once.
+    let was = nestle(m, CHICKEN, x, z); for (let d = 0; d < 2; d += 0.02) { const k = nestle(m, CHICKEN, x + d, z); expect(Math.abs(k - was)).toBeLessThan(0.03); was = k; }
+    // A photograph of a heap is a photograph of a heap.
+    const way = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2).find((a) => clearLine(open, [], [], 0, x - Math.sin(a) * 6, EYE, z - Math.cos(a) * 6, x, 0.15, z))!;
+    const shot = (map: typeof m, d: number): boolean => inPicture({ map, solids: [], clouds: [] }, [at(CHICKEN, x, z, 1)], { x: x - Math.sin(way) * d, y: EYE, z: z - Math.cos(way) * d, yaw: way, pitch: Math.atan2(0.2 - EYE, d), fov: 40 }, at(CHICKEN, x, z, 1));
+    expect([shot(open, 6), shot(m, 6), shot(m, 1.5)]).toEqual([true, false, true]);
   });
 });

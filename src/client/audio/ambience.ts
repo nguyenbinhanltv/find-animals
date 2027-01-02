@@ -26,7 +26,7 @@ const bird = (a: number, b: number, lo = 0.35, hi = 1): Happening => ({ name: 'b
 const cow = (a: number, b: number): Happening => ({ name: 'cow', every: [a, b], level: [0.6, 1], wet: 0 });
 export const SCORE: Record<Season | 'darkroom', Score> = {
   summer: { loops: [{ name: 'wind', level: 0.9 }, { name: 'insects', level: 0.8, choir: true }, { name: 'cicadas', choir: true }], events: [bird(5, 16), vane(22, 55), cow(45, 110), { name: 'cicada', every: [7, 19], level: [0.45, 1], choir: true }], sway: 0.45 },
-  autumn: { loops: [{ name: 'wind' }, { name: 'insects', level: 1.1 }, { name: 'crickets' }], events: [bird(8, 24), vane(14, 36), cow(45, 110), { name: 'leaves', every: [4, 13], level: [0.4, 1], pass: true }, { name: 'geese', every: [38, 90], level: [0.6, 1], pass: true }], sway: 0.45 },
+  autumn: { loops: [{ name: 'wind' }, { name: 'insects', level: 1.1 }, { name: 'crickets' }], events: [bird(8, 24), vane(14, 36), cow(45, 110), { name: 'leaves', every: [4, 13], level: [0.4, 1], pass: true }], sway: 0.45 },
   winter: { loops: [{ name: 'chill' }, { name: 'fire', at: FIRES }], events: [bird(20, 55, 0.3, 0.7), vane(12, 30), cow(60, 140)], sway: 0.35 },
   spring: { loops: [{ name: 'wind', level: 0.75, wet: 0.3 }, { name: 'drizzle', wet: 0.4 }, { name: 'rain', shower: true }], events: [bird(5, 15), vane(24, 60), cow(45, 110), { name: 'eaves', every: [0.7, 3.4], level: [0.3, 1], wet: 0.3 }, { name: 'frogs', every: [3.5, 13], level: [0.5, 1], at: LAKE, wet: 0.6 }], sway: 0.4 },
   darkroom: { loops: [{ name: 'darkroom' }], events: [{ name: 'drip', every: [1.6, 5.5], level: [0.4, 1] }], sway: 0.15 },
@@ -56,7 +56,7 @@ class Place {
   }
   fade(level: number, tau: number): void {
     const now = this.ctx.currentTime;
-    if (level > 0 && this.level === 0) { for (const e of this.events) e.next = now + e.every[0] * (0.3 + Math.random()); this.hush = now + dice(SING) * 0.7; }
+    if (level > 0 && this.level === 0) { for (const e of this.events) e.next = now + e.every[0] * (0.3 + Math.random()); this.hush = now + dice(SING) * 0.7; this.still = false; this.swell = now + 4; this.choir.gain.setTargetAtTime(0.7, now, 0.3); }
     this.level = level;
     this.idleSince = now;
     this.out.gain.setTargetAtTime(level, now, tau);
@@ -100,6 +100,8 @@ class Place {
       if (this.still) { g.setTargetAtTime(0, now, 0.03); this.hush = now + dice(HOLD); } else { g.setTargetAtTime(0.75, now, 0.9); this.hush = now + dice(SING); this.swell = now + 4; }
     } else if (!this.still && now >= this.swell) { this.swell = now + 4 + 6 * Math.random(); g.setTargetAtTime(0.4 + 0.6 * Math.random(), now, 1.8); }
   }
+  /** Not by dice: something that everybody hears at the same moment. */
+  once(name: Extra, ears: Ears): void { if (this.level > 0) this.happen({ name, every: [0, 0], level: [0.9, 1], pass: true }, ears); }
   private happen(e: Happening, ears: Ears): void {
     const b = this.bank.get(e.name, this.deck.take(e.name));
     if (!b) return;
@@ -125,12 +127,15 @@ class Yard {
   season(s: Season): void {
     const p = this.all[s] ??= this.make(s);
     if (p === this.now) return;
-    this.now?.fade(0, 0.7);
+    // The one that goes takes no rain with it. It would still be pouring when it comes back.
+    this.now?.rain(0); this.now?.fade(0, 0.7);
     this.now = p; p.fade(this.level, 0.7);
   }
   fade(level: number, tau: number): void { this.level = level; this.now?.fade(level, tau); }
   rain(k: number): void { this.now?.rain(k); }
-  tick(ears: Ears): void { for (const p of Object.values(this.all)) p.tick(ears); }
+  private ears: Ears = { x: 0, z: 0, yaw: 0 };
+  once(name: Extra): void { this.now?.once(name, this.ears); }
+  tick(ears: Ears): void { this.ears = ears; for (const p of Object.values(this.all)) p.tick(ears); }
 }
 
 export interface Ambience { yard: Yard; darkroom: Place }

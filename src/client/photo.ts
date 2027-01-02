@@ -1,7 +1,7 @@
 // Every print in the game is the real scene, rendered from the real camera. Nothing leaves the page.
 import * as THREE from 'three';
 import { PHOTO_ASPECT } from '../shared/constants.ts';
-import { cartPose } from '../shared/collide.ts';
+import { cartPose, nestle } from '../shared/collide.ts';
 import type { FarmMap } from '../shared/map.ts';
 import { clamp } from '../shared/math.ts';
 import { cartTime } from '../shared/props.ts';
@@ -90,7 +90,7 @@ export class PhotoLab {
   /** Rebuild a recorded moment from the server's notes, then point at the culprits. */
   recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, map: FarmMap, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
     const stage = new THREE.Group(), views: AnimalView[] = [];
-    for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
+    for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze({ ...a, low: nestle(map, a.sp, a.x, a.z) }); stage.add(v.root); views.push(v); }
     this.scene.add(stage); live.group.visible = false; live.shade(rec.animals);
     farm.setCarts(map.routes.map((r, i) => cartPose(r, cartTime(i, rec.tick, rec.epoch))), 0); farm.follow(rec.cam.x, rec.cam.z);
     aimCamera(this.cam, this.enlarge(rec), PHOTO_ASPECT);

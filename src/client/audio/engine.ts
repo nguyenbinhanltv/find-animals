@@ -327,6 +327,7 @@ export class Engine implements AudioApi {
   }
   /** Every frame. What is already under way keeps the reach it set out with. */
   rain(k: number): void { if (k === this.pour) return; this.pour = k; if (this.ctx) this.places.yard.rain(k); }
+  geese(): void { if (this.ctx?.state === 'running') this.places.yard.once('geese'); }
   radio(at: number | null): void { if (this.ctx?.state === 'running') this.station.tune(at); }
 
   /** Five times a second: everything that need not happen every frame. */

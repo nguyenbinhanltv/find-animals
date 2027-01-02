@@ -359,7 +359,7 @@ export class SeasonProps {
     if (b) { this.solid.geometry = b.solid; this.solid.frustumCulled = true; if (b.fx) { this.fx.geometry = b.fx; this.fx.frustumCulled = true; } return; }
     if (this.asked.has(s)) return;
     this.asked.add(s);
-    // A file that did not come is asked for again the next time its season does. Until then the farm is a little emptier.
+    // A file that did not come is asked for again with the next part of the round. Until then the farm is a little emptier.
     void this.load(s).catch(() => null).then((g) => { this.asked.delete(s); if (!g) return; this.kits.set(s, new Kit([g.scene])); if (this.now?.s === s) this.show(); });
   }
 }

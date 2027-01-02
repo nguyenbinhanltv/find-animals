@@ -86,5 +86,8 @@ export class Scuffs {
     }
   }
 
+  /** The ground as it was at some earlier moment, for whoever prints an old photograph. What has been trodden on since is missing, and nothing is there too early. */
+  asOf<T>(tick: number, print: () => T): T { const u = this.mesh.material.uniforms.uTick, was = u.value as number; u.value = tick; try { return print(); } finally { u.value = was; } }
+
   dispose(): void { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

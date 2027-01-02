@@ -5,7 +5,7 @@ import { BANK, OF_SEASON, render } from '../../src/client/audio/bank.ts';
 import type { SoundName } from '../../src/client/audio/bank.ts';
 import { Svf } from '../../src/client/audio/dsp.ts';
 import { Loader, Shuffle } from '../../src/client/audio/loader.ts';
-import { DROWNS, edge, heard, RANGE, through } from '../../src/client/audio/ranges.ts';
+import { DROWNED_CUES, DROWNS, edge, heard, RANGE, through } from '../../src/client/audio/ranges.ts';
 import { RAIN_EARS, SEASONS } from '../../src/shared/season.ts';
 
 /** Mean power between two frequencies, per ear: 24 dB an octave on either side. */
@@ -45,6 +45,10 @@ describe('the sound of a season', () => {
 });
 
 describe('through the rain', () => {
+  it('whoever reads it is told no more than whoever hears it', () => {
+    // What each of the written noises sounds like.
+    const as: Record<string, string> = { morph: 'hybrid', growl: 'growl', steps: 'boots', hooves: 'hoof', flap: 'flap' }; expect([...DROWNED_CUES].sort()).toEqual(Object.keys(as).sort()); for (const s of Object.values(as)) expect([...DROWNS]).toContain(s);
+  });
   it('what gives somebody away gets as far as the server says, and is as loud as ever close by', () => {
     for (const n of DROWNS) {
       const dry = RANGE[n], wet = through(n, 1);
@@ -92,6 +96,14 @@ describe('the yard by the clock', () => {
   it('each season brings its own, and the last one packs up', () => {
     const { d, yard } = open(), heard = (from: number): Set<string> => new Set(d.started.filter((s) => s.t >= from).map((s) => s.buf)); yard.fade(1, 0.5);
     for (const s of SEASONS) { const from = d.currentTime; yard.season(s); run(d, yard, 240); const was = heard(from); for (const q of [...SCORE[s].loops, ...SCORE[s].events]) expect(was, `${s}: ${q.name}`).toContain(q.name); for (const o of SEASONS) if (o !== s) for (const n of OF_SEASON[o]) expect(was).not.toContain(n); }
+  });
+  it('a season that goes leaves no rain behind for its return, and no silence either', () => {
+    const { d, yard } = open(); yard.fade(1, 0.5); yard.season('spring'); yard.rain(1); run(d, yard, 10); yard.season('summer'); yard.rain(0); run(d, yard, 5); yard.season('spring'); const from = d.currentTime; run(d, yard, 120);
+    expect(d.started.filter((s) => s.t > from && s.buf === 'bird').length).toBeGreaterThan(4);
+  });
+  it('wild geese come when they are called and never by themselves', () => {
+    const { d, yard } = open(); yard.fade(1, 0.5); yard.season('autumn'); run(d, yard, 240); const n = (): number => d.started.filter((s) => s.buf === 'geese').length; expect(n()).toBe(0); yard.once('geese'); expect(n()).toBe(1);
+    yard.fade(0, 0.1); yard.once('geese'); expect(n()).toBe(1);
   });
   it('birds and cows stay in while it pours', () => {
     const { d, yard } = open(); yard.fade(1, 0.5); yard.season('spring'); run(d, yard, 20); yard.rain(1); const from = d.currentTime; run(d, yard, 120);

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '../../src/shared/constants.ts';
 import { CROWD, DEAF, EMBERS, HABITS, inTheWay, nooks, type Deed, type Where } from '../../src/shared/habits.ts';
-import { HAPS } from '../../src/shared/happenings.ts';
+import { GEESE_GAP, HAPS } from '../../src/shared/happenings.ts';
 import { getMap, YARDS, type SpotKind, type Yard } from '../../src/shared/map.ts';
 import { dist } from '../../src/shared/math.ts';
 import { getNav, navClass } from '../../src/shared/nav.ts';
@@ -76,15 +76,43 @@ const life = (yard: Yard, season: Season, rules = RULES[season], seed = 5): Life
 };
 const sum = (l: Life): number => Object.values(l.done).reduce((a, b) => a + b, 0), mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
 
+const year: { season: Season; l: Life; base: Life }[] = [];
 describe.each(YARDS)('two hundred seconds of a hundred animals in yard %i', (yard) => {
   const base = life(yard, 'summer', NO_RULES);
   it('as it has always been', () => { expect(base.crowd).toBe(0); expect(sum(base)).toBeGreaterThan(15); });
   it.each(SEASONS)('%s: they go where the season is, never too many at once; nobody walks on the spot or lies in a door; and the work gets done', (season) => {
     const l = life(yard, season); expect(l.crowd).toBeLessThanOrEqual(0.45); expect(CROWD).toBeLessThan(0.45); expect(l.crowd).toBeGreaterThan(0.15); expect(mean(l.at)).toBeGreaterThan(0.03);
     expect(l.spin).toBeLessThan(15); expect(l.door).toBeLessThan(25);
-    expect(sum(l) / sum(base)).toBeGreaterThan(0.75); expect(sum(l) / sum(base)).toBeLessThan(1.25); expect(l.growls / base.growls).toBeLessThan(1.4);
+    expect(sum(l) / sum(base)).toBeGreaterThan(0.75); expect(sum(l) / sum(base)).toBeLessThan(1.25); year.push({ season, l, base });
     // A heap with somebody in it is not always a person.
     if (season === 'autumn') { expect(mean(l.heaps)).toBeGreaterThan([0.5, 1, 1.5][yard]); expect(Math.max(...l.heaps)).toBeGreaterThanOrEqual([2, 3, 4][yard]); } else expect(Math.max(...l.heaps)).toBe(0);
+  }, 60_000);
+});
+
+describe('all of them together', () => {
+  const kinds = (): string[] => [...new Set(year.flatMap((y) => Object.keys(y.base.done)))];
+  it('every kind of work gets done as often as ever: an egg nobody has laid would be the egg of a person', () => {
+    expect(year).toHaveLength(12);
+    for (const k of kinds()) {
+      const now = year.reduce((n, y) => n + (y.l.done[k] ?? 0), 0), was = year.reduce((n, y) => n + (y.base.done[k] ?? 0), 0);
+      // A latch takes somebody who is carrying something already. That is rare on any day, too rare to count in one (over eight days: about two thirds).
+      if (k === 'latch' || was < 12) continue;
+      expect(now / was, k).toBeGreaterThan(0.75); expect(now / was, k).toBeLessThan(1.25);
+    }
+  });
+  it('and their stomachs are no louder', () => { const r = year.reduce((n, y) => n + y.l.growls, 0) / year.reduce((n, y) => n + y.base.growls, 0); expect(r).toBeGreaterThan(0.8); expect(r).toBeLessThan(1.25); });
+});
+
+describe('wild geese', () => {
+  const flights = (season: Season, seed: number, npcs: number, each: (w: World, heard: boolean) => void = () => {}): number[] => { const w = farm(0, season, seed, npcs), at: number[] = []; w.startHunt(T(300), HAPS); for (let i = 0; i < T(300); i++) { w.step(); let h = false; for (const { ev, r } of w.drain()) if (ev.e === 'geese') { expect(r).toBe(0); expect(w.show.now).toBeNull(); at.push(w.tick); h = true; } each(w, h); } return at; };
+  it('pass in autumn, every minute or so, and nobody down here has anything to do with it', () => {
+    for (let seed = 1; seed <= 5; seed++) { const at = flights('autumn', seed, 0); expect(at.length).toBeGreaterThanOrEqual(3); for (let i = 1; i < at.length; i++) { expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(T(GEESE_GAP[0]) - 1); expect(at[i] - at[i - 1]).toBeLessThan(T(GEESE_GAP[1] + 20)); } }
+    for (const s of ['summer', 'winter', 'spring'] as const) expect(flights(s, 2, 0)).toEqual([]);
+  });
+  it('and a good part of the herd stands still for it', () => {
+    let calm = 0, usual = 0, n = 0, since = Infinity;
+    for (let seed = 1; seed <= 4; seed++) flights('autumn', seed, 60, (w, h) => { since = h ? 0 : since + 1; const still = w.animals.filter((a) => a.b.speed < 0.1).length / 60; if (since === 40) { calm += still; n++; } if (since === T(20)) usual += still; });
+    expect(n).toBeGreaterThan(8); expect(calm / n).toBeGreaterThan(usual / n + 0.04);
   }, 60_000);
 });
 

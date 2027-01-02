@@ -17,6 +17,8 @@ export const EARS: readonly HapKind[] = ['three', 'roll', 'radio'];
 export const HUSH = T(4);
 /** Seconds from the start of the hunt to the first drops, and from one shower to the next. Just over a minute, so that nothing that has to wait for quiet has to wait twice. */
 export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [61.5, 66] as const;
+/** Autumn: seconds until wild geese pass for the first time, and from one flight to the next. */
+export const GEESE_FIRST = [14, 40] as const, GEESE_GAP = [42, 85] as const;
 /** For people who have never been here: what these ask for is written all over them. */
 export const EASY_HAPS: readonly HapKind[] = ['burnt', 'heap', 'sprinkler', 'ufo', 'gust'];
 

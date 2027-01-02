@@ -146,7 +146,7 @@ export interface FarmMap {
   leaves: readonly Collider[];
 }
 /** A heap of leaves: how wide, how high, and through how much of it one can see (m). */
-export const LEAF = { r: 1.1, h: 0.7, see: 0.7 } as const;
+export const LEAF = { r: 1.1, h: 0.7, see: 0.65 } as const;
 /** Under the trees where there are any, on no path, and never within three metres of anything that somebody has to do. */
 export const LEAVES: readonly (readonly [number, number])[] = [
   [24.4, 12], [-8.6, 15.8], [-9, -16.2], [19, -7.4], [28.2, -3],

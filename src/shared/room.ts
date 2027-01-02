@@ -86,7 +86,11 @@ export class Room {
   /** How often the year has turned, and what it was when this round began. */
   private turn = 0; private season: Season = seasonAt(0);
   /** The season of the round to come. Both legs of a duel are played in the same one, or the times say nothing. */
-  get next(): Season { return this.duel?.done === 1 ? this.season : this.board.season === 'turn' ? seasonAt(this.turn) : this.board.season; }
+  get next(): Season { return this.again ? this.season : this.board.season === 'turn' ? seasonAt(this.turn) : this.board.season; }
+  /** The coming round is the second leg of a duel: still the same two, and nobody else at the table. */
+  private get again(): boolean { const on = this.players.filter((p) => !p.bot && p.link); return this.duel?.done === 1 && on.length === 2 && this.board.fill <= 2 && on.map((p) => p.id).sort().join('|') === this.duelPair; }
+  /** Practice goes on where it left off in the year. */
+  from(turn: number): void { this.turn = turn; this.season = seasonAt(turn); }
   get voice(): boolean { return this.board.voice; }
   /** Once around the farm: which round, of how many, who has had the camera, and who has how many points. It is over when somebody has won it. */
   private match: { n: number; of: number } | null = null;
@@ -432,7 +436,7 @@ export class Room {
     };
     this.phase = 'results'; this.ends = w.tick + T(8);
     // A round that was called off is played again in the same weather, and so is the second leg of a duel.
-    if (this.board.season === 'turn' && this.duel?.done !== 1) this.turn++;
+    if (this.board.season === 'turn' && this.duel?.done !== 1 && this.season === seasonAt(this.turn)) this.turn++;
     w.hunting = false; w.hungerOn = false; this.botFarmer = null;
     this.phaseAll();
     for (const p of this.players) p.link?.send(this.result);

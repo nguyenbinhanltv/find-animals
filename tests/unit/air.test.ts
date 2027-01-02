@@ -167,6 +167,8 @@ describe('marks in the frost, drawn', () => {
     const n = t.marks.length; for (let i = 100; i < 106; i++) t.step(i, [{ key: 1, x: white.x + i * 0.15, z: white.z, y: 0, swim: false, act: 0 }]);
     s.update(t, 106); const sent = a.updateRanges.reduce((x, r) => x + r.count, 0); expect(t.marks.length).toBeGreaterThan(n); expect(sent).toBe((t.marks.length - n) * 3);
     t.cover(); s.update(t, 107); for (let i = 0; i < t.marks.length; i++) expect(a.getZ(i)).toBe(-1);
+    // An old photograph shows the ground as it was, and afterwards it is today again.
+    const u = s.mesh.material.uniforms.uTick; expect(s.asOf(40, () => u.value as number)).toBe(40); expect(u.value).toBe(107); expect(() => s.asOf(3, () => { throw new Error('no paper'); })).toThrow(); expect(u.value).toBe(107);
     s.update(null, 108); expect(s.mesh.visible).toBe(false); s.update(new Tracks(), 109); expect(s.mesh.visible).toBe(false); expect(MARK_LIFE).toBe(400);
   });
 });

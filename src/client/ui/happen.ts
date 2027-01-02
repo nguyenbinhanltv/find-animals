@@ -41,13 +41,13 @@ function advice(s: HudState, l: HapLine): Key {
 
 export function createHappen(ctx: Ctx): Happen {
   const t = ctx.t;
-  const art = icon(''), say = h('p', { class: 'say' }), now = h('b', { class: 'now' }), secs = h('b', { class: 'num tminus' });
-  const needle = icon(ARROW, 'arrow'), far = h('b', { class: 'num' }), way = h('div', { class: 'heading', attrs: { hidden: true } }, needle, far);
+  const art = icon(''), say = h('p', { class: 'say' }), now = h('b', { class: 'now' }), secs = h('b', { class: 'num tminus', attrs: { 'aria-hidden': 'true' } });
+  const needle = icon(ARROW, 'arrow'), far = h('b', { class: 'num', attrs: { 'aria-hidden': 'true' } }), way = h('div', { class: 'heading', attrs: { hidden: true } }, needle, far);
   const vane = icon(ARROW, 'arrow'), wind = h('div', { class: 'vane', attrs: { hidden: true } }, icon(HAP.gust, 'mill'), vane);
   const beats = h('div', { class: 'beats', attrs: { hidden: true } }, ...Array.from({ length: BEATS }, () => h('i')));
   const paper = h('div', { class: 'happen', attrs: { role: 'status', hidden: true } }, h('i', { class: 'string' }), h('i', { class: 'string' }), art, wind, h('div', { class: 'words' }, say, now), way, beats, secs);
   // Rain keeps no appointments: it may come down on top of any of the others, so it has a strip of its own.
-  const drops = icon(''), sky = h('b', { class: 'sky' }), does = h('b', { class: 'now' }), dry = h('b', { class: 'num tminus' });
+  const drops = icon(''), sky = h('b', { class: 'sky' }), does = h('b', { class: 'now' }), dry = h('b', { class: 'num tminus', attrs: { 'aria-hidden': 'true' } });
   const shower = h('div', { class: 'rainy', attrs: { role: 'status', hidden: true } }, drops, h('div', { class: 'words' }, sky, does), dry), strip = h('div', { class: 'strips' }, paper, shower);
 
   let said: { k: HapKind; sp: Species; n: number; until: number } | null = null, result: { k: HapKind; key: Key; n: number; of: number; mine: boolean; until: number } | null = null;
@@ -79,7 +79,7 @@ export function createHappen(ctx: Ctx): Happen {
   }
 
   function drawRain(s: HudState): void {
-    const r = s.rain, key = rainWord(s.role, s.species), now = r ? `${r.soon > 0 ? 'soon' : 'now'} ${key}` : '';
+    const r = s.rain, key = rainWord(s.role, s.species, !r?.soon, r?.dry), now = r ? `${r.soon > 0 ? 'soon' : 'now'} ${key}` : '';
     if (now !== wet) {
       wet = now; shower.hidden = !r;
       if (r) { drops.innerHTML = r.soon > 0 ? THUNDER : RAIN; shower.className = `rainy ${s.role === 'farmer' ? 'watch' : key === 'rain.run' ? 'mine' : 'quiet'}`; setText(sky, t(r.soon > 0 ? 'rain.soon' : 'rain.now')); setText(does, t(key)); }

@@ -19,10 +19,14 @@ describe('words', () => {
   it('has a name, a line for each side, a page and a picture for every season', () => {
     for (const s of SEASONS) { for (const k of [`season.${s}`, `leaf.${s}`, `brief.${s}`, `dark.${s}`, `seasonx.${s}`] as const) expect(keys, k).toContain(k); expect(SEASON[s]).toMatch(/^<svg/); }
     for (const s of PICKS) { expect(keys).toContain(`pick.${s}`); expect(PICK[s]).toMatch(/^<svg/); }
-    expect(CUE.thunder).toMatch(/^<svg/);
+    expect(CUE.thunder).toMatch(/^<svg/); expect(CUE.geese).toMatch(/^<svg/);
   });
 
   it('tells an animal about its own kind in the rain, and the Farmer always the same', () => {
     for (const sp of ALL_SPECIES) { expect(rainWord('hider', sp)).toBe(WET & (1 << sp) ? 'rain.stay' : 'rain.run'); expect(rainWord('farmer', sp)).toBe('rain.f'); expect(rainWord('spectator', sp)).toBe('rain.ghost'); }
+  });
+  it('sends nobody running while it only thunders, and nobody who is dry already', () => {
+    for (const sp of ALL_SPECIES) { const loves = !!(WET & (1 << sp)); expect(rainWord('hider', sp, false)).toBe(loves ? 'rain.stay' : 'rain.wait'); for (const pours of [true, false]) expect(rainWord('hider', sp, pours, true)).toBe(loves ? 'rain.stay' : 'rain.dry'); }
+    for (const k of ['rain.wait', 'rain.dry', 'cue.geese'] as const) expect(keys, k).toContain(k);
   });
 });

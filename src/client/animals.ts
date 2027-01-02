@@ -400,10 +400,10 @@ export class AnimalView {
     if (this.owed > 0 && this.state && this.rig) { this.unbend(); this.pose(this.state, false); this.rig.update(this.owed, 0.08); this.bend(); this.owed = 0; }
   }
 
-  private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean }): void {
+  private place(s: { x: number; y: number; z: number; yaw: number; act: number; actF: number; swim: boolean; low?: number }): void {
     this.x = s.x; this.y = s.y; this.z = s.z;
     // On the way down the clip does the falling.
-    const y = s.act === Act.Burrow && s.actF < BURROW_IN ? Math.max(0, s.y) : s.y;
+    const y = (s.act === Act.Burrow && s.actF < BURROW_IN ? Math.max(0, s.y) : s.y) - (s.low ?? 0);
     this.root.position.set(s.x, y + (s.swim ? Math.sin(performance.now() * 0.0021 + this.voice * 9) * 0.012 : 0), s.z);
     this.root.rotation.y = s.yaw;
     let sy = this.size, sx = this.size, shake = 0;
@@ -521,7 +521,7 @@ export class AnimalView {
   }
 
   /** Jump straight to a recorded pose (end-of-round photo). */
-  freeze(p: PhotoAnimal): void {
+  freeze(p: PhotoAnimal & { low?: number }): void {
     const s = { sp: p.sp, act: p.act, actF: p.act === Act.Caught ? 0 : p.actT, speed: p.speed, swim: p.swim };
     this.under = buried(p.act, p.actT); this.root.visible = !this.under; this.place$ = isWork(p.act) ? placeOf(p.act, p.x, p.z) : null; this.tip = p.act === Act.Dive ? clamp((p.actT * DT) / 0.4, 0, 1) : 0;
     if (p.act !== Act.Caught) this.pose(s, false);

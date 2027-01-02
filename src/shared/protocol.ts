@@ -136,6 +136,7 @@ export type WorldEvent =
   | { e: 'hap'; h: Hap }
   /** Thunder. It pours from t to until, and little noises do not carry. */
   | { e: 'rain'; t: number; until: number }
+  | { e: 'geese' }
   /** Somebody gets a red ribbon. id 0: it has come off, and lies there. */
   | { e: 'bow'; id: number; x: number; z: number; until: number }
   /** A click that is not about anybody in particular. */

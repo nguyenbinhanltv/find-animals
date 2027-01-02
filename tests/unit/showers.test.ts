@@ -5,7 +5,7 @@ import { roofOver } from '../../src/shared/habits.ts';
 import { EARS, HAPS, HUSH, LASTS, SHOWER_FIRST, SHOWER_GAP, WET, type HapKind } from '../../src/shared/happenings.ts';
 import { getMap, type Yard } from '../../src/shared/map.ts';
 import { RULES, SHOWER, THUNDER } from '../../src/shared/season.ts';
-import { DUCK, SPEC } from '../../src/shared/species.ts';
+import { DUCK, SHEEP, SPEC } from '../../src/shared/species.ts';
 import { World } from '../../src/shared/world.ts';
 import { Guest, NAMES, SHAPES, Table } from './kit.ts';
 
@@ -71,6 +71,19 @@ describe('when it rains', () => {
       // Not all in the same breath.
       const per = new Map<number, number>(); for (const t of l.first) per.set(t >> 2, (per.get(t >> 2) ?? 0) + 1); expect(Math.max(...per.values()) / l.first.length).toBeLessThan(0.3);
     }
+  });
+  it('the few who do not mind it are the same ones every time, and a person who stays out twice is one of them', () => {
+    const w = new World(getMap(2), 21, 'spring', RULES.spring); w.populate(100); w.startHunt(T(400)); const stayed = new Map<number, number[]>(), mine = w.animals.filter((a) => !(WET & (1 << a.b.sp))); let n = 0, was = -1;
+    for (let i = 0; i < T(400) && n < 5; i++) { w.step(); w.drain(); if (w.rain && w.rain.t !== was && w.tick === w.rain.until - 1) { was = w.rain.t; n++; for (const a of mine) if (!roofOver(w.map, a.b.sp, a.b.x, a.b.z)) stayed.set(a.id, [...(stayed.get(a.id) ?? []), n]); } }
+    expect(n).toBe(5); const often = [...stayed.values()].filter((l) => l.length >= 4).length; expect(often).toBeGreaterThan(mine.length * 0.06);
+  });
+  it('whoever takes over an animal while it rains is in no hurry, and does not get up at once', () => {
+    let moved = 0, of = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const t = new Table(NAMES.slice(0, 4), seed, { yard: 0, npcs: 10, season: 'spring', rules: RULES.spring }), { hs } = t.hunt(() => SHEEP); let n = 0; while (!t.r.world.wet && n++ < T(60)) t.run(1); t.run(30);
+      for (const h of hs) { const a = t.r.world.actors.get(h.id)!; if (!a.animal || roofOver(t.r.world.map, SHEEP, a.animal.b.x, a.animal.b.z)) continue; t.r.world.away(h.id, true); if (!a.animal.mind) continue; of++; t.run(9); if (a.animal.b.speed > 0.1) moved++; }
+    }
+    expect(of).toBeGreaterThan(8); expect(moved).toBe(0);
   });
   it('ducks, geese, pigs and buffaloes carry on', () => { for (const l of log) expect(Math.max(...l.lovers)).toBeLessThan(0.25); });
   it('they come out again one by one', () => { for (const l of log) { expect(l.out.length).toBeGreaterThan(5); const s = l.out.sort((a, b) => a - b); expect(s.at(-1)! - s[0]).toBeGreaterThan(T(4)); const per = new Map<number, number>(); for (const t of s) per.set(Math.floor(t / 10), (per.get(Math.floor(t / 10)) ?? 0) + 1); expect(Math.max(...per.values()) / s.length).toBeLessThan(0.45); } });

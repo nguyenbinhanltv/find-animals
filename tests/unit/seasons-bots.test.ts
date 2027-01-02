@@ -93,6 +93,18 @@ describe('hiders and the year', () => {
   });
 });
 
+describe('a friend who would rather be a duck', () => {
+  it('waits until it really pours: during the thunder everybody can hear it', () => {
+    let soaked = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = farm('spring', seed), hs = Array.from({ length: 6 }, (_, i) => s.w.addActor('h' + i, 'H', 'hider', true)); s.w.deal(5); hs.forEach((h, i) => s.w.spawn(h, [CHICKEN, SHEEP, GOAT][i % 3] as Species, undefined, new HiderMind(seed * 10 + i, 'perform', true))); s.w.startHunt(T(200)); s.place(-46, -44);
+      const soak = (i: number): unknown => (hs[i].animal?.mind as unknown as { soak: unknown } | null)?.soak;
+      for (let i = 0; i < T(60); i++) { const was = hs.map((_, k) => soak(k)); s.w.step(); s.w.drain(); hs.forEach((_, k) => { if (was[k] && !soak(k)) { soaked++; expect(s.w.wet).toBe(true); } }); }
+    }
+    expect(soaked).toBeGreaterThan(0);
+  });
+});
+
 describe('no habit wins by itself', () => {
   // The small version. The big one with a hundred rounds per table: npm run balance -- g8, npm run balance -- g9.
   const play = (c: Partial<Cell> & Pick<Cell, 'season'>, n: number): Stat => { const s = { ...NONE }; for (let i = 0; i < n; i++) round({ players: 2, hider: 'perform', farmer: 'observe', rules: RULES[c.season], ignore: '', ...c }, 1000 + i * 7919, s); return s; };

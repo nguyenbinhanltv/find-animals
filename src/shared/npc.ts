@@ -29,6 +29,8 @@ export type Task =
 
 /** How many keep together: at least, and up to so many more. By species. */
 export const HERDS: readonly (readonly [number, number])[] = [[2, 3], [2, 4], [1, 3], [1, 3], [2, 3], [4, 4], [1, 2], [1, 1], [1, 1], [2, 3]];
+/** One in eight has never minded getting wet, and it is the same one every time. Otherwise whoever stays out twice running would be a person. */
+const HARDY = 0.12;
 /** How tempting a handful of grain is. */
 const KEEN = [0.88, 0.72, 0.68, 0.42, 0.7, 0.5, 0.3, 0.75, 0, 0.35];
 
@@ -54,8 +56,8 @@ export class Mind {
   protected lazy = LAZY; protected doze = 1;
   /** The place of the season it is at or on its way to, and the roof it has run for. */
   nook: Nook | null = null; private roof: Nook | null = null;
-  /** The shower it has heard of already. */
-  private heard = -1;
+  /** The shower, and the wild geese, it has heard of already. */
+  private heard = -1; private flock = -Infinity;
   private lastSpot = -1;
   /** Has just made way, or has just been frightened: not again so soon. */
   private shy = 0;
@@ -71,6 +73,7 @@ export class Mind {
     const inp = this.inp;
     inp.mx = inp.mz = 0; inp.run = inp.act1 = inp.act2 = inp.call = false; inp.morph = -1; inp.use = false; inp.pull = 0;
     if (w.rain && w.rain.t !== this.heard) { this.heard = w.rain.t; this.thunder(w, a, w.rain); }
+    if (w.geese !== this.flock) { this.flock = w.geese; if (w.tick - w.geese < T(1)) this.gaze(w, a); }
     if (this.pending && w.tick >= this.pending.at) { const p = this.pending, was = this.roof; this.roof = null; const t = p.tasks(), stays = p.on || ((this.nook || was) && !t.some((x) => x.k === 'go' || x.k === 'follow' || x.k === 'work' || x.k === 'heel'));
       // Whoever only looks up or answers does not lose a good place by it.
       this.pending = null; if (t === this.q) this.roof = was; else if (stays) { this.roof = was; this.q.unshift(...t); } else { this.q = t; this.nook = null; }
@@ -217,11 +220,7 @@ export class Mind {
         else if (DRY & me && bd < SPRAY + 1.2 && r.chance(0.9)) then(0.2, 1.3, () => { const t = yawTo(x, z, b.x, b.z) + r.range(-0.5, 0.5), p = this.around(w, a, x + Math.sin(t) * (SPRAY + 2.4), z + Math.cos(t) * (SPRAY + 2.4), 0, 1.4); return [...(p ? [this.go(p.x, p.z, r.chance(0.8))] : [{ k: 'dash', yaw: t, n: T(1.2) } as Task]), this.face(x, z, 14), over(-5, 1)]; }, 5);
         return;
       }
-      case 'snow':
-        // One look up, and on with the day. Nobody has to do anything about it, and nobody gets up for it.
-        if (this.pending || b.act === Act.Rest || b.work || !r.chance(0.75)) return;
-        this.pending = { at: h.t + T(r.range(0.3, 2.6)), weight: 1, on: true, tasks: () => (this.busy() ? [] : [{ k: 'wait', n: T(r.range(0.7, 2.4)) }, ...(r.chance(0.12) ? [{ k: 'call' } as Task] : [])]) };
-        return;
+      case 'snow': this.gaze(w, a); return;
       case 'burnt':
         if (!r.chance(0.93)) return;
         then(0.4, 3.6, () => { const g = this.graze(w, a), to = g[0]; if (to?.k === 'go') to.run = dist(b.x, b.z, to.x, to.z) > 9 || r.chance(0.4); return g; });
@@ -231,6 +230,12 @@ export class Mind {
         then(0.5, 2.8, () => { const p = this.around(w, a, h.x, h.z, 0.8, 2.7) ?? this.around(w, a, h.x, h.z, 2, 4), out: Task[] = []; if (!p) return out; out.push(this.go(p.x, p.z, r.chance(sp === BUFFALO ? 0.1 : 0.75), 0.3), this.face(h.x, h.z, 14)); this.meal(out, a, 3 + r.int(4)); return out; });
         return;
     }
+  }
+  /** One look up, and on with the day. Nobody has to do anything about it, and nobody gets up for it. */
+  private gaze(w: World, a: Animal): void {
+    const r = this.rng;
+    if (!this.heed || this.pending || a.b.act === Act.Rest || a.b.work || !r.chance(0.75)) return;
+    this.pending = { at: w.tick + T(r.range(0.3, 2.6)), weight: 1, on: true, tasks: () => (this.busy() ? [] : [{ k: 'wait', n: T(r.range(0.7, 2.4)) }, ...(r.chance(0.12) ? [{ k: 'call' } as Task] : [])]) };
   }
   /** In the middle of a piece of work that would be lost. */
   protected busy(): boolean { return this.q.some((t) => t.k === 'work'); }
@@ -292,6 +297,10 @@ export class Mind {
   }
 
   // ------------------------------------------------------------ rain
+  /** Runs from it, or would. */
+  private shuns(sp: number): boolean { return this.heed && this.odd >= HARDY && !(WET & (1 << sp)); }
+  /** Has been here all along: what has begun is no news, and there is no hurry. */
+  settle(w: World): void { if (!w.rain) return; this.heard = w.rain.t; this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 4)) }]; }
   /** Feathers and mud do not mind. Everybody else would rather be somewhere dry, some of them sooner, and some never think of it. */
   protected thunder(w: World, a: Animal, s: { t: number; until: number }): void {
     if (!this.heed) return;
@@ -299,7 +308,7 @@ export class Mind {
     // Work is work, and it gets neither lighter nor quieter by the weather.
     if (this.busy() || (this.pending && this.pending.weight > 4)) return;
     if (WET & (1 << a.b.sp)) { if (!this.pending && r.chance(0.55)) this.pending = { at: s.t + T(r.range(1, 7)), weight: 1, on: true, tasks: () => (this.busy() || !w.wet ? [] : [{ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(0.5, 3)) }, { k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }]) }; return; }
-    if (r.chance(0.9)) this.pending = { at: s.t + T(r.chance(0.12) ? -r.range(0.3, 2.3) : r.range(0.2, 2.8)), weight: 4, tasks: () => (this.busy() || (this.hollow(w, a) && r.chance(0.35)) ? this.q : this.shelter(w, a, s.until) ?? this.q) };
+    if (this.shuns(a.b.sp) && r.chance(0.94)) this.pending = { at: s.t + T(r.chance(0.12) ? -r.range(0.3, 2.3) : r.range(0.2, 2.8)), weight: 4, tasks: () => (this.busy() || (this.hollow(w, a) && r.chance(0.35)) ? this.q : this.shelter(w, a, s.until) ?? this.q) };
   }
   /** To the nearest roof at a run, and there until it is over, or until hunger is worse than getting wet. They come out one by one. */
   private shelter(w: World, a: Animal, until: number): Task[] | null {
@@ -425,7 +434,7 @@ export class Mind {
     const p = this.around(w, a, f.x, f.z, solid ? 0.75 : 0.1, f.r - 0.3);
     if (!p) return [];
     // Nobody strolls to dinner in the rain, unless it has feathers.
-    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p) || (w.wet && this.heed && !(WET & (1 << a.b.sp))))];
+    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p) || (w.wet && this.shuns(a.b.sp)))];
     if (solid || f.kind === 'tray' || this.rng.chance(0.4)) out.push(this.face(f.x, f.z));
     this.meal(out, a, this.mouthfuls());
     return out;
@@ -440,7 +449,7 @@ export class Mind {
 
     // Most animals notice their stomach before the neighbours do.
     if ((w.tick - a.ate) / (SPEC[sp].full ?? 1) > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
-    if (w.wet && this.heed && !(WET & (1 << sp)) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
+    if (w.wet && this.shuns(sp) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
     if (a.b.y > 0.1 && r.chance(0.55)) { q.push({ k: 'wait', n: T(r.range(3, 9)) }); return; }
     // Home is where the others are. Now and then somebody moves.
     const home = this.home;
@@ -449,10 +458,12 @@ export class Mind {
     const habit = this.habit(w, a);
     if (habit) { q.push(...habit); return; }
     // Who knows what time of year it is has something to look forward to, and lies down more often for it.
-    if (this.cares && r.chance(this.lazy / this.energy)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
+    // But not with something between its teeth: that is on its way somewhere.
+    const idle = this.cares && !a.b.mouth;
+    if (idle && r.chance(this.lazy / this.energy)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
     if (take(0.34 * this.greed)) { q.push(...this.graze(w, a), { k: 'wait', n: T(r.chance(0.35) ? r.range(6, 14) : r.range(0.8, 5)) }); return; }
     if (take(0.27 / this.energy)) {
-      if (this.cares && r.chance(SEASONAL)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
+      if (idle && r.chance(SEASONAL)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
       const near = sp === CAT ? w.map.objects.filter((o) => o.kind === 'cushion' && dist(o.x, o.z, a.b.x, a.b.z) < 15) : w.map.rests.filter((p) => dist(p.x, p.z, a.b.x, a.b.z) < 9);
       if (near.length && r.chance(0.6)) { const c = r.pick(near), p = this.around(w, a, c.x, c.z, 0, sp === CAT ? 0.4 : 1.8); if (p) q.push(this.go(p.x, p.z)); }
       q.push({ k: 'wait', n: T(r.range(12, 32)) });

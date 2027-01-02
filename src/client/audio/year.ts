@@ -28,7 +28,7 @@ const drum = (r: Rng, f: number, buzz: number): ((t: number, a: number) => numbe
     return (belly.bp(1.5 * w + 0.35 * osc(pitch) * k) + 0.4 * rib.bp(w)) * a;
   };
 };
-/** The flamboyant tree at noon, 8 s: five of them near enough to have a name, and the rest of the province. */
+/** The cherry tree at noon, 8 s: five of them near enough to have a name, and the rest of the county. */
 export function cicadas(r: Rng): Buf[] {
   const L = 8, X = 0.9, out = [secs(L + X), secs(L + X)], n = out[0].length;
   for (const [f, buzz, beat, g, pan] of [[4250, 172, 0, 0.9, 0.2], [4900, 205, 5, 0.75, 0.78], [5600, 148, 0, 0.6, 0.55], [3750, 120, 7, 0.55, 0.9], [6400, 232, 3, 0.4, 0.08]] as const) {
@@ -124,7 +124,7 @@ export function fire(r: Rng): Buf {
   }
   const x = loopify(o, L);
   for (let i = 0; i < 150; i++) { const s = secs(0.02); modal(s, 0, [[r.range(2200, 7800), r.range(0.0003, 0.0016), 1]], (0.15 + 0.85 * r.next() ** 4) * 0.6, 0.0001); round(x, s, L * r.next()); }
-  // A stalk of bamboo that nobody took out first.
+  // A knot of resin that nobody noticed.
   for (let i = 0; i < 9; i++) {
     const s = secs(0.09), f = r.range(1500, 2600), t = L * (i + r.next()) / 9, g = 0.35 + 0.65 * r.next();
     modal(s, 0, [[f, 0.005, 1], [f * 1.9, 0.003, 0.8], [f * 3.1, 0.0016, 0.6]], g, 0.0002); noise(s, r, { t: 0, dur: 0.012, f: 4600, q: 0.5, g: 0.9 * g });
@@ -134,7 +134,7 @@ export function fire(r: Rng): Buf {
 }
 
 // ---------------------------------------------------------------- spring
-/** Fine rain on banana leaves, 8 s. Too little to get wet, too much to hang out the washing. */
+/** Fine rain on apple leaves, 8 s. Too little to get wet, too much to hang out the washing. */
 export function drizzle(r: Rng): Buf[] {
   const L = 8, X = 0.7;
   return [0, 1].map(() => {
@@ -147,7 +147,7 @@ export function drizzle(r: Rng): Buf[] {
 }
 /** One drop on one leaf. */
 const drop = (o: Buf, r: Rng, t: number, f: number, g: number): void => { modal(o, t, [[f, 0.0022, 1], [f * 1.71, 0.0012, 0.5]], g, 0.0002); noise(o, r, { t, dur: 0.004, f: 1.3 * f, q: 0.7, g: 0.6 * g }); };
-/** What the thatch gives back, drop by drop, into the big jar. */
+/** What the roof gives back, drop by drop, into the rain barrel. */
 export const eaves = one(0.5, (o, r, v) => {
   const f = [1250, 1680, 1040, 1460][v];
   noise(o, r, { t: 0.001, dur: 0.01, f: 3800, q: 0.7, g: 0.4 });

@@ -14,8 +14,9 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const almanac = (ctx: Ctx, s: Season, side: 'brief' | 'dark'): HTMLElement =>
   h('p', { class: 'almanac-line' }, icon(SEASON[s]), h('span', {}, h('b', { text: `${cap(ctx.t(`season.${s}`))}. ` }), ctx.t(`${side}.${s}`)));
 
-/** What the thunder means. For the Farmer the same every time, and for an animal what everybody knows about its kind. */
-export const rainWord = (role: Role, species: number): Key => (role === 'farmer' ? 'rain.f' : role !== 'hider' ? 'rain.ghost' : WET & (1 << species) ? 'rain.stay' : 'rain.run');
+/** What to do about it. For the Farmer the same every time, and for an animal what everybody knows about its kind.
+ * During the thunder nobody is told to run: the herd does not run yet either, and whoever does then is the only one. */
+export const rainWord = (role: Role, species: number, pours = true, dry = false): Key => (role === 'farmer' ? 'rain.f' : role !== 'hider' ? 'rain.ghost' : WET & (1 << species) ? 'rain.stay' : dry ? 'rain.dry' : pours ? 'rain.run' : 'rain.wait');
 
 /** The round to come. */
 export const leaf = (ctx: Ctx, s: Season): HTMLElement =>

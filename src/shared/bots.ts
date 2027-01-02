@@ -6,7 +6,7 @@ import { frosty } from './frost.ts';
 import { dry } from './habits.ts';
 import { DRY, foxPose, onBar, SPRAY, WET, type Hap, type HapKind } from './happenings.ts';
 import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
-import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
+import { clearLine, nestle, NO_SOLIDS, type Cloud } from './collide.ts';
 import { BARN_DOOR, LEAF, type Collider, type FarmMap, type Spot } from './map.ts';
 import { clamp, dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
@@ -66,6 +66,8 @@ export class HiderMind extends Mind {
   /** Filled by the room: spend the card, optionally at a point. */
   useCard: (x?: number, z?: number) => boolean = () => false;
   private there = false;
+  /** Would rather be a duck, as soon as it really pours. */
+  private soak: { sp: Species; at: number } | null = null;
   constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
     super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze;
     this.nextMorph = T(this.rng.range(50, 120));
@@ -88,6 +90,8 @@ export class HiderMind extends Mind {
     if (!w.hunting || !f || this.style === 'heap') return inp;
     // Winter: has just set out. Is there a way round on bare ground?
     const t = this.q[0]; if (this.heed && w.rules.frost && t?.k === 'go' && t.t === 1 && t.path?.length) { t.path = this.discreet(w, a.b, t.path, t.run); t.i = 0; }
+    // Nobody hears a change in the rain. During the thunder everybody does.
+    if (this.soak && w.tick >= this.soak.at) { if (w.wet && this.want < 0) this.want = this.soak.sp; this.soak = null; }
     const b = a.b, d = dist(f.b.x, f.b.z, b.x, b.z);
     const line = d < 24 && clearLine(w.map, NO_SOLIDS, w.clouds, 2.1, f.b.x, EYE, f.b.z, b.x, b.y + 0.4, b.z);
     const off = Math.abs(wrap(yawTo(f.b.x, f.b.z, b.x, b.z) - f.b.yaw));
@@ -113,11 +117,11 @@ export class HiderMind extends Mind {
 
   /** A list can wait, as long as nothing has been begun. */
   protected override busy(): boolean { return this.q[0]?.k === 'work'; }
-  /** Most run like everybody else, and take their time like everybody else. But nobody hears a change in the rain, and a duck may go on with its list. */
+  /** Most run like everybody else, and take their time like everybody else. But a duck may go on with its list. */
   protected override thunder(w: World, a: Animal, s: { t: number; until: number }): void {
     if (!this.heed) return;
     const r = this.rng, k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
-    if (!(WET & (1 << a.b.sp)) && k < WISE.duck && j) this.want = r.pick(ALL_SPECIES.filter((q) => CHORE_WHO[j.k] & WET & (1 << q)));
+    if (!(WET & (1 << a.b.sp)) && k < WISE.duck && j) this.soak = { sp: r.pick(ALL_SPECIES.filter((q) => CHORE_WHO[j.k] & WET & (1 << q))), at: s.t + T(r.range(0.3, 4)) };
     else if (WET & (1 << a.b.sp) || k < WISE.duck + WISE.runs) super.thunder(w, a, s);
   }
   private discreet(w: World, b: P2 & { sp: Species }, way: P2[], run: boolean): P2[] {
@@ -274,7 +278,7 @@ export class BotFarmer {
     }
     const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
     const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
-      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
+      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1] - nestle(map, live.sp, live.x, live.z), live.z);
     // Came out from behind the hay as something else: as far as anyone can tell, that is another animal.
     const other = seen && live.sp !== this.last.sp && t - this.last.seen > T(0.5);
     if (seen && !other) this.last = { x: live.x, z: live.z, sp: live.sp, seen: t };
@@ -286,7 +290,7 @@ export class BotFarmer {
     let goal: P2 | null = null;
     if (prey && this.target) {
       const d = dist(self.x, self.z, prey.x, prey.z), h = SPEC[prey.sp].hit[1];
-      wantYaw = yawTo(self.x, self.z, prey.x, prey.z); wantPitch = Math.atan2(prey.y + h[1] * prey.size - EYE, d); turn = 3.2;
+      wantYaw = yawTo(self.x, self.z, prey.x, prey.z); wantPitch = Math.atan2(prey.y + h[1] * prey.size - nestle(map, prey.sp, prey.x, prey.z) - EYE, d); turn = 3.2;
       const off = Math.abs(wrap(wantYaw - this.yaw));
       if (d < FOCUS_RANGE - 1.2) {
         if (off < 0.3) msg.b |= B.aim;

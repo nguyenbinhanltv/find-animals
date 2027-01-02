@@ -141,7 +141,7 @@ export interface HudState {
   group: number;
   season: Season;
   /** A shower: it thunders and will pour in `soon` seconds (0 = it pours), and is over in `left` more. */
-  rain: { soon: number; left: number } | null;
+  rain: { soon: number; left: number; /** You are under something. */ dry: boolean } | null;
   role: Role; phase: Phase;
   /** Whole seconds left, or null for an open-ended phase. */
   seconds: number | null;
@@ -220,7 +220,7 @@ export interface ResultView {
   duel: DuelState | null;
   meId: string;
 }
-export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps' | 'thunder';
+export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps' | 'thunder' | 'geese';
 
 export interface UiApi {
   readonly settings: Settings;
@@ -334,6 +334,8 @@ export interface AudioApi {
   season(s: Season): void;
   /** 0..1, how hard it pours. Besides the sound of it: changes, growls and steps carry only RAIN_EARS as far while it does. */
   rain(k: number): void;
+  /** Wild geese cross the sky, now. */
+  geese(): void;
   /** The country station out of every loudspeaker: seconds since its first beat (100 to the minute, seven bars of four, the first one is the intro). Called every frame while it plays; null = off. Must not drift. */
   radio(at: number | null): void;
 }
