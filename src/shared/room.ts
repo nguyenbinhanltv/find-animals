@@ -311,7 +311,7 @@ export class Room {
     w.onCaught = w.onMiss = () => { this.phaseAll(); this.judge(); };
     // Whoever has the late copy of the bar must not even get a letter now: its postmark would say when.
     w.onChore = () => { for (const p of this.players) if (!this.late(p)) p.link?.send(this.phaseFor(p)); this.judge(); };
-    this.botFarmer = farmer.bot ? new BotFarmer(this.rng.fork(1e9), 'observe', rule.huntTicks, rule.film) : null;
+    this.botFarmer = farmer.bot ? new BotFarmer(this.rng.fork(1e9), 'observe', rule.huntTicks, rule.film, rules) : null;
 
     this.phase = 'loading'; this.ends = w.tick + READY_TIMEOUT;
     this.phaseAll(); this.roster();

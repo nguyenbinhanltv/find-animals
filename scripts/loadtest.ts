@@ -1,6 +1,6 @@
 // npm run loadtest: one full room (8 people, 100 NPCs) over real sockets with simulated lag.
 // Half the table has a good line, half has bad Wi-Fi. Takes about a minute.
-//   npm run loadtest -- [seconds] [NPCs instead of the usual 100, 0 = usual] [how many talk without ever stopping]
+//   npm run loadtest -- [seconds] [NPCs instead of the usual 100, 0 = usual] [how many talk without ever stopping]   (SEASON=winter in front for another season than summer)
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import WebSocket from 'ws';
@@ -13,7 +13,7 @@ import { B, decodeSnapshot, PROTOCOL, type InputMsg, type MeMsg, type PhaseMsg, 
 import { Act, ALL_SPECIES, SPEC } from '../src/shared/species.ts';
 import { packUp } from '../src/shared/voice.ts';
 
-const PORT = 8955, SECONDS = Number(process.argv[2] ?? 35), TALKERS = Number(process.argv[4] ?? 0);
+const PORT = Number(process.env.PORT ?? 8955), SECONDS = Number(process.argv[2] ?? 35), TALKERS = Number(process.argv[4] ?? 0);
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 interface Line { name: string; base: number; jitter: number; stallEvery: number; stall: number }
 const GOOD: Line = { name: 'fibre 15±4 ms', base: 15, jitter: 4, stallEvery: 0, stall: 0 }, BAD: Line = { name: 'wifi 60±35 ms + stalls', base: 60, jitter: 35, stallEvery: 6000, stall: 220 };
@@ -57,7 +57,7 @@ await new Promise<void>((ok) => srv.stdout!.on('data', (d) => String(d).includes
 const host = new Fake({ t: 'create', name: 'P1' }, GOOD, 1); while (!host.code) await sleep(20);
 const all = [host]; for (let i = 2; i <= 8; i++) all.push(new Fake({ t: 'join', code: host.code, name: `P${i}` }, i % 2 ? GOOD : BAD, i));
 // A bystander on loopback records what the server itself says every tick.
-const truth: Snapshot[] = []; await sleep(600); host.send({ t: 'start' });
+const truth: Snapshot[] = []; const SEASON = process.env.SEASON ?? 'summer'; await sleep(600); host.send({ t: 'board', b: { season: SEASON } }); host.send({ t: 'start' });
 let last = performance.now(), stop = false; (function spin() { const n = performance.now(), dt = (n - last) / 1000; last = n; for (const f of all) f.frame(dt); if (!stop) setTimeout(spin, 14); })();
 const seer = all.find((f) => f.line === GOOD)!; const orig = seer.snap.bind(seer), known = new Map<number, Snapshot['animals'][number]>();
 // A snapshot only mentions news, so put it on top of what was known.
@@ -71,7 +71,7 @@ const secs = (performance.now() - t0) / 1000;
 const owners = new Map(all.filter((f) => f.me?.animal).map((f) => [f.me!.animal, f.line] as const)), group = (id: number): string => owners.get(id)?.name ?? 'NPC', hes = new Map<string, number>(), walk = new Map<string, number>();
 for (let i = 5; i < truth.length; i++) for (const a of truth[i].animals) { const s = [0, 1, 2, 3, 4, 5].map((k) => truth[i - k].animals.find((o) => o.id === a.id)?.speed ?? -1), g = group(a.id); if (s.some((v) => v < 0)) continue; if (s[0] > 0.3) walk.set(g, (walk.get(g) ?? 0) + 0.05); if (s[5] > 0.5 && s[0] > s[5] * 0.8 && Math.min(...s.slice(1, 5)) < s[5] * 0.5) hes.set(g, (hes.get(g) ?? 0) + 1); }
 
-console.log(`# Load test: ${all.length} players, ${(truth.at(-1)?.animals.length ?? 0) - owners.size} NPCs, ${secs.toFixed(0)} s\nCPU ${cpus()[0].model.trim()}, Node ${process.version}\n\nserver tick load ${(peak * 100).toFixed(1)} % of one core's 50 ms budget (peak)\nmeanwhile: ${host.haps.join(', ') || 'nothing, the first event comes after about 25 s'}\n`);
+console.log(`# Load test: ${all.length} players, ${(truth.at(-1)?.animals.length ?? 0) - owners.size} NPCs, ${secs.toFixed(0)} s\nCPU ${cpus()[0].model.trim()}, Node ${process.version}\n\nserver tick load ${(peak * 100).toFixed(1)} % of one core's 50 ms budget (peak)\nseason: ${host.ph?.season}\nmeanwhile: ${host.haps.join(', ') || 'nothing, the first event comes after about 25 s'}\n`);
 console.log('| line | down KB/s | snapshot gap p50/p95/max ms | correction p50/p95/max cm | server queue mean | visible jumps/min |\n|---|---|---|---|---|---|');
 for (const l of [GOOD, BAD]) { const g = all.filter((f) => f.line === l), gaps = g.flatMap((f) => f.gaps), errs = g.flatMap((f) => f.errs).map((e) => e * 100); console.log(`| ${l.name} | ${(mean(g.map((f) => f.bytes + f.text)) / secs / 1024).toFixed(1)} | ${[pct(gaps, 0.5), pct(gaps, 0.95), Math.max(...gaps)].map((v) => v.toFixed(0)).join(' / ')} | ${[pct(errs, 0.5), pct(errs, 0.95), Math.max(...errs)].map((v) => v.toFixed(1)).join(' / ')} | ${mean(g.flatMap((f) => f.queue)).toFixed(2)} | ${(g.reduce((n, f) => n + f.jumps, 0) / g.length / secs * 60).toFixed(1)} |`); }
 console.log('\n| who | hesitations per minute of walking |\n|---|---|'); for (const [g, w] of walk) console.log(`| ${g} | ${((hes.get(g) ?? 0) / w * 60).toFixed(2)} |`);
