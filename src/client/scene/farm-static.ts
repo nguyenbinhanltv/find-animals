@@ -71,7 +71,7 @@ export class Rustle {
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.mat.name = 'corn'; this.mat.defines = { ...this.mat.defines, SWAY_ATTR: '' };
     this.mat.onBeforeCompile = (s) => {
-      patchPaint(s, 0.8, 0.6);
+      patchPaint(s, 0.8, 0.6, 'corn');
       s.uniforms.uRustle = { value: t }; s.uniforms.uClear = CLEAR;
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uClear;')
@@ -157,7 +157,8 @@ export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: TH
         pos[a + 2] = t[2] * x + t[6] * y + t[10] * z + t[14];
         if (wades && y < 0.05) pos[a + 1] = groundY(pos[a], pos[a + 2]) - 0.05;
         const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
-        nor[b] = (t[0] * nx + t[4] * ny + t[8] * nz) / p.s * 126; nor[b + 1] = (t[1] * nx + t[5] * ny + t[9] * nz) / p.s * 126; nor[b + 2] = (t[2] * nx + t[6] * ny + t[10] * nz) / p.s * 126;
+        // 122 and not 127: what stands a little taller than it was drawn has longer normals, and a byte that overflows points down.
+        nor[b] = (t[0] * nx + t[4] * ny + t[8] * nz) / p.s * 122; nor[b + 1] = (t[1] * nx + t[5] * ny + t[9] * nz) / p.s * 122; nor[b + 2] = (t[2] * nx + t[6] * ny + t[10] * nz) / p.s * 122;
         const foot = flat ? tone : tone * (0.74 + 0.26 * smooth(wy / 0.5));
         col[b] = clamp(K[i * 3] * foot * (1 + warm), 0, 1) * 65535; col[b + 1] = clamp(K[i * 3 + 1] * foot, 0, 1) * 65535; col[b + 2] = clamp(K[i * 3 + 2] * foot * (1 - warm), 0, 1) * 65535;
         col[b + 3] = sway ? clamp(sway(y), 0, 1) * 65535 : 0;
