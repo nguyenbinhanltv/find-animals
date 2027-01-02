@@ -161,11 +161,11 @@ describe('what is begun and not finished', () => {
     s = new Stage(1); const a = s.hider('a', DOG, 0, 0), p = s.spots('porch')[0], q = s.spots('latch')[0], j = s.list('a', 'rope', [s.spots('rope')[0].id]); s.w.startHunt(); s.stand(a, p, 0.5); s.tick(3); expect(s.work('a', () => a.b.mouth > 0)).toBeGreaterThan(0); expect(a.b.mouth).toBe(1); expect(s.traces('key')).toHaveLength(0);
     s.stand(a, q, 0.6); s.tick(3); expect(s.work('a', () => a.b.mouth === 0, 90)).toBeGreaterThan(0); expect(s.traces('latch')).toHaveLength(0); expect(j.done).toBe(false);
   });
-  // Regression: every other sheep left for the feed as soon as the cart rang, and the job was luck.
-  it('a flock on the move lets the cart ring, and still comes for what the Farmer throws', () => {
+  // Regression: every other sheep left as soon as a bell rang, and the job was luck.
+  it('a flock on the move lets the bell ring, and still comes for what the Farmer throws', () => {
     const w = s.w as unknown as { stir(what: string, x: number, z: number, r: number): void; gather(a: Animal, t: number): boolean }, a = s.hider('a', SHEEP, 0, 2), pals = Array.from({ length: 4 }, (_, i) => s.npc(SHEEP, -2 + i * 1.3, 4)), led = (): number => pals.filter((o) => (o.mind as unknown as { q: { k: string }[] }).q.some((t) => t.k === 'follow')).length;
     pals.forEach((o, i) => { o.mind = new Mind(i + 1); }); s.w.startHunt(); s.tick(2); expect(w.gather(a, s.w.tick)).toBe(true);
-    for (let i = 0; i < 10; i++) { w.stir('bell', 3, 4, 26); w.stir('spill', 3, 4, 15); s.tick(5); } s.tick(T(3)); expect(led()).toBe(4);
+    for (let i = 0; i < 10; i++) { w.stir('bell', 3, 4, 16); s.tick(5); } s.tick(T(3)); expect(led()).toBe(4);
     for (let i = 0; i < 10; i++) { w.stir('grain', 0, 6, 9); s.tick(5); } s.tick(T(2)); expect(led()).toBeLessThan(4);
   });
   it('a flock that was left standing has to be called again', () => {

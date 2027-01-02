@@ -1,7 +1,6 @@
-// The feed carts with their bells and unflappable drivers, and the heaps of feed they leave behind.
+// The feed cart, which is only ever seen lying on its side, and the heaps of feed on the ground.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { CartPose } from '../../shared/collide.ts';
 import { clamp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { Carver } from './farm-kit.ts';
 import { paintMaterial } from './paint.ts';
@@ -24,75 +23,18 @@ function standInCart(): THREE.Group {
   return root;
 }
 
-/** The cousin from the far bank bought the same cart in red: whatever was blue trades places with what was warm. */
-function repaint(src: THREE.BufferGeometry): THREE.BufferGeometry {
-  const g = src.clone(), c = g.attributes.color as THREE.BufferAttribute | undefined;
-  for (let i = 0; c && i < c.count; i++) { const r = c.getX(i), b = c.getZ(i); if (b > r * 1.04) c.setXYZ(i, b * 1.1, c.getY(i) * 0.62, r); }
-  return g;
-}
-
-export class CartView {
-  readonly root = new THREE.Group();
-  /** Everything that rocks on the axles. */
-  private readonly sprung = new THREE.Group();
-  /** Left and right wheel of an axle turn together and are drawn together. */
-  private readonly wheels: { o: THREE.Object3D; r: number }[] = [];
-  private bell: THREE.Object3D | null = null;
-  private driver: THREE.Object3D | null = null;
-  private readonly rest = new THREE.Quaternion();
-  private readonly own: THREE.BufferGeometry[] = [];
-  private readonly swing = new THREE.Quaternion();
-  private readonly axis = new THREE.Vector3(1, 0, 0);
-  private px = NaN; private pz = 0; private roll = 0; private go = 0; private t = 0;
-
-  constructor(model: THREE.Object3D | null, cousin = false) {
-    const src = model?.clone(true) ?? standInCart();
-    this.root.name = 'feed cart';
-    this.root.add(this.sprung);
-    src.position.set(0, 0, 0);
-    this.sprung.add(src);
-    src.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      if (model) mesh.material = paintMaterial({ scale: 1.4 }); else this.own.push(mesh.geometry);
-      if (cousin) { mesh.geometry = repaint(mesh.geometry); this.own.push(mesh.geometry); }
-      mesh.castShadow = mesh.receiveShadow = true;
-    });
-    src.updateMatrixWorld(true);
-    for (const [l, r] of WHEELS) {
-      const a = src.getObjectByName(l) as THREE.Mesh | undefined, b = src.getObjectByName(r) as THREE.Mesh | undefined;
-      if (!a?.isMesh || !b?.isMesh) continue;
-      const box = new THREE.Box3().setFromObject(a);
-      // Wheels stay on the ground while the body rocks.
-      this.root.attach(a); this.root.attach(b);
-      a.updateMatrix(); b.updateMatrix();
-      const pair = mergeGeometries([a.geometry, b.geometry.clone().applyMatrix4(a.matrix.clone().invert().multiply(b.matrix))]);
-      if (pair) { a.geometry = pair; this.own.push(pair); b.removeFromParent(); }
-      this.wheels.push({ o: a, r: Math.max(0.1, (box.max.y - box.min.y) / 2) });
-      if (!pair) this.wheels.push({ o: b, r: this.wheels[this.wheels.length - 1].r });
-    }
-    this.bell = src.getObjectByName('bell') ?? null;
-    if (this.bell) this.rest.copy(this.bell.quaternion);
-    this.driver = src.getObjectByName('driver') ?? null;
+/** The cart that will fall over, standing on its wheels: everything in the shape of one tree, each axle with both wheels in one piece. */
+export function cartModel(model: THREE.Object3D | null): THREE.Group {
+  const root = new THREE.Group(), src = model?.clone(true) ?? standInCart();
+  root.name = 'feed cart'; src.position.set(0, 0, 0); root.add(src); root.updateMatrixWorld(true);
+  for (const [l, r] of WHEELS) {
+    const a = src.getObjectByName(l) as THREE.Mesh | undefined, b = src.getObjectByName(r) as THREE.Mesh | undefined;
+    if (!a?.isMesh || !b?.isMesh) continue;
+    root.attach(a); root.attach(b); a.updateMatrix(); b.updateMatrix();
+    const pair = mergeGeometries([a.geometry, b.geometry.clone().applyMatrix4(a.matrix.clone().invert().multiply(b.matrix))]);
+    if (pair) { a.geometry = pair; b.removeFromParent(); }
   }
-
-  set(pose: CartPose, dt: number): void {
-    this.t += dt;
-    const moved = Number.isNaN(this.px) ? 0 : Math.hypot(pose.x - this.px, pose.z - this.pz);
-    this.px = pose.x; this.pz = pose.z;
-    this.root.position.set(pose.x, 0, pose.z);
-    this.root.rotation.y = pose.yaw;
-    // A jump (round restart) must not spin the wheels.
-    if (moved < 1) this.roll += moved;
-    this.go += ((pose.moving ? 1 : 0) - this.go) * Math.min(1, dt * 4);
-    const t = this.t, g = this.go;
-    for (const w of this.wheels) w.o.rotation.x = this.roll / w.r;
-    this.sprung.position.y = Math.abs(Math.sin(t * 9.1)) * 0.014 * g;
-    this.sprung.rotation.set(Math.sin(t * 6.3) * 0.012 * g, 0, Math.sin(t * 4.7) * 0.02 * g);
-    if (this.bell) this.bell.quaternion.copy(this.rest).multiply(this.swing.setFromAxisAngle(this.axis, Math.sin(t * 11) * 0.62 * g));
-    if (this.driver) this.driver.rotation.set(Math.sin(t * 6.3 + 0.9) * 0.05 * g, Math.sin(t * 0.7) * 0.25, Math.sin(t * 4.7 + 0.8) * 0.085 * g + Math.sin(t * 1.3) * 0.015);
-  }
-  dispose(): void { this.root.removeFromParent(); for (const g of this.own) g.dispose(); }
+  return root;
 }
 
 // --------------------------------------------------------------------- feed piles

@@ -525,7 +525,7 @@ export class Room {
   private botEvs: ReturnType<World['drain']> = [];
   private driveFarmer(): void {
     const w = this.world, id = this.farmerId;
-    const act = this.botFarmer!.think(w.map, w.epoch, w.snapshotFor(id, false), w.eventsFor(id, this.botEvs), w.meFor(id, 'farmer'));
+    const act = this.botFarmer!.think(w.map, w.snapshotFor(id, false), w.eventsFor(id, this.botEvs), w.meFor(id, 'farmer'));
     w.input(id, act.msg);
     if (act.card) w.useCard(id);
     if (act.grain) w.grain(id, act.grain.x, act.grain.z);

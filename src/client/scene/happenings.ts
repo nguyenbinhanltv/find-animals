@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { buried } from '../../shared/body.ts';
 import { BEAT, blow, EXPOSE, foxPose, FOX_V, GUST_FROM, SPRAY, STROKES, UFO_DROP, UFO_LIFT, UFO_OVER, UFO_REACH, ufoPose, type Hap, type HapKind } from '../../shared/happenings.ts';
-import { getMap, rotX, rotZ, type MapObject } from '../../shared/map.ts';
+import { getMap, inWater, rotX, rotZ, type MapObject } from '../../shared/map.ts';
 import { clamp, dist, lerp, Rng, smooth, TAU, yawTo } from '../../shared/math.ts';
 import { SPEC, type Species } from '../../shared/species.ts';
 import { skinnedMeshes } from '../assets.ts';
@@ -13,6 +13,7 @@ import type { Quality } from '../contracts.ts';
 import { Rig } from '../rig.ts';
 import type { RenderAnimal } from '../timeline.ts';
 import type { FarmView } from './farm.ts';
+import { cartModel } from './farm-cart.ts';
 import { Carver } from './farm-kit.ts';
 import { AIR, GUESTS } from './farm-props.ts';
 import { lin, S, type Fx } from './fx.ts';
@@ -349,8 +350,8 @@ export class HapView {
     this.fox.name = 'fox'; this.fox.rotation.order = 'YXZ'; this.fox.add(orangeDog());
 
     // The farm's own cart, minus the driver, who got off in time.
-    const cart = scene.getObjectByName('feed cart');
-    if (cart) {
+    const cart = cartModel(farm.cart);
+    {
       const isWheel = (o: THREE.Mesh): boolean => o.name.startsWith('wheel');
       const body = bake(cart, (o) => !isWheel(o) && o.name !== 'driver' && o.parent?.name !== 'driver'), P = body.attributes.position;
       this.cart.add(solid(body, 'fallen cart', 1.4));
@@ -396,11 +397,9 @@ export class HapView {
 
   private begin(h: Hap): void {
     if (h.k === 'heap') {
-      // Beside the road, on the side with more room, mouth towards the grain.
-      let yaw = 0, best = Infinity;
-      for (const r of getMap(2).routes) for (let i = 0; i + 1 < r.points.length; i++) { const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1], l = dist(ax, az, bx, bz), k = clamp(((h.x - ax) * (bx - ax) + (h.z - az) * (bz - az)) / (l * l), 0, 1), d = dist(h.x, h.z, lerp(ax, bx, k), lerp(az, bz, k)); if (d < best) { best = d; yaw = yawTo(ax, az, bx, bz); } }
-      const room = (s: number): number => { const x = h.x + Math.cos(yaw) * s * 3, z = h.z - Math.sin(yaw) * s * 3; return getMap(2).colliders.reduce((n, c) => (c.h > 0.1 ? Math.min(n, dist(c.x, c.z, x, z) - c.br) : n), 9); }, s = room(1) >= room(-1) ? 1 : -1;
-      if (s < 0) yaw += Math.PI;
+      // On the side of the heap where there is most room, mouth towards the grain.
+      const room = (a: number): number => { const x = h.x + Math.cos(a) * 3, z = h.z - Math.sin(a) * 3; return inWater(x, z, 1.5) ? 0 : getMap(2).colliders.reduce((n, c) => (c.h > 0.1 ? Math.min(n, dist(c.x, c.z, x, z) - c.br) : n), 9); };
+      let yaw = (h.t % 8) * (Math.PI / 4), best = room(yaw); for (let i = 1; i < 8; i++) { const a = (h.t + i) % 8 * (Math.PI / 4), r = room(a); if (r > best + 0.5) { best = r; yaw = a; } }
       // From here on the cart is to the left of its own heap, and falls to its right.
       this.cart.position.set(h.x + Math.cos(yaw) * 2.95, 0, h.z - Math.sin(yaw) * 2.95); this.cart.rotation.set(0, yaw + Math.PI, 0);
       this.heap.place(h.x, h.z, yaw + Math.PI / 2);

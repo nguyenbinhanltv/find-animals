@@ -40,7 +40,7 @@ const leaves = async (): Promise<void> => {
 // ------------------------------------------------------------------ rain, for somebody who hates it
 const rain = async (): Promise<void> => {
   const s = await practice('hider', 'spring'), said = (): Promise<string> => s.page.locator('.rainy').innerText().catch(() => '');
-  await js(s, `const t = w.tick + 62; w.pours = Infinity; w.rain = { t, until: t + 360 }; w.emit({ e: 'rain', ...w.rain }); const a = [...w.actors.values()].find((q) => q.role === 'hider').animal; Object.assign(a.b, { x: 0, z: 16, y: 0 });`);
+  await js(s, `const t = w.tick + 62; w.show.nextAt = Infinity; w.rain = { t, until: t + 360 }; w.emit({ e: 'rain', ...w.rain }); const a = [...w.actors.values()].find((q) => q.role === 'hider').animal; Object.assign(a.b, { x: 0, z: 16, y: 0 });`);
   await s.page.waitForSelector('.rainy:not([hidden])', { timeout: 4000 }); await sleep(300); const thunder = await said(); await shot(s, 'almanac-thunder'); ok(/Khoan chạy|Do not run yet/.test(thunder), `rain: nobody is sent running while it only thunders (${thunder.replace(/\s+/g, ' ')})`);
   await until(s, 'true'); await s.page.waitForFunction("/Chạy vô mái|Run for a roof/.test(document.querySelector('.rainy')?.textContent ?? '')", null, { timeout: 6000 }).then(() => ok(true, 'rain: but as soon as it pours'), () => ok(false, 'rain: but as soon as it pours'));
   await js(s, `const a = [...w.actors.values()].find((q) => q.role === 'hider').animal, t = w.map.objects.find((o) => o.kind === 'barn'); Object.assign(a.b, { x: t.x, z: t.z, y: 0 });`);
@@ -54,7 +54,7 @@ const year = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) {
     await act(s, 'practice', 'Út', 'hider'); await until(s, "d.phase.phase==='prep'", 30_000); await act(s, 'pick', 3); await sleep(200); await js(s, 'r.ends = w.tick + 1;'); await until(s, "d.phase.phase==='hunt'", 30_000); await sleep(1500);
     seasons.push(await dbg(s, (d) => d.phase.season as string)); programs.push(await s.page.evaluate('window.game.p.renderer.info.programs.length') as number);
-    if (seasons.at(-1) === 'autumn') { await js(s, "w.show.now = null; w.flies = w.tick + 1;"); const cue = await s.page.waitForFunction("/ngỗng trời|wild geese/i.test(document.body.innerText)", null, { timeout: 4000 }).then(() => true, () => false); ok(cue || !(await s.page.evaluate('window.game.p.ui.settings.cues')), 'geese: whoever reads the noises reads this one'); await shot(s, 'almanac-geese'); }
+    if (seasons.at(-1) === 'autumn') { await js(s, "w.show.now = null; w.show.call('geese');"); const cue = await s.page.waitForFunction("/ngỗng trời|wild geese/i.test(document.body.innerText)", null, { timeout: 4000 }).then(() => true, () => false); ok(cue || !(await s.page.evaluate('window.game.p.ui.settings.cues')), 'geese: whoever reads the noises reads this one'); await shot(s, 'almanac-geese'); }
     await act(s, 'toLobby'); await sleep(300);
   }
   ok(seasons.join() === 'summer,autumn,winter,spring,summer', `practice goes through the year (${seasons.join(', ')})`);

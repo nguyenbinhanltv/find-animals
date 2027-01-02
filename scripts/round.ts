@@ -31,7 +31,7 @@ export function round(c: Cell, seed: number, s: Stat): void {
   const need = Math.min(rule.need, hs.length);
   const full = (): boolean => { const b = w.bar(); return b.done >= b.total; };
   while (w.tick - from < rule.huntTicks && w.got() < need && w.farmer!.film > 0 && !full()) {
-    const a = bot.think(w.map, w.epoch, w.snapshotFor('f', false), w.eventsFor('f', evs), w.meFor('f', 'farmer'));
+    const a = bot.think(w.map, w.snapshotFor('f', false), w.eventsFor('f', evs), w.meFor('f', 'farmer'));
     w.input('f', a.msg); if (a.card) w.useCard('f'); if (a.grain) w.grain('f', a.grain.x, a.grain.z);
     w.step(); evs = w.drain();
     for (const e of evs) if (e.ev.e === 'growl') s.growls++; else if (e.ev.e === 'trace' && e.ev.k !== 'bike') s.traces++;

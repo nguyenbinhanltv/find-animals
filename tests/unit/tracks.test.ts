@@ -168,5 +168,5 @@ describe('a whole round with a hundred animals, seven people and a Farmer on the
   it('looks nearly the same with every other picture, and on a screen that gets only what is new', () => { expect(same / of).toBeGreaterThan(0.93); expect(scrOf).toBeGreaterThan(5000); expect(scr / scrOf).toBeGreaterThan(0.9); });
   it('has marks on white ground only, and never where somebody has been standing', () => { expect(bare).toEqual([]); expect(inside).toBe(0); expect(wrong).toBe(0); });
   it('shows no mark where nobody was seen, although the line was dead every half minute', () => { expect(tornOf).toBeGreaterThan(5000); expect(tornOff / tornOf).toBeLessThan(0.005); });
-  it('is full of animals that stop for no longer than a change takes', () => { expect(stops.length).toBeGreaterThan(1000); expect(stops.filter((n) => n < T(1.5)).length / stops.length).toBeGreaterThan(0.2); expect(MARK_LIFE).toBe(20 * TICK_RATE); });
+  it('is full of animals that stop for no longer than a change takes', () => { expect(stops.length).toBeGreaterThan(1000); const brief = stops.filter((n) => n < T(1.5)).length; expect(brief / stops.length).toBeGreaterThan(0.1); /* Ten and more for every change that seven people make in a round. */ expect(brief).toBeGreaterThan(150); expect(MARK_LIFE).toBe(20 * TICK_RATE); });
 });

@@ -84,14 +84,13 @@ export const HUNGER_WARN = T(35);
 export const HUNGER_GROWL = T(40);
 export const HUNGER_EVERY = T(10);
 
-// --- Feed cart --------------------------------------------------------------
-export const CART_FIRST = T(8);
-export const CART_EVERY = T(30);
-export const CART_TRAVEL = T(13);
-export const SPILL_LIFE = T(21);
-export const CART_SPILLS = [0.2, 0.5, 0.8] as const;
-/** The second cart sets out this much later. */
-export const CART_SHIFT = T(15);
+// --- Heaps of food ----------------------------------------------------------
+/** So many real animals come to one heap, at least and at most. The others see the crowd and walk on. Not always the same number: whoever counts the guests must not find out that one of them is a person. */
+export const SEATS = [6, 8] as const;
+/** Heaps come and go; their numbers begin above those of every place on the map. */
+export const HEAP_ID = 1000;
+/** To somebody who is looking for a meal, everyone who is eating there already makes the way so many metres longer. */
+export const ELBOWS = 1.3;
 
 // --- Farmer -----------------------------------------------------------------
 export const EYE = 1.62;

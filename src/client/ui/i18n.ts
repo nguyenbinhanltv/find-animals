@@ -115,7 +115,7 @@ const VI = {
   'toast.saddle': 'Hai tay đang cầm lái. Xuống xe rồi chụp.', 'toast.tower': 'Trên đây chỉ để ngó. Muốn chụp thì leo xuống.', 'toast.ghost': 'Lên ảnh rồi thì thành ma. Bay đi làm nốt việc.',
 
   // sound cues
-  'cue.bell': 'chuông xe', 'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
+  'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
   'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp', 'cue.saucer': 'ù ù trên trời', 'cue.fox': 'con cáo', 'cue.spray': 'vòi nước', 'cue.crash': 'rầm', 'cue.group': 'chụp cả nhà', 'cue.thunder': 'sấm', 'cue.geese': 'ngỗng trời',
 
   // results
@@ -322,7 +322,7 @@ const EN: Record<Key, string> = {
   connLost: 'Connection lost. Reconnecting…', 'toast.connBack': 'Back online.', 'toast.hungry': 'Your stomach is about to talk!', 'toast.ateSame': "The same spot won't fill you up.", 'toast.noGrain': 'Still scooping more grain.',
   'toast.saddle': 'Both hands on the handlebars. Get off to take photos.', 'toast.tower': 'Up here you only look. Photos happen on the ground.', 'toast.ghost': 'Photographed, so now you haunt. Go and finish your chores.',
 
-  'cue.bell': 'cart bell', 'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
+  'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
   'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle', 'cue.saucer': 'humming, above', 'cue.fox': 'the fox', 'cue.spray': 'sprinkler', 'cue.crash': 'a crash', 'cue.group': 'family photo', 'cue.thunder': 'thunder', 'cue.geese': 'wild geese',
 
   and: ' and ', gang: 'This whole gang',

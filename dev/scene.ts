@@ -183,7 +183,6 @@ function step(dt: number): void {
   }
   while (wakes.length && wakes[0].until < 0) wakes.shift();
   const tick = time * 20;
-  farm.setCarts(props.map.routes.map((_, i) => props.cart(i, tick, 0)), dt);
   farm.setProps(props, tick, false, 0);
   farm.setMarks(marks ? MARKS : []);
   // Two in the field by the gate, one up north; one of them only sits there.

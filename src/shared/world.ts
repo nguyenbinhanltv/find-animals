@@ -1,20 +1,20 @@
-// The authoritative farm: bodies, minds, cart, food, focus, photographs and cards.
+// The authoritative farm: bodies, minds, food, focus, photographs and cards.
 // It knows who owns which animal; nothing in here leaves the server except through
 // snapshotFor / eventsFor / meFor.
 import {
-  BELL_TICKS, BOW_RANGE, BOW_TICKS, CART_FIRST, GROUP_EVERY, GROUP_MIN, GROUP_RANGE, CART_EVERY, CART_SPILLS, CART_TRAVEL, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
+  BELL_TICKS, BOW_RANGE, BOW_TICKS, GROUP_EVERY, GROUP_MIN, HEAP_ID, GROUP_RANGE, CAUGHT_LINGER, DUST_RADIUS, DUST_TICKS, ECHO_RANGE,
   ENTOURAGE_MAX, ENTOURAGE_RANGE, ENTOURAGE_TICKS, EYE, FLOCK_NEED, FLOCK_RANGE, FLOCK_TICKS, FOCUS_TICKS, GHOST_SLOW, INNOCENT_SHARE, MUD_TICKS, STICK_TICKS, TRAP_EVERY, TRAP_FIRST, TRAP_RANGE, USE_REACH, FOV_AIM, GRAIN_COOLDOWN, GRAIN_LIFE, GRAIN_NOTICE,
   GRAIN_RANGE, HISTORY_TICKS, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, INPUT_BUFFER_MAX, SILENCE_TICKS, AWAY_TICKS, CHAT_EVERY, CHAT_MAX, JAM_TICKS, MAX_REWIND,
-  MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
+  MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SEATS, SHOT_COOLDOWN, T,
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
-import { Director, GEESE_FIRST, GEESE_GAP, PRANK_TICKS, SHOWER_FIRST, SHOWER_GAP, type HapKind } from './happenings.ts';
+import { Director, PRANK_TICKS, type HapKind } from './happenings.ts';
 import { DEAF } from './habits.ts';
-import { NO_RULES, RAIN_EARS, SHOWER, THUNDER, type Season, type SeasonRules } from './season.ts';
+import { NO_RULES, RAIN_EARS, type Season, type SeasonRules } from './season.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
-import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
-import { cartTime, Props, type Trace, type TraceKind } from './props.ts';
+import { FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
+import { Props, type Trace, type TraceKind } from './props.ts';
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass } from './nav.ts';
 import { HERDS, Mind, type Stimulus } from './npc.ts';
@@ -80,7 +80,7 @@ export interface TrapShot { i: number; photo: PhotoRecord | null }
 export interface GroupShot { of: number; n: number; photo: PhotoRecord }
 /** So many pictures fit on the strip, and so many of them from the boxes on the posts. */
 const STRIP = 6, STRIP_TRAPS = 2;
-interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; until: number; food: FoodSpot }
+interface Pile { id: number; kind: 'spill' | 'grain'; x: number; z: number; until: number; food: FoodSpot; /** For so many more real animals. */ seats: number }
 interface Frame { tick: number; list: Target[] }
 interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x: number; z: number }
 
@@ -90,7 +90,7 @@ const EMPTY_INPUT: InputMsg = { t: 'i', s: 0, b: 0, m: 0, y: 0, p: 0, v: 0, k: -
 
 export class World {
   tick = 0;
-  /** Bell clock starts here; Infinity = parked. */
+  /** When the hunt began; Infinity = not yet. */
   epoch = Infinity;
   readonly animals: Animal[] = [];
   private readonly ids = new Map<number, Animal>();
@@ -123,12 +123,8 @@ export class World {
   rain: { t: number; until: number } | null = null;
   /** Right now, and not just about to. */
   get wet(): boolean { return !!this.rain && this.tick >= this.rain.t && this.tick < this.rain.until; }
-  /** The sky throws its own dice, and looks at nobody while it does: first drops of the shower before and of the one to come, and when the day is over. */
-  private readonly sky: Rng; private rained = -Infinity; private pours = Infinity; private dusk = Infinity; private flies = Infinity;
   /** When wild geese last passed over the farm. Everybody hears them at the same moment, and most animals look up. */
   geese = -Infinity;
-  /** Does a shower begin between these two ticks? Only good for the next minute. */
-  breaks(from: number, to: number): boolean { return (this.rained >= from && this.rained <= to) || (this.pours >= from && this.pours <= to); }
   private pranks = 0;
   hungerOn = false;
   hunting = false;
@@ -152,8 +148,8 @@ export class World {
   constructor(readonly map: FarmMap, seed: Seed, readonly season: Season = 'summer', readonly rules: SeasonRules = NO_RULES) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
-    this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed)); this.sky = new Rng(typeof seed === 'number' ? seed ^ 0x2c1b3c6d : seed);
-    this.env = { map, tick: 0, props: this.props, solids: this.props.solids(0, -1), others: this.near, selfId: 0, freeMorph: false, work: false };
+    this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed), new Rng(typeof seed === 'number' ? seed ^ 0x2c1b3c6d : seed));
+    this.env = { map, tick: 0, props: this.props, solids: this.props.solids(0), others: this.near, selfId: 0, freeMorph: false, work: false };
   }
 
   byId(id: number): Animal | undefined { return this.ids.get(id); }
@@ -262,8 +258,6 @@ export class World {
   startHunt(ticks = Infinity, haps: readonly HapKind[] = []): void {
     this.errandEvery = this.idle.length ? ticks / (this.idle.length * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
     for (const a of this.actors.values()) a.hand = null;
-    this.dusk = this.tick + ticks; if (this.rules.showers) this.pours = this.tick + T(this.sky.range(SHOWER_FIRST[0], SHOWER_FIRST[1]));
-    if (this.season === 'autumn' && this.rules.habits) this.flies = this.tick + T(this.sky.range(GEESE_FIRST[0], GEESE_FIRST[1]));
     this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick; this.pranks = 0; this.show.begin(ticks, haps);
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
@@ -322,11 +316,10 @@ export class World {
 
   step(): void {
     const t = (this.env.tick = ++this.tick);
-    this.env.solids = this.props.solids(t, this.epoch);
-    this.map.routes.forEach((_, i) => this.stepCart(i, t));
+    this.env.solids = this.props.solids(t);
     for (let i = this.piles.length - 1; i >= 0; i--) if (t >= this.piles[i].until) { this.emit({ e: 'eaten', id: this.piles[i].id }); this.piles.splice(i, 1); }
     for (let i = this.clouds.length - 1; i >= 0; i--) if (t >= this.clouds[i].until) this.clouds.splice(i, 1);
-    this.stepSky(t);
+    if (this.rain && t >= this.rain.until) this.rain = null;
 
     const near = this.near; near.length = 0;
     for (const a of this.animals) if (a.caughtAt < 0 && !buried(a.b.act, a.b.actT)) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius, sp: a.b.sp });
@@ -345,35 +338,15 @@ export class World {
     this.stepTraps(t);
   }
 
-  /** Thunder, rain, and blue again. A shower that has begun pours itself out, whatever becomes of the round; but none begins just to be cut off. */
-  private stepSky(t: number): void {
-    // They wait until nothing else is going on: a yard that holds its breath for a photograph has no eyes for the sky.
-    if (this.hunting && t >= this.flies && !this.show.now) { this.geese = t; this.flies = t + T(this.sky.range(GEESE_GAP[0], GEESE_GAP[1])); this.emit({ e: 'geese' }); }
-    if (this.rain && t >= this.rain.until) this.rain = null;
-    if (!this.hunting || t < this.pours - THUNDER || this.pours > this.dusk - T(6)) return;
-    const s = (this.rain = { t: this.pours, until: this.pours + SHOWER }); this.rained = s.t; this.pours += T(this.sky.range(SHOWER_GAP[0], SHOWER_GAP[1])); this.emit({ e: 'rain', ...s });
-  }
-
-  private stepCart(i: number, t: number): void {
-    const c = cartTime(i, t, this.epoch), road = this.map.routes[i];
-    if (!(c >= CART_FIRST)) return;
-    const k = (c - CART_FIRST) % CART_EVERY;
-    if (k === 0) { this.emit({ e: 'bell', i }); const mid = cartPoint(road, 0.5); this.stir('bell', mid.x, mid.z, 26); }
-    for (const f of CART_SPILLS) if (k === Math.round(f * CART_TRAVEL)) {
-      const pose = this.props.cart(i, t, this.epoch), side = this.rng.chance(0.5) ? 1 : -1;
-      const x = pose.x + Math.cos(pose.yaw) * 1.35 * side, z = pose.z - Math.sin(pose.yaw) * 1.35 * side;
-      const p = this.pile('spill', x, z, t + SPILL_LIFE + this.rng.int(T(4)));
-      this.emit({ e: 'spill', id: p.id, x, z, until: p.until });
-      this.stir('spill', x, z, 15);
-    }
-  }
   private pile(kind: Pile['kind'], x: number, z: number, until: number): Pile {
     const id = ++this.pileSeq;
-    const p: Pile = { id, kind, x, z, until, food: { id: 1000 + id, kind, x, z, r: 1.5, mask: FEED_MASK } };
+    const p: Pile = { id, kind, x, z, until, food: { id: HEAP_ID + id, kind, x, z, r: 1.5, mask: FEED_MASK }, seats: SEATS[0] + this.rng.int(SEATS[1] - SEATS[0] + 1) };
     this.piles.push(p);
     return p;
   }
 
+  /** Is there room for one more at this heap? `take`: and that one is on its way. What is no heap has room for everybody. */
+  seat(x: number, z: number, take = true): boolean { const p = this.piles.find((q) => q.x === x && q.z === z); if (!p) return true; if (p.seats < 1) return false; if (take) p.seats--; return true; }
   /** A whole cartload. */
   heap(x: number, z: number, until: number): void { const p = this.pile('spill', x, z, until); p.food.r = 3; this.emit({ e: 'spill', id: p.id, x, z, until }); }
 
@@ -591,7 +564,7 @@ export class World {
       const cam: CamPose = { x: p.x, y: 1.15, z: p.z, yaw: p.yaw, pitch: -0.05, fov: 62 }, now = this.frames[this.frames.length - 1]?.list ?? [];
       const scene = { map: this.map, solids: this.env.solids, clouds: this.clouds };
       if (this.props.askew[i]) { this.trapShots.push({ i, photo: null }); return; }
-      const photo: PhotoRecord = { kind: 'trap', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(now.filter((a) => inPicture(scene, now, cam, a, TRAP_RANGE))), labels: [], sp: 0, c: this.rng.int(1000) };
+      const photo: PhotoRecord = { kind: 'trap', cam, tick: t, subject: 0, animals: this.posed(now.filter((a) => inPicture(scene, now, cam, a, TRAP_RANGE))), labels: [], sp: 0, c: this.rng.int(1000) };
       this.trapShots.push({ i, photo });
       const names = this.unnoticed(photo.animals);
       if (names.length) { this.lucky.push({ ...photo, labels: names }); if (this.lucky.length > 8) this.lucky.splice(this.lucky.reduce((m, p, k, l) => (p.labels.length < l[m].labels.length ? k : m), 0), 1); }
@@ -612,7 +585,7 @@ export class World {
     if (list.length < GROUP_MIN) { f.actor.notes.push('fewSitters'); return; }
     // The last frame is for somebody in particular.
     if (f.film <= 1) { f.actor.notes.push('lastFrame'); return; }
-    const photo: PhotoRecord = { kind: 'group', cam, tick: t, epoch: this.epoch, subject: 0, animals: this.posed(list), labels: [], sp: list[0].sp, c: this.rng.int(1000) }, labels = this.unnoticed(list);
+    const photo: PhotoRecord = { kind: 'group', cam, tick: t, subject: 0, animals: this.posed(list), labels: [], sp: list[0].sp, c: this.rng.int(1000) }, labels = this.unnoticed(list);
     f.film--; f.groupAt = t + GROUP_EVERY; f.shotAt = t + SHOT_COOLDOWN; f.focusId = f.focusT = 0;
     this.photos.push({ ...photo, labels }); this.groupShots.push({ of: list.length, n: labels.length, photo });
     this.emit({ e: 'group', x: f.b.x, z: f.b.z }); this.onMiss();
@@ -655,7 +628,7 @@ export class World {
     // From up there one can see everything and prove nothing.
     if (!f.b.aim || f.b.up > 0 || jammed || t < f.shotAt) { f.focusId = 0; f.focusT = 0; return; }
     const seen = this.seenAt(m.v);
-    const scene = { map: this.map, solids: this.props.solids(clamp(m.v, t - MAX_REWIND, t), this.epoch, this.past), clouds: this.clouds };
+    const scene = { map: this.map, solids: this.props.solids(clamp(m.v, t - MAX_REWIND, t), this.past), clouds: this.clouds };
     if (m.b & B.call) { this.portraitOf(f, seen, scene, t); return; }
     const id = pickTarget(scene, seen, f.b.x, EYE, f.b.z, aimDir(f.b.yaw, f.b.pitch), f.focusId);
     if (id && id === f.focusId) f.focusT = Math.min(FOCUS_TICKS, f.focusT + 1);
@@ -676,7 +649,7 @@ export class World {
       if (!ok && s && inPicture(scene, seen, cam, s)) { labels.push({ id: s.id, name: p.name }); p.stats.extra++; }
     }
     f.shots++; f.focusId = 0; f.focusT = 0;
-    this.photos.push({ kind: ok ? 'caught' : 'wrong', cam, tick: t, epoch: this.epoch, subject: id, animals: this.posed(seen), labels, sp: a.b.sp, c });
+    this.photos.push({ kind: ok ? 'caught' : 'wrong', cam, tick: t, subject: id, animals: this.posed(seen), labels, sp: a.b.sp, c });
     if (ok) {
       const who = a.owner!;
       f.shotAt = t + SHOT_COOLDOWN;
@@ -893,7 +866,7 @@ export class World {
         const cam: CamPose = { x: a.b.x + Math.sin(yaw) * d, y: a.b.y + y, z: a.b.z + Math.cos(yaw) * d, yaw: wrap(yaw + Math.PI), pitch: -Math.atan2(y - SPEC[a.b.sp].camY * 0.75, d), fov: 40 };
         const scene = { map: this.map, solids: this.env.solids, clouds: [] };
         if (!clearLine(this.map, this.env.solids, [], 0, cam.x, cam.y, cam.z, a.b.x, a.b.y + 0.4, a.b.z) || !inPicture(scene, now, cam, me)) continue;
-        return { kind: 'survivor', cam, tick: this.tick, epoch: this.epoch, subject: a.id, animals: this.posed(now), labels: [{ id: a.id, name: p.name }], sp: a.b.sp, c: this.rng.int(1000) };
+        return { kind: 'survivor', cam, tick: this.tick, subject: a.id, animals: this.posed(now), labels: [{ id: a.id, name: p.name }], sp: a.b.sp, c: this.rng.int(1000) };
       }
     }
     return null;

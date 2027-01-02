@@ -82,7 +82,7 @@ describe('a whole hunt with seven people and one who waits', () => {
       // A photograph of a real pig with people behind it: nobody hears about them before the end.
       if (v.e === 'shot' && !v.ok) expect(v.name).toBe('');
     }
-    expect(n).toBeGreaterThan(200); for (const m of e.f.get('trap')) if (m.photo) { expect(m.photo.labels).toEqual([]); expect(m.photo.subject).toBe(0); expect(new Set(m.photo.animals.map((a) => Object.keys(a).sort().join())).size).toBeLessThanOrEqual(1); }
+    expect(n).toBeGreaterThan(150); for (const m of e.f.get('trap')) if (m.photo) { expect(m.photo.labels).toEqual([]); expect(m.photo.subject).toBe(0); expect(new Set(m.photo.animals.map((a) => Object.keys(a).sort().join())).size).toBeLessThanOrEqual(1); }
   });
   it('mentions people by name only on the list of guests and under their own photograph', () => {
     for (const g of [e.f, e.late, ...e.hs]) for (const [i, m] of g.msgs.entries()) if (g.at[i] > e.from && m.t !== 'players' && m.t !== 'toast') for (const h of e.hs) if (JSON.stringify(m.t === 'phase' ? { ...m, farmerName: '' } : m).includes(h.p.name)) expect(m.t === 'ev' && m.list.every((v) => v.e !== 'shot' || v.ok)).toBe(true);

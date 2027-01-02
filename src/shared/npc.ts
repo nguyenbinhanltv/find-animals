@@ -1,5 +1,5 @@
 // Animal minds. An NPC only ever produces the same inputs a player can press.
-import { FLOCK_NEED, T } from './constants.ts';
+import { ELBOWS, FLOCK_NEED, HEAP_ID, T } from './constants.ts';
 import { NO_INPUT, type AnimalInput } from './body.ts';
 import { hitch, HERD_SPOT, WORK } from './chores.ts';
 import { CROWD, FAR, HABITS, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
@@ -95,18 +95,18 @@ export class Mind {
       if (this.pending && this.pending.weight > weight) return;
       this.pending = { at: w.tick + T(r.range(lo, hi)), tasks, weight };
     };
-    // A flock on the move lets the cart ring. Otherwise every other one is gone before it gets anywhere.
-    if ((what === 'bell' || what === 'spill') && this.q.some((t) => t.k === 'follow' && t.eager)) return;
+    // A flock on the move lets the bell ring. Otherwise every other one is gone before it gets anywhere.
+    if (what === 'bell' && this.q.some((t) => t.k === 'follow' && t.eager)) return;
     // A rabbit's first thought is not to have been noticed.
     if (sp === RABBIT && what !== 'quit' && d < 15 && r.chance(what === 'scatter' ? 0.55 : 0.85)) {
-      const snack = (what === 'grain' || what === 'spill') && d < 8 && r.chance(0.4);
+      const snack = what === 'grain' && d < 8 && r.chance(0.4) && w.seat(x, z);
       later(() => [{ k: 'wait', n: T(r.range(1.8, 4.5)) }, ...(snack ? this.feast(w, a, x, z, false) : [])], 0.05, 0.4, 5);
       return;
     }
-    // It would have to be a very good cart to get anybody out from under a roof.
-    if ((what === 'bell' || what === 'spill') && this.roof && w.wet && r.chance(0.65)) return;
+    // It would have to be a very good reason to get anybody out from under a roof.
+    if (what === 'bell' && this.roof && w.wet && r.chance(0.65)) return;
     // Cats have heard it all before.
-    if (sp === CAT && (what === 'spill' || what === 'grain' || what === 'bell') && !r.chance(0.12)) return;
+    if (sp === CAT && (what === 'grain' || what === 'bell') && !r.chance(0.12)) return;
     switch (what) {
       case 'bell': {
         if (d > 19 || !r.chance((a.b.act === Act.Rest ? 0.45 : 0.84) * (0.75 + this.greed * 0.25))) return;
@@ -120,14 +120,10 @@ export class Mind {
         });
         return;
       }
-      case 'spill':
-        if (d > 12 || !r.chance(0.8 * Math.min(1.1, this.greed + 0.25)) || (a.b.act === Act.Rest && r.chance(0.5)) || (a.b.y > 0.1 && r.chance(0.6)) || sp === CAT) return;
-        later(() => this.feast(w, a, x, z, sp === DUCK), 0.4, 2, 2);
-        return;
       case 'grain': {
         if (d > 9) return;
         const keen = KEEN[sp] * (a.b.act === Act.Rest ? 0.5 : 1);
-        if (r.chance(keen)) later(() => this.feast(w, a, x, z, false), 0.4, 1.7, 2);
+        if (r.chance(keen) && w.seat(x, z)) later(() => this.feast(w, a, x, z, false), 0.4, 1.7, 2);
         else if (r.chance(0.6)) later(() => [this.face(x, z, 16), { k: 'wait', n: T(r.range(1, 3)) }], 0.4, 1.5);
         return;
       }
@@ -226,7 +222,9 @@ export class Mind {
         then(0.4, 3.6, () => { const g = this.graze(w, a), to = g[0]; if (to?.k === 'go') to.run = dist(b.x, b.z, to.x, to.z) > 9 || r.chance(0.4); return g; });
         return;
       case 'heap':
-        if (sp === CAT || d > 30 || !r.chance(0.86)) return;
+        if (sp === CAT || d > 30 || !r.chance(0.5)) return;
+        // The rest looks up, sees how many are running already, and lets them.
+        if (!w.seat(h.x, h.z)) { if (d < 16) then(0.6, 2.4, () => [this.face(h.x, h.z, 16), { k: 'wait', n: T(r.range(0.8, 2.6)) }]); return; }
         then(0.5, 2.8, () => { const p = this.around(w, a, h.x, h.z, 0.8, 2.7) ?? this.around(w, a, h.x, h.z, 2, 4), out: Task[] = []; if (!p) return out; out.push(this.go(p.x, p.z, r.chance(sp === BUFFALO ? 0.1 : 0.75), 0.3), this.face(h.x, h.z, 14)); this.meal(out, a, 3 + r.int(4)); return out; });
         return;
     }
@@ -422,10 +420,14 @@ export class Mind {
     for (const f of w.foods()) {
       if (!(f.mask & bit) || f.id === avoid) continue;
       const d = dist(a.b.x, a.b.z, f.x, f.z);
-      const s = d * this.rng.range(0.6, 1.4) + (f.id === this.lastSpot ? 9 : 0);
-      if (d < reach * 2 && s < bs) { bs = s; best = f; }
+      if (d >= reach * 2) continue;
+      let s = d * this.rng.range(0.6, 1.4) + (f.id === this.lastSpot ? 9 : 0);
+      if (s >= bs || (f.id > HEAP_ID && !w.seat(f.x, f.z, false))) continue;
+      // Nobody likes to eat in a crowd.
+      for (const o of w.animals) if (o !== a && o.caughtAt < 0 && dist(o.b.x, o.b.z, f.x, f.z) < f.r + 0.6) s += ELBOWS;
+      if (s < bs) { bs = s; best = f; }
     }
-    if (best) this.lastSpot = best.id;
+    if (best) { this.lastSpot = best.id; if (best.id > HEAP_ID) w.seat(best.x, best.z); }
     return best;
   }
 

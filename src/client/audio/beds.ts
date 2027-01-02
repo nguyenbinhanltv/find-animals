@@ -112,25 +112,6 @@ export function vane(v: number, r: Rng): Buf {
 }
 
 // ---------------------------------------------------------------- positional loops
-/** Feed cart, 3.2 s = four turns of a wheel that is nearly round. */
-export function cart(r: Rng): Buf {
-  const L = 3.2, X = 0.3, o = secs(L + X), b = brown(r), lp = new Svf(330, 0.7), floor = new Svf(90, 0.7), gravel = new Svf(1500, 0.5);
-  let lump = 0;
-  for (let i = 0; i < o.length; i++) {
-    if (i % 32 === 0) lump = 0.5 + 0.5 * osc(i / SR / 0.8 + 0.25);
-    o[i] = floor.hp(lp.lp(b())) * (0.5 + 0.5 * lump * lump * lump) + gravel.bp(r.next() * 2 - 1) * (0.07 + 0.12 * lump);
-  }
-  const x = loopify(o, L);
-  for (let k = 0; k < 4; k++) {
-    const t = k * 0.8;
-    creak(x, r, t + 0.2, 0.3, [0, 62 + 6 * (k % 2), 0.6, 104, 1, 88], 760, 0.9);
-    thud(x, t + 0.03, 130, 74, 0.03, 0.55);
-    modal(x, t + 0.032, [[270, 0.03, 1], [455, 0.02, 0.6], [820, 0.01, 0.3]], 0.34);
-    modal(x, t + 0.43 + 0.03 * r.next(), [[340, 0.02, 1], [610, 0.014, 0.6]], 0.2);
-    if (k % 2) modal(x, t + 0.56, [[1046, 0.1, 0.4], [1254, 0.07, 0.25]], 0.07);
-  }
-  return x;
-}
 /** The pond licking its shore, 5 s. */
 export function water(r: Rng): Buf {
   const L = 5, X = 0.5, o = secs(L + X), f = new Svf(700, 0.8);

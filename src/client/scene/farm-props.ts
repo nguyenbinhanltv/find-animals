@@ -316,7 +316,7 @@ export class PropsView {
     if (gate) { small.add('hasp').at(gate.x, LOCK_Y, GATE.z - 0.18, Math.PI); this.latch = { spot: gate.id, lock: small.add('lock'), shackle: small.add('shackle'), key: small.add('key') }; }
   }
 
-  /** `epoch`: when the bell clock started; without it the trap cameras do not announce themselves. */
+  /** `epoch`: when the hunt began; without it the trap cameras do not announce themselves. */
   set(props: Props, tick: number, riding: boolean, epoch = -1): void {
     if (!this.map || !this.big) return;
     if (props !== this.props || tick < this.last - 40) { this.props = props; this.sum = NaN; for (const p of this.posts) { p.n = 0; p.from.copy(p.rest); p.now.copy(p.rest); } }

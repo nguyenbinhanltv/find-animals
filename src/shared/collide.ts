@@ -1,32 +1,10 @@
 // Movement resolution and ray tests over the shared obstacle list.
-import { LEAF, byStream, CART, cartPoint, makeCollider, onBridge, pondAt, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
-import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
+import { LEAF, byStream, onBridge, pondAt, streamAt, STREAM_HW, type Collider, type FarmMap } from './map.ts';
 import { CAT, CHICKEN, DUCK, type Species } from './species.ts';
 import { clamp, dist, smooth } from './math.ts';
 
-export interface CartPose { x: number; z: number; yaw: number; moving: boolean; run: number; k: number }
-
-/** A cart is a pure function of time since its bell clock started, so nobody has to send it. */
-export function cartPose(road: Route, t: number): CartPose {
-  const first = CART_FIRST;
-  if (t < first) return { ...cartPoint(road, 0), moving: false, run: -1, k: 0 };
-  const run = Math.floor((t - first) / CART_EVERY);
-  const k = Math.min(1, (t - first - run * CART_EVERY) / CART_TRAVEL);
-  const back = run % 2 === 1;
-  // Ease only the ends so the cart keeps a steady trundle.
-  const e = k < 0.1 ? smooth(k / 0.1) * 0.05 + k * 0.5 : k > 0.9 ? 1 - (smooth((1 - k) / 0.1) * 0.05 + (1 - k) * 0.5) : 0.1 + (k - 0.1) * (0.8 / 0.8);
-  const p = cartPoint(road, back ? 1 - e : e);
-  return { x: p.x, z: p.z, yaw: back ? p.yaw + Math.PI : p.yaw, moving: k < 1, run, k };
-}
-
-export const newCart = (): Collider => makeCollider(0, 0, 0, CART.hw * 2, CART.hd * 2, CART.h, { sight: true });
 /** Nothing big is about. */
 export const NO_SOLIDS: readonly Collider[] = [];
-/** Writes into `into`, so that nobody allocates per tick. */
-export function cartCollider(p: CartPose, into: Collider): Collider {
-  into.x = p.x; into.z = p.z; into.cos = Math.cos(p.yaw); into.sin = Math.sin(p.yaw);
-  return into;
-}
 
 export interface Pt { x: number; z: number }
 

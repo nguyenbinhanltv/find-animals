@@ -20,7 +20,7 @@ const farm = (season: Season, seed = 1): Stage => { const s = new Stage(2, seed)
 /** Lets the bot play the Farmer. `tell`: what it gets to hear besides. */
 function hunt(s: Stage, bot: BotFarmer, n: number, each?: (i: number) => void, tell: WorldEvent[] = []): void {
   let evs: ReturnType<World['drain']> = [];
-  for (let i = 0; i < n; i++) { each?.(i); const a = bot.think(s.w.map, s.w.epoch, s.w.snapshotFor('f', false), [...tell.splice(0), ...s.w.eventsFor('f', evs)], s.w.meFor('f', 'farmer')); s.w.input('f', a.msg); s.w.step(); evs = s.w.drain(); s.log.push(...evs.map((e) => e.ev)); }
+  for (let i = 0; i < n; i++) { each?.(i); const a = bot.think(s.w.map, s.w.snapshotFor('f', false), [...tell.splice(0), ...s.w.eventsFor('f', evs)], s.w.meFor('f', 'farmer')); s.w.input('f', a.msg); s.w.step(); evs = s.w.drain(); s.log.push(...evs.map((e) => e.ev)); }
 }
 /** What it thinks of somebody. */
 const sus = (bot: BotFarmer, a: Animal): number => (bot as unknown as { mem: Map<number, { sus: number }> }).mem.get(a.id)?.sus ?? 0;

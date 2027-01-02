@@ -125,7 +125,7 @@ export const groan = one(1.95, (o, r, v) => {
 });
 
 // ---------------------------------------------------------------- all over the farm
-/** Brass on a post, rope in the teeth: small, bright and in a great hurry. The cart's bell is its grandfather. */
+/** Brass on a post, rope in the teeth: small, bright and in a great hurry. */
 export const ring = one(2.9, (o, r) => {
   const f = 1108.7, parts: [number, number, number][] = [
     [0.5, 0.34, 0.16], [1, 0.62, 1], [1.0045, 0.55, 0.5], [1.22, 0.26, 0.3], [1.53, 0.24, 0.3], [2.03, 0.3, 0.62], [2.038, 0.26, 0.25], [2.74, 0.17, 0.34], [3.86, 0.1, 0.24], [5.2, 0.055, 0.15],

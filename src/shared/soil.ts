@@ -1,6 +1,6 @@
 // The lie of the land as numbers: where the water is, where feet have worn the grass away. The brush paints by it, the grass
 // grows by it, and the frost keeps to it, on the screen as well as in the head of a Farmer made of code.
-import { DUCK_POND, getMap, POND, ROUTES, STREAM_HW, STREAMS, WHEAT } from './map.ts';
+import { DUCK_POND, getMap, POND, STREAM_HW, STREAMS, TRACKS, WHEAT } from './map.ts';
 import { clamp, lerp, Rng, smooth } from './math.ts';
 
 /** World rectangle covered by the painted canvas and the baked shade: all of the farm, whatever part of it is open. */
@@ -59,7 +59,7 @@ interface Trail { pts: readonly Pt2[]; w: number }
 /** Worn routes. Widths are half-widths. */
 const TRAILS: readonly Trail[] = [
   { w: 1.3, pts: [[6, 74], [9.6, 52], [10.4, 38], [11, 30], [10.6, 24.4], [8.4, 19.6], [3.4, 18.3], [0, 17.4], [0, 12], [-1, 7], [-1.4, 2]] },
-  ...ROUTES.map((r) => ({ w: 1.3, pts: r.points })),
+  ...TRACKS.map((pts) => ({ w: 1.3, pts })),
   // Through the barn, the coop run and the hay, and over the north bridge.
   { w: 1.3, pts: [[-3, 0], [-8, -1.2], [-14, -2], [-18.5, -2], [-20, -6.5], [-20, -10.4], [-17.2, -13], [-13, -12], [-10, -12], [-7.8, -13.4], [-6.4, -14.7], [-2, -14.9], [4, -15.1], [9, -15], [13, -14.7], [16.4, -14.5], [17.8, -12.4], [19.8, -10.8], [26, -11.8], [29, -11.4]] },
   { w: 1, pts: [[2.6, -2], [6, -5.6], [10.6, -7.8], [15, -9.8], [18, -10.8]] },

@@ -98,7 +98,7 @@ export class Table {
 }
 /** What may be in an event, and nothing else. */
 export const SHAPES: Readonly<Record<string, string>> = {
-  trace: 'e,id,k,n,t,x,yaw,z', flash: 'e,i', morph: 'a,b,e,x,z', growl: 'e,x,z', sneeze: 'e,x,z', dust: 'e,until,x,z', grain: 'e,fx,fz,id,until,x,z', spill: 'e,id,until,x,z', eaten: 'e,id', bell: 'e,i', quit: 'e,x,z', fixed: 'e', shot: 'c,cam,e,id,left,name,ok,sp',
+  trace: 'e,id,k,n,t,x,yaw,z', flash: 'e,i', morph: 'a,b,e,x,z', growl: 'e,x,z', sneeze: 'e,x,z', dust: 'e,until,x,z', grain: 'e,fx,fz,id,until,x,z', spill: 'e,id,until,x,z', eaten: 'e,id', quit: 'e,x,z', fixed: 'e', shot: 'c,cam,e,id,left,name,ok,sp',
   hap: 'e,h', rain: 'e,t,until', geese: 'e', upshot: 'e,ids,k,n,of', bow: 'e,id,until,x,z', group: 'e,x,z',
 };
 export const NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];

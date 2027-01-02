@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '../../src/shared/constants.ts';
 import { CROWD, DEAF, EMBERS, HABITS, inTheWay, nooks, type Deed, type Where } from '../../src/shared/habits.ts';
-import { GEESE_GAP, HAPS } from '../../src/shared/happenings.ts';
+import { HAPS, QUIET, SKY } from '../../src/shared/happenings.ts';
 import { getMap, YARDS, type SpotKind, type Yard } from '../../src/shared/map.ts';
 import { dist } from '../../src/shared/math.ts';
 import { getNav, navClass } from '../../src/shared/nav.ts';
@@ -104,16 +104,17 @@ describe('all of them together', () => {
 });
 
 describe('wild geese', () => {
-  const flights = (season: Season, seed: number, npcs: number, each: (w: World, heard: boolean) => void = () => {}): number[] => { const w = farm(0, season, seed, npcs), at: number[] = []; w.startHunt(T(300), HAPS); for (let i = 0; i < T(300); i++) { w.step(); let h = false; for (const { ev, r } of w.drain()) if (ev.e === 'geese') { expect(r).toBe(0); expect(w.show.now).toBeNull(); at.push(w.tick); h = true; } each(w, h); } return at; };
-  it('pass in autumn, every minute or so, and nobody down here has anything to do with it', () => {
-    for (let seed = 1; seed <= 5; seed++) { const at = flights('autumn', seed, 0); expect(at.length).toBeGreaterThanOrEqual(3); for (let i = 1; i < at.length; i++) { expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(T(GEESE_GAP[0]) - 1); expect(at[i] - at[i - 1]).toBeLessThan(T(GEESE_GAP[1] + 20)); } }
+  const LONG = 600;
+  const flights = (season: Season, seed: number, npcs: number, each: (w: World, heard: boolean) => void = () => {}): number[] => { const w = farm(0, season, seed, npcs), at: number[] = []; w.startHunt(T(LONG), HAPS); for (let i = 0; i < T(LONG); i++) { w.step(); let h = false; for (const { ev, r } of w.drain()) if (ev.e === 'geese') { expect(r).toBe(0); expect(w.show.now).toBeNull(); at.push(w.tick); h = true; } each(w, h); } return at; };
+  it('pass in autumn, every fourth time that anything happens, and nobody down here has anything to do with it', () => {
+    for (let seed = 1; seed <= 5; seed++) { const at = flights('autumn', seed, 0); expect(at.length).toBeGreaterThanOrEqual(1); expect(at.length).toBeLessThanOrEqual(4); expect(at[0]).toBeLessThan(T(SKY.geese * (QUIET[1] + 36))); for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan(T(2 * QUIET[0])); }
     for (const s of ['summer', 'winter', 'spring'] as const) expect(flights(s, 2, 0)).toEqual([]);
   });
   it('and a good part of the herd stands still for it', () => {
     // Each flight against the moment before it was heard: how busy a herd is changes more from round to round than by the geese.
-    let calm = 0, before = 0, was = 0, n = 0, since = Infinity;
-    for (let seed = 1; seed <= 8; seed++) flights('autumn', seed, 60, (w, h) => { const still = w.animals.filter((a) => a.b.speed < 0.1).length / 60; if (h) was = still; since = h ? 0 : since + 1; if (since === 40) { calm += still; before += was; n++; } });
-    expect(n).toBeGreaterThan(16); expect(calm / n).toBeGreaterThan(before / n + 0.08);
+    let calm = 0, before = 0, n = 0; const still = (w: World): number => w.animals.filter((a) => a.b.speed < 0.1).length / 60, run = (w: World, ticks: number): void => { for (let i = 0; i < ticks; i++) { w.step(); w.drain(); } };
+    for (let seed = 1; seed <= 5; seed++) { const w = farm(0, 'autumn', seed, 60); w.startHunt(T(300), []); run(w, T(14)); for (let i = 0; i < 4; i++) { w.show.call('geese'); before += still(w); run(w, 41); calm += still(w); n++; run(w, T(25)); } }
+    expect(n).toBe(20); expect(calm / n).toBeGreaterThan(before / n + 0.08);
   }, 60_000);
 });
 

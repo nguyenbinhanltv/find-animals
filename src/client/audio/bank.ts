@@ -18,9 +18,9 @@ import { hybrid } from './hybrid.ts';
 import * as cam from './machines.ts';
 import * as year from './year.ts';
 
-export type LoopName = 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'gale' | 'trot' | 'wind' | 'insects' | 'darkroom' | 'cicadas' | 'crickets' | 'chill' | 'fire' | 'drizzle' | 'rain';
+export type LoopName = 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'gale' | 'trot' | 'wind' | 'insects' | 'darkroom' | 'cicadas' | 'crickets' | 'chill' | 'fire' | 'drizzle' | 'rain';
 /** What the game calls its loops. Two of its names were taken: by the breeze that always blows, and by a dog. */
-export const TAPE: Record<Parameters<AudioApi['loop']>[1], LoopName> = { cart: 'cart', jamWhirr: 'jamWhirr', water: 'water', bike: 'bike', wagon: 'wagon', saucer: 'saucer', spray: 'spray', wind: 'gale', pant: 'trot' };
+export const TAPE: Record<Parameters<AudioApi['loop']>[1], LoopName> = { jamWhirr: 'jamWhirr', water: 'water', bike: 'bike', wagon: 'wagon', saucer: 'saucer', spray: 'spray', wind: 'gale', pant: 'trot' };
 export type Extra = 'radio' | 'banjo' | 'banjoSoft' | 'tuba' | 'jawHarp' | 'block' | 'bird' | 'cow' | 'vane' | 'drip' | 'cicada' | 'leaves' | 'geese' | 'eaves' | 'frogs';
 export type SoundName = Sfx | LoopName | Extra;
 
@@ -50,7 +50,7 @@ export const BANK: Record<SoundName, Recipe> = {
   hybrid: one(S * S * HYBRID_TAKES, -14, (v, r) => hybrid((v % S) as Species, (Math.floor(v / S) % S) as Species, Math.floor(v / (S * S)), r)),
   growl: one(3, -16, animals.growl, 0.03), sneeze: one(3, -14, animals.sneeze),
 
-  bell: one(1, -18, foley.bell, 0.3), whistle: one(1, -15, foley.whistle, 0.04),
+  whistle: one(1, -15, foley.whistle, 0.04),
   shutter: one(3, -16, cam.shutter), printOk: one(2, -21, cam.printOk), printBad: one(2, -20, cam.printBad), jam: one(2, -16, cam.jam), fixed: one(1, -20, cam.fixed),
   focusTick: one(3, -32, cam.focusTick), focusLock: one(1, -26, cam.focusLock), dry: one(2, -25, cam.dry),
 
@@ -91,7 +91,7 @@ export const BANK: Record<SoundName, Recipe> = {
   chill: loop(-33, year.chill), fire: loop(-30, year.fire), drizzle: loop(-40, year.drizzle), eaves: one(4, -34, year.eaves, 0.05), frogs: one(3, -30, year.frogs, 0.05),
   rain: loop(-27, year.rain), thunder: one(2, -17, year.thunder, 0.4),
   saucer: loop(-20, events.saucer), spray: loop(-22, events.spray), gale: loop(-21, beds.gale), trot: loop(-22, events.trot),
-  cart: loop(-22, beds.cart), bike: loop(-19, beds.bike), wagon: loop(-19, beds.wagon), water: loop(-30, beds.water), jamWhirr: loop(-22, cam.jamWhirr),
+  bike: loop(-19, beds.bike), wagon: loop(-19, beds.wagon), water: loop(-30, beds.water), jamWhirr: loop(-22, cam.jamWhirr),
 };
 export const NAMES = Object.keys(BANK) as SoundName[];
 /** Made when their season comes, and thrown away when it goes: three quarters of the year nobody needs them. */

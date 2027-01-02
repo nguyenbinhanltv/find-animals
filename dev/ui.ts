@@ -182,7 +182,7 @@ const states: Record<string, () => void> = {
   hold: () => { H({}); ui.hold({ seconds: 21, farmerName: 'Bảy Cám', mine: false }); },
   cues: () => {
     H({}); // needs the sound-cues setting switched on
-    const kinds = ['saucer', 'fox', 'spray', 'crash', 'group', 'bell', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
+    const kinds = ['saucer', 'fox', 'spray', 'crash', 'group', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
     kinds.forEach((k, i) => ui.cue(k, (i * Math.PI) / 8 + 0.2, (i % 3) / 2)); ui.cue('sneeze', Math.PI / 2, 0.9);
   },
   paused: () => { H({}); ui.paused(true); },

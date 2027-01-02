@@ -30,7 +30,7 @@ export function rayAnimal(a: Target, pad: number, ox: number, oy: number, oz: nu
 
 /**
  * The single animal under the centre of the lens, or 0.
- * Only the nearest counts; walls, the cart, dust and other animals block.
+ * Only the nearest counts; walls, the hay wagon, dust and other animals block.
  * `held` gets a slightly wider tolerance so a steady hand is not punished.
  */
 export function pickTarget(s: Scene, animals: readonly Target[], ox: number, oy: number, oz: number, d: readonly [number, number, number], held: number): number {
