@@ -3,10 +3,11 @@
 import { CART_EVERY, CART_FIRST, EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
 import { moveDir, type AnimalInput } from './body.ts';
 import { frosty } from './frost.ts';
+import { dry } from './habits.ts';
 import { DRY, foxPose, onBar, SPRAY, WET, type Hap, type HapKind } from './happenings.ts';
 import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
 import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
-import { BARN_DOOR, LEAF, rotX, rotZ, type Collider, type FarmMap, type Kind, type Spot } from './map.ts';
+import { BARN_DOOR, LEAF, type Collider, type FarmMap, type Spot } from './map.ts';
 import { clamp, dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
 import { Mind, type Stimulus, type Task } from './npc.ts';
@@ -39,12 +40,6 @@ export const WISE = {
 } as const;
 /** Low enough to disappear in a heap of leaves. */
 export const LOW = bit(CHICKEN, DUCK, CAT, RABBIT);
-/** What keeps the rain off: half width and half depth, or how far a crown reaches. */
-const ROOFS: Partial<Record<Kind, readonly [number, number] | number>> = { barn: [6.2, 5.2], shed: [1.9, 2], coop: [2, 1.6], stallRed: [1.8, 1.3], stallBlue: [1.8, 1.3], tree: 2.1, watchtower: 1.5 };
-export function roofed(map: FarmMap, x: number, z: number): boolean {
-  for (const o of map.objects) { const r = ROOFS[o.kind], dx = x - o.x, dz = z - o.z; if (r && (typeof r === 'number' ? dx * dx + dz * dz < r * r : Math.abs(rotX(dx, dz, -o.rot)) < r[0] && Math.abs(rotZ(dx, dz, -o.rot)) < r[1])) return true; }
-  return false;
-}
 /** Somewhere on bare ground, all over the farm. */
 const bare: P2[][] = [];
 const bareGround = (map: FarmMap): P2[] => (bare[map.yard] ??= (() => { const b = map.bounds, nav = getNav(map, 'huge'), out: P2[] = []; for (let x = b.x0 + 1.5; x < b.x1; x += 3) for (let z = b.z0 + 1.5; z < b.z1; z += 3) if (frosty(x, z) < 0.1 && nav.open(x, z)) out.push({ x, z }); return out; })());
@@ -68,11 +63,9 @@ export class HiderMind extends Mind {
   private want: Species | -1 = -1;
   /** Filled by the room: spend the card, optionally at a point. */
   useCard: (x?: number, z?: number) => boolean = () => false;
-  /** The shower it has already made up its mind about, and when it gets going. */
-  private storm = -1; private offAt = 0;
   private there = false;
-  constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ private readonly heed = true) {
-    super(seed);
+  constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
+    super(seed); this.heed = heed;
     this.nextMorph = T(this.rng.range(50, 120));
   }
 
@@ -91,7 +84,8 @@ export class HiderMind extends Mind {
     const inp = super.think(w, a);
     const f = w.farmer;
     if (!w.hunting || !f || this.style === 'heap') return inp;
-    if (this.heed) this.season(w, a);
+    // Winter: has just set out. Is there a way round on bare ground?
+    const t = this.q[0]; if (this.heed && w.rules.frost && t?.k === 'go' && t.t === 1 && t.path?.length) { t.path = this.discreet(w, a.b, t.path, t.run); t.i = 0; }
     const b = a.b, d = dist(f.b.x, f.b.z, b.x, b.z);
     const line = d < 24 && clearLine(w.map, NO_SOLIDS, w.clouds, 2.1, f.b.x, EYE, f.b.z, b.x, b.y + 0.4, b.z);
     const off = Math.abs(wrap(yawTo(f.b.x, f.b.z, b.x, b.z) - f.b.yaw));
@@ -115,23 +109,12 @@ export class HiderMind extends Mind {
     return inp;
   }
 
-  /** What the year asks of somebody who would rather not be noticed. */
-  private season(w: World, a: Animal): void {
-    const b = a.b, r = this.rng, t = this.q[0];
-    // Winter: has just set out. Is there a way round on bare ground?
-    if (w.rules.frost && t?.k === 'go' && t.t === 1 && t.path?.length) { t.path = this.discreet(w, b, t.path, t.run); t.i = 0; }
-    if (!w.rules.showers || !w.rain) return;
-    if (w.rain.t !== this.storm) {
-      // Nobody hears a change in the rain, and a duck may go on with its list.
-      this.storm = w.rain.t; const k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
-      if (WET & (1 << b.sp)) return;
-      if (k < WISE.duck && j) this.want = r.pick(ALL_SPECIES.filter((s) => CHORE_WHO[j.k] & WET & (1 << s)));
-      else if (k < WISE.duck + WISE.runs) this.offAt = w.tick + T(r.range(0.6, 4));
-    }
-    if (!this.offAt || w.tick < this.offAt || b.work) return;
-    this.offAt = 0; if (WET & (1 << b.sp) || roofed(w.map, b.x, b.z)) return;
-    const near = w.map.objects.filter((o) => ROOFS[o.kind]).sort((p, q) => dist(p.x, p.z, b.x, b.z) - dist(q.x, q.z, b.x, b.z)).slice(0, 4);
-    for (const o of near) for (let i = 0; i < 4; i++) { const p = this.around(w, a, o.x, o.z, 0.5, o.kind === 'barn' ? 4 : 2); if (p && roofed(w.map, p.x, p.z)) { this.q = [this.go(p.x, p.z, r.chance(0.8)), { k: 'wait', n: Math.max(T(2), w.rain.until - w.tick - T(dist(p.x, p.z, b.x, b.z) / SPEC[b.sp].run) + T(r.range(-1, 3))) }]; return; } }
+  /** Most run like everybody else, and take their time like everybody else. But nobody hears a change in the rain, and a duck may go on with its list. */
+  protected override thunder(w: World, a: Animal, s: { t: number; until: number }): void {
+    if (!this.heed) return;
+    const r = this.rng, k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
+    if (!(WET & (1 << a.b.sp)) && k < WISE.duck && j) this.want = r.pick(ALL_SPECIES.filter((q) => CHORE_WHO[j.k] & WET & (1 << q)));
+    else if (WET & (1 << a.b.sp) || k < WISE.duck + WISE.runs) super.thunder(w, a, s);
   }
   private discreet(w: World, b: P2 & { sp: Species }, way: P2[], run: boolean): P2[] {
     const end = way[way.length - 1], nav = getNav(w.map, navClass(b.sp)), worth = (q: { len: number; white: number }): number => q.len + q.white * WISE.detour * (run ? 0.8 : 1), first = walkOf(b.x, b.z, way);
@@ -517,7 +500,7 @@ export class BotFarmer {
   /** Spring: it has been pouring for a while, and this one hates it. Does it stand there although the others have run? If nobody has, that says nothing. */
   private drip(map: FarmMap, a: SnapAnimal, m: Memory, t: number): void {
     const r = this.rain!; if (t < r.t + T(5) || t > r.until - T(1) || WET & (1 << a.sp) || a.speed > 0.6 || this.out.has(a.id)) return;
-    if (roofed(map, a.x, a.z)) { if (!this.fled.has(a.id)) { this.fled.add(a.id); m.sus -= 2; } return; }
+    if (dry(map, a.sp, a.x, a.z)) { if (!this.fled.has(a.id)) { this.fled.add(a.id); m.sus -= 2; } return; }
     if (this.fled.size < 2) return;
     this.out.add(a.id); m.sus += (WISE.soaked * this.fled.size) / (this.fled.size + this.out.size);
   }

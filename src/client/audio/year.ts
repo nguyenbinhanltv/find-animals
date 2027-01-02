@@ -113,7 +113,7 @@ export function chill(r: Rng): Buf[] {
     return loopify(o, L);
   });
 }
-/** Rice husks with a fire inside, 7 s. They do not burn, they think about it. */
+/** A small fire of logs that has burnt down, 7 s. It does not burn, it thinks about it. */
 export function fire(r: Rng): Buf {
   const L = 7, X = 0.6, o = secs(L + X), breath = new Svf(2600, 0.4), ash = new Svf(6200, 0.5);
   let a = 0;

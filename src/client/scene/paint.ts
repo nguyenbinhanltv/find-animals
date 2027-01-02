@@ -334,11 +334,11 @@ export const LIGHT_END = /* glsl */`
 }
 `;
 
-/** What counts as green: fresh leaves, tufts that were planted in all sorts of yellow, and corn, which is half straw to begin with. */
+/** What counts as green, and how much frost stays on it: fresh leaves, tufts that were planted in all sorts of yellow. Corn brings the colours of every season along and only wants less frost. */
 const KEY = { leaves: [-0.06, 1], tufts: [-0.2, 1], corn: [-0.34, 0.45] } as const;
 /** `dye`: what becomes of its green over the year, or nothing. Only what sways asks for it. */
 export function patchPaint(shader: THREE.WebGLProgramParametersWithUniforms, scale: number, brush: number, dye: keyof typeof KEY | null = 'leaves'): void {
-  Object.assign(shader.uniforms, PAINT, YEAR, { uPaintScale: { value: scale }, uBrushAmt: { value: brush }, uDye: dye ? dye === 'corn' ? YEAR.uCorn : YEAR.uLeaves : PLAIN, uKey: { value: new THREE.Vector2(...KEY[dye ?? 'leaves']) } });
+  Object.assign(shader.uniforms, PAINT, YEAR, { uPaintScale: { value: scale }, uBrushAmt: { value: brush }, uDye: dye && dye !== 'corn' ? YEAR.uLeaves : PLAIN, uKey: { value: new THREE.Vector2(...KEY[dye ?? 'leaves']) } });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_BEGIN}`)

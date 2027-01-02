@@ -1,5 +1,6 @@
 // Two places: a yard where things happen at their own pace, and a darkroom where nothing does.
 // The yard has four faces. All of it runs by the clock and by dice thrown here: nothing that anybody does gets in.
+import { EMBERS } from '../../shared/habits.ts';
 import { clamp, lerp } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
 import { POND } from '../../shared/map.ts';
@@ -12,8 +13,8 @@ export interface Ears { x: number; z: number; yaw: number }
 interface Spot { x: number; z: number; ref?: number; gone?: number }
 /** Barn roof. */
 const VANE: Spot = { x: -20, z: -2 };
-/** Heaps of husks that people let smoulder in winter: the same seven that the animals lie around. Only the nearest one is heard. */
-export const FIRES: readonly Spot[] = ([[-10, -2.8], [8.4, 12.8], [-21.2, -11.2], [-31.6, 8.8], [28.4, 16], [-38.6, -2.4], [39.6, -15.2]] as const).map(([x, z]) => ({ x, z, ref: 2.5, gone: 18 }));
+/** The fires of winter, where the animals lie around them. Only the nearest one is heard. */
+export const FIRES: readonly Spot[] = EMBERS.map(([x, z]) => ({ x, z, ref: 2.5, gone: 18 }));
 /** The near bank. */
 const LAKE: Spot = { x: POND.x - 4, z: POND.z, ref: 9, gone: 62 };
 

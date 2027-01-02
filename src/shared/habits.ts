@@ -1,7 +1,7 @@
 // How the herd lives through the year: where each kind likes to be when it has nothing to do, and what it does there. One table.
 // No season knows a trick that a person with the same few keys does not have, and one in five animals has never heard of seasons:
 // whoever does something else is odd, and that is all it says.
-import type { Collider, FarmMap, MapObject } from './map.ts';
+import type { Collider, FarmMap, Kind, MapObject } from './map.ts';
 import { inPond, POND, rotX, rotZ } from './map.ts';
 import type { Season } from './season.ts';
 import { SPEC, type Species } from './species.ts';
@@ -155,6 +155,12 @@ export function roofs(map: FarmMap, sp: Species): readonly Roof[] {
 }
 /** The roof over this head, if there is one. */
 export const roofOver = (map: FarmMap, sp: Species, x: number, z: number): Nook | null => roofs(map, sp).find(([q]) => Math.hypot(q.x - x, q.z - z) < q.b + 0.15)?.[0] ?? null;
+/** The same for somebody who only looks: half width and half depth of a building, or how far a crown reaches. */
+const COVER: Partial<Record<Kind, readonly [number, number] | number>> = { barn: [6.2, 5.2], shed: [1.9, 2], coop: [2, 1.6], stallRed: [1.8, 1.3], stallBlue: [1.8, 1.3], tree: 2.1, watchtower: 1.5 };
+export function dry(map: FarmMap, sp: Species, x: number, z: number): boolean {
+  for (const o of map.objects) { const r = COVER[o.kind], dx = x - o.x, dz = z - o.z; if (r && (typeof r === 'number' ? dx * dx + dz * dz < r * r : Math.abs(rotX(dx, dz, -o.rot)) < r[0] && Math.abs(rotZ(dx, dz, -o.rot)) < r[1])) return true; }
+  return roofOver(map, sp, x, z) !== null;
+}
 
 // ------------------------------------------------------------------ manners
 const ELBOW: Readonly<Record<string, number>> = { nest: 0.75, rope: 0.9, post: 0.9, porch: 1, latch: 1, dig: 0.9, bell: 1, trap: 0.9, wagon: 2.4 };

@@ -225,7 +225,7 @@ export const HAP: Record<HapKind, string> = {
   snow: s48(p('M24 4V44M7 14L41 34M41 14L7 34M24 11L18 6M24 11L30 6M24 37L18 42M24 37L30 42M13 17.5L6 19M35 30.5L42 29M35 17.5L42 19M13 30.5L6 29', 'none', `stroke="${TEAL}" stroke-width="3.4"`)),
   heap: s48(p('M2 45C6 32 14 24 21 24S35 32 39 45Z', HAY) + grains(15, 39) + grains(20, 31) + p('M22 20L41 8L46 17L28 29Z', BARN) + `<circle cx="38" cy="26" r="7.4" fill="${YEL}"/>` + p('M38 18.6V33.4M30.6 26H45.4', 'none', 'stroke-width="2.2"')),
 };
-/** Sun, leaf, a hat with a bobble on it, and a peach blossom: what people look at to know what time of year it is. */
+/** Sun, leaf, a hat with a bobble on it, and a blossom: what people look at to know what time of year it is. */
 const PETAL = 'M24 23C15 20 14 7 21 4L24 7.5L27 4C34 7 33 20 24 23Z';
 export const SEASON: Record<Season, string> = {
   summer: s48(p('M24 2V9M24 39V46M2 24H9M39 24H46M8.4 8.4L13.4 13.4M34.6 34.6L39.6 39.6M39.6 8.4L34.6 13.4M13.4 34.6L8.4 39.6', 'none', `stroke="${ORG}" stroke-width="4.4"`) + `<circle cx="24" cy="24" r="11.4" fill="${YEL}"/>` + p('M17.5 22.5C18.5 18.5 21.5 17 24.5 17', 'none', 'stroke="#F6E3A0" stroke-width="3"')),

@@ -48,6 +48,8 @@ export class Mind {
   home: Zone | null = null;
   /** Knows what time of year it is. From birth, and one in five does not. */
   cares = false;
+  /** Notices the weather and the year at all. Only the bots of a tournament can be told not to. */
+  heed = true;
   /** The place of the season it is at or on its way to, and the roof it has run for. */
   nook: Nook | null = null; private roof: Nook | null = null;
   /** The shower it has heard of already. */
@@ -289,7 +291,8 @@ export class Mind {
 
   // ------------------------------------------------------------ rain
   /** Feathers and mud do not mind. Everybody else would rather be somewhere dry, some of them sooner, and some never think of it. */
-  private thunder(w: World, a: Animal, s: { t: number; until: number }): void {
+  protected thunder(w: World, a: Animal, s: { t: number; until: number }): void {
+    if (!this.heed) return;
     const r = this.rng;
     // Work is work, and it gets neither lighter nor quieter by the weather.
     if (this.busy() || (this.pending && this.pending.weight > 4)) return;
@@ -420,7 +423,7 @@ export class Mind {
     const p = this.around(w, a, f.x, f.z, solid ? 0.75 : 0.1, f.r - 0.3);
     if (!p) return [];
     // Nobody strolls to dinner in the rain, unless it has feathers.
-    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p) || (w.wet && !(WET & (1 << a.b.sp))))];
+    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p) || (w.wet && this.heed && !(WET & (1 << a.b.sp))))];
     if (solid || f.kind === 'tray' || this.rng.chance(0.4)) out.push(this.face(f.x, f.z));
     this.meal(out, a, this.mouthfuls());
     return out;
@@ -435,7 +438,7 @@ export class Mind {
 
     // Most animals notice their stomach before the neighbours do.
     if ((w.tick - a.ate) / (SPEC[sp].full ?? 1) > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
-    if (w.wet && !(WET & (1 << sp)) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
+    if (w.wet && this.heed && !(WET & (1 << sp)) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
     if (a.b.y > 0.1 && r.chance(0.55)) { q.push({ k: 'wait', n: T(r.range(3, 9)) }); return; }
     // Home is where the others are. Now and then somebody moves.
     const home = this.home;

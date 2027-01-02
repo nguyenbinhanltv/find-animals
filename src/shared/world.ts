@@ -221,7 +221,7 @@ export class World {
     if (!p && !at) for (const o of this.rng.shuffle(this.animals.filter((n) => n.b.sp === sp && n.caughtAt < 0))) { p = this.freeSpot(sp, o.b.x, o.b.z, 0.8, 3); if (p) break; }
     p ??= this.freeSpot(sp, at?.x ?? 0, at?.z ?? 2, 0, 9) ?? { x: at?.x ?? 0, z: at?.z ?? 2 };
     const a = this.add(sp, p.x, p.z, mind, actor);
-    if (mind && this.rules.habits) mind.cares = this.rng.chance(1 - DEAF[1]);
+    if (mind && this.rules.habits) mind.cares = this.rng.chance(1 - DEAF[1]) && mind.heed;
     if (at) a.b.yaw = at.yaw;
     actor.animal = a; actor.last = { ...EMPTY_INPUT, s: actor.ack, m: a.b.yaw, y: a.b.yaw };
     if (actor.away) this.away(actor.pid, true);

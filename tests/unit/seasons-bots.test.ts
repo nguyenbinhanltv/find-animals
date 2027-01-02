@@ -1,7 +1,8 @@
 // The machine players and the year: they use what they can see of a season, each of them can be told not to, and neither habit wins by itself.
 import { describe, expect, it } from 'vitest';
 import { NONE, round, type Cell, type Stat } from '../../scripts/round.ts';
-import { BotFarmer, HiderMind, LOW, roofed, WISE, type FarmerStyle } from '../../src/shared/bots.ts';
+import { dry } from '../../src/shared/habits.ts';
+import { BotFarmer, HiderMind, LOW, WISE, type FarmerStyle } from '../../src/shared/bots.ts';
 import { T } from '../../src/shared/constants.ts';
 import { frosty } from '../../src/shared/frost.ts';
 import { WET } from '../../src/shared/happenings.ts';
@@ -58,7 +59,7 @@ describe('a Farmer in autumn', () => {
 });
 
 describe('a Farmer in the rain', () => {
-  const tree = getMap(2).objects.filter((o) => o.kind === 'tree').find((o) => [[0, -1.5], [1.4, -0.6], [-1.4, -0.6], [4.5, -2], [0, -9]].every(([x, z]) => getNav(getMap(2), 'farmer').open(o.x + x, o.z + z)) && !roofed(getMap(2), o.x + 4.5, o.z - 2))!;
+  const tree = getMap(2).objects.filter((o) => o.kind === 'tree').find((o) => [[0, -1.5], [1.4, -0.6], [-1.4, -0.6], [4.5, -2], [0, -9]].every(([x, z]) => getNav(getMap(2), 'farmer').open(o.x + x, o.z + z)) && !dry(getMap(2), CHICKEN, o.x + 4.5, o.z - 2))!;
   /** Three stand under a tree and a hen does not. He is made to stand there and watch. What does he think of the hen and of the others, compared with a dry day? */
   const watch = (heed: boolean, under: number): { wet: number; dry: number } => {
     const s = farm('spring', 3); s.w.startHunt(); const all = [[0, -1.5], [1.4, -0.6], [-1.4, -0.6]].map(([x, z], i) => s.npc([SHEEP, GOAT, RABBIT][i] as Species, tree.x + x + (i < under ? 0 : 5), tree.z + z)), hen = s.npc(CHICKEN, tree.x + 4.5, tree.z - 2), bot = new BotFarmer(3, 'observe', T(135), 0, heed ? RULES.spring : NO_RULES), eye = { x: tree.x, z: tree.z - 9 };
@@ -86,7 +87,7 @@ describe('hiders and the year', () => {
     const a = inside(true), b = inside(false); expect(a, `${a.toFixed(3)} against ${b.toFixed(3)}`).toBeGreaterThan(b + 0.01); expect(a).toBeLessThan(0.5);
   });
   it('in the rain most of those who hate it run for a roof, and the others could not care less', () => {
-    const dryOnes = (heed: boolean): number => { let n = 0, all = 0; for (let seed = 1; seed <= 5; seed++) { const s = party('spring', heed, seed, (i) => [CHICKEN, SHEEP, GOAT, RABBIT, CHICKEN, SHEEP][i] as Species, () => undefined, T(8)); s.w.rain = { t: s.w.tick + 1, until: s.w.tick + T(18) }; for (let i = 0; i < T(13); i++) { s.w.step(); s.w.drain(); } for (const a of s.w.animals) if (!(WET & (1 << a.b.sp))) { all++; if (roofed(s.w.map, a.b.x, a.b.z)) n++; } } return n / all; };
+    const dryOnes = (heed: boolean): number => { let n = 0, all = 0; for (let seed = 1; seed <= 5; seed++) { const s = party('spring', heed, seed, (i) => [CHICKEN, SHEEP, GOAT, RABBIT, CHICKEN, SHEEP][i] as Species, () => undefined, T(8)); s.w.rain = { t: s.w.tick + 1, until: s.w.tick + T(18) }; for (let i = 0; i < T(13); i++) { s.w.step(); s.w.drain(); } for (const a of s.w.animals) if (!(WET & (1 << a.b.sp))) { all++; if (dry(s.w.map, a.b.sp, a.b.x, a.b.z)) n++; } } return n / all; };
     const a = dryOnes(true), b = dryOnes(false); expect(a, `${a.toFixed(3)} against ${b.toFixed(3)}`).toBeGreaterThan(0.3); expect(a).toBeGreaterThan(b + 0.15);
   });
 });

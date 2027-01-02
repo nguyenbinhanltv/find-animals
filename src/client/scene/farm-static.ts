@@ -1,10 +1,12 @@
 // Merges every static prop into spatial chunks, bakes the sun's shade onto the ground, and keeps the corn apart, because corn talks.
+// Whatever grows is written anew into the same chunks with every season: same places, same trunks, not one draw call more.
 import * as THREE from 'three';
-import { FULL, POND, type FarmMap, type Kind } from '../../shared/map.ts';
+import { FULL, GATE, POND, type FarmMap, type Kind } from '../../shared/map.ts';
 import { clamp, Rng, smooth } from '../../shared/math.ts';
-import type { Season } from '../../shared/season.ts';
-import type { Kit, PartName } from './farm-kit.ts';
+import { SEASONS, type Season } from '../../shared/season.ts';
+import type { Kit, Part, PartName } from './farm-kit.ts';
 import { LIVE } from './farm-props.ts';
+import { coatOf, Trees, type Leafage } from './farm-trees.ts';
 import { courseX, groundY, PAINTED, shore, wear } from './ground.ts';
 import { paintMaterial, patchPaint } from './paint.ts';
 
@@ -123,63 +125,131 @@ export class Rustle {
 // ------------------------------------------------------------------ chunks
 export interface StaticWorld {
   group: THREE.Group; tris: number; shade: THREE.DataTexture;
-  /** Other crowns on the same trunks. Called with every change of season and every change of yard. */
+  /** Other crowns on the same trunks, other colours on everything that grows. Called with every change of season and every change of yard. */
   dress(s: Season): void;
 }
 
+/** What a chunk is made of: things that never change, then things that change colour, then crowns. */
+interface Chunk {
+  geo: THREE.BufferGeometry; pos: Float32Array; nor: Int8Array; col: Uint16Array; idx: Uint32Array;
+  soft: { p: Placed; part: Part; v0: number }[]; trees: Placed[];
+  /** Where the changing colours begin, where the crowns begin, and in the index too. */
+  softV: number; crownV: number; crownI: number;
+  /** Around everything but the crowns. */
+  mid: THREE.Vector3; r: number;
+}
+const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3();
+
+/** Colours of one copy: each is mixed from a slightly different pot of paint, and stands in its own dirt. */
+function wash(c: Chunk, p: Placed, K: ArrayLike<number>, v0: number): void {
+  const { pos, col } = c, flat = FLAT.has(p.part), tone = 0.94 + p.v * 0.1, warm = ((p.v * 7) % 1 - 0.5) * 0.06, r = (1 + warm) * 65535, g = 65535, b = (1 - warm) * 65535;
+  for (let i = 0, k = 0, a = v0 * 3 + 1, o = v0 * 4; k < K.length; i++, k += 3, a += 3, o += 4) {
+    const y = pos[a], foot = flat || y > 0.5 ? tone : tone * (0.74 + 0.26 * smooth(y / 0.5));
+    col[o] = Math.min(65535, K[k] * foot * r); col[o + 1] = Math.min(65535, K[k + 1] * foot * g); col[o + 2] = Math.min(65535, K[k + 2] * foot * b);
+  }
+}
+/** How much wind each corner of a part catches. Asked for thousands of times, so it is worked out once. */
+const winds = new WeakMap<ArrayLike<number>, Uint16Array>();
+function windOf(P: ArrayLike<number>, sway: (y: number) => number): Uint16Array {
+  let w = winds.get(P); if (!w) { w = new Uint16Array(P.length / 3); for (let i = 0; i < w.length; i++) w[i] = clamp(sway(P[i * 3 + 1]), 0, 1) * 65535; winds.set(P, w); }
+  return w;
+}
+/** Sets one copy of something into its chunk. */
+function stamp(c: Chunk, p: Placed, P: ArrayLike<number>, N: ArrayLike<number>, K: ArrayLike<number>, I: ArrayLike<number>, v0: number, i0: number): void {
+  const { pos, nor, col, idx } = c, sway = SWAY[p.part], wind = sway && windOf(P, sway), wades = (p.part === 'fence' || p.part === 'fenceGap') && shore(p.x, p.z) < 1.5, n = 122 / p.s; // 122 and not 127: what stands a little taller than it was drawn has longer normals, and a byte that overflows points down.
+  const [a0, a1, a2, , b0, b1, b2, , c0, c1, c2, , d0, d1, d2] = m.compose(at.set(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt * 0.6, p.rot, p.tilt, 'YXZ')), sc.set(p.s, p.s * p.sy, p.s)).elements;
+  for (let i = 0, k = 0, a = v0 * 3, b = v0 * 4; k < P.length; i++, k += 3, a += 3, b += 4) {
+    const x = P[k], y = P[k + 1], z = P[k + 2], nx = N[k], ny = N[k + 1], nz = N[k + 2];
+    pos[a] = a0 * x + b0 * y + c0 * z + d0; pos[a + 1] = a1 * x + b1 * y + c1 * z + d1; pos[a + 2] = a2 * x + b2 * y + c2 * z + d2;
+    nor[b] = (a0 * nx + b0 * ny + c0 * nz) * n; nor[b + 1] = (a1 * nx + b1 * ny + c1 * nz) * n; nor[b + 2] = (a2 * nx + b2 * ny + c2 * nz) * n;
+    col[b + 3] = wind ? wind[i] : 0;
+  }
+  wash(c, p, K, v0);
+  if (wades) for (let k = 0, a = v0 * 3; k < P.length; k += 3, a += 3) if (P[k + 1] < 0.05) pos[a + 1] = groundY(pos[a], pos[a + 2]) - 0.05;
+  for (let i = 0; i < I.length; i++) idx[i0 + i] = I[i] + v0;
+}
+
+/** One kit, one set of crowns, for every yard. */
+const grown = new WeakMap<Kit, Trees>();
+
 export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: THREE.Material): StaticWorld {
   const placed = place(map);
+  let trees = grown.get(kit); if (!trees) grown.set(kit, trees = new Trees(kit.get('tree')));
+  const woods = trees, off = (p: Placed): number => Math.hypot(p.x - GATE.x, p.z - GATE.z), star = placed.filter((p) => p.part === 'tree').reduce<Placed | null>((s, p) => (s && off(s) < off(p) ? s : p), null);
   // The last two chunks are the two cornfields.
   const cells: Placed[][] = Array.from({ length: CX * CZ + 2 }, () => []);
   for (const p of placed) {
     const i = clamp(Math.floor((p.x - FULL.x0) / (FULL.x1 - FULL.x0) * CX), 0, CX - 1), j = clamp(Math.floor((p.z - FULL.z0) / (FULL.z1 - FULL.z0) * CZ), 0, CZ - 1);
     cells[p.part === 'corn' ? CX * CZ + (p.z > 0 ? 0 : 1) : j * CX + i].push(p);
   }
-  const shade = new Shade(sun), group = new THREE.Group(), mat = paintMaterial({ scale: 0.8, sway: 'attr', brush: 0.6 });
-  let tris = 0;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3();
+  // The greens of the season are written into the chunks, so nobody has to dye them.
+  const shade = new Shade(sun), group = new THREE.Group(), mat = paintMaterial({ scale: 0.8, sway: 'attr', brush: 0.6, season: false }), chunks: Chunk[] = [];
+  const part = (p: Placed): Part => (p.part === 'tree' ? woods.trunk : kit.get(p.part));
+  let fixed = 0;
   for (const [ci, cell] of cells.entries()) {
     if (!cell.length) continue;
-    let nv = 0, ni = 0;
-    for (const p of cell) { const g = kit.get(p.part).geo; nv += g.attributes.position.count; ni += g.index!.count; }
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Uint16Array(nv * 4), idx = new Uint32Array(ni);
+    const soft = cell.filter((p) => coatOf(p.part, part(p), 'summer')), hard = cell.filter((p) => !soft.includes(p)), stand = cell.filter((p) => p.part === 'tree');
+    let crownV = 0, crownI = 0, softV = 0;
+    for (const p of cell) { const g = part(p).geo, n = g.attributes.position.count; crownV += n; crownI += g.index!.count; if (!soft.includes(p)) softV += n; }
+    let nv = crownV, ni = crownI; for (const p of stand) { const r = woods.room(p.v, p === star); nv += r.verts; ni += r.index; }
+    const c: Chunk = { geo: new THREE.BufferGeometry(), pos: new Float32Array(nv * 3), nor: new Int8Array(nv * 4), col: new Uint16Array(nv * 4), idx: new Uint32Array(ni), soft: [], trees: stand, softV, crownV, crownI, mid: new THREE.Vector3(), r: 0 };
     let v0 = 0, i0 = 0;
-    for (const p of cell) {
-      const g = kit.get(p.part).geo, P = g.attributes.position.array, N = g.attributes.normal.array, K = g.attributes.color.array, I = g.index!.array;
-      m.compose(at.set(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt * 0.6, p.rot, p.tilt, 'YXZ')), sc.set(p.s, p.s * p.sy, p.s));
-      const t = m.elements, count = P.length / 3, sway = SWAY[p.part], flat = FLAT.has(p.part), wades = (p.part === 'fence' || p.part === 'fenceGap') && shore(p.x, p.z) < 1.5;
-      // Each copy is mixed from a slightly different pot of paint.
-      const tone = 0.94 + p.v * 0.1, warm = ((p.v * 7) % 1 - 0.5) * 0.06;
-      for (let i = 0; i < count; i++) {
-        const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = (v0 + i) * 3, b = (v0 + i) * 4;
-        pos[a] = t[0] * x + t[4] * y + t[8] * z + t[12];
-        const wy = pos[a + 1] = t[1] * x + t[5] * y + t[9] * z + t[13];
-        pos[a + 2] = t[2] * x + t[6] * y + t[10] * z + t[14];
-        if (wades && y < 0.05) pos[a + 1] = groundY(pos[a], pos[a + 2]) - 0.05;
-        const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
-        // 122 and not 127: what stands a little taller than it was drawn has longer normals, and a byte that overflows points down.
-        nor[b] = (t[0] * nx + t[4] * ny + t[8] * nz) / p.s * 122; nor[b + 1] = (t[1] * nx + t[5] * ny + t[9] * nz) / p.s * 122; nor[b + 2] = (t[2] * nx + t[6] * ny + t[10] * nz) / p.s * 122;
-        const foot = flat ? tone : tone * (0.74 + 0.26 * smooth(wy / 0.5));
-        col[b] = clamp(K[i * 3] * foot * (1 + warm), 0, 1) * 65535; col[b + 1] = clamp(K[i * 3 + 1] * foot, 0, 1) * 65535; col[b + 2] = clamp(K[i * 3 + 2] * foot * (1 - warm), 0, 1) * 65535;
-        col[b + 3] = sway ? clamp(sway(y), 0, 1) * 65535 : 0;
-      }
-      for (let i = 0; i < I.length; i++) idx[i0 + i] = I[i] + v0;
-      if (p.part !== 'stone' || p.s > 0.6) shade.add(pos, idx, i0, I.length);
-      v0 += count; i0 += I.length;
+    for (const p of [...hard, ...soft]) {
+      const g = part(p), a = g.geo.attributes, I = g.geo.index!.array;
+      stamp(c, p, a.position.array, a.normal.array, a.color.array, I, v0, i0);
+      if (p.part !== 'stone' || p.s > 0.6) shade.add(c.pos, c.idx, i0, I.length);
+      if (v0 >= softV) c.soft.push({ p, part: g, v0 });
+      v0 += a.position.count; i0 += I.length;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    geo.computeBoundingSphere();
-    const field = ci >= CX * CZ, mesh = new THREE.Mesh(geo, field ? corn : mat);
+    c.geo.setAttribute('position', new THREE.BufferAttribute(c.pos, 3));
+    c.geo.setAttribute('normal', new THREE.BufferAttribute(c.nor, 4, true));
+    c.geo.setAttribute('color', new THREE.BufferAttribute(c.col, 4, true));
+    c.geo.setIndex(new THREE.BufferAttribute(c.idx, 1));
+    const field = ci >= CX * CZ, mesh = new THREE.Mesh(c.geo, field ? corn : mat);
     mesh.name = field ? 'corn' : 'props'; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
-    group.add(mesh);
-    tris += ni / 3;
+    group.add(mesh); chunks.push(c);
+    fixed += crownI / 3;
   }
-  return { group, tris, shade: shade.finish(), dress: () => { /* to come */ } };
+
+  /** Puts a crown on every trunk of a chunk. Returns where its corners and its index end. */
+  const plant = (c: Chunk, leaf: (p: Placed) => Leafage): readonly [verts: number, index: number] => {
+    let v = c.crownV, i = c.crownI;
+    for (const p of c.trees) { const l = leaf(p); stamp(c, p, l.P, l.N, l.K, l.I, v, i); v += l.P.length / 3; i += l.I.length; }
+    return [v, i];
+  };
+  const shadeWith = (leaf: (p: Placed) => Leafage): Uint8Array<ArrayBuffer> => { const layer = shade.layer(); for (const c of chunks) shade.add(c.pos, c.idx, c.crownI, plant(c, leaf)[1] - c.crownI, layer); return shade.finish(layer); };
+  const bare = shadeWith((p) => woods.crown('winter', p.v, p === star)), full = shadeWith(() => woods.old), tex = shade.texture(full);
+  // The full crowns are still on: the sphere around a chunk is the one it has always had. Only what sticks out of it later makes it grow.
+  for (const c of chunks) {
+    const end = c.crownV + c.trees.length * woods.old.P.length / 3, box = new THREE.Box3().setFromArray(c.pos.subarray(0, end * 3)), r = reach(c.pos, 0, c.crownV, box.getCenter(c.mid));
+    c.r = r; c.geo.boundingSphere = new THREE.Sphere(c.mid, r);
+  }
+
+  // The colours of the whole year are mixed while nobody is looking. After that a change of season is a matter of copying.
+  for (const c of chunks) for (const o of c.soft) for (const s of SEASONS) coatOf(o.p.part, o.part, s);
+
+  let now: Season | null = null;
+  const world: StaticWorld = { group, tris: fixed, shade: tex, dress: (s) => {
+    if (s === now) return;
+    const was = now; now = s; world.tris = fixed;
+    for (const c of chunks) {
+      const { position, normal, color } = c.geo.attributes as Record<string, THREE.BufferAttribute>, index = c.geo.index!;
+      for (const o of c.soft) wash(c, o.p, coatOf(o.p.part, o.part, s)!, o.v0);
+      const [last, end] = plant(c, (p) => woods.crown(s, p.v, p === star));
+      c.geo.boundingSphere!.radius = Math.max(c.r, reach(c.pos, c.crownV, last, c.mid));
+      c.geo.setDrawRange(0, end); world.tris += (end - c.crownI) / 3;
+      if (last > c.softV) send(color, c.softV * 4, last * 4);
+      if (last > c.crownV) { send(position, c.crownV * 3, last * 3); send(normal, c.crownV * 4, last * 4); send(index, c.crownI, end); }
+    }
+    // Bare boughs let the sun through, on the ground far away as well.
+    if (was === null || (was === 'winter') !== (s === 'winter')) { tex.image.data = s === 'winter' ? bare : full; tex.needsUpdate = true; }
+  } };
+  return world;
 }
+/** How far the corners from a to b are from the middle. */
+function reach(pos: Float32Array, a: number, b: number, o: THREE.Vector3): number { let r = 0; for (let i = a * 3; i < b * 3; i += 3) r = Math.max(r, (pos[i] - o.x) ** 2 + (pos[i + 1] - o.y) ** 2 + (pos[i + 2] - o.z) ** 2); return Math.sqrt(r); }
+/** Only what has changed goes to the graphics card. */
+function send(a: THREE.BufferAttribute, from: number, to: number): void { a.clearUpdateRanges(); a.addUpdateRange(from, to - from); a.needsUpdate = true; }
 
 /** Software-rasterised ground mask. R: shadow along the sun, G: what stands right above the ground. */
 class Shade {
@@ -192,12 +262,14 @@ class Shade {
   private readonly kz: number;
   constructor(sun: THREE.Vector3) { this.kx = sun.x / sun.y; this.kz = sun.z / sun.y; }
 
-  add(pos: Float32Array, idx: Uint32Array, from: number, n: number): void {
+  /** What throws its shadow all year, to draw the crowns of one season on top. */
+  layer(): Uint8Array<ArrayBuffer> { return this.sun8.slice(); }
+  add(pos: Float32Array, idx: Uint32Array, from: number, n: number, sun8 = this.sun8): void {
     const { kx, kz, s } = this;
     const X = (i: number, k: number): number => (pos[i] - k * pos[i + 1] - PAINTED.x) * s, Z = (i: number, k: number): number => (pos[i + 2] - k * pos[i + 1] - PAINTED.z) * s;
     for (let i = from; i < from + n; i += 3) {
       const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
-      this.tri(this.sun8, X(a, kx), Z(a, kz), X(b, kx), Z(b, kz), X(c, kx), Z(c, kz));
+      this.tri(sun8, X(a, kx), Z(a, kz), X(b, kx), Z(b, kz), X(c, kx), Z(c, kz));
       if (Math.min(pos[a + 1], pos[b + 1], pos[c + 1]) < 0.35) this.tri(this.low8, X(a, 0), Z(a, 0), X(b, 0), Z(b, 0), X(c, 0), Z(c, 0));
     }
   }
@@ -233,11 +305,14 @@ class Shade {
     }
     return src;
   }
-  finish(): THREE.DataTexture {
-    const a = this.blur(this.sun8, 2), b = this.blur(this.blur(this.low8, 2), 3);
-    const out = new Uint8Array(this.w * this.h * 2);
+  private foot: Uint8Array | null = null;
+  finish(layer: Uint8Array): Uint8Array<ArrayBuffer> {
+    const a = this.blur(layer, 2), b = this.foot ??= this.blur(this.blur(this.low8, 2), 3), out = new Uint8Array(this.w * this.h * 2);
     for (let i = 0; i < a.length; i++) { out[i * 2] = a[i]; out[i * 2 + 1] = Math.min(255, b[i] * 1.35); }
-    const t = new THREE.DataTexture(out, this.w, this.h, THREE.RGFormat);
+    return out;
+  }
+  texture(data: Uint8Array<ArrayBuffer>): THREE.DataTexture {
+    const t = new THREE.DataTexture(data, this.w, this.h, THREE.RGFormat);
     t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
     return t;
   }

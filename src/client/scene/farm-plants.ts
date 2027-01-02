@@ -1,14 +1,26 @@
 // Instanced greenery: tufts that avoid the paths, clover at the grazing spots, reeds along the water and lily pads on the lake.
+// A season repaints it and lets flowers come and go. Whatever is big enough to stand behind stays where it is, all year round.
 import * as THREE from 'three';
 import { BRIDGES, FULL, getMap, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
-import type { Kit, PartName } from './farm-kit.ts';
+import type { Kit } from './farm-kit.ts';
+import { GROWS, lotus, mustard, posy, recolour } from './farm-trees.ts';
 import { courseX, groundY, noise2, PAINTED, shore, wear } from './ground.ts';
 import { paintMaterial } from './paint.ts';
 import { WATER_Y } from './water.ts';
 
 interface Plant { x: number; y: number; z: number; rot: number; s: number; c: THREE.Color }
+/** One kind of plant: its geometry as the kit painted it, and its instances in cells. */
+interface Patch { name: keyof typeof GROWS; geo: THREE.BufferGeometry; old: Float32Array; meshes: THREE.InstancedMesh[] }
+
+/** Petals, and how many of the flowers are out. */
+const BLOOM: Record<Season, { petals: readonly string[]; share: number }> = {
+  summer: { petals: ['#ffffff', '#ffffff', '#ffe9a8', '#f3c9b8'], share: 1 }, autumn: { petals: ['#ffc42a', '#ffb41e', '#ffd957'], share: 1 },
+  winter: { petals: ['#ece8ea', '#e6dbe4'], share: 0.25 }, spring: { petals: ['#ffffff', '#ffd3de', '#f9a9c0', '#ffe782', '#d8c2f4'], share: 1 },
+};
+/** Where somebody has put in a row of mustard: strips of the garden and the edges of the fields, x and z from and to. */
+const BEDS: readonly (readonly [number, number, number, number])[] = [[-25.6, -21.8, 16.4, 18.4], [-17.8, -14, 16.3, 17.5], [-13.8, -10.8, 32.2, 35.4], [-9, 7, 37.75, 37.8], [-43, -37, 17.2, 18.6], [-41, -36, 26.2, 28.2], [41.6, 46, 4.7, 6.2]];
 
 const near = (c: Collider, x: number, z: number, m: number): boolean => {
   const dx = x - c.x, dz = z - c.z;
@@ -32,7 +44,11 @@ export class Plants {
   private readonly pads: THREE.InstancedMesh[] = [];
   /** Everything that low quality drops. */
   private readonly lush: THREE.Object3D[] = [];
-  tris = 0;
+  private readonly patches: Patch[] = [];
+  /** At most one of these is out at a time, so a season costs one draw call. */
+  private readonly guests: Partial<Record<'lotus' | 'mustard' | 'posy', THREE.InstancedMesh>>;
+  private season: Season | null = null;
+  private fancy = true;
 
   constructor(map: FarmMap, kit: Kit) {
     const rng = new Rng(31337), solid = map.colliders.filter((c) => c.br > 0), barn = map.objects.find((o) => o.kind === 'barn');
@@ -80,16 +96,42 @@ export class Plants {
       flowers.push({ x: o.x + rotX(Math.cos(a) * r, Math.sin(a) * r, o.rot), y: 0, z: o.z + rotZ(Math.cos(a) * r, Math.sin(a) * r, o.rot), rot: a, s: rng.range(0.8, 1.1), c: col('#ffe2a0') });
     }
 
+    // Guests, for one season each. They have dice of their own, so that nothing above this line moves by a hair.
+    const dice = new Rng(90210), posies: Plant[] = [], lotuses: Plant[] = [], rows: Plant[] = [], white = (): THREE.Color => new THREE.Color().setScalar(dice.range(0.93, 1.06));
+    for (const p of grass) if (dice.chance(0.17)) {
+      const x = p.x + dice.range(-0.7, 0.7), z = p.z + dice.range(-0.7, 0.7);
+      if (wear(x, z) < 0.25 && shore(x, z) > 0.4 && free(x, z, 0.1)) posies.push({ x, y: 0, z, rot: dice.next() * TAU, s: dice.range(0.8, 1.2), c: white() });
+    }
+    for (const p of pads) {
+      const a = dice.next() * TAU, x = p.x + Math.sin(a) * 0.3, z = p.z + Math.cos(a) * 0.3;
+      if (dice.chance(0.6) && shore(x, z) < -0.5 && lotuses.every((l) => Math.hypot(l.x - x, l.z - z) > 0.95)) lotuses.push({ x, y: WATER_Y + 0.01, z, rot: dice.next() * TAU, s: dice.range(0.85, 1.15), c: white() });
+    }
+    for (const [x0, x1, z0, z1] of BEDS) for (let z = z0; z <= z1; z += 0.66) for (let x = x0 + 0.5; x <= x1; x++) {
+      const clear = (at: number): boolean => wear(at, z) < 0.22 && shore(at, z) > 0.5 && !inMud(at, z) && !solid.some((c) => near(c, at, z, 0.32)) && !map.food.some((o) => Math.hypot(o.x - at, o.z - z) < o.r + 0.2) && !map.spots.some((o) => Math.hypot(o.x - at, o.z - z) < 0.9);
+      if (clear(x - 0.4) && clear(x) && clear(x + 0.4)) rows.push({ x, y: 0, z: z + dice.range(-0.03, 0.03), rot: dice.range(-0.04, 0.04) + (dice.chance(0.5) ? Math.PI : 0), s: 1, c: white() });
+    }
+    // Well mixed, so that the first hundred of them are as evenly spread as all of them.
+    for (const l of [flowers, pads, posies]) dice.shuffle(l);
+
     this.lush.push(...this.grow(kit, 'grassTuft', grass, 0.75, 3, 3), ...this.grow(kit, 'flower', flowers, 0.8, 2, 1));
     this.grow(kit, 'reed', reeds, 0.3, 1, 2);
     this.pads.push(...this.grow(kit, 'lilypad', pads, 0.5, 1, 1, false));
+    this.guests = { lotus: this.plant('lotus', lotus(), lotuses, 1, 1, false)[0], mustard: this.plant('mustard', mustard(), rows, 1, 1)[0], posy: this.plant('posy', posy(), posies, 1, 1)[0] };
+    if (this.guests.lotus) this.pads.push(this.guests.lotus);
+  }
+
+  private grow(kit: Kit, name: Patch['name'], list: Plant[], up: number, nx: number, nz: number, sway = true): THREE.InstancedMesh[] {
+    const geo = soften(kit.get(name).geo, up), meshes = this.plant(name, geo, list, nx, nz, sway);
+    this.patches.push({ name, geo, old: (geo.attributes.color.array as Float32Array).slice(), meshes });
+    return meshes;
   }
 
   /** One instanced mesh per cell of a coarse grid, so whole corners can be culled. */
-  private grow(kit: Kit, name: PartName, list: Plant[], up: number, nx: number, nz: number, sway = true): THREE.InstancedMesh[] {
-    const part = kit.get(name), geo = soften(part.geo, up), out: THREE.InstancedMesh[] = [];
+  private plant(name: string, geo: THREE.BufferGeometry, list: Plant[], nx: number, nz: number, sway = true): THREE.InstancedMesh[] {
+    const out: THREE.InstancedMesh[] = [];
     this.geos.push(geo);
-    const mat = paintMaterial({ scale: 1.3, brush: 0.5, ...(sway ? { sway: 'height' as const } : {}), ...(name === 'lilypad' ? {} : { side: THREE.DoubleSide }) });
+    // The colours of the season are in the geometry and in the instances already, so nobody has to dye them.
+    const mat = paintMaterial({ scale: 1.3, brush: 0.5, ...(sway ? { sway: 'height' as const, season: false } : {}), ...(name === 'lilypad' || name === 'lotus' ? {} : { side: THREE.DoubleSide }) });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const cell = nx * nz === 1 ? list : list.filter((p) => Math.min(nx - 1, Math.max(0, Math.floor((p.x - FULL.x0) / (FULL.x1 - FULL.x0) * nx))) === i && Math.min(nz - 1, Math.max(0, Math.floor((p.z - FULL.z0) / (FULL.z1 - FULL.z0) * nz))) === j);
@@ -102,14 +144,34 @@ export class Plants {
       mesh.name = name; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
       mesh.computeBoundingSphere();
       this.group.add(mesh); out.push(mesh);
-      this.tris += part.tris * cell.length;
     }
     return out;
   }
+  get tris(): number { let n = 0; for (const c of this.group.children as THREE.InstancedMesh[]) if (c.visible) n += c.geometry.index!.count / 3 * c.count; return n; }
 
   /** What is in bloom, and what is not there at all. */
-  dress(_s: Season): void { /* to come */ }
-  setLush(on: boolean): void { for (const o of this.lush) o.visible = on; }
+  dress(s: Season): void {
+    if (s === this.season) return;
+    this.season = s;
+    const { petals, share } = BLOOM[s], tones = petals.map((h) => new THREE.Color(h)), c = new THREE.Color();
+    for (const p of this.patches) {
+      const a = p.geo.attributes; (a.color.array as Float32Array).set(recolour(a.position.array, a.normal.array, p.old, GROWS[p.name][s])); a.color.needsUpdate = true;
+      if (p.name === 'lilypad') for (const o of p.meshes) o.count = Math.round(o.instanceMatrix.count * (s === 'winter' ? 0.4 : 1));
+      if (p.name === 'flower') for (const o of p.meshes) this.petal(o, tones, share, c);
+    }
+    const { lotus, mustard, posy } = this.guests;
+    if (lotus) lotus.visible = s === 'summer';
+    if (mustard) mustard.visible = s === 'winter';
+    if (posy) this.petal(posy, tones, s === 'spring' ? 1 : 0.5, c);
+    this.setLush(this.fancy);
+  }
+  /** Every flower keeps its colour until the year is round. */
+  private petal(mesh: THREE.InstancedMesh, tones: readonly THREE.Color[], share: number, c: THREE.Color): void {
+    mesh.count = Math.round(mesh.instanceMatrix.count * share);
+    for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, c.copy(tones[Math.floor((Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * tones.length)]).multiplyScalar(0.94 + (i * 7 % 13) / 100));
+    mesh.instanceColor!.needsUpdate = true;
+  }
+  setLush(on: boolean): void { this.fancy = on; for (const o of this.lush) o.visible = on; if (this.guests.posy) this.guests.posy.visible = on && (this.season === 'spring' || this.season === 'autumn'); }
   update(time: number): void { for (const p of this.pads) { p.position.y = Math.sin(time * 0.9) * 0.008; p.updateMatrix(); } }
   dispose(): void {
     for (const c of this.group.children) (c as THREE.InstancedMesh).dispose();
