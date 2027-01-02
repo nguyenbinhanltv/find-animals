@@ -2,12 +2,13 @@
 import { ELBOWS, FLOCK_NEED, HEAP_ID, T } from './constants.ts';
 import { NO_INPUT, type AnimalInput } from './body.ts';
 import { hitch, HERD_SPOT, WORK } from './chores.ts';
-import { CROWD, FAR, HABITS, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
+import { CROWD, FAR, HABITS, inDoor, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
 import { BAR, BEAT, DRY, EXPOSE, onBar, SPRAY, UFO_DROP, WET, type Hap } from './happenings.ts';
-import { BARN_DOOR, MUD, pondAt, type FoodSpot, type Spot, type Zone } from './map.ts';
+import { BARN_DOOR, bridgeEnd, eastBank, inWater, MUD, pondAt, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
 import { dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { Act, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOAT, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
+import { roomiest } from './spread.ts';
 import type { Animal, World } from './world.ts';
 
 export type Stimulus = 'bell' | 'spill' | 'grain' | 'scatter' | 'quit' | 'fox';
@@ -31,6 +32,8 @@ export type Task =
 export const HERDS: readonly (readonly [number, number])[] = [[2, 3], [2, 4], [1, 3], [1, 3], [2, 3], [4, 4], [1, 2], [1, 1], [1, 1], [2, 3]];
 /** One in eight has never minded getting wet, and it is the same one every time. Otherwise whoever stays out twice running would be a person. */
 const HARDY = 0.12;
+/** Nobody lies down or sits down to dinner in a corner that is this full already, unless there is nothing else. */
+const NO_ROOM = 1.25 ** 1.5;
 /** How tempting a handful of grain is. */
 const KEEN = [0.88, 0.72, 0.68, 0.42, 0.7, 0.5, 0.3, 0.75, 0, 0.35];
 
@@ -246,7 +249,8 @@ export class Mind {
     for (const h of HABITS[w.season][b.sp]) for (const n of nooks(w.map, h.at)) {
       const d = dist(n.x, n.z, b.x, b.z);
       if (d > FAR || n.up > (SPEC[b.sp].climbs ?? 0)) continue;
-      all.push({ n, h, s: ((d + 4) * r.range(0.6, 1.4)) / h.p - (h.mates ? h.mates * 5 * Math.min(3, this.others(w, a, n, b.sp)) : 0) });
+      const full = this.crush(w, b.sp, n.x, n.z); if (full > NO_ROOM) continue;
+      all.push({ n, h, s: ((d + 4) * r.range(0.6, 1.4) * full) / h.p - (h.mates ? h.mates * 5 * Math.min(3, this.others(w, a, n, b.sp)) : 0) });
     }
     all.sort((p, q) => p.s - q.s);
     for (const { n, h } of all.slice(0, 5)) {
@@ -417,11 +421,14 @@ export class Mind {
   protected pickFood(w: World, a: Animal, avoid = -1, reach = 16): FoodSpot | null {
     const bit = 1 << a.b.sp;
     let best: FoodSpot | null = null, bs = Infinity;
+    // Whoever is really hungry takes the nearest plate, full house or not.
+    const starved = w.tick - a.ate > T(40);
     for (const f of w.foods()) {
       if (!(f.mask & bit) || f.id === avoid) continue;
       const d = dist(a.b.x, a.b.z, f.x, f.z);
       if (d >= reach * 2) continue;
-      let s = d * this.rng.range(0.6, 1.4) + (f.id === this.lastSpot ? 9 : 0);
+      const full = starved || f.id > HEAP_ID ? 1 : this.crush(w, a.b.sp, f.x, f.z);
+      let s = (d + 2) * this.rng.range(0.6, 1.4) * full + (f.id === this.lastSpot ? 9 : 0) + (full > NO_ROOM ? 12 : 0);
       if (s >= bs || (f.id > HEAP_ID && !w.seat(f.x, f.z, false))) continue;
       // Nobody likes to eat in a crowd.
       for (const o of w.animals) if (o !== a && o.caughtAt < 0 && dist(o.b.x, o.b.z, f.x, f.z) < f.r + 0.6) s += ELBOWS;
@@ -455,10 +462,12 @@ export class Mind {
     if ((w.tick - a.ate) / (SPEC[sp].full ?? 1) > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
     if (w.wet && this.shuns(sp) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
     if (a.b.y > 0.1 && r.chance(0.55)) { q.push({ k: 'wait', n: T(r.range(3, 9)) }); return; }
+    // A sheep that has lost its flock goes looking for it.
+    if (sp === SHEEP && !a.owner && r.chance(0.6)) { const p = this.company(w, a); if (p) { q.push(this.go(p.x, p.z), { k: 'wait', n: T(r.range(2, 9)) }); return; } }
     // Home is where the others are. Now and then somebody moves.
     const home = this.home;
-    if (home && !a.owner && dist(a.b.x, a.b.z, home.x, home.z) > home.r + 5 && r.chance(0.4)) { const p = this.around(w, a, home.x, home.z, 0, home.r * 0.7); if (p) { q.push(this.go(p.x, p.z)); return; } }
-    if (home && !a.owner && r.chance(0.02)) { const other = w.map.zones.filter((z) => z !== home && z.who & (1 << sp)); if (other.length) this.home = r.pick(other); }
+    if (home && !a.owner && dist(a.b.x, a.b.z, home.x, home.z) > home.r + 3 && r.chance(0.5)) { const p = this.around(w, a, home.x, home.z, 0, home.r * 0.7); if (p) { q.push(this.go(p.x, p.z)); return; } }
+    if (home && !a.owner && sp !== SHEEP && r.chance(0.02)) { const other = w.map.zones.filter((z) => z !== home && z.who & (1 << sp)); if (other.length) this.home = roomiest(w.map, r, other, (z) => w.animals.reduce((k, o) => k + (o.mind?.home === z ? 1 : 0), 0), 1); }
     const habit = this.habit(w, a);
     if (habit) { q.push(...habit); return; }
     // Who knows what time of year it is has something to look forward to, and lies down more often for it.
@@ -470,6 +479,8 @@ export class Mind {
       if (idle && r.chance(SEASONAL)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
       const near = sp === CAT ? w.map.objects.filter((o) => o.kind === 'cushion' && dist(o.x, o.z, a.b.x, a.b.z) < 15) : w.map.rests.filter((p) => dist(p.x, p.z, a.b.x, a.b.z) < 9);
       if (near.length && r.chance(0.6)) { const c = r.pick(near), p = this.around(w, a, c.x, c.z, 0, sp === CAT ? 0.4 : 1.8); if (p) q.push(this.go(p.x, p.z)); }
+      // Anywhere but in the door of the barn.
+      else if (w.rules.habits && inDoor(w.map, a.b.x, a.b.z)) { const p = this.around(w, a, a.b.x, a.b.z, 2.5, 5); if (p) q.push(this.go(p.x, p.z)); }
       q.push({ k: 'wait', n: T(r.range(12, 32)) });
       return;
     }
@@ -638,10 +649,16 @@ export class Mind {
         return false;
       }
       case 'go': {
-        if (t.path === undefined) { t.path = getNav(w.map, navClass(b.sp)).path(b.x, b.z, t.x, t.z); t.i = 0; }
+        if (t.path === undefined) {
+          // For those who swim the map knows the water below a bridge, not the planks. Whoever stands on them has to get off at one end first.
+          const nav = getNav(w.map, navClass(b.sp)), off = navClass(b.sp) === 'duck' && !b.swim ? bridgeEnd(b.x, b.z, t.x, t.z) : null;
+          // From one bank to the other some of them take a bridge like everybody else.
+          const walks = !off && navClass(b.sp) === 'duck' && !inWater(b.x, b.z) && !inWater(t.x, t.z) && eastBank(b.x, b.z) !== eastBank(t.x, t.z) && this.rng.chance(0.5) ? getNav(w.map, 'big').path(b.x, b.z, t.x, t.z) : null;
+          t.path = walks ?? (off ? [off, ...(nav.path(off.x, off.z, t.x, t.z) ?? [])] : nav.path(b.x, b.z, t.x, t.z)); t.i = 0;
+        }
         if (!t.path || !t.path.length || ++t.t > T(25) || (t.until !== undefined && w.tick >= t.until)) return true;
         // Five seconds on the same half metre: round and round the goal, or somebody is lying in front of it. It was not that important.
-        if (w.rules.habits && t.t % T(5) === 1) { if (t.was && dist(t.was.x, t.was.z, b.x, b.z) < 0.6) return true; t.was = { x: b.x, z: b.z }; }
+        if (w.rules.habits && t.t % T(5) === 1) { if (t.was && dist(t.was.x, t.was.z, b.x, b.z) < 0.6) { this.sidestep(w, a); return true; } t.was = { x: b.x, z: b.z }; }
         let p = t.path[t.i];
         const last = t.i === t.path.length - 1;
         const d = dist(b.x, b.z, p.x, p.z);
@@ -654,6 +671,21 @@ export class Mind {
         return false;
       }
     }
+  }
+
+  /** Where the other sheep are, if there are not three of them around already. */
+  private company(w: World, a: Animal): P2 | null {
+    const d = (o: Animal): number => dist(o.b.x, o.b.z, a.b.x, a.b.z), pals = w.animals.filter((o) => o !== a && o.b.sp === SHEEP && o.caughtAt < 0).sort((m, n) => d(m) - d(n)), o = pals[FLOCK_NEED - 1];
+    return o && d(o) > 6 ? this.around(w, a, o.b.x, o.b.z, 0.9, 3) : null;
+  }
+
+  /** How full it is over there. A flock of sheep fills a small corner by itself, and would fall apart if every sheep minded. */
+  private crush(w: World, sp: number, x: number, z: number): number { const c = w.crush(x, z); return sp === SHEEP ? Math.min(1, c) : c; }
+
+  /** A moment's thought and a few metres somewhere else first, or the next idea would begin with the same wagon in front of the same nose. */
+  private sidestep(w: World, a: Animal): void {
+    const then = this.q[1]?.k; if (then && then !== 'wait' && then !== 'go') return;
+    const p = this.around(w, a, a.b.x, a.b.z, 2, 5); if (p) this.q.splice(1, 0, { k: 'wait', n: T(this.rng.range(0.5, 2.5)) }, this.go(p.x, p.z));
   }
 
   /** Animals talk while they walk, too. */

@@ -304,31 +304,39 @@ NPCs never change species. They do not flee from the Farmer as such, but most st
 
 | | Small, 2 players | Middle, 3 to 5 | Large, 6 to 8 |
 |---|---|---|---|
-| Size | 48 × 38 m | 85 × 69 m | 120 × 92 m |
+| Size | 48 × 38 m | 76 × 60 m | 96 × 76 m |
 | Burrows, pairs | 1 | 2 | 4 |
 | Bridges | 2 | 2 | 3 |
-| What is in it | gate, well, haystacks, mud hole, a **lake with a stream**, the **watchtower** | also barn, coop, orchard, vegetable garden, a **windmill**, a pasture, two **cornfields** | also a **market**, an **old machine yard**, and the eleven places below |
+| What is in it | gate, well, haystacks, mud hole, a **lake with a stream**, the **watchtower** | also barn, coop, orchard, vegetable garden, a **windmill**, a pasture, two **cornfields** | also a **market**, an **old machine yard**, and the places inside the fence below |
 
 It is one farm in the style of New England: red barn, white boards, wooden fences, low stone walls. With fewer people the outer parts are fenced off with hurdles.
 
+**Inside the fence**
+
 | Where | What | In play |
 |---|---|---|
-| West | The **Farmer's house**, white boards and green shutters, behind a ranch gate with roses | The porch is open and has a roof. The highest building in the west |
-| West | The **duck pond** with a jetty, a rowing boat and a willow | Ducks and geese swim and dive |
-| South-west | The **back yard**: greenhouse, log shed, hydrangeas, two carrot beds | Blocks the view |
-| North-west | The **spruce wood** with birches and stumps | Branches down to the ground hide whoever stands behind. Nobody can walk through them |
-| North | The **silo** with flour sacks, barrels and crates at its foot, and the **water tower** | Landmarks |
-| North | The **wheat**, behind a stone wall | Small ones disappear up to the neck, and the tips shake |
-| North | The **bee meadow** by the stream | Open |
-| North-east | The **sunflowers** | Hide everybody |
-| East | The **lavender** | Low rows |
-| East | **Hives and flour sacks** by the mill | Small things to stand behind |
-| South-east | The **maples**, with buckets for the syrup | Shade, and a colour of their own |
+| West | The **Farmer's house**, white boards and green shutters, behind a ranch gate with roses. It looks east, at the barn | The porch is open and has a roof. The highest building in the west |
+| South-west | The **duck pond** with a jetty, a rowing boat, a willow and an oak with a swing | Ducks and geese swim and dive |
+| South-west | The **greenhouse** and three carrot beds | Blocks the view |
+| North-west | The **log shed** under the first birches | Blocks the view |
+| North | One field of **wheat** | Small ones disappear up to the neck, and the tips shake |
+| North | The meadow by the stream | Open |
+| North-east | The second **cornfield** | Hides everybody |
+
+**Beyond the fence, in sight and out of reach**
+
+| Where | What |
+|---|---|
+| North-west | The **spruce wood** |
+| North | The **silo**, the **water tower** and the other fields of wheat |
+| North-east | The **sunflowers** |
+| East | The **lavender** and the hives |
+| South-east | The **maples**, with buckets for the syrup |
 
 - **The stream** cuts the farm in two from the north fence to the south fence. Animals that cannot swim get across only on the bridges, except rabbits: in every yard a pair of burrows joins both banks. Ducks and geese swim, and the Farmer wades through at half speed.
 - **Corn and wheat.** Nobody bumps into them. Corn hides whoever is inside, but shakes at the top when somebody moves. One sees 1.5 m deep into both.
 - **Views.** Almost everything solid blocks views up to its height. Fences stop bodies but not cameras. Some have a hole for chickens, cats and rabbits.
-- **Beyond the fence** nobody goes: fields, neighbouring farms, a town with a white steeple, other people's cows and sheep (never nearer than about 30 m, so that they are nobody's alibi), and a hay cart. A flock of geese and a balloon circle in the distance and swallows circle the roofs, except in winter.
+- **Further out** there are fields, neighbouring farms, a town with a white steeple, other people's cows and sheep (never nearer than about 30 m, so that they are nobody's alibi), and a hay cart. A flock of geese and a balloon circle in the distance and swallows circle the roofs, except in winter.
 
 ## 11. The seasons
 

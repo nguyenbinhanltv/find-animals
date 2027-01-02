@@ -40,15 +40,15 @@ const near = { mates: 1 } as const, apart = { mates: -1 } as const;
 /** In the order of the species: chicken, duck, pig, goat, goose, sheep, buffalo, dog, cat, rabbit. */
 export const HABITS: Record<Season, readonly (readonly Habit[])[]> = {
   summer: [
-    [h('shade', 1.3, 'two two lie'), h('bush', 1, 'two lie two'), h('barn', 1, 'two lie')],
+    [h('shade', 1.3, 'two two lie'), h('bush', 1, 'two lie two'), h('barn', 0.7, 'two lie')],
     [h('lake', 1.6, 'stand lie one'), h('shore', 0.7, 'one lie')],
-    [h('mud', 1.6, 'two lie two'), h('shade', 1, 'lie'), h('barn', 1, 'lie')],
+    [h('mud', 1.6, 'two lie two'), h('shade', 1, 'lie'), h('barn', 0.7, 'lie')],
     [h('ledge', 1, 'up lie'), h('shade', 0.5, 'lie')],
     [h('shore', 1.2, 'stand one lie', near), h('lake', 0.7, 'stand lie')],
-    [h('shade', 1.2, 'lie', near), h('barn', 0.8, 'lie', near)],
+    [h('shade', 1.2, 'lie', near), h('barn', 0.6, 'lie', near)],
     [h('mud', 2, 'two lie two', { long: 1.5 }), h('shade', 1, 'lie', { long: 1.3 }), h('shore', 0.9, 'lie', { long: 1.3 })],
-    [h('shade', 1.2, 'lie'), h('barn', 0.9, 'lie'), h('bush', 0.5, 'lie')],
-    [h('stone', 1.3, 'two lie'), h('barn', 1, 'lie two'), h('ledge', 0.5, 'up lie')],
+    [h('shade', 1.2, 'lie'), h('barn', 0.6, 'lie'), h('bush', 0.5, 'lie')],
+    [h('stone', 1.3, 'two lie'), h('shade', 0.9, 'lie two'), h('barn', 0.7, 'lie two'), h('ledge', 0.5, 'up lie')],
     [h('hole', 1.4, 'lie down lie'), h('bush', 1, 'lie'), h('shade', 0.7, 'lie')],
   ],
   autumn: [
@@ -64,27 +64,27 @@ export const HABITS: Record<Season, readonly (readonly Habit[])[]> = {
     [h('beds', 1.1, 'one two one lie'), h('heap', 1.3, 'lie')],
   ],
   winter: [
-    [h('barn', 1.2, 'lie', near), h('hay', 1.1, 'lie', near), h('embers', 0.8, 'lie', near)],
+    [h('barn', 0.8, 'lie', near), h('hay', 1.1, 'lie', near), h('embers', 0.8, 'lie', near)],
     [h('lake', 1.4, 'lap stand lap stand'), h('shore', 0.8, 'lie', near)],
-    [h('barn', 1.4, 'lie', near), h('hay', 1, 'lie', near), h('embers', 1, 'lie', near)],
+    [h('barn', 0.7, 'lie', near), h('hay', 1, 'lie', near), h('embers', 1, 'lie', near)],
     [h('ledge', 1.2, 'up lie'), h('hay', 0.5, 'lie', near)],
     [h('shore', 1.2, 'stand call lie', near)],
     [h('hay', 1.3, 'lie', near), h('corner', 0.8, 'lie', near)],
     [h('embers', 1.6, 'lie one', { long: 1.5 }), h('hay', 1, 'one lie', { long: 1.5 })],
     [h('open', 1, 'lap two lap lie'), h('embers', 0.6, 'lie')],
-    [h('embers', 1.4, 'two lie'), h('barn', 1, 'lie')],
+    [h('embers', 1.4, 'two lie'), h('barn', 0.7, 'lie')],
     [h('hay', 1, 'two one two stand'), h('green', 1, 'two one stand two')],
   ],
   spring: [
     [h('earth', 1.2, 'two one two one stand')],
     [h('shore', 1.2, 'one one lie'), h('lake', 0.8, 'one stand one')],
     [h('earth', 1.3, 'one one two lie'), h('mud', 0.8, 'two lie')],
-    [h('eaves', 1.2, 'lie'), h('shade', 1, 'one lie')],
+    [h('eaves', 0.9, 'lie'), h('shade', 1.1, 'one lie')],
     [h('nest', 1.2, 'stand one lie'), h('shore', 0.7, 'lie', near)],
-    [h('shade', 1.2, 'lie', near), h('eaves', 0.8, 'lie', near)],
+    [h('shade', 1.2, 'lie', near), h('eaves', 0.5, 'lie', near)],
     [h('green', 1.2, 'one lie', { long: 1.3 }), h('mud', 0.9, 'two lie', { long: 1.3 })],
     [h('open', 1, 'lap two lap two lie'), h('earth', 0.6, 'two lie')],
-    [h('eaves', 1.3, 'two lie'), h('barn', 0.8, 'lie'), h('shade', 0.4, 'lie')],
+    [h('eaves', 1, 'two lie'), h('barn', 0.5, 'lie'), h('shade', 0.8, 'lie')],
     [h('green', 1.3, 'one one two lie'), h('beds', 0.7, 'one two lie')],
   ],
 };
@@ -171,6 +171,6 @@ export function dry(map: FarmMap, sp: Species, x: number, z: number): boolean {
 const ELBOW: Readonly<Record<string, number>> = { nest: 0.75, rope: 0.9, post: 0.9, porch: 1, latch: 1, dig: 0.9, bell: 1, trap: 0.9, wagon: 2.4 };
 /** The two doors of a barn: where they are, and how far round them has to stay clear. */
 const DOORS: readonly (readonly [number, number, number, number])[] = [[5.85, 0, 1, 1.4], [0, -4.85, 1.2, 0.9]];
-const inDoor = (map: FarmMap, x: number, z: number): boolean => map.objects.some((o) => o.kind === 'barn' && DOORS.some(([dx, dz, w, d]) => { const px = x - o.x, pz = z - o.z; return Math.abs(rotX(px, pz, -o.rot) - dx) < w && Math.abs(rotZ(px, pz, -o.rot) - dz) < d; }));
+export const inDoor = (map: FarmMap, x: number, z: number): boolean => map.objects.some((o) => o.kind === 'barn' && DOORS.some(([dx, dz, w, d]) => { const px = x - o.x, pz = z - o.z; return Math.abs(rotX(px, pz, -o.rot) - dx) < w && Math.abs(rotZ(px, pz, -o.rot) - dz) < d; }));
 /** Nobody settles down where somebody has to work, or where everybody has to get through. */
 export const inTheWay = (map: FarmMap, x: number, z: number, r: number): boolean => inDoor(map, x, z) || map.spots.some((s) => s.kind in ELBOW && Math.hypot(s.x - x, s.z - z) < ELBOW[s.kind] + r);

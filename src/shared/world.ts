@@ -13,7 +13,7 @@ import { DEAF } from './habits.ts';
 import { NO_RULES, RAIN_EARS, type Season, type SeasonRules } from './season.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
-import { FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
+import { FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind, type Zone } from './map.ts';
 import { Props, type Trace, type TraceKind } from './props.ts';
 import { clamp, dist, lerp, lerpAngle, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { getNav, navClass } from './nav.ts';
@@ -21,6 +21,7 @@ import { HERDS, Mind, type Stimulus } from './npc.ts';
 import { B, pullOf, type CamPose, type CardId, type InputMsg, type MeMsg, type PhotoAnimal, type PhotoRecord, type PrizeKind, type Role, type SnapAnimal, type Snapshot, type WorldEvent } from './protocol.ts';
 import { aimDir, inPicture, pickTarget, type Scene, type Target } from './sight.ts';
 import { Act, ALL_SPECIES, CHICKEN, COATS, SHEEP, eatActId, hushTicks, SPEC, type Species } from './species.ts';
+import { areaOf, roomiest, spread } from './spread.ts';
 
 export interface Animal {
   id: number; b: AnimalBody; coat: number; size: number;
@@ -86,6 +87,8 @@ interface Ev { ev: WorldEvent; /** hearing radius; 0 = everybody */ r: number; x
 
 /** Voice packets come every 20 ms; a mouth does not close between two words. */
 const TALK_TAIL = T(0.35);
+/** How often the animals take a new look at which corner of the yard is full. */
+const COUNT_EVERY = T(3);
 const EMPTY_INPUT: InputMsg = { t: 'i', s: 0, b: 0, m: 0, y: 0, p: 0, v: 0, k: -1 };
 
 export class World {
@@ -153,6 +156,12 @@ export class World {
   }
 
   byId(id: number): Animal | undefined { return this.ids.get(id); }
+  private full: Map<Zone, number> = new Map(); private counted = -Infinity;
+  /** How full the area round a place is, for somebody who thinks of going there: 1 = as full as its size would suggest. Everybody counts, whoever is inside. */
+  crush(x: number, z: number): number {
+    if (this.tick >= this.counted + COUNT_EVERY) { this.counted = this.tick; this.full = spread(this.map, this.animals.filter((a) => a.caughtAt < 0).map((a) => a.b)); }
+    return clamp(this.full.get(areaOf(this.map, x, z)) ?? 1, 0.4, 3) ** 1.5;
+  }
   *foods(): Iterable<FoodSpot> { yield* this.map.food; for (const p of this.piles) yield p.food; }
 
   // ------------------------------------------------------------ population
@@ -183,12 +192,14 @@ export class World {
     const r = this.rng, kinds = ALL_SPECIES.length, per = Math.floor(total / kinds), count = ALL_SPECIES.map(() => per);
     for (let i = 0; i < total; i++) { const a = r.int(kinds), b = r.int(kinds); if (count[a] > Math.max(2, per - 2) && count[b] < per + 2) { count[a]--; count[b]++; } }
     for (let i = total - per * kinds; i > 0; i--) count[r.int(kinds)]++;
-    for (const sp of ALL_SPECIES) {
-      const homes = r.shuffle(this.map.zones.filter((z) => z.who & (1 << sp)));
+    const living = new Map<Zone, number>();
+    for (const sp of r.shuffle([...ALL_SPECIES])) {
+      const homes = this.map.zones.filter((z) => z.who & (1 << sp));
       if (!homes.length) homes.push(this.map.zones[0]);
-      const minds: Mind[] = []; let left = count[sp], h = 0;
+      const minds: Mind[] = []; let left = count[sp];
       while (left > 0) {
-        const home = homes[h++ % homes.length], n = Math.min(left, HERDS[sp][0] + r.int(HERDS[sp][1]));
+        // Three sheep are no flock: nobody is left over.
+        const few = HERDS[sp][0], some = few + r.int(HERDS[sp][1]), n = sp !== SHEEP ? Math.min(left, some) : left < few * 2 ? left : Math.min(left - few, some), home = roomiest(this.map, r, homes, (q) => living.get(q) ?? 0, n); living.set(home, (living.get(home) ?? 0) + n);
         const meals = this.map.food.filter((f) => f.mask & (1 << sp) && dist(f.x, f.z, home.x, home.z) < home.r + 3), at = meals.length && r.chance(0.7) ? r.pick(meals) : { x: home.x + r.range(-0.5, 0.5) * home.r, z: home.z + r.range(-0.5, 0.5) * home.r };
         for (let i = 0; i < n; i++) {
           const p = this.freeSpot(sp, at.x, at.z, 0.4, 3.4) ?? this.freeSpot(sp, home.x, home.z, 0, home.r + 2) ?? this.freeSpot(sp, 0, 2, 0, 11);

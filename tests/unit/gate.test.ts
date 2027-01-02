@@ -5,6 +5,7 @@ import { NEAR_RANGE, QUIET_EVERY } from '../../src/shared/constants.ts';
 import { Gate } from '../../src/shared/gate.ts';
 import { getMap } from '../../src/shared/map.ts';
 import { decodeSnapshot, encodeSnapshot, type Snapshot } from '../../src/shared/protocol.ts';
+import { Act } from '../../src/shared/species.ts';
 import { World } from '../../src/shared/world.ts';
 
 const yard = (n: number): World => { const w = new World(getMap(1), 5); w.populate(n); for (let i = 0; i < 400; i++) { w.step(); w.drain(); } return w; };
@@ -17,7 +18,8 @@ describe('who gets told what', () => {
       w.step(); w.drain(); const herd = w.herd(), some = gate.pick(herd, w.tick, ear); sent += some.length; all += herd.length; full.push(pack(w, herd), now); lean.push(pack(w, some), now);
       for (const q of [now, now + 17, now + 33]) {
         full.advance(q); lean.advance(q); if (i < 20) continue; const a = full.animals([]), b = new Map(lean.animals([]).map((x) => [x.id, x])); expect(b.size).toBe(a.length);
-        for (const x of a) { const y = b.get(x.id)!, e = Math.hypot(x.x - y.x, x.z - y.z); if (Math.hypot(x.x, x.z) < NEAR_RANGE - 1) worst = Math.max(worst, e); else worstFar = Math.max(worstFar, e); expect(y.sp).toBe(x.sp); if (x.act !== y.act) turned++; }
+        // Whoever is in a burrow is not to be seen, and comes up twenty metres from where it went down.
+        for (const x of a) { const y = b.get(x.id)!; if (x.act === Act.Burrow || y.act === Act.Burrow) continue; const e = Math.hypot(x.x - y.x, x.z - y.z); if (Math.hypot(x.x, x.z) < NEAR_RANGE - 1) worst = Math.max(worst, e); else worstFar = Math.max(worstFar, e); expect(y.sp).toBe(x.sp); if (x.act !== y.act) turned++; }
       }
     }
     expect(sent / all).toBeLessThan(0.62); expect(worst).toBeLessThan(0.1); expect(worstFar).toBeLessThan(0.25); expect(turned / (580 * 3 * 60)).toBeLessThan(0.02);

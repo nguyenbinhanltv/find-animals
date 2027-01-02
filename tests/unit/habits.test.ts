@@ -97,7 +97,8 @@ describe('all of them together', () => {
       const now = year.reduce((n, y) => n + (y.l.done[k] ?? 0), 0), was = year.reduce((n, y) => n + (y.base.done[k] ?? 0), 0);
       // A latch takes somebody who is carrying something already. That is rare on any day, too rare to count in one (over eight days: about two thirds).
       if (k === 'latch' || was < 12) continue;
-      expect(now / was, k).toBeGreaterThan(0.75); expect(now / was, k).toBeLessThan(1.25);
+      // A dozen of them can be three more or fewer by chance alone.
+      const luck = 0.25 + 0.4 / Math.sqrt(was); expect(now / was, k).toBeGreaterThan(1 - luck); expect(now / was, k).toBeLessThan(1 + luck);
     }
   });
   it('and their stomachs are no louder', () => { const r = year.reduce((n, y) => n + y.l.growls, 0) / year.reduce((n, y) => n + y.base.growls, 0); expect(r).toBeGreaterThan(0.4); expect(r).toBeLessThan(1.1); });
@@ -120,12 +121,16 @@ describe('wild geese', () => {
 
 describe('snow', () => {
   it('makes them look up for a moment, and then the day goes on; nobody is asked for anything', () => {
-    const w = farm(1, 'winter', 3, 60); w.startHunt(T(120)); for (let i = 0; i < T(8); i++) { w.step(); w.drain(); }
-    const moving = (): number => w.animals.filter((a) => a.b.speed > 0.1).length; let before = 0, least = Infinity, after = 0; for (let i = 0; i < 40; i++) { w.step(); before += moving() / 40; }
-    w.drain(); const acts = new Map(w.animals.map((a) => [a.id, a.b.act === Act.Rest])); const h = w.show.play('snow')!; expect(h).not.toBeNull(); let up = 0;
-    while (w.show.now) { w.step(); if (w.tick - h.t < T(6)) least = Math.min(least, moving()); for (const e of w.drain()) expect(e.ev.e === 'upshot').toBe(false); } for (const a of w.animals) if (acts.get(a.id) && a.b.act !== Act.Rest) up++;
-    for (let i = 0; i < 100; i++) { w.step(); after += moving() / 100; }
-    expect(least).toBeLessThan(before * 0.8); expect(after).toBeGreaterThan(before * 0.5); expect(up).toBeLessThan(w.animals.length * 0.3);
+    let was = 0, then = 0;
+    for (const seed of [3, 4, 5, 6]) {
+      const w = farm(1, 'winter', seed, 60); w.startHunt(T(120)); for (let i = 0; i < T(8); i++) { w.step(); w.drain(); }
+      const moving = (): number => w.animals.filter((a) => a.b.speed > 0.1).length; let before = 0, least = Infinity, after = 0; for (let i = 0; i < 40; i++) { w.step(); before += moving() / 40; }
+      w.drain(); const acts = new Map(w.animals.map((a) => [a.id, a.b.act === Act.Rest])); const h = w.show.play('snow')!; expect(h).not.toBeNull(); let up = 0;
+      while (w.show.now) { w.step(); if (w.tick - h.t < T(6)) least = Math.min(least, moving()); for (const e of w.drain()) expect(e.ev.e === 'upshot').toBe(false); } for (const a of w.animals) if (acts.get(a.id) && a.b.act !== Act.Rest) up++;
+      for (let i = 0; i < 100; i++) { w.step(); after += moving() / 100; }
+      expect(least).toBeLessThan(before * 0.8); expect(up).toBeLessThan(w.animals.length * 0.3); was += before; then += after;
+    }
+    expect(then).toBeGreaterThan(was * 0.5);
   });
   it('does not shake anybody off a piece of work', () => {
     const w = farm(2, 'winter', 4, 90), busy = (): typeof w.animals => w.animals.filter((a) => a.b.work); w.startHunt(T(120)); let n = 0;

@@ -175,12 +175,12 @@ export function paintGround(px: number): PaintedGround {
       for (let i = 0; i < 46; i++) { const [dx, dz] = disc(2.5); spot(o.x + dx, o.z + dz, 0.07, 0.045, rng.next() * 3, css(rng.pick([DRY, CLOVER[3], STRAW[2]]), rng.range(-10, 10)), 0.6); }
     } else if (o.kind === 'house') {
       // Flagstones from the porch to the ranch gate, and a bed along the wall for what the Farmer calls flowers.
-      const walk: readonly Pt2[] = [[-55.4, -7.9], [-55.3, -7], [-54.4, -6.3], [-53.3, -6.2], [-52.2, -6.4], [-51.2, -6.9], [-50.3, -7.7], [-49.4, -8.5], [-48.5, -9.1]];
+      const walk: readonly Pt2[] = ([[0, 3.5], [0.25, 4.3], [0.1, 5.2], [-0.2, 6], [0, 6.9]] as const).map(([x, z]) => [o.x + rotX(x, z, o.rot), o.z + rotZ(x, z, o.rot)]);
       for (let i = 1; i < walk.length; i++) for (const t of [0.15, 0.6]) {
         const x = lerp(walk[i - 1][0], walk[i][0], t), z = lerp(walk[i - 1][1], walk[i][1], t), a = rng.range(-0.4, 0.4), r = rng.range(0.26, 0.38);
         spot(x + 0.03, z + 0.05, r * 1.12, r * 0.86, a, css(SOIL_LIT), 0.55); spot(x, z, r, r * 0.76, a, css(SLAB, rng.range(-12, 12)), 0.95); dab(x - 0.05, z - 0.06, a, r, 0.07, css(SLAB, 20), 0.5);
       }
-      for (const side of [-1, 1]) for (let i = 0; i < 90; i++) dab(o.x + side * rng.range(1.9, 4.6), o.z + 3.25 + rng.range(-0.15, 0.25), rng.range(-0.4, 0.4), rng.range(0.15, 0.4), rng.range(0.06, 0.12), css(rng.pick([SOIL, SOIL_DARK, CLOVER[1], CLOVER[2]]), rng.range(-8, 8)), 0.7);
+      for (const side of [-1, 1]) for (let i = 0; i < 90; i++) { const x = side * rng.range(1.9, 4.6), z = 3.25 + rng.range(-0.15, 0.25); dab(o.x + rotX(x, z, o.rot), o.z + rotZ(x, z, o.rot), rng.range(-0.4, 0.4) - o.rot, rng.range(0.15, 0.4), rng.range(0.06, 0.12), css(rng.pick([SOIL, SOIL_DARK, CLOVER[1], CLOVER[2]]), rng.range(-8, 8)), 0.7); }
     } else if (o.kind === 'greenhouse' || o.kind === 'logShed') { blob(o.x, o.z, 3.5, css(DIRT), 0.45, 0.16, o.v); straw(o.x, o.z, 2.4, 3.9, 90, 0.5); }
     else if (o.kind === 'pump') { blob(o.x, o.z, 1.5, css(DAMP), 0.45, 0.25, 4); specks(o.x, o.z, 1.5, 40, [CLOVER[1], SOIL_LIT], 0.04, 0.6); }
     else if (o.kind === 'silo') { blob(o.x, o.z, 2.9, css(DUST), 0.55, 0.14, 6); specks(o.x + 1.6, o.z + 1.8, 1.6, 120, [STRAW[0], STRAW[1]], 0.03, 0.85); }
@@ -248,7 +248,7 @@ export function paintGround(px: number): PaintedGround {
 
 // ------------------------------------------------------------------ terrain
 /** Columns left and right of the strip that follows the stream, and its half-width. */
-const LEFT = [-170, -159, -148, -137, -126, -115, -104, -93, -82, -71, -64, ...Array.from({ length: 21 }, (_, i) => DUCK_POND.x - 5 + i * 0.5), -36, -12], STRIP = 9.6, RIGHT = [40, 56, 67, 74, 82, 93, 104, 115, 126, 137, 148, 159, 170];
+const LEFT = [-170, -159, -148, -137, -126, -115, -104, -93, -82, -71, -64, -56, ...Array.from({ length: 21 }, (_, i) => DUCK_POND.x - 5 + i * 0.5), -36, -12], STRIP = 9.6, RIGHT = [40, 56, 67, 74, 82, 93, 104, 115, 126, 137, 148, 159, 170];
 /** Rows: dense along the lake, coarse in the hills, and one wherever the stream bends. */
 const ROWS = ((): number[] => {
   const z: number[] = [], run = (a: number, b: number, d: number): void => { for (let v = a; v < b - 1e-6; v += d) z.push(v); };
@@ -260,7 +260,7 @@ const COLS: readonly number[] = [...LEFT, ...Array.from({ length: 49 }, (_, i) =
 /** A column of the weave at z: the strip moves with the stream, everything beside it gives way. */
 function weave(k: number, z: number): number {
   const x = COLS[k], c = courseX(z) - 20, a = LEFT.length, b = a + 48;
-  return k < a ? x + c * clamp((x + 48) / 58.4, 0, 1) : k > b ? x + c * clamp((64 - x) / 34.4, 0, 1) : x + c;
+  return k < a ? x + c * clamp((x + 37) / 47.4, 0, 1) : k > b ? x + c * clamp((64 - x) / 34.4, 0, 1) : x + c;
 }
 
 function terrain(): THREE.BufferGeometry {

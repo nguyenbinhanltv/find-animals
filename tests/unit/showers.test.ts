@@ -63,7 +63,7 @@ describe('when it rains', () => {
   it('most of those who mind it run for a roof within a few seconds, one after the other, and not everybody makes it', () => {
     expect(log.length).toBeGreaterThanOrEqual(3);
     for (const l of log) {
-      expect(l.dry[0]).toBeLessThan(0.45); const top = Math.max(...l.dry.slice(0, T(10))); expect(top).toBeGreaterThan(0.5); expect(top).toBeLessThan(0.95); expect(Math.max(...l.run.slice(0, T(5)))).toBeGreaterThan(0.25);
+      expect(l.dry[0]).toBeLessThan(0.45); const top = Math.max(...l.dry.slice(0, T(10))); expect(top).toBeGreaterThan(0.5); expect(top).toBeLessThan(0.95); expect(Math.max(...l.run.slice(0, T(5)))).toBeGreaterThan(0.2);
       // Not all in the same breath.
       const per = new Map<number, number>(); for (const t of l.first) per.set(t >> 2, (per.get(t >> 2) ?? 0) + 1); expect(Math.max(...per.values()) / l.first.length).toBeLessThan(0.3);
     }

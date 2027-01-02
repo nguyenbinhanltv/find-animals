@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { EMBERS } from '../../shared/habits.ts';
-import { BARN_DOOR, GATE, getMap, rotX, rotZ, type FarmMap, type Kind, type Yard } from '../../shared/map.ts';
+import { BARN_DOOR, GATE, getMap, HOUSE, rotX, rotZ, type FarmMap, type Kind, type Yard } from '../../shared/map.ts';
 import { clamp, lerp, Rng, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
 import { Kit, type PartName } from './farm-kit.ts';
@@ -31,23 +31,23 @@ const SETS: Record<string, readonly Put[]> = {
 const GROUND: Record<Season, readonly (readonly Put[])[]> = {
   summer: [
     [['hayRows', 0.9, 7.5, 1.42], ['hayRows', -2.3, -3.3, 0.12, 0, 0.72], ['rainBarrel', -14.5, 4.6, E - 0.3], ['lemonade', -14.9, 7.6, E]],
-    [['hayRows', 0.9, 7.5, 1.42], ['hayRows', -2.3, -3.3, 0.12, 0, 0.72], ['hayRows', -32, 9.1, 0.5, 0, 0.72], ['lemonade', -39.5, 4, E - 0.05], ['rainBarrel', -39.4, 11.9, E - 0.3], ['rainBarrel', -13.4, 35.45, N], ['lemonade', 48.5, -15.4, W]],
-    [['hayRows', 0.9, 7.5, 1.42], ['hayRows', -2.3, -3.3, 0.12, 0, 0.72], ['hayRows', -32, 9.1, 0.5, 0, 0.72], ['hayRows', -39, 4.6, 1.5, 0, 0.72], ['lemonade', -63.6, 3.6, E], ['rainBarrel', -63.55, 11.2, E - 0.3], ['lemonade', -22.4, 39.6, N], ['rainBarrel', 59.55, 6, W - 0.3]],
+    [['hayRows', 0.9, 7.5, 1.42], ['hayRows', -2.3, -3.3, 0.12, 0, 0.72], ['hayRows', -32, 9.1, 0.5, 0, 0.72], ['lemonade', -38.9, 4, E - 0.05], ['rainBarrel', -38.8, 11.9, E - 0.3], ['rainBarrel', -13.4, 31.45, N], ['lemonade', 40.1, -15.4, W]],
+    [['hayRows', 0.9, 7.5, 1.42], ['hayRows', -2.3, -3.3, 0.12, 0, 0.72], ['hayRows', -32, 9.1, 0.5, 0, 0.72], ['hayRows', -39, 4.6, 1.5, 0, 0.72], ['lemonade', -50.6, 3.6, E], ['rainBarrel', -50.55, 8.4, E - 0.3], ['lemonade', -22.4, 36.6, N], ['rainBarrel', 48.55, 6, W - 0.3]],
   ],
   autumn: [
     [['harvest', -14.6, 6.5, E], ['sheaf', -15.9, 9.3, 2], ['sheaf', -14.9, 9.6, 1]],
-    [['harvest', -39.5, 4.7, E], ['harvest', -39.7, -10.6, E], ['shock', -39.7, 11.9, 1], ['harvest', -14, 35.5, N], ['harvest', 48.6, -15.6, W], ['shock', 48.5, 5.6, 2]],
-    [['harvest', -63.5, 3.8, E], ['shock', -63.5, 11.4, 1], ['harvest', -22, 39.6, N], ['harvest', 59.6, -12.6, W], ['shock', 59.5, 6.4, 2], ['shock', -29.6, -55.6, 0]],
+    [['harvest', -38.9, 4.7, E], ['shock', -39.1, 12.3, 1], ['harvest', -14, 31.5, N], ['harvest', 40.2, -15.6, W], ['shock', 40.1, 4.4, 2]],
+    [['harvest', -50.5, 3.8, E], ['shock', -50.5, 8.2, 1], ['harvest', -22, 36.6, N], ['harvest', 48.6, -12.6, W], ['shock', 48.5, 6.4, 2], ['shock', -24.2, -42.7, 0]],
   ],
   winter: [
     [['hayRack', -15.5, 8.3, E + 0.06], ['fireBarrel', -14.9, 4.8, E]],
-    [['hayRack', -39.9, 12.6, E - 0.1], ['fireBarrel', -39.6, 4.2, E], ['hayRack', -14.8, 35.7, N + 0.1], ['fireBarrel', 48.6, -15.4, W]],
-    [['hayRack', -64, 11, E - 0.08], ['fireBarrel', -63.6, 3.6, E], ['hayRack', -22.2, 40.2, N + 0.12], ['fireBarrel', 59.6, -13, W]],
+    [['hayRack', -39.3, 12.6, E - 0.1], ['fireBarrel', -39, 4.2, E], ['hayRack', -14.8, 31.7, N + 0.1], ['fireBarrel', 40.2, -15.4, W]],
+    [['hayRack', -51, 8.2, E - 0.08], ['fireBarrel', -50.6, 3.6, E], ['hayRack', -22.2, 37.2, N + 0.12], ['fireBarrel', 48.6, -13, W]],
   ],
   spring: [
     [['kettle', -14.9, 5.35, E], ['flowers', -14.5, 9.1, E - 0.06]],
-    [['kettle', -39.9, 4, E], ['flowers', -39.6, 12.3, E - 0.06], ['kettle', 48.9, -15.2, W], ['flowers', -14.4, 35.6, N]],
-    [['kettle', -63.9, 3.4, E], ['flowers', -63.6, 11, E - 0.06], ['kettle', -22.4, 39.9, N], ['flowers', 59.6, -12.8, W]],
+    [['kettle', -39.3, 4, E], ['flowers', -39, 12.3, E - 0.06], ['kettle', 40.5, -15.2, W], ['flowers', -14.4, 31.6, N]],
+    [['kettle', -50.9, 3.4, E], ['flowers', -50.6, 8.2, E - 0.06], ['kettle', -22.4, 36.9, N], ['flowers', 48.6, -12.8, W]],
   ],
 };
 /** Tied to the gate and the barn, out of everybody's reach: this is what one sees from the yard. */
@@ -72,19 +72,19 @@ const HIGH: Record<Season, readonly Put[]> = {
     ...[-2.12, 0, 2.12].map((z): Put => ['swag', BARN_DOOR.x + 0.22, BARN_DOOR.z + z, E, 3.66, 1.33]),
   ],
 };
-/** At the house, which only the widest yard has: along the front of the porch, and on the beam of the ranch gate. */
-const PORCH = { x: -55.4, z: -8.55, y: 2.72 } as const, RANCH = { x: -47.8, z: -9.4, y: 3.36 } as const;
+/** At the house, in sight of every yard but the smallest: along the front of the porch, which looks east, and on the beam of the ranch gate. */
+const PORCH = { x: HOUSE.x + 2.85, z: HOUSE.z, y: 2.72 } as const, RANCH = { x: HOUSE.x + 6.7, z: HOUSE.z, y: 3.36 } as const;
 const HOME: Record<Season, readonly Put[]> = {
   summer: [],
-  autumn: [...[-2.85, 0, 2.85].map((x, i): Put => ['jackLamp', PORCH.x + x, PORCH.z, i * 0.5 - 0.5, PORCH.y, 0.76]), ...[-1, 1].flatMap((s): Put[] => [['jackLamp', RANCH.x, RANCH.z + s * 1.25, E + s * 0.2, RANCH.y, 0.95], ['cobs', RANCH.x + 0.16, RANCH.z + s * 1.62, s, RANCH.y, 1.1]])],
-  winter: [...[-2.85, 2.85].map((x): Put => ['stormLamp', PORCH.x + x, PORCH.z, x, PORCH.y, 0.7]), ...[-1, 1].map((s): Put => ['stormLamp', RANCH.x, RANCH.z + s * 1.25, E + s * 0.3, RANCH.y, 1])],
-  spring: [...[-2.85, 0, 2.85].map((x): Put => ['swag', PORCH.x + x, PORCH.z + 0.14, 0, 2.9, 1.6]), ...[-1, 1].map((s): Put => ['swag', RANCH.x + 0.24, RANCH.z + s * 1.2, E, RANCH.y + 0.1, 0.9])],
+  autumn: [...[-2.85, 0, 2.85].map((x, i): Put => ['jackLamp', PORCH.x, PORCH.z - x, E + i * 0.5 - 0.5, PORCH.y, 0.76]), ...[-1, 1].flatMap((s): Put[] => [['jackLamp', RANCH.x, RANCH.z + s * 1.25, E + s * 0.2, RANCH.y, 0.95], ['cobs', RANCH.x + 0.16, RANCH.z + s * 1.62, s, RANCH.y, 1.1]])],
+  winter: [...[-2.85, 2.85].map((x): Put => ['stormLamp', PORCH.x, PORCH.z - x, E + x, PORCH.y, 0.7]), ...[-1, 1].map((s): Put => ['stormLamp', RANCH.x, RANCH.z + s * 1.25, E + s * 0.3, RANCH.y, 1])],
+  spring: [...[-2.85, 0, 2.85].map((x): Put => ['swag', PORCH.x + 0.14, PORCH.z - x, E, 2.9, 1.6]), ...[-1, 1].map((s): Put => ['swag', RANCH.x + 0.24, RANCH.z + s * 1.2, E, RANCH.y + 0.1, 0.9])],
 };
 /** Where pumpkins sit on posts of the fence: as near to this as there is a post. */
 const PERCHES: readonly (readonly (readonly [x: number, z: number])[])[] = [
   [[-13, 3.6], [-13, 11], [-4, -20], [3, -20], [35, 4], [35, 8]],
-  [[-38, 8], [-38, 9.2], [-38, 0], [-6, 34], [1, 34], [-3, -35], [5, -35], [47, 1], [47, 9]],
-  [[-62, 3], [-62, 4.2], [-62, 12.6], [-62, -4], [-6, 38], [2, 38], [-4, -54], [5, -54], [58, 2], [58, 10]],
+  [[-37.4, 8], [-37.4, 9.2], [-37.4, 0], [-6, 30], [1, 30], [-3, -30], [5, -30], [38.6, 1], [38.6, 9]],
+  [[-49, 3], [-49, 4.2], [-49, 9.4], [-49, -2], [-6, 35], [2, 35], [-4, -41], [5, -41], [47, 2], [47, 10]],
 ];
 /** The hook of a pole: how far out, how high. */
 const HOOK = { out: 0.42, y: 3.45 } as const;
@@ -108,7 +108,7 @@ function perch(map: FarmMap, x: number, z: number): { x: number; z: number; rot:
 
 /** Everything that is out in a season, as plain data. The same for everybody, whoever they are. */
 export function layout(season: Season, yard: Yard): Stand[] {
-  const map = getMap(yard), t = map.tower, out = [...GROUND[season][yard], ...HIGH[season], ...(yard === 2 ? HOME[season] : [])].flatMap(unfold), add = (...p: Put): void => { out.push(put(p)); };
+  const map = getMap(yard), t = map.tower, out = [...GROUND[season][yard], ...HIGH[season], ...(yard ? HOME[season] : [])].flatMap(unfold), add = (...p: Put): void => { out.push(put(p)); };
   /** Something on a hook beside a stall, a barrel or a fence that holds the pole. */
   const pole = (x: number, z: number, rot: number): { x: number; y: number; z: number } => { add('pole', x, z, rot); return { x: x + rotX(HOOK.out, 0, rot), y: HOOK.y, z: z + rotZ(HOOK.out, 0, rot) }; };
   const corners = (node: string, y: number, s: number): void => { for (const a of [1, 3, 5, 7]) add(node, t.x + Math.sin(a * Math.PI / 4) * 1.8, t.z + Math.cos(a * Math.PI / 4) * 1.8, a * Math.PI / 4, y, s); };
