@@ -20,7 +20,7 @@ export type Where =
   /** On top of something. */
   | 'ledge'
   | 'stone' | 'sun' | 'eaves' | 'heap' | 'hole' | 'earth' | 'green' | 'beds' | 'nest' | 'open' | 'corner'
-  /** Round a heap of smouldering husks. */
+  /** Round a ring of stones with embers in it. */
   | 'embers';
 /** One thing after the other, all of it on the keys that a person has: the two acts, calling, lying, standing about, going round in circles, getting up on something or down a hole, falling in behind the one in front. */
 export type Deed = 'lie' | 'stand' | 'one' | 'two' | 'call' | 'lap' | 'up' | 'down' | 'file';
@@ -89,7 +89,7 @@ export const HABITS: Record<Season, readonly (readonly Habit[])[]> = {
   ],
 };
 
-/** Winter: where people let heaps of husks smoulder. Bare ground with room round it, two of them in the smallest yard. */
+/** Winter: where people let a small fire burn down. Bare ground with room round it, two of them in the smallest yard. */
 export const EMBERS: readonly (readonly [number, number])[] = [[-10, -2.8], [8.4, 12.8], [-21.2, -11.2], [-31.6, 8.8], [28.4, 16], [-38.6, -2.4], [39.6, -15.2]];
 
 /** A place for somebody. `a`: how much of the middle is taken by the thing itself, `b`: how far out it reaches, `n`: how much room there is, in sheep. */

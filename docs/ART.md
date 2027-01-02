@@ -87,7 +87,7 @@ Footprints are `width (x) × depth (z) × height` in metres, centred on the orig
 | `cushion` | a sunny sack, radius 0.42, 0.14 high, dented by a cat |
 | `redBow` | satin bow 0.26 wide, pivot at the knot |
 
-**Props of the season.** What a family farm in the West puts out: `blender/seasons_props.py` builds all four files, each under 150 KB before anybody compresses it. Corners are stored in shorts and normals in bytes (`KHR_mesh_quantization`, which three.js reads by itself), and most shade is painted by hand so that corners that meet are one corner. Otherwise the same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm; `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.
+**Props of the season.** What a family farm in the West puts out: `blender/seasons_props.py` builds all four files, each under 150 KB before anybody compresses it. Corners are stored in shorts and normals in bytes (`KHR_mesh_quantization`, which three.js reads by itself), and most shade is painted by hand so that corners that meet are one corner. Otherwise the same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm. The one exception is `fireRing`, which the herd lies down round. `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.
 
 | `summer.glb` | |
 |---|---|
@@ -109,6 +109,7 @@ Footprints are `width (x) × depth (z) × height` in metres, centred on the orig
 | `winter.glb` | |
 |---|---|
 | `fireBarrel`, `fireBarrelLit` | oil drum with holes, radius 0.36, 1.05 high, burning logs sticking out; chopping block with an axe at x = 1, split wood at x = −1.1; what glows through the holes and over the rim |
+| `fireRing`, `fireRingLit` | a small fire burning down in a ring of field stones, radius under 0.5 and nothing above 0.25; thin cracks that glow. Stands in the open at `EMBERS` of `src/shared/habits.ts`, without a collider, so it has to stay this small |
 | `hayRack` | two trestles and five hewn poles hung with hay, 3.5 × 1.5 × 2.2 |
 | `hayLoft` | hay on poles under the platform of `watchtower`, everything above 2.2, free on the side of the ladder |
 | `hayBundle` | a tied bundle on a hook, 1.35 from the nail down |

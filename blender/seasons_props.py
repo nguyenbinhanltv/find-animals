@@ -662,6 +662,43 @@ def fireBarrelLit(p):
         spike(p, o * 0.1 + v3(0, 0.9, 0), o * 0.24 + v3(0, 1.14, 0), 0.1, HOT, WARM)
 
 
+HEAP = ((0.0, 0.118), (0.1, 0.112), (0.21, 0.08), (0.33, 0.018))      # r and height of the ash, from the middle out
+
+
+@piece("winter", 59, dust=0.12, reach=0.25, dust_h=0.06)
+def fireRing(p):
+    """What is left of last night's fire, in a ring of field stones. It lies inside the fence and the herd lies round it, so it is a small thing: radius under 0.5, nothing above 0.25."""
+    turn(p, HEAP[::-1], 13, lambda i, k, q: (dim(CHAR, 0.1), mix(CHAR, ASH, 0.3 + 0.25 * (k % 3 == 0)), mix(CHAR, ASH, 0.55 - 0.25 * (k % 2)), mix(CHAR, ASH, 0.5))[i])
+    for k in range(9):
+        a = TAU * k / 9 + p.j(0.05)
+        with p.at(math.sin(a) * 0.37, 0, math.cos(a) * 0.37, ry=a):
+            c, h, soot = p.tone(C("stone"), 0.14, 0.015), 0.125 + p.j(0.025), lambda q: 0.5 * clamp01(-q[2] * 9)      # black on the side of the fire
+            turn(p, [(0.1, 0), (0.108, h * 0.45), (0.062, h * 0.95), (0, h)], 6, lambda i, n, q: dim((dim(c, 0.4), c, lit(c, 0.2), lit(c, 0.25))[i], soot(q)), lambda i, a: (1 + 0.1 * math.sin(a * 2 + k * 1.7), 0), crease=100)
+    for a, l, y in ((0.5, 0.27, 0.15), (2.5, 0.24, 0.155), (4.4, 0.26, 0.15)):      # three ends of logs that did not make it through the night
+        o = v3(math.sin(a), 0, math.cos(a))
+        tube(p, [o * 0.05 + v3(0, y, 0), o * 0.17 + v3(0, y - 0.012, 0), o * l + v3(0, y - 0.04, 0)], 0.04, [dim(CHAR, 0.3), CHAR, mix(CHAR, "wood_dark", 0.6)], n=5, caps=("flat", "flat"), ends=mix(CHAR, "wood", 0.5))
+
+
+@piece("winter", 59, **AIR, ao=0, grain=0.0)
+def fireRingLit(p):
+    """Thin cracks in the ash. They are never straight, and they are hot only in the middle."""
+    def on(r, a, side=0.0):
+        r = max(0.0, r)
+        y = next(y0 + (y1 - y0) * (r - r0) / (r1 - r0) for (r0, y0), (r1, y1) in zip(HEAP, HEAP[1:]) if r <= r1)
+        return v3(math.sin(a) * r + math.cos(a) * side, y + 0.007, math.cos(a) * r - math.sin(a) * side)
+    ends = C("#8A2410")
+    for k in range(17):
+        a, r = TAU * k * 0.618, 0.05 + 0.23 * ((k + 0.5) / 17) ** 0.6
+        L, w, b = 0.035 + 0.04 * p.rng.random(), 0.006 + 0.005 * p.rng.random(), p.j(0.02)
+        hot = C(p.rng.choice(("#FFB43A", "#FF8A22", "#F26A1C")))
+        if k % 3:                                          # away from the middle
+            A, m0, m1, B = on(r - L, a), on(r, a, b - w), on(r, a, b + w), on(min(r + L, 0.325), a, b * 0.4)
+        else:                                              # and across
+            A, m0, m1, B = on(r + b, a, -L), on(r - w, a), on(r + w, a), on(r - b, a, L)
+        p.face([A, m0, m1], [ends, hot, hot], None, out=(0, 1, 0))
+        p.face([m0, m1, B], [hot, hot, ends], None, out=(0, 1, 0))
+
+
 @piece("winter", 47, **AIR, ao=0)
 def stormLamp(p):
     """A barn lantern on its hook: tin, a wire, and a flame that does not mind the wind. Hangs from its own origin, 0.72 long."""
@@ -722,7 +759,7 @@ def armful(p, rows, w, fat, s, c):
     last, tip = len(rows) - 1, [-0.04, 0.09, -0.07, 0.06]
     P = [[v3(x + u * w * 0.5 * wide, y + (tip[(j + int(x * 7)) % 4] if i == last else 0), s * (z + fat * out * (1 - 0.8 * u * u) + 0.01)) for j, u in enumerate(us)] for i, (x, y, z, out, wide) in enumerate(rows)]
     shade = lambda i, j: dim(lit(c, 0.16 if i < 2 else 0.0), min(0.75, dark[j] * (0.4 if i == 0 else 1) + (0, 0, 0, 0.08, 0.24)[i]))
-    g = p.group(crease=70, facet=0.25)
+    g = p.group(crease=70)
     for i in range(last):
         for j in range(3):
             p.face([P[i][j], P[i][j + 1], P[i + 1][j + 1], P[i + 1][j]], [shade(i, j), shade(i, j + 1), shade(i + 1, j + 1), shade(i + 1, j)], g, out=(us[j] + us[j + 1], 0.6, s * 2))

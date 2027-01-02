@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { layout, SeasonProps, type Stand } from '../../src/client/scene/season-props.ts';
 import { raycast } from '../../src/shared/collide.ts';
 import { EYE, FOCUS_RANGE } from '../../src/shared/constants.ts';
+import { EMBERS, nooks } from '../../src/shared/habits.ts';
 import { getMap, LOBBY_SPAWN, rotX, rotZ, YARDS, type Collider, type Yard } from '../../src/shared/map.ts';
 import { SEASONS, type Season } from '../../src/shared/season.ts';
 import { ALL_SPECIES, FARMER, SPEC } from '../../src/shared/species.ts';
@@ -42,7 +43,8 @@ const walled = (yard: Yard, p: THREE.Vector3): boolean => getMap(yard).colliders
 /** Bodies stay inside the fence as a whole, so a hand's breadth outside is enough. We take the smallest animal for a hand. */
 const outside = (yard: Yard, p: THREE.Vector3): boolean => { const b = getMap(yard).bounds; return Math.max(b.x0 - p.x, p.x - b.x1, b.z0 - p.z, p.z - b.z1) >= SMALLEST; };
 
-const HAY = 'hayRows', all = SEASONS.flatMap((s) => YARDS.map((y) => [s, y] as const));
+/** The one thing that stands in the yard where everybody walks. It has a test of its own. */
+const FIRE = 'fireRing', HAY = 'hayRows', all = SEASONS.flatMap((s) => YARDS.map((y) => [s, y] as const));
 
 describe.each(all)('%s in yard %i', (season, yard) => {
   const map = getMap(yard), put = layout(season, yard), things = put.map((s) => ({ s, at: corners(season, s), name: `${s.node} at ${s.at.elements[12].toFixed(1)},${s.at.elements[14].toFixed(1)}` }));
@@ -51,10 +53,20 @@ describe.each(all)('%s in yard %i', (season, yard) => {
 
   it('is in nobody\'s way: outside, flat, in a wall, or over every head', () => {
     for (const t of things) {
-      if (t.at.every((p) => p.y < FLAT)) continue;
+      if (t.s.node === FIRE || t.at.every((p) => p.y < FLAT)) continue;
       const bad = t.at.filter((p) => p.y < HIGH && !outside(yard, p) && !walled(yard, p));
       expect(bad.map((p) => p.toArray().map((v) => +v.toFixed(2))).slice(0, 3), t.name).toEqual([]);
     }
+  });
+
+  it('has a small low fire wherever the herd lies down round one, and nowhere else', () => {
+    const fires = things.filter((t) => t.s.node === FIRE), b = map.bounds, at = (x: number, z: number): string => `${x.toFixed(2)},${z.toFixed(2)}`;
+    const open = season === 'winter' ? EMBERS.filter(([x, z]) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1).map(([x, z]) => at(x, z)).sort() : [];
+    expect(fires.map((t) => at(t.s.at.elements[12], t.s.at.elements[14])).sort()).toEqual(open);
+    if (season === 'winter') { expect(open.length).toBeGreaterThanOrEqual(2); expect(nooks(map, 'embers').map((n) => at(n.x, n.z)).sort()).toEqual(open); }
+    for (const t of fires) for (const p of t.at) { expect(p.y, t.name).toBeLessThanOrEqual(0.25); expect(Math.hypot(p.x - t.s.at.elements[12], p.z - t.s.at.elements[14]), t.name).toBeLessThanOrEqual(0.5); }
+    // Nobody is so small that there would be nothing of him over the stones.
+    expect(Math.min(...ALL_SPECIES.map(back))).toBeGreaterThan(0.25);
   });
 
   it('hides nobody from the Farmer, on the ground or up in the tower', () => {
@@ -63,7 +75,7 @@ describe.each(all)('%s in yard %i', (season, yard) => {
     expect(HIGH).toBeGreaterThan(TALLEST); expect(HIGH).toBeGreaterThan(EYE);
     const tops = map.colliders.filter((c) => c.perch);
     for (const t of things) for (const p of t.at) if (p.y >= HIGH && !outside(yard, p)) for (const c of tops) if (ears(c) > p.y && Math.hypot(c.x - p.x, c.z - p.z) < 8) throw new Error(`${t.name} hangs before somebody who sits at ${c.x},${c.z}`);
-    for (const t of things) {
+    for (const t of things) if (t.s.node !== FIRE) {
       const low = t.at.filter((p) => p.y < HIGH && p.y >= FLAT && !outside(yard, p));
       if (low.length) { const b = new THREE.Box3().setFromPoints(low).getSize(new THREE.Vector3()); expect(Math.min(b.x, b.z), t.name).toBeLessThan(0.12); expect(Math.max(b.x, b.z), t.name).toBeLessThan(0.16); }
     }
@@ -131,6 +143,12 @@ describe('putting it out', () => {
   it('costs two draws, whatever the season and the yard, and no light', async () => {
     const t = stage((s) => files[s]); await t.frames(5);
     for (const [s, y] of all) { t.it.set(s, y); await t.frames(1); expect(t.scene.children.length).toBe(2); expect(shown(t.scene), s).toBe(2); expect(t.it.tris, s).toBeLessThan(42000); }
+  });
+  it('lets the fires in the yard burn no higher than a hand', async () => {
+    const t = stage((s) => files[s]); t.it.set('winter', 2); await t.frames(5);
+    const g = t.scene.children.map((c) => (c as THREE.Mesh).geometry).find((q) => q.attributes.aWhat && q.index!.count > 3)!, [p, what, how] = [g.attributes.position, g.attributes.aWhat, g.attributes.aHow]; let n = 0;
+    for (let i = 0; i < p.count; i++) if (what.getZ(i) === 2 && EMBERS.some(([x, z]) => Math.hypot(p.getX(i) - x, p.getZ(i) - z) < 0.6)) { n++; expect(p.getY(i) + how.getX(i)).toBeLessThanOrEqual(0.36); }
+    expect(n).toBe(EMBERS.length * 3 * 4);
   });
   it('does without when a file does not come, and asks again the next time', async () => {
     let up = false; const t = stage((s) => (up ? files[s] : null)); t.it.set('winter', 0); await t.frames(5); expect(shown(t.scene)).toBe(0);

@@ -1,7 +1,9 @@
 // What people put out for the season: hay on the path, lemonade, pumpkins with faces, a fire in a barrel, tulips. For show only: nobody can bump into it.
 // So it stands where nobody gets to: behind a fence, higher than anybody reaches, or flatter than a thumb. tests/unit/season-props.test.ts measures every corner of it.
+// The one exception is the small fires of the winter, because the herd lies down round them: lower than a hen, and see-through above that.
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { EMBERS } from '../../shared/habits.ts';
 import { BARN_DOOR, GATE, getMap, rotX, rotZ, type FarmMap, type Kind, type Yard } from '../../shared/map.ts';
 import { clamp, lerp, Rng, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
@@ -103,7 +105,11 @@ export function layout(season: Season, yard: Yard): Stand[] {
   const pole = (x: number, z: number, rot: number): { x: number; y: number; z: number } => { add('pole', x, z, rot); return { x: x + rotX(HOOK.out, 0, rot), y: HOOK.y, z: z + rotZ(HOOK.out, 0, rot) }; };
   const corners = (node: string, y: number, s: number): void => { for (const a of [1, 3, 5, 7]) add(node, t.x + Math.sin(a * Math.PI / 4) * 1.8, t.z + Math.cos(a * Math.PI / 4) * 1.8, a * Math.PI / 4, y, s); };
   const stall = (kind: Kind, i: number, lx: number): { x: number; z: number } => { const o = map.objects.filter((q) => q.kind === kind)[i]; return { x: o.x + rotX(lx, 0.45, o.rot), z: o.z + rotZ(lx, 0.45, o.rot) }; };
-  if (season === 'winter') add('hayLoft', t.x, t.z, t.yaw);
+  if (season === 'winter') {
+    const b = map.bounds; add('hayLoft', t.x, t.z, t.yaw);
+    // The herd knows these places too, and lies down round them.
+    for (const [i, [x, z]] of EMBERS.entries()) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) add('fireRing', x, z, i * 2.4);
+  }
   if (season === 'spring') { corners('pail', 2.25, 0.72); corners('hanger', 2.25, 0.72); }
   if (season === 'spring' || season === 'summer') return out;
   const lamp = season === 'winter' ? 'stormLamp' : 'jackLamp';
@@ -138,15 +144,17 @@ const ring = (kind: Fx, n: number, r: number, y: number, size: number): Spark[] 
 const SPARKS: Record<string, readonly Spark[]> = {
   fireBarrel: [...ring(Fx.Flame, 7, 0.2, 0.9, 0.5), ...ring(Fx.Flame, 4, 0.08, 0.92, 0.72), ...Array.from({ length: 13 }, (): Spark => [Fx.Smoke, 0.02, 1.42, 0, 0.8]), [Fx.Halo, 0, 1.12, 0, 1.05], [Fx.Halo, 0, 0.5, 0, 0.85]],
   kettle: [...ring(Fx.Flame, 9, 0.3, 0.06, 0.38), ...ring(Fx.Flame, 5, 0.12, 0.06, 0.32), ...Array.from({ length: 8 }, (): Spark => [Fx.Steam, 0, 1.02, 0, 1.1]), ...Array.from({ length: 5 }, (): Spark => [Fx.Smoke, -0.3, 0.5, -0.4, 0.5]), [Fx.Halo, 0, 0.22, 0, 1]],
+  // Hardly more than warm: three small tongues, and a thread of smoke that hides nobody.
+  fireRing: [...ring(Fx.Flame, 3, 0.07, 0.1, 0.2), ...Array.from({ length: 5 }, (): Spark => [Fx.Smoke, 0, 0.16, 0, 0.2]), [Fx.Halo, 0, 0.13, 0, 0.55]],
   // A candle inside shines out of both faces.
   jackBig: [[Fx.Halo, 0, 0.3, 0.52, 0.72], [Fx.Halo, 0, 0.3, -0.52, 0.72]], jackTall: [[Fx.Halo, 0, 0.3, 0.4, 0.52], [Fx.Halo, 0, 0.3, -0.4, 0.52]], jackLamp: [[Fx.Halo, 0, -0.43, 0.34, 0.46], [Fx.Halo, 0, -0.43, -0.34, 0.46]],
   stormLamp: [[Fx.Halo, 0, -0.44, 0, 0.72]],
 };
-const GLOW: Record<string, string> = { jackBig: '#ff8a22', jackTall: '#ff8a22', jackLamp: '#ff8a22', stormLamp: '#ffab45', fireBarrel: '#ff6a1e', kettle: '#ff8a2a' };
+const GLOW: Record<string, string> = { jackBig: '#ff8a22', jackTall: '#ff8a22', jackLamp: '#ff8a22', stormLamp: '#ffab45', fireBarrel: '#ff6a1e', fireRing: '#ff6a1e', kettle: '#ff8a2a' };
 /** How much of its light one sees by day. Embers do not care what time it is; a cut in a pumpkin is a dark hole until somebody turns off the sun. */
-const BY_DAY: Record<string, number> = { jackBig: 0.03, jackTall: 0.03, jackLamp: 0.03, stormLamp: 0.3 };
+const BY_DAY: Record<string, number> = { jackBig: 0.03, jackTall: 0.03, jackLamp: 0.03, stormLamp: 0.3, fireRing: 0.55 };
 /** What throws a shadow on the ground. What hangs high throws it somewhere else, and nobody has ever asked. */
-const SHADY = new Set(['rainBarrel', 'lemonade', 'shock', 'sheaf', 'strawBale', 'hayRack', 'fireBarrel', 'kettle', 'flowerCart']);
+const SHADY = new Set(['rainBarrel', 'lemonade', 'shock', 'sheaf', 'strawBale', 'hayRack', 'fireBarrel', 'fireRing', 'kettle', 'flowerCart']);
 /** How much wind it catches for each metre away from where it is tied, down from a nail or up from the ground, and from what height on. */
 const LOOSE: Record<string, readonly [per: number, from: number]> = { jackLamp: [-0.25, 0], stormLamp: [-0.2, 0], cobs: [-0.25, 0], bunch: [-0.3, 0], swag: [-0.4, 0], hayBundle: [-0.1, 0], hayLoft: [-0.05, 0], tulipsRed: [0.4, 0.25], tulipsPink: [0.4, 0.25], daffodils: [0.45, 0.25], pail: [0.35, 0.3], sheaf: [0.2, 0.6], shock: [0.1, 1.2] };
 
@@ -175,8 +183,8 @@ void main() {
     float life = fract( uPaintTime * ( steam ? 0.3 : 0.105 ) * ( 0.85 + 0.3 * fract( seed * 7.0 ) ) + seed ), up = pow( life, 1.45 ) * ( steam ? 1.5 : 4.6 ) * size;
     p.y += up;
     p.xz += ( vec2( 0.22, - 0.1 ) + uWind.xy * uWind.z * 1.2 ) * pow( up, 1.25 ) * 0.5 + vec2( sin( up * 2.1 + seed * 40.0 + uPaintTime * 0.4 ), cos( up * 1.7 + seed * 70.0 ) ) * 0.05 * up;
-    mv = viewMatrix * vec4( p, 1.0 ); mv.xy += u * ( steam ? mix( 0.13, 0.42, life ) : mix( 0.13, 0.78, pow( life, 0.9 ) ) * ( 0.6 + 0.4 * size ) );
-    vC.a = smoothstep( 0.0, 0.12, life ) * ( steam ? 0.3 * ( 1.0 - life ) : 0.36 * pow( 1.0 - life, 1.2 ) ); vK.z = life;
+    mv = viewMatrix * vec4( p, 1.0 ); mv.xy += u * ( steam ? mix( 0.13, 0.42, life ) : mix( 0.13, 0.78, pow( life, 0.9 ) ) * min( 0.6 + 0.4 * size, 2.0 * size ) );
+    vC.a = smoothstep( 0.0, 0.12, life ) * ( steam ? 0.3 * ( 1.0 - life ) : 0.36 * min( 1.0, 2.5 * size ) * pow( 1.0 - life, 1.2 ) ); vK.z = life;
   }
   gl_Position = projectionMatrix * mv;
   #ifdef USE_FOG
@@ -268,7 +276,7 @@ function build(season: Season, yard: Yard, kit: Kit): Built {
     }
   }
   for (const s of stands) for (const [i, [kind, x, y, z, size]] of (SPARKS[s.node] ?? []).entries()) {
-    const sc = Math.hypot(s.at.elements[0], s.at.elements[2]), n = kind === Fx.Steam ? 8 : kind === Fx.Smoke ? 13 : 1;
+    const sc = Math.hypot(s.at.elements[0], s.at.elements[2]), n = SPARKS[s.node].filter((q) => q[0] === kind).length;
     tint.set(kind < Fx.Flame ? KINDS_OF_SMOKE[kind] : GLOW[s.node]);
     // Puffs come one after another, in step with nobody.
     quad(v.set(x, y, z).applyMatrix4(s.at), kind, kind < Fx.Flame ? (i / n + rng.next() * 0.04) % 1 : rng.next(), size * sc, tint);
