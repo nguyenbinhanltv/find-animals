@@ -53,10 +53,26 @@ describe('the trees and what grows under them', () => {
     world.dress('summer'); const summer = fixed(); for (const s of SEASONS) { world.dress(s); fixed().forEach((f, i) => { if (f.length !== summer[i].length || f.some((x, k) => x !== summer[i][k])) wood.add(i); }); } expect([...wood]).toEqual([]);
   });
   it('keeps every tuft, flower and reed in its place', () => {
-    const at = (): string[] => plants.group.children.filter((m): m is THREE.InstancedMesh => (m as THREE.InstancedMesh).isInstancedMesh && !['lotus', 'mustard', 'posy'].includes(m.name)).map((m) => `${m.name} ${m.instanceMatrix.count} ` + Array.from(m.instanceMatrix.array as Float32Array).reduce((h, x) => Math.imul(h, 31) + Math.round(x * 1000) | 0, 7));
+    const at = (): string[] => plants.group.children.filter((m): m is THREE.InstancedMesh => m instanceof THREE.InstancedMesh).map((m) => `${m.name} ${m.instanceMatrix.count} ` + Array.from(m.instanceMatrix.array as Float32Array).reduce((h, x) => Math.imul(h, 31) + Math.round(x * 1000) | 0, 7));
     plants.dress('summer'); const was = at(); expect(was.length).toBeGreaterThan(3); for (const s of SEASONS) { plants.dress(s); expect(at()).toEqual(was); }
   });
-  it('sows mustard that no hen can hide behind, and lotus that no duck can', () => {
-    for (const [s, name, top] of [['winter', 'mustard', 0.45], ['summer', 'lotus', 0.5]] as const) { plants.dress(s); const m = plants.group.children.find((c) => c.name === name) as THREE.InstancedMesh; expect(m.visible && m.count > 0).toBe(true); m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!, M = new THREE.Matrix4(); let hi = 0; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); hi = Math.max(hi, b.max.y * M.getMaxScaleOnAxis()); } expect(hi).toBeLessThan(top); }
+  it('has one guest a season, and nobody can hide behind any of them', () => {
+    const top = { summer: 0.1, autumn: 0.36, winter: 0.3, spring: 0.42 } as const;
+    for (const s of SEASONS) {
+      plants.dress(s); const out = plants.group.children.filter((m): m is THREE.Mesh => m.visible && m.name.startsWith('guest')); expect(out.map((m) => m.name)).toEqual([`guest ${s}`]);
+      const g = out[0].geometry; g.computeBoundingBox(); expect(g.index!.count).toBeGreaterThan(3000); expect(g.boundingBox!.max.y + out[0].position.y).toBeLessThan(top[s]);
+      // On low quality the meadow stays green, whatever the month.
+      plants.setLush(false); expect(out[0].visible).toBe(s === 'summer' || s === 'winter'); plants.setLush(true);
+    }
+  });
+  it('grows the same things in the same places every time', () => {
+    const twin = new Plants(map, kit), at = (p: Plants): number[] => p.group.children.filter((m) => m.name.startsWith('guest')).map((m) => ((m as THREE.Mesh).geometry.attributes.position.array as Float32Array).reduce((h, x) => Math.imul(h, 31) + Math.round(x * 1000) | 0, 7)); expect(at(twin)).toEqual(at(plants)); twin.dispose();
+  });
+  it('costs no season more than it can pay: crowns and guests against the farm that was always green', () => {
+    const t = new Trees(kit.get('tree')), trees = map.objects.filter((o) => o.kind === 'tree').length, was = t.old.I.length / 3 * trees; world.dress('summer'); const fixed = world.tris - (trees - 1) * t.old.I.length / 3 - t.crown('summer', 0, true).I.length / 3;
+    for (const s of SEASONS) { world.dress(s); const crowns = world.tris - fixed - was, guest = (plants.group.children.find((m) => m.name === `guest ${s}`) as THREE.Mesh).geometry.index!.count / 3; expect(crowns).toBeLessThan(15_000); expect(crowns + guest).toBeLessThan(30_000); }
+  });
+  it('paints no blossom brighter than a white coat', () => {
+    const t = new Trees(kit.get('tree')); for (const star of [true, false]) for (let v = 0; v < 1; v += 0.05) { const K = t.crown('spring', v, star).K; let hi = 0; for (let i = 0; i < K.length; i += 3) hi = Math.max(hi, K[i] * 0.2126 + K[i + 1] * 0.7152 + K[i + 2] * 0.0722); expect(hi).toBeLessThan(0.72); }
   });
 });
