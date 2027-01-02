@@ -71,7 +71,7 @@ if (process.env.ONLY !== 'farmer') {
   await s.page.evaluate(() => { const g = (window as any).game, r = g.conn.room, w = r.world; r.rule = { ...r.rule, need: 2 }; const  a = [...w.actors.values()].find((q: any) => !q.bot); w.capture(a, w.tick); w.onCaught(a); });
   const ph = await dbg(s, (d) => d.phase.phase); say(`after the photo: ${ph}`);
   if (ph === 'hunt') { await until(s, `d.ghost`, 15_000); await sleep(4500); const g0 = (await me(s))!; await s.page.keyboard.down('KeyW'); await sleep(1500); await s.page.keyboard.up('KeyW'); const g1 = (await me(s))!; check(Math.hypot(g1.x - g0.x, g1.z - g0.z) > 3, 'a ghost flies'); await shot(s, 'farm-4-ghost'); }
-  check(!s.errors.length, `no errors in the page${s.errors.length ? ': ' + s.errors[0].slice(0, 300) : ''}`); void s.ctx.close();
+  check(!s.errors.length, `no errors in the page${s.errors.length ? ': ' + s.errors[0].slice(0, 300) : ''}`); await s.ctx.close();
 }
 // ------------------------------------------------------------ the Farmer's equipment
 if (process.env.ONLY !== 'hider') {
@@ -83,6 +83,6 @@ if (process.env.ONLY !== 'hider') {
   const foot = { x: tower.x + Math.sin(tower.yaw) * 2.2, z: tower.z + Math.cos(tower.yaw) * 2.2 }; await go(s, foot, 0.7, 'farmer'); await look(s, Math.atan2(tower.x - foot.x, tower.z - foot.z)); await s.page.keyboard.down('KeyR'); await sleep(2600); await s.page.keyboard.up('KeyR');
   const up = await dbg(s, (d) => d.farmer.up); check(up > 2, `up on the tower: ${up.toFixed(1)} m`); await look(s, Math.atan2(-tower.x, -tower.z), -0.16); await sleep(500); await shot(s, 'farm-7-tower');
   await s.page.mouse.move(640, 360); await s.page.mouse.down({ button: 'right' }); await sleep(900); await shot(s, 'farm-8-glasses'); await s.page.mouse.up({ button: 'right' }); await s.page.keyboard.down('KeyR'); await sleep(2600); await s.page.keyboard.up('KeyR'); check((await dbg(s, (d) => d.farmer.up)) < 0.5, 'down again');
-  check(!s.errors.length, `no errors in the page${s.errors.length ? ': ' + s.errors[0].slice(0, 300) : ''}`); void s.ctx.close();
+  check(!s.errors.length, `no errors in the page${s.errors.length ? ': ' + s.errors[0].slice(0, 300) : ''}`); await s.ctx.close();
 }
 say(bad ? `${bad} BAD` : 'all good'); own?.stop(); void b.close(); setTimeout(() => process.exit(bad ? 1 : 0), 800);
