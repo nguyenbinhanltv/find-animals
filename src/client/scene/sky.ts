@@ -4,8 +4,9 @@ import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Kit } from './farm-kit.ts';
 import { groundY, noise2 } from './ground.ts';
 import { PAINT } from './paint.ts';
+import { YEAR, type Look } from './seasons.ts';
 
-/** Renderer and fog settings the whole set was painted for. `far` is the camera far plane it needs. */
+/** Renderer and fog settings the whole set was painted for: a day in autumn. What the other seasons make of it is in seasons.ts. `far` is the camera far plane it needs. */
 export const LOOK = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
@@ -73,6 +74,9 @@ uniform vec3 uHorizon;
 uniform vec3 uMiddle;
 uniform vec3 uTop;
 uniform vec3 uGlow;
+/** What the clouds are dipped in, how deep, and how many there are. */
+uniform vec3 uDip;
+uniform vec2 uCover;
 uniform vec3 uSunDir;
 uniform float uNight;
 varying vec3 vDir;
@@ -106,7 +110,8 @@ void main() {
   vec2 cu = vec2( az + uPaintTime * 0.00042, 1.0 - el * cs.y ) + drag;
   vec4 c = textureGrad( uClouds, cu, dx * cs, dy * cs );
   float keep = smoothstep( 0.015, 0.1, el ) * step( cu.y, 1.0 ) * step( 0.0, cu.y );
-  vec3 cc = mix( c.rgb, uHorizon, 0.5 * smoothstep( 0.42, 0.06, el ) );
+  vec3 cc = mix( mix( c.rgb, uDip * dot( c.rgb, vec3( 0.36, 0.66, 0.18 ) ), uCover.x ), uHorizon, 0.5 * smoothstep( 0.42, 0.06, el ) );
+  c.a *= uCover.y;
   col = mix( col, cc, c.a * keep * 0.94 );
   if ( uNight > 0.0 ) {
     vec3 night = mix( uHorizon, vec3( 0.0035, 0.007, 0.022 ), smoothstep( 0.0, 0.5, h ) );
@@ -124,13 +129,16 @@ varying vec3 vCol;
 varying vec3 vN;
 varying vec3 vP;
 varying float vHaze;
+/** 0 = a hill. A tree knows its number, and by that what it does in autumn. */
+varying float vTree;
 uniform float uHaze;
 void main() {
-  vCol = color;
+  vCol = color; vTree = 0.0;
   vec3 p = position, n = normal;
   #ifdef USE_INSTANCING
     p = ( instanceMatrix * vec4( p, 1.0 ) ).xyz;
     n = mat3( instanceMatrix ) * n;
+    vTree = 0.01 + 0.99 * fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.9898, 78.233 ) ) ) * 437.58 );
   #endif
   #ifdef USE_INSTANCING_COLOR
     vCol *= instanceColor;
@@ -148,11 +156,20 @@ varying vec3 vCol;
 varying vec3 vN;
 varying vec3 vP;
 varying float vHaze;
+varying float vTree;
+uniform vec4 uHills;
+uniform vec4 uWoods;
+uniform vec4 uWoods2;
+uniform vec4 uFrost;
+uniform vec3 uRime;
 void main() {
-  vec3 n = normalize( vN );
+  vec3 n = normalize( vN ), own = vCol; float value = dot( own, vec3( 0.3, 0.55, 0.15 ) );
+  if ( vTree > 0.0 ) own = mix( own, ( vTree < uWoods2.a ? uWoods2.rgb : uWoods.rgb ) * value, uWoods.a * smoothstep( - 0.06, 0.06, 1.0 - own.r / own.g ) * smoothstep( 1.35, 1.7, own.g / own.b ) );
+  else own = mix( own, uHills.rgb * value, uHills.a );
   vec4 b = texture2D( uBrush, vec2( vP.x + vP.z * 0.6, vP.y * 2.4 + vP.z * 0.2 ) * 0.035 );
   float lit = smoothstep( -0.35, 0.8, dot( n, uSunDir ) + ( b.r - 0.5 ) * 0.5 );
-  vec3 col = vCol * mix( vec3( 0.62, 0.64, 0.68 ), vec3( 1.12, 1.03, 0.86 ), lit );
+  if ( uFrost.w > 0.0 ) own = mix( own, uRime, uFrost.w * smoothstep( 0.1, 0.9, n.y + ( b.r - 0.5 ) * 0.4 + ( b.b - 0.5 ) * 0.5 ) );
+  vec3 col = own * mix( vec3( 0.62, 0.64, 0.68 ), vec3( 1.12, 1.03, 0.86 ), lit );
   col *= 1.0 + ( b.r - 0.5 ) * 0.22 + ( b.b - 0.5 ) * 0.12;
   // Haze pools in the valleys, so each range gets a clean crest against the next.
   float pool = 0.35 * smoothstep( 16.0, 0.0, vP.y );
@@ -207,14 +224,14 @@ export class Sky {
   private readonly trash: { dispose(): void }[] = [];
   tris = 0;
   private readonly horizon = new THREE.Color(LOOK.fogColor); private readonly day = new THREE.Color(LOOK.fogColor); private readonly night = new THREE.Color(DARK.horizon);
+  private readonly u = { uMiddle: { value: new THREE.Color() }, uTop: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uDip: { value: new THREE.Color() }, uCover: { value: new THREE.Vector2(0, 1) }, uHaze: { value: 0.86 } };
 
   constructor(kit: Kit) {
-    const col = (h: string): { value: THREE.Color } => ({ value: new THREE.Color(h) });
     const shared = { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime, uNight: PAINT.uNight, uHorizon: { value: this.horizon }, uSunDir: { value: SUN_DIR } };
     const clouds = new THREE.CanvasTexture(paintClouds());
     clouds.colorSpace = THREE.SRGBColorSpace; clouds.wrapS = THREE.RepeatWrapping; clouds.flipY = false; clouds.anisotropy = 4;
     const domeMat = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uClouds: { value: clouds }, uMiddle: col('#c3d0bb'), uTop: col('#7fadb3'), uGlow: col('#fff0c4') },
+      uniforms: { ...shared, ...this.u, uClouds: { value: clouds } },
       vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
     });
     const domeGeo = new THREE.SphereGeometry(1, 32, 20, 0, TAU, 0, Math.PI * 0.62);
@@ -223,7 +240,7 @@ export class Sky {
     dome.frustumCulled = false; dome.renderOrder = 5; dome.name = 'sky'; dome.matrixAutoUpdate = false;
 
     const hillMat = new THREE.ShaderMaterial({
-      uniforms: { ...shared, uHaze: { value: 0.86 } }, vertexShader: HILL_VERT, fragmentShader: HILL_FRAG, vertexColors: true, toneMapped: false, fog: false,
+      uniforms: { ...shared, uHaze: this.u.uHaze, uHills: YEAR.uHills, uWoods: YEAR.uWoods, uWoods2: YEAR.uWoods2, uFrost: YEAR.uFrost, uRime: YEAR.uRime }, vertexShader: HILL_VERT, fragmentShader: HILL_FRAG, vertexColors: true, toneMapped: false, fog: false,
     });
     const hillGeo = hills(), hill = new THREE.Mesh(hillGeo, hillMat);
     hill.frustumCulled = false; hill.renderOrder = 4; hill.name = 'hills'; hill.matrixAutoUpdate = false;
@@ -233,6 +250,11 @@ export class Sky {
     this.woods(kit, hillMat);
   }
 
+  /** The sky of a season. Whoever calls this calls setNight() after it. */
+  setLook(l: Look): void {
+    const u = this.u, [dip, deep] = l.clouds.dip;
+    this.day.copy(l.fog.color); u.uMiddle.value.copy(l.dome.middle); u.uTop.value.copy(l.dome.top); u.uGlow.value.copy(l.dome.glow); u.uDip.value.copy(dip); u.uCover.value.set(deep, l.clouds.cover); u.uHaze.value = l.haze;
+  }
   /** 0..1. */
   setNight(k: number): void { this.horizon.copy(this.day).lerp(this.night, k); }
 
