@@ -33,7 +33,7 @@ describe('the table of the year', () => {
     }
   });
   it('lets nobody lie in the doors of the barn', () => { const m = getMap(2); for (const at of ['barn', 'eaves', 'shade', 'hay'] as Where[]) for (const n of nooks(m, at)) expect(inDoor(n.x, n.z), `${at} ${n.x}, ${n.z}`).toBe(false); });
-  it('puts the smouldering husks on bare ground with room round it', () => {
+  it('puts the fires on bare ground with room round it', () => {
     const m = getMap(2); expect(nooks(getMap(0), 'embers').length).toBeGreaterThanOrEqual(2);
     for (const [x, z] of EMBERS) { expect(Math.min(...m.colliders.map((c) => dist(c.x, c.z, x, z) - c.br)), `${x}, ${z}`).toBeGreaterThan(1); expect(Math.min(...m.spots.map((c) => dist(c.x, c.z, x, z)))).toBeGreaterThan(2.5); expect(shore(x, z)).toBeGreaterThan(2); expect(wear(x, z)).toBeLessThan(0.8); }
   });
