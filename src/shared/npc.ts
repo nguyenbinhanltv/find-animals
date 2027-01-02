@@ -298,7 +298,7 @@ export class Mind {
 
   // ------------------------------------------------------------ rain
   /** Runs from it, or would. */
-  private shuns(sp: number): boolean { return this.heed && this.odd >= HARDY && !(WET & (1 << sp)); }
+  protected shuns(sp: number): boolean { return this.heed && this.odd >= HARDY && !(WET & (1 << sp)); }
   /** Has been here all along: what has begun is no news, and there is no hurry. */
   settle(w: World): void { if (!w.rain) return; this.heard = w.rain.t; this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 4)) }]; }
   /** Feathers and mud do not mind. Everybody else would rather be somewhere dry, some of them sooner, and some never think of it. */

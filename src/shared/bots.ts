@@ -35,8 +35,8 @@ export const WISE = {
   rake: 0.4, lodger: 8,
   /** Farmer, spring: whoever stays out although it hates the rain and all the others have run. */
   soaked: 6,
-  /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. */
-  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3,
+  /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. With the Farmer farther off than this (m) only so many of them bother. */
+  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3, alone: 28, dare: 0.3,
   /** And how much of the lazy life of the herd somebody can afford who has a list: how often, and for how long. */
   lazy: 0.12, doze: 0.4,
 } as const;
@@ -68,6 +68,8 @@ export class HiderMind extends Mind {
   private there = false;
   /** Would rather be a duck, as soon as it really pours. */
   private soak: { sp: Species; at: number } | null = null;
+  /** Gets wet this time, with its eyes open. */
+  private dares = false;
   constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
     super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze;
     this.nextMorph = T(this.rng.range(50, 120));
@@ -117,13 +119,14 @@ export class HiderMind extends Mind {
 
   /** A list can wait, as long as nothing has been begun. */
   protected override busy(): boolean { return this.q[0]?.k === 'work'; }
-  /** Most run like everybody else, and take their time like everybody else. But a duck may go on with its list. */
+  /** Most run like everybody else, and take their time like everybody else, as long as there is somebody to see it. But a duck may go on with its list, and so may whoever is alone. */
   protected override thunder(w: World, a: Animal, s: { t: number; until: number }): void {
     if (!this.heed) return;
-    const r = this.rng, k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
+    this.dares = false; const r = this.rng, k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
     if (!(WET & (1 << a.b.sp)) && k < WISE.duck && j) this.soak = { sp: r.pick(ALL_SPECIES.filter((q) => CHORE_WHO[j.k] & WET & (1 << q))), at: s.t + T(r.range(0.3, 4)) };
-    else if (WET & (1 << a.b.sp) || k < WISE.duck + WISE.runs) super.thunder(w, a, s);
+    else { const f = w.farmer?.b, far = !f || dist(f.x, f.z, a.b.x, a.b.z) > WISE.alone; if (WET & (1 << a.b.sp) || k < WISE.duck + WISE.runs * (far ? WISE.dare : 1)) super.thunder(w, a, s); else this.dares = true; }
   }
+  protected override shuns(sp: number): boolean { return !this.dares && super.shuns(sp); }
   private discreet(w: World, b: P2 & { sp: Species }, way: P2[], run: boolean): P2[] {
     const end = way[way.length - 1], nav = getNav(w.map, navClass(b.sp)), worth = (q: { len: number; white: number }): number => q.len + q.white * WISE.detour * (run ? 0.8 : 1), first = walkOf(b.x, b.z, way);
     if (first.white < 5) return way;
