@@ -45,7 +45,7 @@ spec:
           value: CF-Connecting-IP
         - name: MAX_ROOMS
           value: "20"
-        image: ghcr.io/nguyenbinhanltv/find-animals:dd8f2dcef6bfd016067f1859a8dadf749be5b5d0
+        image: ghcr.io/nguyenbinhanltv/find-animals:6defe67c177bafc2bd11a1f8309a37a2c751f48e
         lifecycle:
           preStop:
             exec:
