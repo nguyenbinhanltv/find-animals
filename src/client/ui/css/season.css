@@ -64,7 +64,8 @@
   .ld .board:not(.alone) .leaf { position: absolute; left: calc(100% + 1.2rem); top: -.35rem; width: 18.3rem; max-width: none; rotate: .6deg; }
   .ld:has(.board:not(.alone)):not(:has(.talkbox:not([hidden]))) .lesson { top: 6.6rem; }
   .ld:has(.talkbox:not([hidden])) .lesson { top: 15rem; } .ld .lesson { padding: .8rem 1.1rem .3rem; } .ld .lesson li { min-height: 2.1rem; }
-  .ld[data-mode=menu]:has(.board:not(.alone)) .news { right: auto; left: 1.4rem; max-width: 20.5rem; justify-items: start; }
+  .ld[data-mode=menu]:has(.board:not(.alone)) .net { right: auto; left: 1.4rem; top: .8rem; justify-items: start; text-align: left; }
+  .ld[data-mode=menu]:has(.board:not(.alone)) .news { top: 2.7rem; right: auto; left: 1.4rem; max-width: 20.5rem; justify-items: start; }
 }
 @media (max-width: 1000px), (max-height: 640px) {
   .ld .dark .note { top: 1.5rem; right: 12.6rem; left: calc(50% + 6.6rem); padding: .55rem .75rem .6rem .6rem; gap: .5rem; }
