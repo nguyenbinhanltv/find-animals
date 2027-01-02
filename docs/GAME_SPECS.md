@@ -1,6 +1,6 @@
 # Lộ Đuôi! (Barnyard Alibis): game specification
 
-[Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in three sizes · 10 species · Vietnamese and English
+[Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in three sizes · 4 seasons · 10 species · Vietnamese and English
 
 This describes the game as it is in the code, not as it was planned. What is planned next is in [UPGRADE_PLAN.en.md](UPGRADE_PLAN.en.md). Measurements are in [PLAYTEST.md](PLAYTEST.md), hosting is in [DEPLOY.md](DEPLOY.md), models are in [ART.md](ART.md).
 
@@ -261,19 +261,43 @@ It is one farm. With fewer people the outer parts are fenced off with hurdles. M
 
 Almost everything solid blocks views up to its height. Fences stop bodies but not cameras. Some have a hole for chickens, cats and rabbits.
 
-## 11. Presentation
+## 11. The seasons
 
-- **Look.** Hand-painted wooden toys in late-afternoon light. All models come from Blender scripts in this repository and use vertex colours instead of image textures.
+Every round has one: summer, autumn, winter, spring, and round again. Both legs of a duel have the same one, and a cancelled round is played again in its own. The lobby already shows the next. On the board the host can pin one season. It never changes during a round, and it has nothing to do with the real calendar.
+
+| | Summer | Autumn | Winter | Spring |
+|---|---|---|---|---|
+| Light | noon, deep green | golden afternoon | early morning, blue and misty | soft, grey and pink |
+| Trees and plants | dark crowns, a cherry tree in fruit, water lilies | orange, rust and yellow, daisies and asters | bare boughs, a rowan with red berries, rows of winter cabbage | apple and cherry blossom, a magnolia, tulips and daffodils |
+| Put out by people | rows of drying hay, a rain barrel, a lemonade stand | jack-o'-lanterns that shine in the dark, wheat sheaves, corn | small fires in stone rings, barn lanterns, a hay rack | a flower cart, crates of tulips, a copper kettle over a fire |
+| In the air | nothing | falling leaves | glittering frost | petals, drizzle |
+| To hear | cicadas that all stop at once now and then. It means nothing | crickets, dry leaves, geese passing | low wind, the nearest fire | drips, frogs |
+
+**What it does to the rules**
+
+| Season | Rule |
+|---|---|
+| All | Real animals live by the season. Those that know about it (at least two thirds, never all) go to its places when they have nothing to do: shade, mud and water in summer, hay and heaps of leaves in autumn, hay, barn and fires in winter, fresh earth, eaves and nests in spring. Never more than 44 % of the herd at once. The rest of the day is as always |
+| Autumn | **Heaps of leaves**: 5 in the small yard, 9 in the middle one, 14 in the large one. Chicken, duck, cat and rabbit disappear in them, but only seen from afar: one sees 0.7 m deep into the leaves. A heap stirs when somebody in it moves, whoever that is. Nobody bumps into one |
+| Winter | **Tracks**: where the ground is white, every foot leaves a mark for 20 s. Meadows are white. Paths, yards, and the ground under trees and roofs are not. Marks have no direction and no species, and people and animals leave the same. Whoever stands for a moment melts a clean patch around itself, so a change of species cannot be read from the ground |
+| Winter | **Snowfall** takes the place of the sprinklers among the events: for 12 s old tracks vanish and new ones do not stay |
+| Spring | **Showers**: the first after 16 to 40 s, then about one a minute. Thunder comes 3 s ahead, the rain lasts 18 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof. Duck, goose, pig and buffalo stay out. There are no sprinklers, and three o'clock, the roll call and the radio never begin while the rain does |
+
+Each rule can be switched off by itself in `src/shared/season.ts`. The look stays.
+
+## 12. Presentation
+
+- **Look.** Hand-painted wooden toys in the light of the season. All models come from Blender scripts in this repository and use vertex colours instead of image textures.
 - **Sound.** Everything is synthesised in code. What the animals, the cart and the Farmer do is placed in space and fades with distance. The carts' bells and the farm bells are heard everywhere. Music plays in the menu, the lobby and the results, and during a round only when the country radio is on. A setting shows the direction of important sounds on screen. It is off by default.
 - **Secrecy.** Inside a round nobody wears a name. Snapshots do not say who is human, IDs are shuffled, and only you are told which animal is yours.
 - **Settings.** Language, five volumes, mouse speed, inverted mouse, less shake, softer flashes, sound directions, picture quality. Automatic quality only steps down.
 - **Writing.** Both languages are written separately, with their own captions under the photos.
 
-## 12. Practice alone
+## 13. Practice alone
 
-The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 14.
+The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 15.
 
-## 13. Talking
+## 14. Talking
 
 People can talk to each other in the game. It runs over our own server and nothing is recorded. The microphone is off in every new room until you switch it on: **hold `V`** or **always on**. The host can close voices for everybody on the board by the gate while no round is running.
 
@@ -294,9 +318,9 @@ People can talk to each other in the game. It runs over our own server and nothi
 
 **Limits.** The sound travels in one ordered stream. On a bad line it comes late, up to about a fifth of a second more, and after a jam the old part is skipped. Talking needs Chrome, Edge or another browser with audio encoding, and a page with https. Others can listen where the browser can decode.
 
-## 14. Rooms and connection
+## 15. Rooms and connection
 
-**The board by the gate.** Only the host can write on it, and only while no round is running: cards, events, voices, talking is calling, once around the farm, and whether bots fill the table up to four, six or eight. Bots give way to people who join. With bots one person can also play alone in a room.
+**The board by the gate.** Only the host can write on it, and only while no round is running: cards, events, voices, talking is calling, once around the farm, the season, and whether bots fill the table up to four, six or eight. Bots give way to people who join. With bots one person can also play alone in a room.
 
 **The first minute.** Whoever is new finds three small lessons in the lobby: eat, change, do one chore. They come back in every lobby until all three have been done once in that browser.
 
@@ -328,7 +352,7 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 
 **Limits.** 200 rooms per process by default, 20 on the live site. One address may keep a tenth of that open, but at least 3.
 
-## 15. Where the numbers live
+## 16. Where the numbers live
 
 | To change | Edit |
 |---|---|
@@ -341,6 +365,11 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 | Photos, meals, effects of cards | `src/shared/world.ts`, `src/shared/sight.ts` |
 | Events: how long, where, who reacts how | `src/shared/happenings.ts`, `src/shared/npc.ts` |
 | NPC behaviour | `src/shared/npc.ts` |
+| Seasons: order, which rules count, length of the showers | `src/shared/season.ts` |
+| Where each species likes to be in which season | `src/shared/habits.ts` |
+| Tracks: how long, how dense, when they melt | `src/shared/tracks.ts`. Where the ground is white: `src/shared/frost.ts` |
+| Places of the heaps of leaves | `LEAVES` in `src/shared/map.ts` |
+| Colours of the year | `src/client/scene/seasons.ts` |
 | Bots | `src/shared/bots.ts` |
 | Order of the phases, duel, points, prizes, results, number of practice bots | `src/shared/room.ts`. The 8 s of the last photo are written here **and** in `constants.ts` |
 | Texts | `src/client/ui/i18n.ts`, `src/client/ui/captions.ts` |
@@ -349,7 +378,7 @@ The server notices a closed tab at once. A line that says nothing for 2.5 s coun
 
 Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:rematch`. Measurements: `npm run balance`, `npm run perf`, `npm run loadtest`.
 
-## 16. Known gaps
+## 17. Known gaps
 
 - **Balance between people is unknown.** The numbers for photos and film come from games between bots, see [PLAYTEST.md](PLAYTEST.md).
 - **Cheating.** An animal keeps its ID when it changes species, and only people change. A modified client could use that to spot a player.
