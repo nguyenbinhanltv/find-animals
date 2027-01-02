@@ -36,7 +36,9 @@ export const WISE = {
   /** Farmer, spring: whoever stays out although it hates the rain and all the others have run. */
   soaked: 6,
   /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. */
-  detour: 0.5, nap: 0.15, dive: 0.3, runs: 0.55, duck: 0.3,
+  detour: 0.5, nap: 0.1, dive: 0.3, runs: 0.55, duck: 0.3,
+  /** And how much of the lazy life of the herd somebody can afford who has a list: how often, and for how long. */
+  lazy: 0.12, doze: 0.4,
 } as const;
 /** Low enough to disappear in a heap of leaves. */
 export const LOW = bit(CHICKEN, DUCK, CAT, RABBIT);
@@ -65,7 +67,7 @@ export class HiderMind extends Mind {
   useCard: (x?: number, z?: number) => boolean = () => false;
   private there = false;
   constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
-    super(seed); this.heed = heed;
+    super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze;
     this.nextMorph = T(this.rng.range(50, 120));
   }
 
@@ -144,7 +146,7 @@ export class HiderMind extends Mind {
     // Nobody can do anything to somebody who is a heap of leaves.
     if (this.heed && w.rules.piles && w.hunting && LOW & (1 << a.b.sp)) {
       const f = w.farmer?.b, g = f ? dist(f.x, f.z, a.b.x, a.b.z) : 99;
-      if (g > 5 && this.rng.chance(g < 18 ? WISE.dive : WISE.nap)) { const d = this.den(w, a, 12); if (d) { this.q.push(...d, { k: 'wait', n: T(this.rng.range(4, 12)) }); return; } }
+      if (g > 5 && this.rng.chance(g < 18 ? WISE.dive : WISE.nap)) { const d = this.den(w, a, 12); if (d) { this.q.push(...d, { k: 'wait', n: T(this.rng.range(3, 9)) }); return; } }
     }
     // Overthinking it.
     if (this.rng.chance(0.06)) { this.q.push({ k: 'wait', n: T(this.rng.range(4, 9)) }); return; }

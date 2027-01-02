@@ -50,6 +50,8 @@ export class Mind {
   cares = false;
   /** Notices the weather and the year at all. Only the bots of a tournament can be told not to. */
   heed = true;
+  /** How often it goes to such a place out of sheer laziness, and how long it lies there, against the usual. Who has a list has less time. */
+  protected lazy = LAZY; protected doze = 1;
   /** The place of the season it is at or on its way to, and the roof it has run for. */
   nook: Nook | null = null; private roof: Nook | null = null;
   /** The shower it has heard of already. */
@@ -271,7 +273,7 @@ export class Mind {
   private deed(w: World, a: Animal, d: Deed, n: Nook, p: P2, h: Habit, out: Task[]): void {
     const r = this.rng, sp = a.b.sp, act = (k: 1 | 2): void => { out.push({ k: 'act', w: k, started: false, n: 0 }); if (r.chance(0.5)) out.push({ k: 'wait', n: T(r.range(0.2, 1.6)) }); };
     switch (d) {
-      case 'lie': out.push({ k: 'wait', n: T(r.range(15, 36) * (h.long ?? 1)), until: this.peckish(a) }); return;
+      case 'lie': out.push({ k: 'wait', n: T(r.range(15, 36) * (h.long ?? 1) * this.doze), until: this.peckish(a) }); return;
       case 'stand': out.push({ k: 'wait', n: T(r.range(2, 6.5)) }); return;
       case 'one': if (n.a > 1) out.push(this.face(n.x, n.z, 20)); act(1); return;
       case 'two': act(2); return;
@@ -447,7 +449,7 @@ export class Mind {
     const habit = this.habit(w, a);
     if (habit) { q.push(...habit); return; }
     // Who knows what time of year it is has something to look forward to, and lies down more often for it.
-    if (this.cares && r.chance(LAZY / this.energy)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
+    if (this.cares && r.chance(this.lazy / this.energy)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
     if (take(0.34 * this.greed)) { q.push(...this.graze(w, a), { k: 'wait', n: T(r.chance(0.35) ? r.range(6, 14) : r.range(0.8, 5)) }); return; }
     if (take(0.27 / this.energy)) {
       if (this.cares && r.chance(SEASONAL)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
