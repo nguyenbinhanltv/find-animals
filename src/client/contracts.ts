@@ -5,6 +5,7 @@ import type { HapKind } from '../shared/happenings.ts';
 import type { Handle, MorphBlock } from '../shared/body.ts';
 import type { ChoreKind } from '../shared/chores.ts';
 import type { SpotKind } from '../shared/map.ts';
+import type { Season } from '../shared/season.ts';
 import type { Species } from '../shared/species.ts';
 
 // ---------------------------------------------------------------- settings
@@ -138,6 +139,9 @@ export interface HudState {
   lesson: { eat: boolean; change: boolean; chore: boolean } | null;
   /** Farmer: 0..1 until the next group portrait (key G) is possible. */
   group: number;
+  season: Season;
+  /** A shower: it thunders and will pour in `soon` seconds (0 = it pours), and is over in `left` more. */
+  rain: { soon: number; left: number } | null;
   role: Role; phase: Phase;
   /** Whole seconds left, or null for an open-ended phase. */
   seconds: number | null;
@@ -223,7 +227,7 @@ export interface UiApi {
   readonly lang: Lang;
   title(opts: { code: string; error?: TitleError }): void;
   /** `running`: a round is on and you sit this one out. */
-  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board }): void;
+  lobby(opts: { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board; /** the season of the round to come */ next: Season }): void;
   /** Round trips of the people in the lobby, by id. */
   pings(ms: ReadonlyMap<string, number>): void;
   net(n: NetInfo | null): void;
@@ -242,9 +246,9 @@ export interface UiApi {
   /** Species picker during prep. null hides it. `helps`: bit mask of the species that could do something on your list. */
   picker(seconds: number | null, helps?: number): void;
   /** Farmer's darkroom. Opaque, hides the canvas completely. null opens the door. */
-  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number; /** chores that win it for the hiders */ total: number; /** two cards to choose from; `card` is the one that would be kept */ hand: readonly [CardId, CardId] | null; match: HudState['match'] } | null): void;
+  darkroom(opts: { seconds: number; card: CardId | null; hiders: number; need: number; film: number; /** chores that win it for the hiders */ total: number; /** two cards to choose from; `card` is the one that would be kept */ hand: readonly [CardId, CardId] | null; match: HudState['match']; season: Season } | null): void;
   /** One-sentence briefing for hiders at the start of prep. */
-  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number; total: number; /** your own list */ chores: readonly ChoreKind[]; /** as in darkroom() */ hand: readonly [CardId, CardId] | null; match: HudState['match'] } | null): void;
+  brief(opts: { card: CardId | null; farmerName: string; need: number; film: number; total: number; /** your own list */ chores: readonly ChoreKind[]; /** as in darkroom() */ hand: readonly [CardId, CardId] | null; match: HudState['match']; season: Season } | null): void;
   /** The loudspeaker on the pole says what happens now. `sp`: for the roll call. */
   speaker(k: HapKind, sp: Species): void;
   /** What came of it. three: n blurs in the picture. roll: n of `of` stayed away. ufo: n = 1 if it took somebody. `mine`: it was about you. */
@@ -279,7 +283,7 @@ export interface UiApi {
   reaction(from: string, index: number): void;
   results(r: ResultView | null): void;
   /** Ready marks and who may restart, updated while results are up. */
-  resultsReady(opts: { canRematch: boolean; isHost: boolean; players: PlayerInfo[]; meId: string }): void;
+  resultsReady(opts: { canRematch: boolean; isHost: boolean; players: PlayerInfo[]; meId: string; /** the season of the round to come */ next: Season }): void;
   /** Pointer lock lost: show the "click to play" curtain. */
   paused(on: boolean): void;
   /** True while a text field or modal wants the keyboard. */
@@ -325,6 +329,10 @@ export interface AudioApi {
   /** Continuous positional source, created on first call. gain 0 silences it. */
   loop(key: string, name: 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'wind' | 'pant', x: number, y: number, z: number, gain: number): void;
   scene(s: AudioScene): void;
+  /** Which birds, which insects, which wind. */
+  season(s: Season): void;
+  /** 0..1, how hard it pours. Besides the sound of it: changes, growls and steps carry only RAIN_EARS as far while it does. */
+  rain(k: number): void;
   /** The country station out of every loudspeaker: seconds since its first beat (100 to the minute, seven bars of four, the first one is the intro). Called every frame while it plays; null = off. Must not drift. */
   radio(at: number | null): void;
 }

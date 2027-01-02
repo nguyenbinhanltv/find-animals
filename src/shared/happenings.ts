@@ -8,7 +8,8 @@ import { getNav } from './nav.ts';
 import { Act, ALL_SPECIES, bit, BUFFALO, CAT, CHICKEN, DUCK, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
 import type { World } from './world.ts';
 
-export type HapKind = 'three' | 'roll' | 'dark' | 'ufo' | 'fox' | 'radio' | 'gust' | 'sprinkler' | 'burnt' | 'heap';
+export type HapKind = 'three' | 'roll' | 'dark' | 'ufo' | 'fox' | 'radio' | 'gust' | 'sprinkler' | 'burnt' | 'heap' | 'snow';
+/** `snow` stands in for the sprinklers in winter: nobody waters a frozen yard. */
 export const HAPS: readonly HapKind[] = ['three', 'roll', 'dark', 'ufo', 'fox', 'radio', 'gust', 'sprinkler', 'burnt', 'heap'];
 /** For people who have never been here: what these ask for is written all over them. */
 export const EASY_HAPS: readonly HapKind[] = ['burnt', 'heap', 'sprinkler', 'ufo', 'gust'];
@@ -74,7 +75,7 @@ export function dimness(h: Hap, tick: number): number {
 /** How long everybody has to fill an empty stomach. */
 export const BURNT = T(14);
 
-const LASTS: Record<HapKind, number> = { three: T(7), roll: T(18), dark: T(20), ufo: T(15), fox: T(16), radio: BAR * BARS, gust: T(12), sprinkler: T(13), burnt: BURNT, heap: T(20) };
+const LASTS: Record<HapKind, number> = { three: T(7), roll: T(18), dark: T(20), ufo: T(15), fox: T(16), radio: BAR * BARS, gust: T(12), sprinkler: T(13), burnt: BURNT, heap: T(20), snow: T(12) };
 export const FIRST_HAP = T(25), HAP_GAP = [28, 35] as const;
 /** No beginning that would not get an end. */
 const LAST_CALL = T(12);
@@ -96,7 +97,7 @@ export class Director {
   constructor(private readonly w: World, private readonly rng: Rng) {}
 
   begin(ticks: number, kinds: readonly HapKind[]): void {
-    this.kinds = kinds; this.deck = []; this.now = null; this.wished = [];
+    this.kinds = this.w.rules.frost ? kinds.map((k) => (k === 'sprinkler' ? 'snow' : k)) : kinds; this.deck = []; this.now = null; this.wished = [];
     this.end = this.w.tick + ticks; this.nextAt = kinds.length ? this.w.tick + Math.round(FIRST_HAP * this.rng.range(0.85, 1.15)) : Infinity;
   }
   /** The next one from the deck. Everything comes once before anything comes twice. */

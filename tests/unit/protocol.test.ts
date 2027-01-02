@@ -6,6 +6,7 @@ import { Rng, wrap } from '../../src/shared/math.ts';
 import { B, decodeSnapshot, encodeSnapshot, INPUT_BITS, pullOf, type ClientMsg, type SnapAnimal, type Snapshot } from '../../src/shared/protocol.ts';
 import { Act, ALL_SPECIES, CAT, COATS, FARMER, hushTicks, PIG, RABBIT, SPEC } from '../../src/shared/species.ts';
 import { NAMES, Table } from './kit.ts';
+import { PICKS } from '../../src/shared/season.ts';
 
 const beast = (p: Partial<SnapAnimal> = {}): SnapAnimal => ({ id: 7, sp: PIG, coat: 1, size: 1, x: 1.5, y: 0, z: -2.25, yaw: 1, speed: 1.2, act: 0, actT: 0, call: 0, hush: 0, mud: false, swim: false, mouth: 0, ...p });
 const blank = (p: Partial<Snapshot> = {}): Snapshot => ({ tick: 1000, ack: 55, queue: 2, farmer: null, animals: [], selfAnimal: null, selfFarmer: null, selfGhost: null, focusId: 0, focusT: 0, ...p });
@@ -48,7 +49,7 @@ describe('letters that no client would write', () => {
       spell(40); if (r.phase === 'lobby') r.start(); spell(20); for (const g of gs) r.handle(g.p, { t: 'loaded' }); spell(330); healthy(t); spell(200);
       const h = gs.find((g) => r.role(g.p) === 'hider'); if (h && r.phase === 'hunt') t.nab(h.id); spell(200); healthy(t); expect(r.players).toHaveLength(4); for (const g of gs) { expect(g.last).not.toBeNull(); expect(g.p.name.length).toBeLessThanOrEqual(20); }
       // Nonsense on the board rubs nothing out and writes nothing new.
-      expect(Object.entries(r.board).map(([k, v]) => `${k}:${typeof v}`).join()).toBe('cards:boolean,events:boolean,voice:boolean,calling:boolean,match:boolean,fill:number'); expect([0, 4, 6, 8]).toContain(r.board.fill);
+      expect(Object.entries(r.board).map(([k, v]) => `${k}:${typeof v}`).join()).toBe('cards:boolean,events:boolean,voice:boolean,calling:boolean,match:boolean,fill:number,season:string'); expect([0, 4, 6, 8]).toContain(r.board.fill); expect(PICKS).toContain(r.board.season);
     }
     expect([...phases]).toEqual(expect.arrayContaining(['lobby', 'loading', 'prep', 'hunt']));
   }, 60000);

@@ -4,6 +4,7 @@ import { NO_SOLIDS, raycast, type CartPose } from '../../shared/collide.ts';
 import { BARN_DOOR, GATE, type FarmMap, type Yard } from '../../shared/map.ts';
 import { clamp, lerp, smooth, wrap } from '../../shared/math.ts';
 import type { Props } from '../../shared/props.ts';
+import type { Season } from '../../shared/season.ts';
 import type { Quality } from '../contracts.ts';
 import { CartView, Piles, type Pile } from './farm-cart.ts';
 import { Kit } from './farm-kit.ts';
@@ -107,7 +108,7 @@ export class FarmView {
       this.yards.set(map.yard, b = { world, plants: new Plants(map, this.kit) });
       this.timing.plants = lap();
     }
-    this.now = b;
+    this.now = b; b.world.dress(this.season); b.plants.dress(this.season);
     b.plants.setLush(this.quality !== 'low');
     this.ground.setShade(b.world.shade);
     this.root.add(b.world.group, b.plants.group);
@@ -136,6 +137,13 @@ export class FarmView {
     s.group.position.set(GATE.x, 0, GATE.z);
     return s;
   }
+
+  /** Another time of the year, at once. Costs no more than a frame, and nothing at all when it is that season already. */
+  setSeason(s: Season): void {
+    if (s === this.season) return;
+    this.season = s; this.now?.world.dress(s); this.now?.plants.dress(s);
+  }
+  season: Season = 'summer';
 
   setTitle(text: string): void { this.title = text; this.sign?.setTitle(text); }
   /** One pose per road; a cart without a road stays at home. */

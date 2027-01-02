@@ -142,7 +142,17 @@ export interface FarmMap {
   /** The hay wagon stands at one of these. null = not in this yard. */
   wagon: readonly [Post, Post] | null;
   farmerStart: { x: number; z: number; yaw: number };
+  /** Autumn: heaps of leaves. Nobody bumps into them, but they hide whoever is low enough. Empty the rest of the year. */
+  leaves: readonly Collider[];
 }
+/** A heap of leaves: how wide, how high, and through how much of it one can see (m). */
+export const LEAF = { r: 1.1, h: 0.7, see: 0.7 } as const;
+/** Under the trees where there are any, on no path, and never within three metres of anything that somebody has to do. */
+export const LEAVES: readonly (readonly [number, number])[] = [
+  [24.4, 12], [-8.6, 15.8], [-9, -16.2], [19, -7.4], [28.2, -3],
+  [-34.4, 22.6], [22.4, 25], [28.6, -21], [-27, -8],
+  [42, 29], [-44, 32.6], [-36.4, -32.8], [39, -28], [-17, 32],
+];
 
 export const BOUNDS: readonly Rect[] = [{ x0: -13, x1: 35, z0: -20, z1: 18 }, { x0: -38, x1: 38, z0: -30, z1: 30 }, { x0: -48, x1: 48, z0: -38, z1: 38 }];
 export const FULL = BOUNDS[2];
@@ -418,7 +428,7 @@ function build(yard: Yard): FarmMap {
     routes: yard ? ROUTES : ROUTES.slice(0, 1),
     burrows: live.flatMap(([a, b], i) => [{ ...a, to: i * 2 + 1 }, { ...b, to: i * 2 }]),
     traps, tower: TOWER, bike: BIKE, wagon: yard ? WAGONS : null,
-    farmerStart: { x: 0, z: 13.4, yaw: Math.PI },
+    farmerStart: { x: 0, z: 13.4, yaw: Math.PI }, leaves: [],
   };
 }
 
@@ -445,6 +455,9 @@ export function cartPoint(r: Route, t: number): { x: number; z: number; yaw: num
   return { x: r.points[0][0], z: r.points[0][1], yaw: 0 };
 }
 
-const cache: (FarmMap | null)[] = [null, null, null];
-/** Maps are immutable and shared. */
-export function getMap(yard: Yard): FarmMap { return (cache[yard] ??= build(yard)); }
+const cache: (FarmMap | null)[] = [null, null, null], raked: (FarmMap | null)[] = [null, null, null];
+/** Maps are immutable and shared. `leaves`: the same farm with this year's leaves raked together. */
+export function getMap(yard: Yard, leaves = false): FarmMap {
+  const m = (cache[yard] ??= build(yard));
+  return !leaves ? m : (raked[yard] ??= { ...m, leaves: LEAVES.filter(([x, z]) => inside(m.bounds, x, z, LEAF.r)).map(([x, z]) => ({ box: false, x, z, hw: 0, hd: 0, cos: 1, sin: 0, r: LEAF.r, h: LEAF.h, sight: true, perch: 0, passR: 0, soft: true, over: false, br: LEAF.r })) });
+}

@@ -18,7 +18,7 @@ import type { Animal, World } from './world.ts';
 // ---------------------------------------------------------------- hider
 export type HiderStyle = 'perform' | 'still';
 /** What somebody with a list goes along with. A dark yard or a crowd around a heap of grain is rather an opportunity. */
-const OBEYS: Record<HapKind, number> = { three: 0.9, roll: 0.85, dark: 0.3, ufo: 0.55, fox: 0.7, radio: 0.5, gust: 0.7, sprinkler: 0.75, burnt: 0.97, heap: 0.45 };
+const OBEYS: Record<HapKind, number> = { three: 0.9, roll: 0.85, dark: 0.3, ufo: 0.55, fox: 0.7, radio: 0.5, gust: 0.7, sprinkler: 0.75, burnt: 0.97, heap: 0.45, snow: 0 };
 
 /** A friend pretending to be an animal: NPC habits plus nerves, hunger and bad ideas. */
 export class HiderMind extends Mind {

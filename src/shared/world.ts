@@ -9,6 +9,7 @@ import {
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
 import { Director, PRANK_TICKS, type HapKind } from './happenings.ts';
+import { NO_RULES, RAIN_EARS, type Season, type SeasonRules } from './season.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
 import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
@@ -117,6 +118,10 @@ export class World {
   onChore: () => void = () => {};
   /** What the day has in store. */
   readonly show: Director;
+  /** It thunders, or it pours already. Every tick of it is known from the first roll on. */
+  rain: { t: number; until: number } | null = null;
+  /** Right now, and not just about to. */
+  get wet(): boolean { return !!this.rain && this.tick >= this.rain.t && this.tick < this.rain.until; }
   private pranks = 0;
   hungerOn = false;
   hunting = false;
@@ -137,7 +142,7 @@ export class World {
   private errandAt = Infinity; private errandEvery = Infinity; private idle: SpotKind[] = [];
   readonly errands: SpotKind[] = [];
 
-  constructor(readonly map: FarmMap, seed: Seed) {
+  constructor(readonly map: FarmMap, seed: Seed, readonly season: Season = 'summer', readonly rules: SeasonRules = NO_RULES) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
     this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed));
@@ -290,7 +295,8 @@ export class World {
   talk(pid: string): void { const a = this.actors.get(pid)?.animal; if (this.calling && a && a.caughtAt < 0) a.chat = Math.max(a.chat, this.tick + TALK_TAIL); }
 
   // ------------------------------------------------------------ simulation
-  emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r }); }
+  /** `r`: how far it can be heard, for both sides alike. In a downpour that is not far. */
+  emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r: this.wet && (ev.e === 'morph' || ev.e === 'growl') ? r * RAIN_EARS : r }); }
   stir(what: Stimulus, x: number, z: number, radius: number, except = 0): void {
     for (const a of this.animals) {
       if (!a.mind || a.caughtAt >= 0 || a.id === except) continue;

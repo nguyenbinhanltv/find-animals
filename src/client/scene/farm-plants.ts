@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BRIDGES, FULL, getMap, inMud, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
+import type { Season } from '../../shared/season.ts';
 import type { Kit, PartName } from './farm-kit.ts';
 import { courseX, groundY, noise2, PAINTED, shore, wear } from './ground.ts';
 import { paintMaterial } from './paint.ts';
@@ -106,6 +107,8 @@ export class Plants {
     return out;
   }
 
+  /** What is in bloom, and what is not there at all. */
+  dress(_s: Season): void { /* to come */ }
   setLush(on: boolean): void { for (const o of this.lush) o.visible = on; }
   update(time: number): void { for (const p of this.pads) { p.position.y = Math.sin(time * 0.9) * 0.008; p.updateMatrix(); } }
   dispose(): void {

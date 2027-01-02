@@ -14,6 +14,7 @@ import {
 } from './protocol.ts';
 import { CHORE_WHO, lesson } from './chores.ts';
 import { EASY_HAPS, HAPS, type HapKind } from './happenings.ts';
+import { isPick, RULES, seasonAt, type Season, type SeasonRules } from './season.ts';
 import { ALL_SPECIES, type Species } from './species.ts';
 import { CH, channel, type Channel } from './voice.ts';
 import { World, type Actor } from './world.ts';
@@ -23,7 +24,7 @@ export interface Link { send(m: ServerMsg): void; snap(b: Uint8Array): boolean |
 
 /** What one round says about the rules. Nothing in it says who played. */
 export interface RoundReport {
-  players: number; farmer: 'won' | 'lost'; why: ResultMsg['why']; seconds: number;
+  season: Season; players: number; farmer: 'won' | 'lost'; why: ResultMsg['why']; seconds: number;
   need: number; got: number; left: number; done: number; total: number; shots: number; misses: number; film: number;
   /** Seconds at which hiders were photographed. */
   caughtAt: number[];
@@ -82,6 +83,10 @@ export class Room {
   private rule: SizeRule = sizeRule(2);
   /** What the host allows. */
   readonly board: Board = { ...BOARD };
+  /** How often the year has turned, and what it was when this round began. */
+  private turn = 0; private season: Season = seasonAt(0);
+  /** The season of the round to come. Both legs of a duel are played in the same one, or the times say nothing. */
+  get next(): Season { return this.duel?.done === 1 ? this.season : this.board.season === 'turn' ? seasonAt(this.turn) : this.board.season; }
   get voice(): boolean { return this.board.voice; }
   /** Once around the farm: which round, of how many, who has had the camera, and who has how many points. It is over when somebody has won it. */
   private match: { n: number; of: number } | null = null;
@@ -101,7 +106,7 @@ export class Room {
   /** For practice rooms. */
   private practiceRole: 'hider' | 'farmer';
 
-  constructor(readonly code: string, seed: Seed, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { yard?: Yard; npcs?: number }) {
+  constructor(readonly code: string, seed: Seed, readonly practice: 'hider' | 'farmer' | null = null, private readonly mkToken: () => string = () => String(Math.random()), private readonly forced?: { yard?: Yard; npcs?: number; season?: Season; rules?: SeasonRules }) {
     this.rng = new Rng(seed);
     this.practiceRole = practice ?? 'hider';
     this.world = this.lobbyWorld();
@@ -235,6 +240,7 @@ export class Room {
   private chalk(b: Partial<Board>): void {
     for (const k of ['cards', 'events', 'voice', 'calling', 'match'] as const) if (typeof b[k] === 'boolean') this.board[k] = b[k];
     if (FILLS.includes(b.fill as 0)) this.board.fill = b.fill!;
+    if (isPick(b.season)) this.board.season = b.season;
     this.world.calling = this.board.calling;
   }
 
@@ -293,7 +299,8 @@ export class Room {
     farmer.farmed++; this.farmerId = this.lastFarmer = farmer.id;
     if (this.match) { const n = this.match.n + 1; this.match = { n, of: n + this.humans.filter((p) => p !== farmer && !this.turns.has(p.id)).length }; this.over = false; }
     const rule = (this.rule = sizeRule(here.length));
-    const w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard), this.rng.fork()));
+    this.season = this.forced?.season ?? this.next;
+    const rules = this.forced?.rules ?? RULES[this.season], w = (this.world = new World(getMap(this.forced?.yard ?? rule.yard, rules.piles), this.rng.fork(), this.season, rules));
     w.populate(this.forced?.npcs ?? rule.npcs);
     for (const p of here) {
       w.addActor(p.id, p.name, p === farmer ? 'farmer' : 'hider', p.bot, rule.film);
@@ -424,6 +431,8 @@ export class Room {
       shots: fa.shots, misses: fa.misses, ...w.bar(), photo: w.finalPhoto(), strip: w.strip(), ...this.tally(winner, why), duel: this.duel ? structuredClone(this.duel) : null,
     };
     this.phase = 'results'; this.ends = w.tick + T(8);
+    // A round that was called off is played again in the same weather, and so is the second leg of a duel.
+    if (this.board.season === 'turn' && this.duel?.done !== 1) this.turn++;
     w.hunting = false; w.hungerOn = false; this.botFarmer = null;
     this.phaseAll();
     for (const p of this.players) p.link?.send(this.result);
@@ -431,7 +440,7 @@ export class Room {
     if (!this.practice) {
       const sec = (t: number): number => Math.round(((t - this.huntFrom) / TICK_RATE) * 10) / 10, caught = hiders.filter((a) => a.caughtAt >= 0 && !a.gone).sort((a, b) => a.caughtAt - b.caughtAt);
       this.report?.({
-        players: w.actors.size, farmer: winner === 'farmer' ? 'won' : 'lost', why, seconds: sec(w.tick), need: this.result.need, got: caught.length, left: hiders.filter((a) => a.gone).length, ...w.bar(),
+        season: this.season, players: w.actors.size, farmer: winner === 'farmer' ? 'won' : 'lost', why, seconds: sec(w.tick), need: this.result.need, got: caught.length, left: hiders.filter((a) => a.gone).length, ...w.bar(),
         shots: fa.shots, misses: fa.misses, film: this.rule.film, caughtAt: caught.map((a) => sec(a.caughtAt)), caughtAs: caught.map((a) => a.animal!.b.sp), freeAs: this.result.free.map((a) => a.sp),
         cards: this.rng.shuffle([...w.actors.values()].map((a) => ({ card: a.card ?? '', used: a.cardUsed }))), drops: this.drops, pausedSeconds: Math.round(this.pausedFor / TICK_RATE),
       });
@@ -526,7 +535,7 @@ export class Room {
     const w = this.world, hiders = this.hiders;
     const f = this.players.find((q) => q.id === this.farmerId), bar = this.phase === 'hunt' && this.late(p) ? this.slate : w.bar();
     return {
-      t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, yard: w.map.yard, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
+      t: 'phase', phase: this.phase, round: this.round, tick: w.tick, ends: this.ends, yard: w.map.yard, season: this.phase === 'lobby' ? this.next : this.season, epoch: Number.isFinite(w.epoch) ? w.epoch : -1,
       hiders, left: w.left(), need: this.need, got: w.got(), film: f && w.farmer ? Math.max(0, w.farmer.film) : 0, filmMax: this.rule.film, ...bar,
       pause: this.paused ? Math.max(1, Math.ceil(((f?.dropAt || this.resumeAt) - this.clock) / TICK_RATE)) : 0, role: this.role(p), farmer: this.farmerId, farmerName: f?.name ?? '', practice: !!this.practice,
       match: this.phase === 'lobby' || !this.match ? null : { ...this.match },
@@ -547,6 +556,7 @@ export class Room {
       for (const e of w.props.all()) if (e.k !== 'bubbles' && e.k !== 'bell') list.push({ e: 'trace', ...e });
       if (w.bow) list.push({ e: 'bow', ...w.bow });
       if (w.show.now) list.push({ e: 'hap', h: w.show.now });
+      if (w.rain) list.push({ e: 'rain', ...w.rain });
       for (const c of w.clouds) list.push({ e: 'dust', x: c.x, z: c.z, until: c.until });
       if (list.length) l.send({ t: 'ev', k: w.tick, list });
     }
@@ -566,7 +576,7 @@ export class Room {
       const mine = this.hushed(p) ? list.map((q) => ({ ...q, connected: true, host: q.id === this.shownHost })) : list, key = JSON.stringify(mine);
       // Even a message that says nothing new would give the moment away.
       if (this.hushed(p) && key === p.lastRoster) continue;
-      p.lastRoster = key; p.link?.send({ t: 'players', list: mine, board: this.board });
+      p.lastRoster = key; p.link?.send({ t: 'players', list: mine, board: this.board, next: this.next });
     }
   }
   /** An animal that freezes the moment a name drops off the list would be a gift to the farmer. */

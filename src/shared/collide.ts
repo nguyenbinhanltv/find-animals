@@ -1,5 +1,5 @@
 // Movement resolution and ray tests over the shared obstacle list.
-import { byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
+import { LEAF, byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
 import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
 import { smooth } from './math.ts';
 
@@ -198,8 +198,8 @@ export interface Cloud { x: number; z: number; until: number }
 /** So much corn can be seen through (m). */
 const CORN_SEE = 1.5;
 const spans: [number, number][] = [];
-/** Where a ray gets lost among the stalks, or `max`. */
-function throughCorn(soft: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
+/** Where a ray gets lost among the stalks or in the leaves, or `max`. */
+function throughSoft(soft: readonly Collider[], see: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
   spans.length = 0;
   for (const c of soft) {
     const rx = c.x - ox, rz = c.z - oz, reach = max + c.br;
@@ -213,11 +213,11 @@ function throughCorn(soft: readonly Collider[], ox: number, oy: number, oz: numb
   if (!spans.length) return max;
   spans.sort((a, b) => a[0] - b[0]);
   let sum = 0, end = 0;
-  for (const [a, b] of spans) { const s = Math.max(a, end); if (b <= s) continue; if (sum + b - s > CORN_SEE) return s + CORN_SEE - sum; sum += b - s; end = b; }
+  for (const [a, b] of spans) { const s = Math.max(a, end); if (b <= s) continue; if (sum + b - s > see) return s + see - sum; sum += b - s; end = b; }
   return max;
 }
 
-/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences, but no corn (for the camera boom). */
+/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences, but neither corn nor leaves (for the camera boom). */
 export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
   let best = max;
   const b = buckets(map);
@@ -228,7 +228,8 @@ export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy
     if (t < best) best = t;
   }
   for (const c of extra) { const t = rayCollider(c, ox, oy, oz, dx, dy, dz); if (t < best) best = t; }
-  return solid || !b.soft.length ? best : throughCorn(b.soft, ox, oy, oz, dx, dy, dz, best);
+  if (!solid && b.soft.length) best = throughSoft(b.soft, CORN_SEE, ox, oy, oz, dx, dy, dz, best);
+  return solid || !map.leaves.length ? best : throughSoft(map.leaves, LEAF.see, ox, oy, oz, dx, dy, dz, best);
 }
 
 /** Straight line of sight between two points, including dust. */

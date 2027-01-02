@@ -1,6 +1,7 @@
 // Model loading. A missing file never stops the game: callers fall back to stand-ins.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { Season } from '../shared/season.ts';
 import { SPECIES_KEYS } from '../shared/species.ts';
 
 export interface Gait { walk: number; run: number; aimWalk?: number }
@@ -14,6 +15,9 @@ export interface Assets {
 
 /** A visitor, not a suspect. Nobody waits for it: it comes after the title page, and until then a cousin stands in. */
 export const loadFox = (): Promise<GLTF | null> => new GLTFLoader().loadAsync(new URL('models/fox.glb', document.baseURI).href).catch(() => null);
+
+/** What is put out for one season. It comes when that season does, and never before the title page. */
+export const loadSeason = (_s: Season): Promise<GLTF | null> => Promise.resolve(null);
 
 export async function loadAssets(progress: (p: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();

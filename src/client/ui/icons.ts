@@ -221,6 +221,7 @@ export const HAP: Record<HapKind, string> = {
   gust: s48(p('M24 24V46', 'none', `stroke="${INK}" stroke-width="5"`) + p('M24 22V2L36 8C38 15 31 21 24 22Z', RED) + p('M25 23H45L39 35C32 37 26 30 25 23Z', YEL) + p('M24 24V43L12 38C10 31 17 25 24 24Z', TEAL) + p('M23 22H3L9 10C16 8 22 15 23 22Z', CREAM) + `<circle cx="24" cy="22.6" r="3" fill="${INK}"/>`),
   sprinkler: s48(p('M20 28H28V46H20Z', METAL) + p('M15 24H33V29H15Z', METAL) + p('M22 21C18 11 11 9 5 12M26 21C30 11 37 9 43 12M24 20V5', 'none', `stroke="${TEAL}" stroke-width="3.4" stroke-dasharray="2 5.6"`) + p('M7 20C4 25 4 29 7 29S10 25 7 20ZM41 20C38 25 38 29 41 29S44 25 41 20Z', '#8CCBC4', 'stroke-width="2.2"')),
   burnt: s48(p('M8 24H40V38C40 44 35 46 24 46S8 44 8 38Z', '#6A6460') + p('M4 29H8M40 29H44', 'none', 'stroke-width="4"') + p('M8 24C10 19 17 20 20 21C24 17 30 18 31 21C36 19 39 21 40 24Z', INK) + p('M16 14C12 10 19 8 15 3M25 13C21 9 28 7 24 2M34 14C30 10 37 8 33 3', 'none', 'stroke-width="2.6"')),
+  snow: s48(p('M24 4V44M7 14L41 34M41 14L7 34M24 11L18 6M24 11L30 6M24 37L18 42M24 37L30 42M13 17.5L6 19M35 30.5L42 29M35 17.5L42 19M13 30.5L6 29', 'none', `stroke="${TEAL}" stroke-width="3.4"`)),
   heap: s48(p('M2 45C6 32 14 24 21 24S35 32 39 45Z', HAY) + grains(15, 39) + grains(20, 31) + p('M22 20L41 8L46 17L28 29Z', BARN) + `<circle cx="38" cy="26" r="7.4" fill="${YEL}"/>` + p('M38 18.6V33.4M30.6 26H45.4', 'none', 'stroke-width="2.2"')),
 };
 /** The whole family in one frame. */

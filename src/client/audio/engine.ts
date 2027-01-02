@@ -6,6 +6,7 @@
 //   yard, darkroom ───────────────── ambience ─┐      ├ master → limiter → ceiling → out
 //   music → duck ─────────────────────── music ┴ bed ─┘
 import { clamp, smooth } from '../../shared/math.ts';
+import type { Season } from '../../shared/season.ts';
 import { SPECIES_KEYS } from '../../shared/species.ts';
 import type { AudioApi, AudioScene, Sfx, SfxOpts } from '../contracts.ts';
 import { createAmbience } from './ambience.ts';
@@ -312,6 +313,8 @@ export class Engine implements AudioApi {
   }
 
   // ---------------------------------------------------------------- the country station
+  season(_s: Season): void { /* to come */ }
+  rain(_k: number): void { /* to come */ }
   radio(at: number | null): void { if (this.ctx?.state === 'running') this.station.tune(at); }
 
   /** Five times a second: everything that need not happen every frame. */

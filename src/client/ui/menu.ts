@@ -1,6 +1,7 @@
 // Title and lobby: a farm sign-post standing at the left edge of the live yard.
 import { MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from '../../shared/constants.ts';
 import type { Board, PlayerInfo } from '../../shared/protocol.ts';
+import type { Season } from '../../shared/season.ts';
 import type { TitleError } from '../contracts.ts';
 import { createBoard } from './board.ts';
 import type { Ctx, View } from './ctx.ts';
@@ -10,7 +11,7 @@ import { NAMES, type Key } from './i18n.ts';
 import { loadName, saveName } from './settings.ts';
 
 export interface TitleOpts { code: string; error?: TitleError }
-export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board }
+export interface LobbyOpts { code: string; link: string; players: PlayerInfo[]; meId: string; practice: boolean; running: boolean; board: Board; next: Season }
 export interface Menu extends View { title(o: TitleOpts): void; lobby(o: LobbyOpts): void; pings(ms: ReadonlyMap<string, number>): void; hide(): void; readonly showing: 'title' | 'lobby' | null }
 
 const CODE_MAX = 8;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FULL, POND, type FarmMap, type Kind } from '../../shared/map.ts';
 import { clamp, Rng, smooth } from '../../shared/math.ts';
+import type { Season } from '../../shared/season.ts';
 import type { Kit, PartName } from './farm-kit.ts';
 import { LIVE } from './farm-props.ts';
 import { courseX, groundY, PAINTED, shore, wear } from './ground.ts';
@@ -120,7 +121,11 @@ export class Rustle {
 }
 
 // ------------------------------------------------------------------ chunks
-export interface StaticWorld { group: THREE.Group; tris: number; shade: THREE.DataTexture }
+export interface StaticWorld {
+  group: THREE.Group; tris: number; shade: THREE.DataTexture;
+  /** Other crowns on the same trunks. Called with every change of season and every change of yard. */
+  dress(s: Season): void;
+}
 
 export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: THREE.Material): StaticWorld {
   const placed = place(map);
@@ -172,7 +177,7 @@ export function buildStatic(map: FarmMap, kit: Kit, sun: THREE.Vector3, corn: TH
     group.add(mesh);
     tris += ni / 3;
   }
-  return { group, tris, shade: shade.finish() };
+  return { group, tris, shade: shade.finish(), dress: () => { /* to come */ } };
 }
 
 /** Software-rasterised ground mask. R: shadow along the sun, G: what stands right above the ground. */
