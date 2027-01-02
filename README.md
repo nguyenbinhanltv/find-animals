@@ -1,55 +1,59 @@
-# Lộ Đuôi! (Barnyard Alibis)
+# Barnyard Alibis
 
-Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một người cầm máy ảnh. Những người còn lại chui vào một trong mười loài thú, lẫn giữa cả trăm con thật, và phải làm cho xong việc vặt trước khi bị chụp.
+A 3D hide-and-seek party game for 2–8 friends, played in the browser. One of you has a camera. Everybody else slips into one of ten species, mixes with up to a hundred and twenty real animals, and has to finish a list of chores before somebody takes the right photo.
 
-*A 3D hide-and-seek party game for 2–8 friends in the browser. One of you has a camera. Everybody else is livestock with a to-do list.*
+In the game you can switch between English and Vietnamese. Its Vietnamese name is *Lộ Đuôi!*
 
-| Nông dân | Kẻ trốn |
+| Farmer | Hider |
 |---|---|
-| ![Nông dân cầm máy ảnh](docs/img/farmer.jpg) | ![Kẻ trốn đang làm heo](docs/img/hider.jpg) |
-| ![Chụp nhầm, kẹt phim](docs/img/wrong.jpg) | ![Chọn loài để đổi lốt](docs/img/wheel.jpg) |
-| ![Cúp điện, chỉ còn cây đèn pin](docs/img/dark.jpg) | ![Đĩa bay bốc bạn lên trời](docs/img/ufo.jpg) |
+| ![The Farmer with the camera](docs/img/farmer.jpg) | ![A hider playing a pig](docs/img/hider.jpg) |
+| ![Wrong photo, the film is jammed](docs/img/wrong.jpg) | ![Choosing a species to change into](docs/img/wheel.jpg) |
+| ![Power cut, nothing left but a torch](docs/img/dark.jpg) | ![A flying saucer lifts an animal off the ground](docs/img/ufo.jpg) |
 
-![Nhìn ra thị trấn ở bốn mùa: hạ, thu, đông, xuân](docs/img/seasons.jpg)
+![The view toward the town in all four seasons: summer, autumn, winter, spring](docs/img/seasons.jpg)
 
-Clip: [Nông dân](docs/img/clip-farmer.mp4) · [Kẻ trốn](docs/img/clip-hider.mp4)
+Clips: [Farmer](docs/img/clip-farmer.mp4) · [Hider](docs/img/clip-hider.mp4)
 
-## Chạy / Run
+## Run it
 
-Cần Node 20 trở lên.
+Play now: <https://find-animals.alandev.io.vn>
+
+To run it on your own machine you need Node 22.12 or newer.
 
 ```bash
 npm install
 npm start
 ```
 
-Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình thì mở <http://localhost:8787>, bấm **Mở sân**, rồi gửi link cho bạn bè. Chơi một mình thì bấm **Tập một mình**. Đưa lên mạng có HTTPS: xem [docs/DEPLOY.md](docs/DEPLOY.md).
+Open <http://localhost:8787>, press **Open a yard** and send the link to your friends. On your own, pick **Hider** or **Farmer** under **Solo practice**. Putting it on the internet with HTTPS: see [docs/DEPLOY.md](docs/DEPLOY.md).
 
-## Cách chơi
+The game starts in Vietnamese. **English** is one click away on the title screen.
 
-| | Kẻ trốn | Nông dân |
+## How to play
+
+| | Hider | Farmer |
 |---|---|---|
-| Đi, chạy | `WASD`, `Shift` | `WASD`, `Shift` |
-| Việc chính | `1` `2` diễn, `3` kêu | giữ chuột phải để ngắm, chuột trái để chụp |
-| Mẹo | giữ `Q` để đổi loài | `E` rải thóc |
-| Việc vặt, đồ nghề | tới đúng chỗ, giữ `E`, kẹt thì bấm `A` hoặc `D` | `R` lên xe đạp, trèo tháp canh, chỉnh máy bẫy |
-| Thẻ dùng một lần | `F`, trước giờ săn thì `F` đổi thẻ | `F`, trước giờ săn thì `F` đổi thẻ |
-| Trong phe mình thôi | `4` `5` chọn trò phá | `G` chụp ảnh cả nhà, đếm được mấy người trong ảnh |
-| Nói chuyện | giữ `V`, cả phe trốn nghe | giữ `V`, cả trại nghe loa |
+| Walk, run | `WASD`, `Shift` | `WASD`, `Shift` |
+| Main job | `1` `2` act like the animal, `3` call | hold the right mouse button to aim, left button to shoot |
+| Trick | hold `Q` to change species | `E` throws grain |
+| Chores and tools | go to the right place and hold `E`; when it sticks, press `A` or `D` | `R` rides the bicycle, climbs the watchtower, straightens a trap camera |
+| Card, works once | `F`; before the hunt `F` swaps it | `F`; before the hunt `F` swaps it |
+| Only for your side | `4` `5` pick a prank | `G` takes a group portrait and counts the people in it |
+| Talk | hold `V`, all hiders hear you | hold `V`, the whole farm hears the megaphone |
 
-- Mỗi kẻ trốn có ba việc riêng, như đẻ trứng, trộm cà rốt, gặm dây cổng, lùa cừu. Việc nào cũng kén loài, nên phải đổi lốt. Không cần xong hết: làm đủ khoảng ba phần tư số việc của cả phe là phe trốn thắng.
-- Cứ khoảng nửa phút cả trại lại gặp chuyện: ba giờ đứng hình, điểm danh, cúp điện, đĩa bay, cáo, nhạc đồng quê, gió lớn, vòi tưới, cơm khét, xe thóc đổ. Thú thật đều biết phải làm gì. Ai làm sai thì lộ.
-- Mỗi ván một mùa, lần lượt hạ, thu, đông, xuân, hoặc chủ phòng ghim một mùa. Mùa thu có đống lá cho con nhỏ chui vô. Mùa đông đi trên sương thì để lại dấu chân. Mùa xuân mưa rào át tiếng động. Thú thật sống theo mùa, nên đứng sai chỗ cũng lộ.
-- Hết ván xem dải ảnh: tấm trượt, tấm trúng, ai đã đứng ngay trong khung mà không bị nhận ra. Chủ phòng bật **Đi hết một vòng trại** thì mỗi người cầm máy một lần, cộng điểm, cuối cùng trao giải.
-- Bị chụp rồi thì thành ma: bay khắp trại và làm nốt việc, chậm gấp đôi.
-- Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
-- Đổi loài để lại một vòng bụi vàng và tiếng kêu lai, ai đứng gần cũng nghe.
-- Chụp nhầm thú thật thì máy kẹt phim 6 giây và mất một kiểu phim.
-- Nông dân thắng khi chụp đủ số kẻ trốn ghi trên bảng: bàn 2 đến 4 người cần một tấm, 5 và 6 người cần hai, 7 và 8 người cần ba. Hết giờ cũng là nông dân thắng. Hết phim thì phe trốn thắng.
-- Game có voice chat sẵn, chạy trên chính máy chủ của mình. Mic tắt cho tới khi bạn bật trong bảng **Nói chuyện**. Nông dân không bao giờ nghe được phe trốn, nhưng lúc bạn nói thì con thú của bạn cũng kêu.
-- Góc màn hình có ping và số khung hình. Giữ `Tab` để xem kỹ hơn.
+- Every hider has three chores of their own, such as laying an egg, stealing carrots, gnawing the gate rope or herding sheep. Each chore can only be done by some species, so you have to change. Not everything has to be finished: about three quarters of all the chores together and the hiders win. In a round for two the hider needs the whole list.
+- Every half minute or so something happens to the whole farm: three o'clock, roll call, a power cut, a flying saucer, a fox, country radio, a gust, sprinklers, burnt rice, an overturned cart. Real animals know what to do. Whoever gets it wrong stands out.
+- Each round has a season: summer, autumn, winter and spring in turn, or the one the host has pinned. In autumn small animals can hide in heaps of leaves. In winter you leave tracks in the frost. In spring a shower muffles footsteps, stomachs and changes of species. Real animals live by the season, so standing in the wrong place gives you away too.
+- After the round comes the strip of photos: the misses, the hits, and who stood right there in the frame without being noticed. With three or more people everybody is the Farmer once, points are added up, and there are prizes at the end. The host can switch this off on the board (**Once around the farm**).
+- Once you are photographed you are a ghost: you fly around the farm and go on with the chores, at half the speed.
+- About every 35 seconds a hider has to eat, and in a **different** place from the last time. Otherwise the whole barn hears your stomach.
+- A change of species leaves a ring of golden dust and a mixed-up call that everybody nearby can hear.
+- A photo of a real animal jams the camera for 6 seconds and costs a frame of film.
+- The Farmer wins with enough photos of hiders: one at a table of 2 to 4, two at 5 or 6, three at 7 or 8. The number is on the board. The Farmer also wins when time runs out. When the film runs out, the hiders win.
+- Voice chat is built in and runs on the game's own server. Your mic is off until you press `V` for the first time or switch it on under **Talking**. The Farmer never hears the hiders, except in a round for two, where you both hear each other. When you speak, your animal calls too.
+- Ping and frame rate are in the corner of the screen. Hold `Tab` for the details.
 
-Luật đầy đủ, từng con số: [tiếng Việt](docs/GAME_SPECS.md) · [English](docs/GAME_SPECS.en.md).
+All the rules, down to every number: [docs/GAME_SPECS.md](docs/GAME_SPECS.md).
 
 ## Scripts
 
@@ -73,10 +77,10 @@ src/shared/    rules, map, movement, sight, herd AI, rooms. Runs on the server A
 src/server/    HTTP + WebSocket around the rooms
 src/client/    prediction, interpolation, camera, photos, UI, audio, scene
 k8s/, deploy/  Kubernetes manifests, the Argo CD application, a check from outside
-blender/       model sources: one script and one .blend per asset, plus lib.py and hard.py
+blender/       model sources: one script per asset, most with a .blend beside it, plus lib.py, hard.py and palette.py
 public/models/ exported .glb
 tests/         unit, net (real server), e2e (real browsers)
-docs/          GAME_SPECS (the rules as they are) and UPGRADE_PLAN (version 2), both in Vietnamese, .en.md in English, ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
+docs/          GAME_SPECS (the rules as they are), UPGRADE_PLAN (version 2), ART (asset contract), DEPLOY, PLAYTEST (measurements), CREDITS
 ```
 
 How it fits together:

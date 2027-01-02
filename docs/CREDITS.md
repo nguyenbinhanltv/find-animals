@@ -4,7 +4,7 @@ Everything you see and hear in the game was made for it. No stock models, textur
 
 | What | Source |
 |---|---|
-| Ten animals, fox, farmer, camera, cart, three kits of farm things | Modelled, painted, rigged and animated by scripts in `blender/` (editable `.blend` next to each) |
+| Ten animals, fox, farmer, camera, cart, three kits of farm things | Modelled, painted, rigged and animated by scripts in `blender/` (editable `.blend` next to most) |
 | Ground, sky, water, hills, plants, effects | Code in `src/client/scene/` |
 | Sounds and music | Synthesised in the browser, most of it at start-up, by `src/client/audio/`; the tune is written out in `score.ts` |
 | Logo, icons, paper, prints | SVG, CSS and canvas in `src/client/ui/` and `src/client/scene/sign.ts` |

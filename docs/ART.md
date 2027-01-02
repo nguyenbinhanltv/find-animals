@@ -1,4 +1,4 @@
-# Lộ Đuôi! — art and asset contract
+# Barnyard Alibis: art and asset contract
 
 **Look.** A hand-painted wooden farm, painted for honey-coloured afternoon light. That is autumn; the other seasons light and tint the same colours differently (`src/client/scene/seasons.ts`). Rounded, chunky, slightly wonky forms, as if carved and then painted with a flat brush. Muted grass, warm dirt, clean backgrounds behind animal heads. Short legs, round bodies, *tiny serious eyes*. The joke is dignity: animals look like they are taking this very seriously. Never cute-mascot eyes, never glossy plastic, never realistic fur.
 

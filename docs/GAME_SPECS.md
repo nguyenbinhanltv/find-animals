@@ -1,514 +1,512 @@
-# Lộ Đuôi! (Barnyard Alibis): đặc tả trò chơi
+# Barnyard Alibis: game specification
 
-**Tiếng Việt** · [English](GAME_SPECS.en.md)
+[Play in a desktop browser](https://find-animals.alandev.io.vn) · 2–8 friends · private rooms · 1 farm in three sizes · 4 seasons · 10 species · Vietnamese and English
 
-[Chơi trên trình duyệt máy tính](https://find-animals.alandev.io.vn) · 2–8 người bạn · phòng riêng · 1 nông trại, ba cỡ · 4 mùa · 10 loài · tiếng Việt và tiếng Anh
+State of 2 January 2027: waves A to H of the plan, network protocol 7. This describes the game as it is in the code, not as it was planned. What was planned and why is in [UPGRADE_PLAN.md](UPGRADE_PLAN.md). Measurements are in [PLAYTEST.md](PLAYTEST.md), hosting is in [DEPLOY.md](DEPLOY.md), models are in [ART.md](ART.md).
 
-Cập nhật ngày 2/1/2027: đủ tám đợt A tới H của plan, giao thức mạng số 7. Bản này tả trò chơi đúng như mã nguồn đang chạy, không phải như dự định. Dự định và lý do nằm ở [UPGRADE_PLAN.md](UPGRADE_PLAN.md). Số đo ở [PLAYTEST.md](PLAYTEST.md), cách đưa lên máy chủ ở [DEPLOY.md](DEPLOY.md), mẫu 3D ở [ART.md](ART.md). Ba file đó viết bằng tiếng Anh.
+**The idea.** One player is the Farmer and has a camera. Everybody else is one animal among up to a hundred and twenty real ones, on a farm with a lake, a cornfield and a market. Each of them has a private list of chores that real animals also seem to do. The hiders win when enough of the chores are done. The Farmer has to photograph enough impostors before that. A wrong photo jams the camera and costs a frame. An animal that never eats gets a loud stomach.
 
-**Ý chính.** Một người làm Nông Dân, cầm máy ảnh. Mỗi người còn lại là một con thú, lẫn giữa tối đa 120 con thú thật, trong một nông trại có hồ nước, ruộng ngô và chợ phiên. Mỗi Kẻ Trốn có một danh sách việc nhà nông riêng, toàn những việc thú thật cũng hay làm. Phe trốn thắng khi làm xong đủ số việc. Nông Dân phải chụp trúng đủ kẻ giả dạng trước lúc đó. Chụp trật thì kẹt phim và mất một kiểu. Con thú nào không chịu ăn thì bụng réo to.
+## 1. Round flow
 
-## 1. Diễn biến một ván
-
-| Giai đoạn | Dài | Có gì |
+| Phase | Length | What happens |
 |---|---|---|
-| Sảnh | không giới hạn | Ai cũng là một con thú chạy quanh sân, có bảng tên, đổi loài thoải mái. Có 34 con thú máy cho vui. Chưa ai bị chụp. Chủ sân bấm bắt đầu. |
-| Tải | tối đa 12 giây | Xong ngay khi mọi người đang có mạng đã tải xong. |
-| Chuẩn bị | 15 giây | Kẻ Trốn xem danh sách việc và chọn loài trong 5 giây, không kịp thì trại chọn giùm một con làm được việc đầu tiên. Ai cũng bắt đầu cạnh những con cùng loài, đi lại, diễn và đổi lốt được ngay. Chưa bắt tay vào việc được, nên đây là lúc tìm đường tới chỗ việc đầu tiên. Nông Dân đợi trong phòng rửa ảnh và không nhận được gì từ ngoài sân. |
-| Săn | 220 tới 255 giây, mùa xuân thêm 30 giây | Xem bảng bên dưới. |
-| Kết quả | không giới hạn | Tấm ảnh của ván hiện tối đa 8 giây (ai cũng bỏ qua được phần của mình), rồi tới biên bản. |
+| Lobby | open | Everybody runs around the yard as an animal, with name tags and free changes of species. 34 NPCs keep them company. Nobody can be photographed. The host starts the round. |
+| Loading | up to 12 s | Ends as soon as every connected player has loaded. |
+| Preparation | 15 s | Hiders see their list and pick a species within 5 s, or the farm picks one that can do their first chore. They start next to animals of that kind and can already move, act and change. Chores cannot be started yet, so this is the time to find the way to the first one. The Farmer waits in a darkroom and receives nothing from the yard. |
+| Hunt | 220 to 255 s, in spring 30 s more | See the table below. |
+| Results | open | The photo of the round stays for up to 8 s (each player can skip it), then the report. |
 
-Trong phòng rửa ảnh, Nông Dân chỉ biết: đồng hồ, mùa, số Kẻ Trốn, số việc, số ảnh cần chụp trúng, số phim, đang ở vòng thứ mấy, hai thẻ của mình, và ai đang ở trong phòng.
+In the darkroom the Farmer knows only the clock, the season, the number of hiders and of chores, how many photos are needed, how much film there is, which round of the game it is, their own two cards, and who is in the room.
 
-**Ai thắng.**
+**Who wins.**
 
-| Phe thắng | Khi nào |
+| Winner | When |
 |---|---|
-| Kẻ Trốn, cả phe, tính luôn người đã bị chụp | Thanh việc đầy, hoặc Nông Dân hết phim |
-| Nông Dân | Chụp trúng đủ số người, hết giờ, hoặc mọi Kẻ Trốn đã bỏ về |
+| Hiders, all together, including those who were caught | The chore bar is full, or the Farmer has used up the film |
+| Farmer | Enough photos of hiders, time runs out, or all hiders have gone home |
 
-Vì vậy ngồi im không phải là cách thắng.
+Sitting still is therefore no way to win.
 
-- **Thanh việc.** Từ ba người trở lên, thanh đầy trước khi mọi danh sách xong, để một danh sách xui không làm hỏng cả buổi. Ván hai người thì Kẻ Trốn phải làm hết danh sách. Tắt sự kiện thì bàn từ năm người phải làm thêm một hoặc hai việc, vì có nhiều thời gian hơn.
-- **Phim.** Chỉ ảnh trật và ảnh cả nhà mới tốn phim. Ảnh cả nhà không bao giờ lấy mất kiểu cuối cùng.
-- **Bỏ về giữa chừng.** Người bỏ về không tính là một ảnh, kể cả khi đã bị chụp trước đó. Việc họ làm xong vẫn nằm trên thanh, việc chưa xong thì thôi không tính nữa. Nông Dân không bao giờ cần nhiều ảnh hơn số Kẻ Trốn còn lại.
+- **The bar.** From three players on it is full before every list is, so that one unlucky list does not lose the evening for everybody. In a round for two the hider needs the whole list. With the events switched off, tables of five or more are asked for one or two chores more, because there is more time for them.
+- **The film.** Only wrong photos and group portraits cost film, and a portrait never takes the last frame.
+- **Leaving.** Somebody who leaves does not count as a photo, not even if they had already been photographed. The chores they have finished stay on the bar, the unfinished ones are no longer asked for. The Farmer never needs more photos than there are hiders left to take.
 
-| Người chơi | Kẻ Trốn | Việc mỗi người | Đủ, trên tổng | Đủ khi tắt sự kiện | Ảnh cần | Phim | Thú thật | Giờ săn | Sân |
+| Players | Hiders | Chores each | Enough, of all | Enough without events | Photos needed | Film | Real animals | Hunt | Yard |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 2 | 1 | 3 | 3 trên 3 | 3 | 1 | 3 | 50 | 220 giây | nhỏ |
-| 3 | 2 | 3 | 4 trên 6 | 4 | 1 | 3 | 70 | 220 giây | vừa |
-| 4 | 3 | 3 | 6 trên 9 | 6 | 1 | 4 | 77 | 240 giây | vừa |
-| 5 | 4 | 3 | 9 trên 12 | 10 | 2 | 5 | 84 | 240 giây | vừa |
-| 6 | 5 | 3 | 11 trên 15 | 12 | 2 | 6 | 100 | 250 giây | lớn |
-| 7 | 6 | 3 | 13 trên 18 | 15 | 3 | 7 | 110 | 250 giây | lớn |
-| 8 | 7 | 3 | 15 trên 21 | 17 | 3 | 8 | 120 | 255 giây | lớn |
+| 2 | 1 | 3 | 3 of 3 | 3 | 1 | 3 | 50 | 220 s | small |
+| 3 | 2 | 3 | 4 of 6 | 4 | 1 | 3 | 70 | 220 s | middle |
+| 4 | 3 | 3 | 6 of 9 | 6 | 1 | 4 | 77 | 240 s | middle |
+| 5 | 4 | 3 | 9 of 12 | 10 | 2 | 5 | 84 | 240 s | middle |
+| 6 | 5 | 3 | 11 of 15 | 12 | 2 | 6 | 100 | 250 s | large |
+| 7 | 6 | 3 | 13 of 18 | 15 | 3 | 7 | 110 | 250 s | large |
+| 8 | 7 | 3 | 15 of 21 | 17 | 3 | 8 | 120 | 255 s | large |
 
-**Ai làm Nông Dân.** Bốc ngẫu nhiên trong những người ít làm Nông Dân nhất, và không trúng một người hai lần liền nếu còn người khác tới lượt. Có từ hai người thật trở lên thì bot luôn đi trốn. Ai chơi một mình với bot thì làm Nông Dân trước, sau đó người và bot thay phiên.
+**Who is the Farmer.** Picked at random among those who have farmed least, and not the same person twice in a row if somebody else is due. Bots always hide as long as there are two people at the table. Somebody who is alone with bots is the Farmer first, and after that a bot and the person take turns.
 
-**Hai người: đấu đôi.** Hai lượt, đổi vai. Ai bắt được nhanh hơn thì thắng. Bắt được một lần ăn đứt không bắt được. Nông Dân thắng chỉ nhờ hết giờ thì xếp sau mọi lần bắt được, trước Nông Dân bị thua. Hai lượt cùng thua, hoặc cùng thời gian, là hòa.
+**Two players: a duel.** Two legs with swapped roles. The faster catch wins. One catch beats none. A Farmer who won by the clock alone comes in behind every catch and ahead of a Farmer who lost. Two lost legs, or the same time, are a draw.
 
-**Sau một tấm chụp trúng.** Kẻ Trốn bị nêu tên cho cả phòng rồi thành hồn ma: không ai thấy, vẫn giữ danh sách việc cũ.
+**After a photo that hits.** The hider is revealed by name to everybody and becomes a ghost: unseen, and with the same list.
 
-- **Bay.** 7 m/giây, giữ `Shift` thì 12 m/giây.
-- **Làm việc.** Ma làm được mọi việc mà khỏi cần mặc lông, tốc độ bằng nửa, và vẫn phải kéo khi bị kẹt. Việc của ma để lại dấu vết y như thường. Ma khỏi lăn bùn và khỏi gom cừu: ở những chỗ còn lại của hai việc này, ma giữ `E` 5 giây mỗi chỗ.
-- **Bình phẩm.** Sáu kiểu, phím `1` tới `6`. Chỉ các hồn ma khác thấy.
+- **Flying.** 7 m/s, with `Shift` 12 m/s.
+- **Working.** Ghosts can do every chore in no costume at all, at half the speed, and have to pull when it sticks. Their work leaves the same traces. They do not have to wallow or to gather sheep: at the places that are left of these two chores they hold `E` for 5 s each.
+- **Reactions.** Six of them, with `1` to `6`. Only other ghosts see them.
 
-**Kết quả.** Phe nào thắng và vì sao (ảnh, hết giờ, việc, phim, hay mọi người đã về), thanh việc tới đâu, ai bị chụp, lúc nào và đang là con gì, ai trót lọt và đang là con gì, bấm bao nhiêu tấm và trật mấy tấm. Ván hai người có thêm tình hình đấu đôi. Một tấm ảnh được dựng lại bằng 3D, có ghi tên:
+**Results.** Winner and why (photos, time, chores, film, or everybody left), how far the bar got, who was caught, when and as what, who got away and as what, photos taken and missed, and for two players the state of the duel. One picture is rebuilt in 3D with names on it:
 
-1. tấm trật có nhiều Kẻ Trốn lọt vào khung nhất, ghi tên tất cả;
-2. không có thì lần chụp trúng cuối cùng, chỉ ghi tên người bị bắt;
-3. không có nữa thì ảnh chân dung một người trót lọt.
+1. the wrong photo that had the most hidden players in the frame, all of them named;
+2. otherwise the last catch, with only the caught player named;
+3. otherwise a portrait of a survivor.
 
-**Dải ảnh trong ngày.** Bên dưới có tối đa sáu tấm nhỏ xếp theo thứ tự: ảnh của Nông Dân, ảnh cả nhà, và ảnh máy bẫy, nhưng ảnh máy bẫy chỉ có mặt khi tình cờ dính Kẻ Trốn. Tối đa hai chỗ được dành cho ảnh máy bẫy, nhiều hơn nếu Nông Dân chụp ít. Trong ảnh trật, ảnh máy bẫy và ảnh cả nhà, mọi Kẻ Trốn không bị ai để ý đều được khoanh và ghi tên. Trong ảnh trúng thì chỉ khoanh người bị bắt. Ảnh xem lớn, chép và lưu được. Ảnh vẽ ngay trong trình duyệt và không rời khỏi đó.
+**The strip.** Below it up to six small pictures of the evening appear in order: the Farmer's photos, the group portraits, and trap pictures, but only those in which a hider happened to be. Up to two places are kept for the trap pictures, more if the Farmer took few photos. In wrong photos, trap pictures and group portraits every hider who was not noticed is circled by name. In a photo that hit, only the one who was caught is circled. Pictures can be enlarged, copied and saved. They are drawn in the browser and never leave it.
 
-**Đi hết một vòng trại.** Từ ba người trở lên, một cuộc chơi kéo dài tới khi mỗi người ở bàn đã làm Nông Dân một lần. Điểm cộng dồn. Ván bị hủy thì chơi lại, không ai mất điểm. Người mới vào cũng có lượt. Nếu chỉ còn hai người, hai người đó chơi tiếp tới lúc trao giải chứ không chuyển sang đấu đôi. Bot ngồi ghế trống và cũng có điểm, nhưng không bao giờ tới lượt: hai người cộng với bot thì cuộc chơi có hai ván. Một người với bot thì chơi từng ván lẻ.
+**Once around the farm.** With three players or more, one game lasts until every person at the table has been the Farmer once. Points add up. If a round is called off, it is played again and nobody loses points. Newcomers get their turn, too. If all but two leave, the two play on to the prizes instead of starting a duel. Bots fill chairs and collect points, but it is never their turn: two people with bots play a game of two rounds. One person alone with bots plays single rounds.
 
-| Được điểm vì | Điểm |
+| For | Points |
 |---|---:|
-| Nông Dân: mỗi Kẻ Trốn bị chụp | 2 |
-| Nông Dân: thắng nhờ ảnh / thắng nhờ hết giờ hoặc mọi người đã về | 4 / 2 |
-| Kẻ Trốn: mỗi việc của mình làm xong | 1 |
-| Kẻ Trốn: không bị chụp | 2 |
-| Kẻ Trốn: phe trốn thắng | 3 |
+| Farmer: each hider photographed | 2 |
+| Farmer: wins with photos / when time runs out or everybody has gone home | 4 / 2 |
+| Hider: each of their own chores done | 1 |
+| Hider: not photographed | 2 |
+| Hider: the hiders win | 3 |
 
-Hết vòng cuối là lễ trao giải, có điểm của mọi người trong một bảng. Ai nhiều điểm nhất thì nhất trại, bằng điểm thì đồng hạng nhất. Chủ sân tắt phần này được để chơi từng ván lẻ.
+After the last round there is a prize giving with everybody's points in one table. Whoever has the most is top of the farm, and if several are level they share it. The host can switch this off and play single rounds.
 
-**Giải tếu.** Sau mỗi ván, trừ đấu đôi, trao tối đa ba giải. Hết cuộc chơi thì giải tính cho cả cuộc. Không ai nhận hai giải, và bằng nhau thì không ai được. Giải sau mỗi ván chỉ dành cho Kẻ Trốn.
+**Silly prizes.** After every round except a duel up to three are given out. At the end of a game they count for the whole game. Nobody gets two, and a tie is no record. The prizes after a round go to hiders only.
 
-| Giải | Cho người nhiều nhất về | Ít nhất |
+| Prize | For the most | At least |
 |---|---|---:|
-| Vai Phụ Xuất Sắc | số ảnh trật mình lọt vào mà không ai hay | 1 |
-| Nhân Viên Kiểu Mẫu | số việc làm xong | 2 |
-| Tủ Đồ Di Động | số lần đổi lốt | 3 |
-| Loa Phường | số tiếng kêu | 5 |
-| Vận Động Viên Làng | số mét đã đi | 150 |
-| Tượng Đài Xã | số giây đứng im liền một mạch | 15 |
-| Cái Bụng Biết Nói | số lần bụng réo | 2 |
+| Best Supporting Animal | wrong photos one was in without anybody noticing | 1 |
+| Employee of the Month | chores done | 2 |
+| Walking Wardrobe | changes of species | 3 |
+| Village Loudspeaker | calls | 5 |
+| Long-Distance Livestock | metres walked | 150 |
+| Garden Ornament | seconds in a row without moving | 15 |
+| Talking Stomach | growls of the stomach | 2 |
 
-**Chơi tiếp.** Hết 8 giây của tấm ảnh là chủ sân mở được ván kế. Nếu mọi khách đã sẵn sàng mà chủ sân không làm gì, ván tự bắt đầu sau 10 giây nữa. Chủ sân cũng đưa cả bàn về sảnh được. Làm vậy là cuộc "đi hết một vòng trại" chấm dứt và mất điểm. Chỉ đấu đôi được nhớ: lượt về vẫn còn đó. Ở sảnh, cạnh mỗi tên có số ván người đó đã thắng, ở phe nào cũng tính.
+**Again.** After the photo's 8 s the host can start the next round. If all guests are ready and the host does nothing, it starts by itself after another 10 s. The host can also take everybody back to the lobby. That ends a game of once around the farm, and its points are gone. Only a duel is remembered: its second leg is still to come. The lobby shows next to each name how many rounds that person has won, on either side.
 
-## 2. Điều khiển và di chuyển
+## 2. Controls and movement
 
-| Phím | Kẻ Trốn | Nông Dân |
+| Input | Hider | Farmer |
 |---|---|---|
-| `WASD` hoặc mũi tên | đi, theo hướng máy quay | như bên trái |
-| `Shift` | chạy | chạy, trừ lúc đang ngắm |
-| Chuột | ngó quanh. Con thú chỉ xoay theo khi đang đi | ngó quanh |
-| `1` `2` | hai trò của loài | |
-| `3` | kêu | |
-| Giữ `Q` | vòng chọn loài: kéo chuột tới một con, thả ra là đổi lốt. Thả ở giữa thì thôi | |
-| `E` | giữ ở đúng chỗ: làm việc. Bị kẹt thì `A` hoặc `D` | rải thóc |
-| `R` | | lên xuống xe đạp, leo chòi canh, xoay máy bẫy lại cho ngay |
-| Chuột phải | | giữ để ngắm; trên chòi canh là ống nhòm |
-| Chuột trái | | chụp, khi đã lấy nét |
-| `F` | thẻ, mỗi ván một lần. Vọng Tiếng: giữ để ngắm, thả ra để dùng. Trước giờ săn: đổi sang thẻ kia | như bên trái |
-| `G` | | ảnh cả nhà |
-| `4` `5` | chọn trò quậy, khi được mời chọn một trong hai | |
-| `V` | nói | bắc loa nói |
-| `Tab` | giữ để xem đường truyền | như bên trái |
-| `Esc` | lấy lại chuột. Ván vẫn chạy | như bên trái |
+| `WASD` or arrows | move, relative to the camera | same |
+| `Shift` | run | run, not while aiming |
+| Mouse | look. The animal only turns with it while it walks | look |
+| `1` `2` | the two actions of the species | |
+| `3` | call | |
+| Hold `Q` | wheel: move the mouse to a species, let go to change. Let go in the middle to change nothing | |
+| `E` | hold at the right place: do a chore. `A` and `D` when it sticks | throw grain |
+| `R` | | get on or off the bicycle, climb the watchtower, straighten a trap camera |
+| Right button | | hold to aim; on the watchtower: field glasses |
+| Left button | | photograph, once in focus |
+| `F` | card, once per round. Echo: hold to aim, let go to use. Before the hunt: swap it for the other one | same |
+| `G` | | group portrait |
+| `4` `5` | choose a prank, when two are offered | |
+| `V` | talk | talk through the megaphone |
+| `Tab` | hold: how good the line is | same |
+| `Esc` | give the mouse back. The round goes on | same |
 
-- **Lúc chuẩn bị.** Bấm chuột, hoặc phím `1` tới `9` và `0`, để chọn loài. Ở đó và trên vòng chọn đều có dấu cho biết loài nào làm được việc của bạn.
-- **Hồn ma.** `WASD` và `Shift` để bay, `E` để làm việc, `1` tới `6` để bình phẩm. Lúc được mời chọn trò quậy thì `4` và `5` dùng để chọn trò.
+- **Preparation.** A click or the keys `1` to `9` and `0` pick the species. There and on the wheel a mark shows which ones can do your chores.
+- **Ghosts.** `WASD` and `Shift` fly, `E` works, `1` to `6` send a reaction. While two pranks are offered, `4` and `5` choose between them instead.
 
-Kẻ Trốn nhìn từ sau lưng con thú. Nông Dân nhìn bằng mắt mình, thấy hai tay và máy ảnh. Trong ván thì chuột bị giữ lại trong game, với Kẻ Trốn là từ lúc chọn loài xong. Ở sảnh chuột tự do cho tới khi bấm vào sân hoặc mở vòng chọn.
+Hiders have a third-person camera. The Farmer has a first-person one with visible hands and camera. The mouse is captured during the round, for hiders as soon as they have picked a species. In the lobby it is free until you click the yard or open the wheel.
 
-### Các loài
+### Species
 
-| | Đi / chạy, m/giây | Bán kính, m | `1` | `2` | `3` | Chỉ loài này |
+| | Walk / run, m/s | Radius, m | `1` | `2` | `3` | Only this one |
 |---|---|---:|---|---|---|---|
-| Gà | 1,45 / 4,1 | 0,20 | **Mổ** | Bới | Cục tác | chui lọt lỗ ở vài hàng rào |
-| Vịt | 1,3 / 3,3, bơi 2,35, bơi nhanh 2,7 | 0,23 | Rỉa lông | **Mò tôm** | Cạp cạp | biết bơi |
-| Heo | 1,35 / 4,5 | 0,40 | **Ủi đất** | Lăn bùn | Ụt ịt | trượt khi hãm lại, và lấm bùn 45 giây sau khi lăn trong hố bùn |
-| Dê | 1,65 / 4,7 | 0,36 | **Nhai** | Nhảy | Be be | nhảy lên những chỗ thấp |
-| Ngỗng | 1,35 / 3,6, bơi 2,6, bơi nhanh 3,0 | 0,26 | Xì | **Rỉa cỏ** | Quàng quạc | biết bơi |
-| Cừu | 1,4 / 4,2 | 0,38 | **Gặm cỏ** | Rũ lông | Be hé hé | gom được bầy cừu bằng `E`. Tiếng kêu ở phím `3` không gom được |
-| Bò | 1,15 / 3,6 | 0,62 | **Nhai lại** | Nằm bùn | Ụm bò | no lâu gấp 1,5 lần, che được con khác phía sau, có lấm bùn |
-| Chó | 1,7 / 5,0 | 0,30 | **Ăn** | Chổng mông | Gâu gâu | ngậm đồ trong miệng |
-| Mèo | 1,5 / 5,2 | 0,20 | **Liếm** | Rửa mặt, hoặc nhảy lên | Meo | leo cao hơn dê, chui lọt lỗ rào, ngậm đồ, no lâu gấp 1,4 lần |
-| Thỏ | 1,5 / 5,6 | 0,19 | **Gặm** | Ngó quanh, hoặc chui hang | Giậm chân | xuống một hang, lên ở hang cặp với nó, chui lọt lỗ rào |
+| Chicken | 1.45 / 4.1 | 0.20 | **Peck** | Scratch | Cluck | fits through the holes in some fences |
+| Duck | 1.3 / 3.3, swims 2.35, fast 2.7 | 0.23 | Preen | **Dabble** | Quack | swims |
+| Pig | 1.35 / 4.5 | 0.40 | **Root** | Roll | Oink | skids, and stays muddy for 45 s after a roll in the mud |
+| Goat | 1.65 / 4.7 | 0.36 | **Chew** | Hop | Bleat | jumps onto low things |
+| Goose | 1.35 / 3.6, swims 2.6, fast 3.0 | 0.26 | Hiss | **Graze** | Honk | swims |
+| Sheep | 1.4 / 4.2 | 0.38 | **Graze** | Shake | Baa | can gather a flock with `E`. The call on `3` does not do that |
+| Cow | 1.15 / 3.6 | 0.62 | **Chew** | Wallow | Moo | full 1.5 times as long, hides others behind it, gets muddy |
+| Dog | 1.7 / 5.0 | 0.30 | **Eat** | Play bow | Bark | carries things in its mouth |
+| Cat | 1.5 / 5.2 | 0.20 | **Lap** | Wash, or jump up | Meow | climbs higher than the goat, fits through holes, carries things, full 1.4 times as long |
+| Rabbit | 1.5 / 5.6 | 0.19 | **Nibble** | Look around, or dive into a burrow | Thump | goes down one burrow and comes out of its partner, fits through holes |
 
-Chữ đậm là trò ăn. Mỗi lần ăn mất 1,6 tới 2,4 giây.
+Bold is the action that eats. It takes 1.6 to 2.4 s.
 
-- **Leo trèo.** Dê lên được kiện rơm lẻ, lốp xe, gốc cây, tường đá, bao bột và mũi máy cày, nhảy từ xa tối đa 2,1 m. Mèo lên được tất cả những chỗ đó, thêm thùng gỗ, chồng kiện rơm, đống củi và thùng sữa.
-- **Hang.** Chui hang mất 2 giây, bắt đầu khi cách miệng hang không quá 1 m. Trong đó có 1,2 giây không ai thấy hay chụp được con thỏ.
-- **Ngậm đồ.** Chó và mèo nhặt que dưới gốc cây bằng cách giữ `E` 1 giây, rồi ngậm 30 tới 60 giây.
+- **Climbing.** Goats get onto single hay bales, tyres, stumps, stone walls, flour sacks and the bonnet of the tractor, from up to 2.1 m away. Cats can do all that, and also crates, stacks of bales, woodpiles and milk cans.
+- **Burrows.** A dive takes 2 s and starts within 1 m of the hole. For 1.2 s of it nobody can see or photograph the rabbit.
+- **In the mouth.** Dogs and cats pick up a stick under a tree by holding `E` for 1 s, and keep it for 30 to 60 s.
 
-Con nào cũng di chuyển bằng cùng một hàm, dù bên trong là người, thú máy hay bot. Nên những tật sau áp dụng cho tất cả:
+Every animal moves through the same function, whether a person, an NPC or a bot is inside. So these habits apply to all of them:
 
-- Mũi hướng đâu thì đi tới đó. Tăng tốc, hãm lại và quay đầu theo nhịp của từng loài.
-- Muốn diễn trò thì phải đứng hẳn lại, và con thú tự dừng giùm bạn. Chạy là trò đang diễn bị cắt ngang, con thú giật mình.
-- Đứng yên quá 0,6 giây rồi chạy vọt thì khựng 0,25 giây trước đã. Đang ngồi mà đứng dậy cũng mất 0,25 giây, nhưng không khựng.
-- Đứng yên 8 giây thì ngồi xuống.
-- Mỗi con có một trong bốn bộ lông, to nhỏ từ 93 tới 108 %.
+- Bodies walk where the nose points. They accelerate, brake and turn at the pace of their species.
+- Actions need a full stop, and the animal brakes for one by itself. Running breaks an action off with a start.
+- A sprint after more than 0.6 s of standing still begins with a flinch of 0.25 s. Getting up from sitting takes 0.25 s too, without the flinch.
+- Whoever stands still for 8 s sits down.
+- Each animal has one of four coats and a size between 93 and 108 %.
 
-Nông Dân đi hướng nào cũng được, không có những tật này.
+The Farmer moves freely in any direction and has none of these habits.
 
-### Đổi lốt
+### Changing species
 
-Đổi lốt mất 0,8 giây, đứng tại chỗ. Trong 0,4 giây tiếp theo, con thú vừa đổi đã đi và chạy được, chỉ chưa diễn trò được. Lần đổi kế tiếp phải cách lúc bắt đầu lần trước 12 giây. Mỗi lần đổi để lại một chùm bụi vàng và một tiếng kêu lai hai loài, vang xa khoảng 17 m.
+The change takes 0.8 s on the spot. For another 0.4 s the new animal can walk and run but not act. The next change is possible 12 s after the last one began. It leaves a burst of golden dust, and a hybrid call that carries up to about 17 m.
 
-Vòng chọn nói trước vì sao không đổi được:
+The wheel says in advance why a change would fail:
 
-- đang là loài đó rồi, hoặc lần đổi trước chưa quá 12 giây;
-- đang nhảy dở, đang ở trong hang, hoặc đang bị đĩa bay hút;
-- chỗ quá chật. Đang đứng trên đồ vật thì chỉ loài biết leo mới hiện ra được: dê và mèo đổi qua lại được trên những chỗ thấp như kiện rơm, ngoài ra thì không;
-- đang ở dưới nước mà loài mới không biết bơi. Vịt và ngỗng đổi qua lại được khi đang bơi.
+- it is the same species, or the last change is less than 12 s ago;
+- you are busy jumping, in a burrow, or in the beam of the saucer;
+- there is too little room. On top of something only a climber can appear: goat and cat can change into each other on low things such as a hay bale, nothing else can;
+- you are in the water and the new species cannot swim. Duck and goose can change into each other while swimming.
 
-Đổi lốt xong là hết lấm bùn. Đồ đang ngậm thì rơi, trừ khi chó đổi thành mèo hay ngược lại, và chìa khóa bị rơi sẽ về lại móc cũ. Đang ăn, đang diễn hay đang ngồi đều đổi được, trò dở dang bị cắt ngang.
+The mud is gone after a change. Whatever was in the mouth drops, except between dog and cat, and a dropped key hangs on its hook again. Eating, other actions and sitting do not block a change, they are interrupted by it.
 
-## 3. Đói và ăn
+## 3. Hunger and food
 
-Con nào cũng có bụng, người và thú máy như nhau. Giờ săn bắt đầu thì bụng tính lại từ đầu. Thú máy được lệch ngẫu nhiên tới 12 giây để khỏi réo cùng lúc.
+Every animal has a stomach, players and NPCs alike. It starts over when the hunt begins. NPCs get a random delay of up to 12 s, so that they do not all growl together.
 
-| Kể từ bữa cuối | Bò | Mèo | Chuyện gì |
+| Since the last meal | Cow | Cat | Effect |
 |---|---:|---:|---|
-| 35 giây | 52,5 giây | 49 giây | Cảnh báo riêng trên màn hình Kẻ Trốn |
-| 40 giây | 60 giây | 56 giây | Bụng réo. Ai trong khoảng 15 m đều nghe được tiếng từ đâu |
-| cứ thêm 10 giây | 15 giây | 14 giây | Réo nữa |
+| 35 s | 52.5 s | 49 s | A private warning on the hider's screen |
+| 40 s | 60 s | 56 s | The stomach growls. Anyone within about 15 m hears where it came from |
+| every 10 s more | 15 s | 14 s | It growls again |
 
-Đổi lốt không làm no. Thời gian vẫn chạy tiếp và tính theo sức ăn của loài mới, nên con bò nhịn 50 giây mà đổi thành gà là réo ngay.
+Changing species does not fill the stomach. The time runs on and is measured by the appetite of the new species, so a cow that has not eaten for 50 s growls as soon as it is a chicken.
 
-Một bữa được tính khi làm trọn trò ăn ở chỗ có đồ ăn hợp với loài đó **và không phải chỗ vừa ăn lần trước**. Gần đồ ăn thì phím ăn sáng lên, hoặc báo "Chỗ cũ rồi". Game chỉ nhớ đúng một chỗ, là chỗ bạn vừa ăn xong, kể cả khi đã đổi lốt, nên hai chỗ cạnh nhau là đủ. Đồ ăn không bao giờ hết.
+A meal counts when the eating action is carried through at a food spot that suits the species **and is not the one used last time**. The eating key lights up near food, or says "Same spot". Only the last spot is remembered, also through a change of species, so two neighbouring ones are enough. Food never runs out.
 
-| Đồ ăn | Cho loài |
+| Food | For |
 |---|---|
-| Máng, thóc rải, thóc rơi từ xe | mọi loài trừ mèo |
-| Khay cho gà | gà, vịt, ngỗng, thỏ |
-| Cỏ | gà, dê, ngỗng, cừu, bò, thỏ |
-| Đất | gà, heo |
-| Rơm | dê, cừu, bò, thỏ |
-| Luống rau | heo, dê, thỏ |
-| Tô | chó, mèo |
-| Nước | vịt |
+| Trough, grain, spill from a cart | all but cats |
+| Chicken tray | chicken, duck, goose, rabbit |
+| Grass | chicken, goat, goose, sheep, cow, rabbit |
+| Dirt | chicken, pig |
+| Hay | goat, sheep, cow, rabbit |
+| Vegetable bed | pig, goat, rabbit |
+| Bowl | dog, cat |
+| Water | duck |
 
-Sân nhỏ có 33 chỗ ăn, sân vừa 84, sân lớn 136. Chỉ những chỗ đó mới tính, không phải cứ có cỏ có nước là ăn được: đám cỏ ba lá có hoa trắng nhỏ, khoảnh đất trơ, rơm vãi, còn vịt thì bờ nước, dòng suối và các xô nước. Phải đứng trong vòng 1 tới 2 m. Mèo có ít chỗ nhất, 4, 7 và 12 tô, rồi tới chó với 7, 13 và 22 chỗ. Thỏ nhiều nhất, 17, 51 và 82 chỗ.
+There are 33 places in the small yard, 84 in the middle one and 136 in the large one. Only these count, not every bit of grass or water: clover with small white flowers, patches of bare earth, loose hay, and for ducks the shores, the stream and the buckets. One has to be within 1 to 2 m. Cats have the smallest choice with 4, 7 and 12 bowls, then dogs with 7, 13 and 22 places. Rabbits have the largest with 17, 51 and 82.
 
-## 4. Việc nhà nông
+## 4. Chores
 
-Mỗi người có ba việc, không ai khác thấy. Mũi tên trên danh sách chỉ hướng và khoảng cách. Vòng vàng trên đất đánh dấu chỗ làm, nhưng chỉ trong 45 m và chỉ khi bạn đang là loài làm được việc đó. Không thì danh sách ghi loài nào làm được. Danh sách nào cũng cần ít nhất hai loài, nên ai cũng phải đổi lốt, mà đổi lốt thì có tiếng.
+Everybody has three, seen by nobody else. An arrow on the list shows the way and the distance. Golden rings mark the places on the ground, but only within 45 m and only while you are a species that can do the chore. Otherwise the list shows who can. At least two species are needed for every list, so everybody has to change costume, and changing makes a noise.
 
-**Cách làm.** Tới đúng chỗ, đúng loài, giữ `E`. Con thú làm một động tác mà thú thật ở đó cũng hay làm. Tầm nhìn hẹp lại. Mỗi bước bị kẹt tối đa ba lần, hay gặp nhất ở việc gặm dây và kéo xe, không bao giờ kẹt khi đứng gác hay kéo chuông. Kẹt thì giữ `A` hoặc `D` theo màn hình trong 0,2 giây. Buông tay là mất phần đang làm của bước này, không mất các bước đã xong.
+**How.** Be there as the right animal and hold `E`. The animal does what real animals also do there. The view narrows. It sticks up to three times in a step, most often at the rope and the wagon and never on guard or at the bells. Then `A` or `D`, as the screen says, has to be held for 0.2 s. Letting go loses the progress of this step, not the steps before it.
 
-| Việc | Loài | Một bước mất, không tính lúc kẹt | Để lại gì |
+| Chore | Species | One step takes, without sticking | What it leaves behind |
 |---|---|---|---|
-| Đẻ trứng vào ổ | gà, vịt, ngỗng | 5 giây | một quả trứng ấm |
-| Nhổ trộm cà rốt ở ba luống | heo, dê, thỏ | 3 giây mỗi luống | lỗ trên luống |
-| Gặm dây cổng | dê, thỏ | 6 giây | sợi dây sờn |
-| Xô cọc rào | heo, dê, bò | 5 giây | cây cọc nghiêng |
-| Tha chìa khóa từ hiên nhà kho phía tây ra cổng chính, khoảng 40 m | chó, mèo | 2 giây + đường đi + 3 giây | ổ khóa đã mở. Chìa khóa thấy rõ trong miệng |
-| Lặn mò đồ ở ba chỗ dưới hồ, sân lớn thì có thể ở ao vịt | vịt, ngỗng | 3 giây mỗi chỗ | bong bóng |
-| Hóa trang bùn: lăn bùn rồi qua ba điểm trước khi bùn khô | heo, bò | tổng cộng 45 giây | vệt bùn |
-| Đứng gác trên cao | dê, mèo | 8 giây | không có gì, nhưng ai cũng thấy |
-| Dẫn bầy cừu: gọi ba con, dắt tới biển hẹn | cừu | 2,5 giây + đường đi | cả bầy đã dời chỗ |
-| Đào hang | heo, chó, thỏ | 2 × 5 giây | một ụ đất, rồi một cái hang thỏ dùng được |
-| Kéo xe rơm chắn ngang đường | bò | 6 giây | chiếc xe nằm chỗ khác, chắn cả đường đi lẫn tầm nhìn |
-| Hai chuông một lúc: hai người kéo lệch nhau dưới 3 giây | loài nào cũng được, từ 3 người | 1,2 giây | cả trại nghe |
+| Lay an egg in a nest | chicken, duck, goose | 5 s | a warm egg |
+| Steal carrots from three beds | pig, goat, rabbit | 3 s each | holes |
+| Gnaw a gate rope | goat, rabbit | 6 s | a frayed rope |
+| Push a fence post over | pig, goat, cow | 5 s | a leaning post |
+| Carry the key from the porch of the tool shed in the west to the main gate, about 40 m | dog, cat | 2 s + the way + 3 s | an open padlock. The key can be seen in the mouth |
+| Dive in three places in the lake, in the large yard perhaps in the duck pond | duck, goose | 3 s each | bubbles |
+| Wallow, then visit three places before the mud dries | pig, cow | 45 s in all | muddy tracks |
+| Stand guard high up | goat, cat | 8 s | nothing, but everybody can see it |
+| Call three sheep and lead them to a meeting sign | sheep | 2.5 s + the way | the flock has moved |
+| Dig a burrow | pig, dog, rabbit | 2 × 5 s | a heap of earth, then a hole that works for rabbits |
+| Pull the hay wagon across a path | cow | 6 s | the wagon stands elsewhere, in the way of bodies and views |
+| Two bells at once, two people less than 3 s apart | any, from 3 players | 1.2 s | the whole farm hears it |
 
-- **Ván hai người** chỉ có chín trong mười hai việc: sân nhỏ không có chìa khóa, xe rơm và hai cái chuông.
-- **Bùn.** Bấm `2` trong hố bùn, rồi chỉ cần đi ngang qua ba điểm.
-- **Cừu.** Lúc giữ `E` để gọi phải có ít nhất ba con cừu khác trong 9 m. Tối đa bốn con sẽ theo bạn 45 giây. Tới biển hẹn cùng ba con là xong việc. Lâu quá thì gọi lại. Đổi lốt giữa đường là chúng bỏ đi.
-- **Đứng gác.** Không riêng chỗ đánh dấu: kiện rơm lẻ, chồng lốp xe hay mũi máy cày nào cũng tính, với mèo thì thêm thùng gỗ. Gốc cây, tường đá, bao bột, chồng kiện rơm, đống củi và thùng sữa thì không tính.
-- **Chuông.** Khoảng hai phần ba số ván có việc này, luôn nằm trong danh sách của hai người. Hai chuông cách nhau 87 m. Nếu những người trốn khác đã bỏ về hết thì một chuông là đủ.
-- **Không đụng nhau.** Không có hai người bị gửi tới cùng một ổ, luống, dây, cọc, chỗ lặn hay chỗ đào. Chỉ chìa khóa, hố bùn, xe rơm và biển hẹn có thể nằm trong nhiều danh sách.
-- **Làm cảnh.** Con nào đúng loài cũng làm được dù việc đó không có trong danh sách. Dấu vết để lại y hệt nhưng không được tính, và màn hình báo trước điều đó. Riêng ở hiên nhà kho thì chỉ có cây que, không có chìa khóa.
-- **Làm việc có tiếng.** Gặm, đào và xô nghe được tới khoảng 9 m, lúc xong việc nghe tới khoảng 14 tới 17 m, chiếc xe lăn nghe tới 25 m.
+- **Two players** have nine of the twelve: the small yard has no key, no hay wagon and no bells.
+- **Mud.** Press `2` in the mud hole and then simply walk over the three places.
+- **Sheep.** At least three other sheep have to be within 9 m when you call with `E`. Up to four then follow you for 45 s. The sign counts as soon as you arrive with three of them. If that takes too long, call again. If you change species on the way, they lose interest.
+- **Guard.** Not only the marked place counts, but any single bale, tyre stack or tractor bonnet, and for a cat any crates as well. Stumps, stone walls, flour sacks, stacks of bales, woodpiles and milk cans do not count.
+- **Bells.** About two rounds in three have them, always on the lists of two people. They stand 87 m apart. If everybody else who was hiding has left the game, one bell is enough.
+- **Nobody meets by accident.** No two hiders are sent to the same nest, bed, rope, post, diving place or digging place. Only the key, the mud, the wagon and the meeting signs may be on several lists.
+- **For show.** Any fitting animal can do this work without having it on the list. It leaves the same trace, but nothing counts, and the screen says so beforehand. Only at the porch there is just a stick for it, not the key.
+- **Work can be heard.** Gnawing, digging and pushing up to about 9 m, the result up to about 14 to 17 m, the rolling wagon up to 25 m.
 
-**Thú thật cũng làm.** Chúng đẻ trứng, tựa cọc, đào đất. Khoảng một phần năm tới một phần tư số dấu vết là của chúng, nên dấu vết là gợi ý mạnh mà chưa phải bằng chứng. Chìa khóa là ngoại lệ duy nhất: chó mèo thật tới đó chỉ lấy que, nên chìa khóa trong miệng, chìa khóa biến mất hay ổ khóa mở luôn là do Kẻ Trốn.
+**Real animals do them, too.** They lay eggs, lean on posts and dig. A fifth to a quarter of all traces come from them, so a trace is a strong hint and not yet proof. The key is the one exception: real dogs and cats only ever take a stick there, so a key in the mouth, a missing key and an open padlock always come from a hider.
 
-**Thanh việc.** Ai cũng thấy thanh chung nhích lên ngay, trừ Nông Dân. Bản của Nông Dân cứ 10 giây mới cập nhật một lần, để lúc thanh nhảy không chỉ thẳng vào con nào. Không ai được báo người nào vừa làm gì.
+**The bar.** Everybody but the Farmer sees the shared bar at once. The Farmer's copy is brought up to date every 10 s, so that its jumps do not point at an animal. Nobody is told who did what.
 
-## 5. Xe thóc
+## 5. The feed carts
 
-Có hai xe chạy hai tuyến, sân nhỏ chỉ có một. Xe thứ nhất đi từ chuồng lớn ngang giữa sân tới giếng, xe thứ hai đi dọc bờ đông của hồ. Hai tuyến chỉ dài khoảng 23 và 20 m, sân nào cũng vậy; phần rìa trại không có xe.
+Two carts on two routes, and only one in the small yard. The first goes from the barn across the middle of the yard to the well, the second along the east bank of the lake. The routes are only about 23 and 20 m long and the same in every yard; the outer parts of the farm have none.
 
-Chuông xe thứ nhất reo lúc 8 giây sau khi bắt đầu săn rồi cứ 30 giây một lần, xe thứ hai trễ hơn 15 giây. Sau đó xe chạy một chiều mất 13 giây, lần sau chạy ngược lại. Xe chắn cả đường đi lẫn tầm nhìn. Mỗi chuyến đổ thóc ba lần. Mỗi đống nằm 21 tới 25 giây, loài nào cũng ăn được trừ mèo.
+A bell rings 8 s into the hunt and every 30 s after that for the first, 15 s later for the second. The cart then drives one way in 13 s and comes back on the next visit. It blocks bodies and views. It drops feed three times per crossing. Each pile lasts 21 to 25 s and is food for everybody but cats.
 
-- **Chuông reo.** Đa số con trong vòng 19 m tính từ giữa tuyến sẽ để ý và kéo lại đó. Vịt đi hàng một. Dê hay leo kiện rơm đứng coi. Thỏ đa số đứng im. Con nào đang nằm thì hơn một nửa nằm luôn. Mèo không quan tâm.
-- **Chuông gọi được bao nhiêu con.** Một hồi chuông có tác dụng với khoảng nửa đàn ở sân nhỏ, một phần tư tới một phần ba ở sân vừa, và chừng một phần sáu ở sân lớn. Con nào ở xa hơn thì cứ sống như trước.
-- **Đổ thóc.** Đa số con trong 12 m tới ăn. Gà thì thường chạy ào tới.
+- **The bell.** Most animals within 19 m of the middle of the route react and gather there. Ducks go in line. Goats often climb a hay bale to watch. Most rabbits freeze. Of those lying down, more than half stay down. Cats do not care.
+- **How many that are.** One bell reaches about half of the herd in the small yard, a quarter to a third in the middle one and about one in six in the large one. Everybody further away goes on as before.
+- **A spill.** Most within 12 m go and eat. Chickens usually run.
 
-Không con nào bắt buộc phải tới, nhưng ở gần tuyến xe mà không thèm ngó lên thì nổi bật.
+Nobody has to, but near a route an animal that never looks up stands out.
 
-## 6. Mười sự kiện
+## 6. Ten events
 
-Trong game, sự kiện mang tên "Chuyện trong ngày". Cái đầu tiên tới sau khoảng 25 giây, rồi cứ 28 tới 35 giây một lần, rút từ bộ bài: sự kiện nào cũng ra một lần rồi mới có sự kiện lặp lại. Không sự kiện nào bắt đầu trong 12 giây cuối, nên ván chạy hết giờ có sáu tới tám sự kiện, mùa xuân từ sáu người trở lên thỉnh thoảng có chín, không bao giờ đủ mười. Loa báo cho mọi người nghe. Đa số thú thật biết phải làm gì, mỗi loài một kiểu, và vài con không bao giờ làm. Lỡ một lần là gợi ý, chưa phải bằng chứng. Ván đầu tiên của một bàn chỉ có năm sự kiện dễ hiểu: Đĩa Bay, Gió Lớn, Vòi Nước, Cơm Khét, Lật Xe Thóc.
+The first comes after about 25 s, then one every 28 to 35 s, drawn from a deck: everything comes once before anything comes twice. None begins in the last 12 s, so a hunt that lasts to the end sees six to eight of them, in spring with six or more players now and then nine, never all ten. A loudspeaker announces each to everybody. Most real animals know what to do, each kind in its own way, and some never do. One mistake is a hint, not a proof. In the first round of a table only the five that explain themselves come: saucer, gust, sprinklers, burnt rice, overturned cart.
 
-**Dải chữ trên cùng** nói trong một dòng loài của bạn nên làm gì bây giờ, còn mấy giây, và biển hẹn, đống thóc hay vòi nước gần nhất nằm hướng nào. Lúc Gió Lớn nó chỉ hướng gió, lúc Nhạc Đồng Quê nó chỉ nhịp. Dải chữ của Nông Dân nói nên để ý điều gì.
+**The strip at the top** says in one line what your species should do now, how many seconds are left, and which way the sign, the grain or the nearest sprinkler is. During a gust it shows the wind, during the radio the beat. The Farmer's strip says what to watch for.
 
-| Sự kiện | Dài | Có gì | Kẻ Trốn nên |
+| Event | Length | What happens | What a hider should do |
 |---|---:|---|---|
-| **Ba Giờ Đúng** | 7 giây | Chuông gõ ba tiếng, rồi máy ảnh phơi sáng cả sân 1,5 giây. Ai nhúc nhích thì nhòe trong ảnh, cả phòng đều thấy | Đứng im từ tiếng thứ ba. Diễn trò, làm việc và đổi lốt đều tính là nhúc nhích, trừ trò đã bắt đầu từ trước |
-| **Điểm Danh** | 18 giây | Loa gọi một loài ra biển hẹn. Hết giờ cả phòng nghe có bao nhiêu con không tới, không nói con nào | Nếu là loài đó thì có mặt trong vòng 6 m quanh biển |
-| **Cúp Điện** | 20 giây | Trời tối. Kẻ Trốn thấy xa khoảng 20 m, Nông Dân 9 m và tới 24 m trong luồng đèn pin | Nằm xuống, hoặc tranh thủ làm việc |
-| **Đĩa Bay** | 15 giây | 4 giây sau khi loa báo, nó hút con gần nhất bên dưới nếu có con nào trong 3,4 m, rồi thả xuống cách đó 12 tới 38 m ở giây 11,5 | Ngó lên, né hay không tùy bạn. Bị hút thì diễn tiếp ở chỗ mới |
-| **Cáo Vô Sân** | 8 tới 36 giây, thường là 13 ở sân nhỏ, 17 ở sân vừa, 19 ở sân lớn | Chạy ngang càng nhiều thú nhỏ càng tốt. Con nào đứng lì trên đường nó thì xù lông | Con nhỏ thì chạy, con lớn áp lại và quay mặt về phía nó. Ngỗng đứng lại xì, chó rượt, mèo leo lên cao |
-| **Nhạc Đồng Quê** | 17 giây | 100 nhịp một phút, bảy ô nhịp. Cả bầy nhún vào tiếng "một" | Nghe ô nhịp đầu, rồi cứ tới tiếng "một" thì bấm `2` hoặc `3`. Một tiếng chỉ mình bạn nghe cho biết trúng nhịp hay không |
-| **Gió Lớn** | 12 giây | Chong chóng quay trước 3 giây rồi gió mới tới | Xoay lưng lại gió |
-| **Vòi Nước** | 13 giây | Ba chỗ, nước phun xa 4,2 m quanh mỗi vòi | Vịt, ngỗng, heo, bò chạy vô. Mèo, gà, cừu, thỏ chạy ra |
-| **Cơm Khét** | 14 giây | Cả sân đói cùng lúc. Hết giờ là bụng réo | Ăn |
-| **Lật Xe Thóc** | 20 giây | Một đống thóc trên đường xe chạy, loài nào cũng ăn được trừ mèo. Nó còn nằm đó thêm 6 giây | Tới ăn, hoặc thừa lúc đông mà làm việc |
+| **Three o'clock** | 7 s | The bell strikes three times, then a camera exposes the whole yard for 1.5 s. Whoever moves is a blur, for everybody to see | Stand still from the third stroke. Actions, chores and a change of species count as moving, except an action that had begun before |
+| **Roll call** | 18 s | One species is called to a meeting sign. At the end everybody hears how many of them did not come, not which | Be within 6 m of the sign, if you are one |
+| **Power cut** | 20 s | Dark. Hiders see about 20 m, the Farmer 9 m and up to 24 m in the beam of a torch | Lie down, or use the dark for chores |
+| **Flying saucer** | 15 s | 4 s after the announcement it takes the animal nearest below it, if there is one within 3.4 m, and puts it down 12 to 38 m away at 11.5 s | Look up, step aside or not. If it takes you, carry on in the new place |
+| **Fox** | 8 to 36 s, usually 13 in the small yard, 17 in the middle one, 19 in the large one | Runs past as many small animals as it can. Whoever stays put in its way gets its feathers ruffled | Small ones run, large ones close in and face it. A goose stays and hisses, a dog gives chase, a cat climbs onto something |
+| **Country radio** | 17 s | 100 beats a minute, seven bars. The herd bobs on the "one" | Listen for the first bar, then press `2` or `3` on every "one". A sound that only you hear says whether you were on the beat |
+| **Gust** | 12 s | The pinwheels turn 3 s before it blows | Turn your back to the wind |
+| **Sprinklers** | 13 s | Three places, 4.2 m around each | Duck, goose, pig and cow go in. Cat, chicken, sheep and rabbit get out |
+| **Burnt rice** | 14 s | Everybody is hungry at once. Stomachs growl at the end | Eat |
+| **Overturned cart** | 20 s | A heap of grain on the way of a cart, food for everybody but cats. It lies there for 6 s longer | Go there, or use the crowd for a chore |
 
-**Trò quậy.** Khi thanh việc tới một phần ba và hai phần ba, người vừa làm xong việc đó được mời chọn một trong hai sự kiện, có 12 giây, hồn ma cũng được. Không chọn thì trại chọn giùm một trong hai. Sự kiện đó nổ vào lượt kế tiếp chứ không nổ ngay: sự kiện trái giờ sẽ mách Nông Dân rằng có người vừa xong việc. Không ai được báo đó là người nào. Gần hết giờ thì không mời nữa.
+**Pranks.** When the bar reaches one third and two thirds, whoever finished that chore is offered two events for 12 s, ghosts included. Without a choice the farm takes one of the two. It comes when the next event is due, not at once: an event out of turn would tell the Farmer that somebody has just finished a chore. Nobody is told who it was. Shortly before the end there is no offer any more.
 
-## 7. Đồ nghề của Nông Dân
+## 7. The Farmer's tools
 
-| Đồ nghề | Luật |
+| Tool | Rule |
 |---|---|
-| Máy ảnh | Giữ chuột phải để ngắm. Giữ một con ở giữa khung 0,45 giây trong vòng 10 m rồi bấm. Chỉ tính con gần nhất. Tường, rơm, ngô, xe, đám bụi mù và con thú khác đều che được. Ngô và lúa mì nhìn xuyên được 1,5 m, nên ai đứng ở rìa vẫn bị chụp. Không có con nào trong nét thì máy không bấm và không mất gì. Đang ngắm thì đi chậm còn một nửa. |
-| Chụp trúng | Máy dùng lại được sau 1,2 giây. |
-| Chụp trật | Kẹt phim 6 giây và mất một kiểu. Còn kiểu cuối thì cả phòng được báo. Con thú oan nhìn trân trân vào ống kính 2,6 giây. Đa số thú thật trong 8 m chạy tản ra, số còn lại ngó lên. |
-| Ảnh cả nhà | Phím `G`, 20 giây một lần, tốn một kiểu nhưng không bao giờ là kiểu cuối. Phải có ít nhất bốn con trong khung, trong vòng 15 m. Nông Dân được biết trong đó có mấy người, không biết là con nào. |
-| Thóc | Ném xa tới 8 m, 15 giây một lần, nằm 12 giây. Đang ở trên xe đạp hay chòi canh thì không ném được, và tường với đống rơm chặn đường ném. Thú thật trong 8 m có thể tới. Gà ham nhất, mèo không bao giờ tới. |
-| Xe đạp | 8 m/giây. Kêu lạch cạch, ai trong khoảng 30 m đều nghe. Ngồi trên xe không chụp được. Xuống xe ở đâu thì xe nằm đó. |
-| Chòi canh | Đứng cạnh cổng. Từ trên đó nhìn vượt qua đầu đống rơm và ruộng ngô, có ống nhòm, nhưng không chụp được. |
-| Máy bẫy | Hai máy gắn trên cọc, sân nào cũng một cái bên hồ và một cái phía tây cổng. Tấm đầu tiên lúc 10 giây sau khi bắt đầu săn, rồi hai máy thay phiên cứ 10 giây, nên mỗi máy 20 giây chụp một tấm mờ gửi cho Nông Dân. Máy nhìn xa 17 m. Đèn chớp nhận ra được trong khoảng 34 m. Con nào cũng xoay lệch được máy trong 1,5 giây, thú thật thỉnh thoảng cũng làm vậy; khi đó máy chỉ thấy trời cho tới khi Nông Dân xoay lại. |
+| Camera | Hold the right button to aim. Keep one animal in the centre for 0.45 s within 10 m, then shoot. Only the nearest animal counts. Walls, hay, corn, carts, dust and other animals block the shot. Corn and wheat can be seen through for 1.5 m, so whoever stands at the edge can be photographed. Without an animal in focus the shutter does not fire and nothing is lost. Aiming halves walking speed. |
+| A hit | The camera is ready again after 1.2 s. |
+| A miss | The film jams for 6 s and one frame is gone. The last frame is announced to everybody. The innocent animal stares into the lens for 2.6 s. Most real animals within 8 m scatter, the others look up. |
+| Group portrait | Key `G`, every 20 s, costs one frame but never the last one. At least four animals have to be within 15 m in the picture. It tells the Farmer how many of them are people, not which. |
+| Grain | Thrown up to 8 m, every 15 s, lies for 12 s. Not from the saddle and not from the watchtower, and walls and haystacks stop the throw. Real animals within 8 m may come. Chickens are the keenest, cats never come. |
+| Bicycle | 8 m/s. It rattles, and everybody within about 30 m hears it. No photos from the saddle. Whoever gets off leaves it there. |
+| Watchtower | Stands by the gate. From up there one sees over hay and corn, with field glasses, but cannot take photos. |
+| Trap cameras | Two, on posts, by the lake and west of the gate in every yard. The first picture comes 10 s into the hunt, then they take turns every 10 s, so each one takes a blurred picture every 20 s and sends it to the Farmer. They see 17 m. The flash can be noticed within about 34 m. Any animal can knock one askew in 1.5 s, and real ones sometimes do; then it only shows the sky until the Farmer straightens it. |
 
-Nông Dân đi 2,7 m/giây, chạy 4,9 m/giây. Tiếng ủng nghe được tới khoảng 14 m, chạy thì to hơn. Chó, mèo và thỏ nhanh hơn. Xuống nước thì chậm còn một nửa, nên loài biết bơi thoát được ở đó.
+The Farmer walks at 2.7 m/s and runs at 4.9 m/s. The boots can be heard up to about 14 m, louder when running. Dogs, cats and rabbits are faster. Water halves the speed, so swimmers get away there.
 
-Mỗi tấm ảnh chụp riêng được cho mọi người trong ván xem ngay. Ảnh máy bẫy và ảnh cả nhà chỉ Nông Dân thấy. Tình cờ có Kẻ Trốn trong đó thì không ai được báo là ai. Hết ván, tấm trật có nhiều Kẻ Trốn nhất được chiếu lớn kèm tên, và dải ảnh ghi tên họ ở các tấm còn lại.
+Every single photograph is shown at once to everybody in the round. Trap pictures and group portraits go to the Farmer alone. If hidden players happen to be in one, nobody is told who. After the round the wrong photo with the most of them is shown large and with names, and the strip names them in the other pictures.
 
-## 8. Thẻ
+## 8. Cards
 
-Mỗi người được chia hai thẻ của phe mình và giữ một. Đổi qua lại được cho tới lúc bắt đầu săn. Mỗi thẻ dùng một lần. Vọng Tiếng, Kéo Bầy, Vả Một Phát và Nơ Đỏ không bị mất nếu lúc đó không dùng được. Chủ sân chơi không thẻ cũng được.
+Everybody is dealt two cards of their role and keeps one of them. It can be swapped until the hunt starts. It works once. Echo, Entourage, Quick Fix and the Red Bow are not used up when they cannot work. The host can play without cards.
 
-| Phe | Thẻ | Tác dụng |
+| Role | Card | Effect |
 |---|---|---|
-| Kẻ Trốn | Vọng Tiếng | Giả tiếng đổi lốt, cả tiếng kêu lẫn tiếng bụp, ở một điểm trong 12 m mà con thú của bạn nhìn thấy. Không có bụi vàng, nên Nông Dân đang nhìn đúng chỗ đó thì biết là giả. |
-| Kẻ Trốn | Kéo Bầy | Tối đa bốn con thú thật gần nhất trong 18 m đi theo bạn 14 giây. Cùng loài trước, thiếu thì lấy loài khác không to hơn bạn. Bạn mà đổi lốt thì chừng một giây sau chúng bỏ đi. |
-| Kẻ Trốn | Dị Ứng Rơm | Một đám bụi bán kính 2,1 m nằm lại chỗ bạn tung, chắn mọi tấm ảnh xuyên qua nó trong 2 giây. Tiếng hắt xì vang xa 22 m. |
-| Nông Dân | Vả Một Phát | Hết kẹt phim ngay. |
-| Nông Dân | Nơ Đỏ | Buộc nơ cho con thú trước mặt, xa tối đa 12 m, không dùng được khi đang trên xe đạp hay chòi canh. Ai cũng thấy nơ trong một phút, hoặc tới khi Kẻ Trốn đang đeo nó bị bắt. Chụp nhầm thú thật thì nơ vẫn còn. Con đeo nơ mà đổi lốt thì nơ rớt lại tại chỗ 6 giây. |
-| Nông Dân | Còi Tan Ca | Một tiếng còi. Đa số thú thật trong 12 m chạy vài bước về phía chuồng lớn và nhìn cửa chuồng đó. Vài con lì thì không bao giờ nghe. |
+| Hider | Echo | Fakes the sound of a change, call and pop, at a point within 12 m that your animal can see. There is no golden dust, so a Farmer who is looking at the spot can tell. |
+| Hider | Entourage | The nearest real animals within 18 m, up to four, follow you for 14 s. Your own kind first, and if there are too few, strangers that are no bigger than you. If you change species, they leave you after about a second. |
+| Hider | Hay Fever | A cloud of dust, 2.1 m in radius, stays where you made it and blocks every photo through it for 2 s. Your sneeze carries 22 m. |
+| Farmer | Quick Fix | Ends a jam at once. |
+| Farmer | Red Bow | Ties a ribbon to the animal in front of you, up to 12 m away, but not from the saddle or the watchtower. Everybody sees it for a minute, or until the hider who wears it is caught. A wrong photo does not take it off. If that animal changes into another, the ribbon falls off and lies there for 6 seconds. |
+| Farmer | Quitting Time | A whistle. Most real animals within 12 m run a few steps toward the barn and look at its door. Some never listen. |
 
-## 9. Đàn thú
+## 9. The herd
 
-Thú máy chỉ bấm được những phím mà người chơi có. Mỗi con có sức lực, sức ăn, độ bám bầy và độ lập dị riêng, và mỗi loài có một tật.
+NPC minds can only press the keys a player has. Each one has its own energy, appetite, loyalty and oddness, and every species has a habit.
 
-| Loài | Thú thật hay làm gì |
+| Species | What real ones do often |
 |---|---|
-| Gà | bới đất, chạy tới thóc |
-| Vịt | đi hàng một, rỉa lông, bơi |
-| Heo | lăn bùn, ủi đất |
-| Dê | leo đống rơm rồi ngó quanh |
-| Ngỗng | đi tới trước mặt Nông Dân mà xì |
-| Cừu | cả ngày ở cạnh cừu khác |
-| Bò | nhai, nằm bùn, làm gì cũng từ từ |
-| Chó | chạy theo Nông Dân, vẫy đuôi, tha que |
-| Mèo | ngủ ngoài nắng, mặc kệ gần hết mọi chuyện |
-| Thỏ | nghe động là đứng im, chui hang |
+| Chicken | scratch, run to grain |
+| Duck | walk in single file, preen, swim |
+| Pig | wallow, root |
+| Goat | climb hay and look around |
+| Goose | walk up to the Farmer and hiss |
+| Sheep | stay with other sheep, all day |
+| Cow | chew, wallow, take their time |
+| Dog | run after the Farmer, wag, carry sticks |
+| Cat | sleep in the sun, ignore most things |
+| Rabbit | freeze at a noise, dive into burrows |
 
-- **Mỗi loài mấy con.** Ván nào cũng đủ mười loài, nhưng số con bốc lại từng ván: 3 tới 7 con mỗi loài khi chơi hai người, thường 5 tới 12 khi ba tới năm người, 8 tới 14 khi sáu tới tám người. Nên đếm đầu thú không chứng minh được gì.
-- **Ngày thường.** Chúng gặm cỏ, đứng một chỗ một lúc rồi nằm, đi theo một con quen, có việc riêng, và dạo chơi. Chúng sống thành nhóm quanh những chỗ quen.
-- **Những trò tưởng chỉ có người thật mới làm.** Chúng cũng đi vòng tròn, tự nhiên chạy, quay ngoắt, kêu ba tiếng liền, hoặc nhìn chằm chằm Nông Dân. Đó là cố ý, để hành vi lạ chỉ là gợi ý, không bao giờ là bằng chứng.
-- **Phản ứng.** Chúng để ý tiếng chuông, thóc đổ, thóc rải, ảnh trật và tiếng còi sau một độ trễ ngẫu nhiên 0,1 tới 2 giây. Lần nào cũng có một phần không thèm để ý. Chỉ ảnh trật là không con nào làm ngơ.
-- **Tìm đường.** Có bản đồ đường đi theo từng cỡ thân, cộng một lực đẩy nhẹ để các con không chồng lên nhau.
+- **How many of each.** Every species is there in every round, but the numbers are drawn anew: 3 to 7 of each with two players, usually 5 to 12 with three to five, 8 to 14 with six to eight. So counting heads proves nothing.
+- **Everyday life.** They graze, stay put for a while and lie down, follow a friend, run their errands, and stroll. They live in groups around their favourite places.
+- **Things only a person would do.** They also walk in circles, run for no reason, turn on their heel, call three times in a row, or stare at the Farmer. That is deliberate, so that odd behaviour is a hint and never proof.
+- **Reactions.** They notice the bell, spills, grain, a wrong photo and the whistle after a random delay of 0.1 to 2 s. A share of them ignores each one. Only a wrong photo is never ignored.
+- **Getting around.** Walking maps per body size, with a light push so that bodies do not stack.
 
-Thú máy không bao giờ đổi lốt. Chúng không chạy trốn Nông Dân, nhưng đa số né ra khi Nông Dân chạy hoặc đạp xe tới. Bò thì không né, còn ngỗng quay lại xì.
+NPCs never change species. They do not flee from the Farmer as such, but most step aside when the Farmer runs or cycles at them. The cow does not, and the goose turns round and hisses instead.
 
-## 10. Nông trại
+## 10. The farm
 
-| | Nhỏ, 2 người | Vừa, 3 tới 5 | Lớn, 6 tới 8 |
+| | Small, 2 players | Middle, 3 to 5 | Large, 6 to 8 |
 |---|---|---|---|
-| Kích thước | 48 × 38 m | 85 × 69 m | 120 × 92 m |
-| Số cặp hang | 1 | 2 | 4 |
-| Số cầu | 2 | 2 | 3 |
-| Có những gì | cổng, giếng, đống rơm, hố bùn, **hồ nước và dòng suối**, **chòi canh** | thêm chuồng lớn, chuồng gà, vườn cây ăn trái, vườn rau, **cối xay gió**, đồng cỏ, hai **ruộng ngô** | thêm **chợ phiên**, **bãi máy cũ**, và mười một chỗ trong bảng dưới |
+| Size | 48 × 38 m | 85 × 69 m | 120 × 92 m |
+| Burrows, pairs | 1 | 2 | 4 |
+| Bridges | 2 | 2 | 3 |
+| What is in it | gate, well, haystacks, mud hole, a **lake with a stream**, the **watchtower** | also barn, coop, orchard, vegetable garden, a **windmill**, a pasture, two **cornfields** | also a **market**, an **old machine yard**, and the eleven places below |
 
-Tất cả là một nông trại kiểu New England: chuồng đỏ, nhà ván trắng, rào gỗ, tường đá thấp. Ít người thì phần ngoài được rào tạm lại.
+It is one farm in the style of New England: red barn, white boards, wooden fences, low stone walls. With fewer people the outer parts are fenced off with hurdles.
 
-| Hướng | Chỗ nào | Trong trò chơi |
+| Where | What | In play |
 |---|---|---|
-| Tây | **Nhà chính của Nông Dân**, ván trắng, cửa chớp xanh, sau một cổng riêng có hoa hồng | Hiên mở, có mái. Là ngôi nhà cao nhất phía tây |
-| Tây | **Ao vịt**, có cầu gỗ ngắn, thuyền chèo và cây liễu | Vịt và ngỗng bơi, lặn |
-| Tây nam | **Sân sau**: nhà kính, nhà chứa củi, bụi cẩm tú cầu, hai luống cà rốt | Che tầm nhìn |
-| Tây bắc | **Rừng vân sam** với bạch dương và gốc cây cưa | Cành rủ sát đất, che ai đứng sau. Không con nào đi xuyên qua được |
-| Bắc | **Silo**, dưới chân có bao bột, thùng phuy và thùng gỗ, và **tháp nước** | Cột mốc |
-| Bắc | **Ruộng lúa mì** sau bức tường đá | Con nhỏ khuất tới cổ, ngọn lúa rung |
-| Bắc | **Bãi cỏ của ong** bên suối | Trống trải |
-| Đông bắc | **Hoa hướng dương** | Che được mọi loài |
-| Đông | **Oải hương** | Luống thấp |
-| Đông | **Tổ ong và bao bột** bên cối xay | Đồ nhỏ để đứng sau |
-| Đông nam | **Vườn phong**, có xô hứng nhựa cây | Bóng râm, và một màu riêng |
+| West | The **Farmer's house**, white boards and green shutters, behind a ranch gate with roses | The porch is open and has a roof. The highest building in the west |
+| West | The **duck pond** with a jetty, a rowing boat and a willow | Ducks and geese swim and dive |
+| South-west | The **back yard**: greenhouse, log shed, hydrangeas, two carrot beds | Blocks the view |
+| North-west | The **spruce wood** with birches and stumps | Branches down to the ground hide whoever stands behind. Nobody can walk through them |
+| North | The **silo** with flour sacks, barrels and crates at its foot, and the **water tower** | Landmarks |
+| North | The **wheat**, behind a stone wall | Small ones disappear up to the neck, and the tips shake |
+| North | The **bee meadow** by the stream | Open |
+| North-east | The **sunflowers** | Hide everybody |
+| East | The **lavender** | Low rows |
+| East | **Hives and flour sacks** by the mill | Small things to stand behind |
+| South-east | The **maples**, with buckets for the syrup | Shade, and a colour of their own |
 
-- **Dòng suối** cắt trại làm đôi từ rào bắc xuống rào nam. Loài không biết bơi chỉ qua được bằng cầu, trừ thỏ: sân nào cũng có một cặp hang nối hai bờ. Vịt và ngỗng thì bơi, Nông Dân lội qua với nửa tốc độ.
-- **Ngô và lúa mì.** Không con nào vướng vào. Ngô che kín con ở trong, nhưng ngọn rung khi có con di chuyển. Cả hai đều nhìn xuyên được 1,5 m.
-- **Tầm nhìn.** Gần như mọi vật đặc đều che tầm nhìn tới đúng chiều cao của nó. Hàng rào chặn thân nhưng không chặn máy ảnh. Vài hàng rào có lỗ cho gà, mèo và thỏ.
-- **Ngoài hàng rào** không ai tới được: ruộng đồng, trại hàng xóm, một thị trấn có tháp chuông trắng, bò và cừu nhà người ta (không bao giờ gần hơn khoảng 30 m, để không ai lấy chúng làm bình phong), và một chiếc xe cỏ khô. Trừ mùa đông, còn có một đàn ngỗng và một khinh khí cầu lượn đằng xa, và chim én lượn quanh các mái nhà.
+- **The stream** cuts the farm in two from the north fence to the south fence. Animals that cannot swim get across only on the bridges, except rabbits: in every yard a pair of burrows joins both banks. Ducks and geese swim, and the Farmer wades through at half speed.
+- **Corn and wheat.** Nobody bumps into them. Corn hides whoever is inside, but shakes at the top when somebody moves. One sees 1.5 m deep into both.
+- **Views.** Almost everything solid blocks views up to its height. Fences stop bodies but not cameras. Some have a hole for chickens, cats and rabbits.
+- **Beyond the fence** nobody goes: fields, neighbouring farms, a town with a white steeple, other people's cows and sheep (never nearer than about 30 m, so that they are nobody's alibi), and a hay cart. A flock of geese and a balloon circle in the distance and swallows circle the roofs, except in winter.
 
-## 11. Bốn mùa
+## 11. The seasons
 
-Ván nào cũng có một mùa: hè, thu, đông, xuân, rồi quay lại. Hai lượt của đấu đôi cùng một mùa, và ván bị hủy được chơi lại đúng mùa của nó. Sảnh đã cho xem mùa kế tiếp. Trên bảng nội quy, chủ sân ghim được một mùa. Mùa không bao giờ đổi giữa ván, và không dính gì tới lịch thật.
+Every round has one: summer, autumn, winter, spring, and round again. Both legs of a duel have the same one, and a cancelled round is played again in its own. The lobby already shows the next. On the board the host can pin one season. It never changes during a round, and it has nothing to do with the real calendar.
 
-| | Hè | Thu | Đông | Xuân |
+| | Summer | Autumn | Winter | Spring |
 |---|---|---|---|---|
-| Ánh sáng | giữa trưa, xanh đậm | chiều vàng | sáng sớm, xanh lam và có sương | dịu, xám và hồng |
-| Cây cối | tán sẫm, một cây anh đào trĩu quả, hoa súng | cam, nâu đỏ và vàng, cúc và thạch thảo | cành trơ, một cây thanh lương trà quả đỏ, những hàng bắp cải mùa đông | hoa táo và hoa anh đào, một cây mộc lan, tulip và thủy tiên vàng |
-| Người bày ra | cỏ khô phơi thành hàng, thùng hứng nước mưa, quầy nước chanh | bí ngô khắc mặt sáng đèn trong tối, bó lúa mì, ngô | bếp lửa nhỏ trong vòng đá, đèn bão, giá để cỏ khô | xe bán hoa, thùng tulip, ấm đồng treo trên bếp |
-| Trong không khí | không có gì | lá rơi | sương lấp lánh | cánh hoa, mưa bụi |
-| Nghe thấy | ve kêu, thỉnh thoảng nín bặt cùng lúc. Không có nghĩa gì | dế, lá khô, ngỗng trời bay qua | tiếng gió khẽ, bếp lửa gần nhất | tiếng nhỏ giọt, ếch |
+| Light | noon, deep green | golden afternoon | early morning, blue and misty | soft, grey and pink |
+| Trees and plants | dark crowns, a cherry tree in fruit, water lilies | orange, rust and yellow, daisies and asters | bare boughs, a rowan with red berries, rows of winter cabbage | apple and cherry blossom, a magnolia, tulips and daffodils |
+| Put out by people | rows of drying hay, a rain barrel, a lemonade stand | jack-o'-lanterns that shine in the dark, wheat sheaves, corn | small fires in stone rings, barn lanterns, a hay rack | a flower cart, crates of tulips, a copper kettle over a fire |
+| In the air | nothing | falling leaves | glittering frost | petals, drizzle |
+| To hear | cicadas that all stop at once now and then. It means nothing | crickets, dry leaves, wild geese passing | low wind, the nearest fire | drips, frogs |
 
-Đồ người ta bày ra chỉ để ngắm: không ai vướng vào hay núp sau được. Chỉ bếp lửa mùa đông là có ý nghĩa với đàn thú. Sân nhỏ có 3 bếp, sân vừa 6, sân lớn 7.
+What people put out is for show: nobody can bump into it or hide behind it. Only the winter fires matter to the herd. They burn in 3 places in the small yard, 6 in the middle one and 7 in the large one.
 
-**Mùa đổi luật thế nào**
+**What it does to the rules**
 
-| Mùa | Luật |
+| Season | Rule |
 |---|---|
-| Mọi mùa | Thú thật sống theo mùa. Những con biết mùa (khoảng hai phần ba, không bao giờ là tất cả) lúc rảnh sẽ tới những chỗ của mùa đó. Không bao giờ quá 44 % đàn cùng lúc. Ít nhất một phần năm mỗi loài không bao giờ quan tâm, và suốt ván vẫn là những con đó. Ngoài ra mọi thứ như ngày thường |
-| Thu | **Đống lá**: 5 ở sân nhỏ, 13 ở sân vừa, 19 ở sân lớn. Gà, vịt, mèo và thỏ nằm giữa đống lá là mất hút. Chúng lún xuống nên không thò đầu lên trên. Nhìn xuyên vào lá được 0,65 m: từ 6 m không thấy ai, từ 1,5 m thấy hết, và ai nằm lệch thì lòi ra một bên. Có con nhúc nhích bên trong thì đống lá rung, bất kể là ai. Không con nào vướng vào đống lá |
-| Thu | **Ngỗng trời** bay qua lần đầu sau 14 tới 40 giây, rồi cứ 42 tới 85 giây một lần, không bao giờ trùng lúc có sự kiện. Ai cũng nghe, và nhiều con trong đàn ngước lên |
-| Đông | **Dấu chân**: chỗ nào đất trắng thì bước chân nào cũng để dấu 20 giây. Đồng cỏ thì trắng. Lối đi, sân, đất dưới gốc cây và dưới mái thì không. Dấu không cho biết hướng đi hay loài, người và thú để lại y như nhau. Con nào đứng lại một lúc cũng làm tan một khoảnh quanh mình, nên không đọc được chỗ đổi lốt từ mặt đất. Ủng của Nông Dân không làm tan gì, nên dừng lại xem dấu cũng không xóa mất dấu. Vọng Tiếng không để lại khoảnh tan trên sương, và điều đó có thể làm lộ trò giả. Rớt mạng vào lại thì dấu vẫn còn |
-| Đông | **Tuyết Rơi** thay cho Vòi Nước trong các sự kiện: trong 12 giây, dấu cũ biến mất và dấu mới không giữ lại |
-| Xuân | **Mưa rào**: cơn đầu sau 16 tới 40 giây, rồi cứ 100 tới 115 giây một cơn, không cơn nào bắt đầu trong 6 giây cuối. Ván chạy hết giờ thường có ba cơn, bàn hai hoặc ba người thì có khi chỉ hai. Sấm báo trước 3 giây, mưa 14 giây. Tiếng đổi lốt, bụng réo và bước chân chỉ vang xa bằng 60 %, với mọi người. Đa số những con ghét nước chạy tìm mái, gốc cây cũng tính là mái. Vịt, ngỗng, heo và bò ở ngoài, và khoảng một phần tám số con còn lại cũng vậy, suốt ván vẫn là những con đó. Dải chữ trên cùng báo cho Kẻ Trốn lúc nào chạy, lúc nào ở yên, và chỗ đang đứng có khô không. Mùa này không có Vòi Nước, và không cơn mưa nào bắt đầu trong lúc Ba Giờ Đúng, Điểm Danh hay Nhạc Đồng Quê, hoặc cách chúng dưới 4 giây. Còn ba sự kiện đó thì có thể bắt đầu khi trời đang mưa. Chạy trú mưa mất thời gian, nên giờ săn dài thêm 30 giây |
+| All | Real animals live by the season. Those that know about it (about two thirds, never all) go to its places when they have nothing to do. Never more than 44 % of the herd at once. At least a fifth of every species never cares, and it is the same ones all round. The rest of the day is as always |
+| Autumn | **Heaps of leaves**: 5 in the small yard, 13 in the middle one, 19 in the large one. Chicken, duck, cat and rabbit disappear in the middle of one. They sink in, so that no head sticks out at the top. One sees 0.65 m deep into the leaves: nobody can be made out from 6 m, everybody from 1.5 m, and whoever lies off to one side sticks out there. A heap stirs when somebody in it moves, whoever that is. Nobody bumps into one |
+| Autumn | **Wild geese** pass after 14 to 40 s and then every 42 to 85 s, never during an event. Everybody hears them, and many of the herd look up |
+| Winter | **Tracks**: where the ground is white, every foot leaves a mark for 20 s. Meadows are white. Paths, yards, and the ground under trees and roofs are not. Marks have no direction and no species, and people and animals leave the same. Every animal that stands for a moment melts a clean patch around itself, so a change of species cannot be read from the ground. The Farmer's boots melt nothing, so stopping to read a trail does not wipe it out. An Echo leaves no patch on frost, and that can give it away. Trails are still there after a dropped line |
+| Winter | **Snowfall** takes the place of the sprinklers among the events: for 12 s old tracks vanish and new ones do not stay |
+| Spring | **Showers**: the first after 16 to 40 s, then one every 100 to 115 s, and none begins in the last 6 s. That makes three in a round that goes the full time, with two or three players sometimes only two. Thunder comes 3 s ahead, the rain lasts 14 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof, and a tree counts as one. Duck, goose, pig and cow stay out, and so does about one in eight of the others, the same ones all round. The strip at the top tells a hider when to run, when to stay, and when the place is dry. There are no sprinklers, and no shower begins during three o'clock, the roll call or the radio, or within 4 s of them. They may begin while it is raining already. Running for a roof costs time, so the hunt is 30 s longer |
 
-**Những con sống theo mùa thì tới đâu**, không bao giờ xa quá 24 m:
+**Where those that live by the season go**, never farther than 24 m:
 
-| Loài | Hè | Thu | Đông | Xuân |
+| Species | Summer | Autumn | Winter | Spring |
 |---|---|---|---|---|
-| Gà | bóng râm, bụi cây, chuồng lớn | đống rơm, đống lá | chuồng lớn, đống rơm, bếp lửa | đất trơ |
-| Vịt | hồ, bờ nước | đống rơm, đống lá, bờ nước | hồ, bờ nước | bờ nước, hồ |
-| Heo | bùn, bóng râm, chuồng lớn | bóng râm, đống lá | chuồng lớn, đống rơm, bếp lửa | đất trơ, bùn |
-| Dê | chỗ cao, bóng râm | đống lá, chỗ cao | chỗ cao, đống rơm | mái hiên, bóng râm |
-| Ngỗng | bờ nước, hồ | bãi trống, đống lá | bờ nước | ổ, bờ nước |
-| Cừu | bóng râm, chuồng lớn | bãi cỏ, tản ra xa nhau | đống rơm, góc sân, đứng sát nhau | bóng râm, mái hiên |
-| Bò | bùn, bóng râm, bờ nước | đống rơm | bếp lửa, đống rơm | bãi cỏ, bùn |
-| Chó | bóng râm, chuồng lớn, bụi cây | đống lá, bóng râm | bãi trống, bếp lửa | bãi trống, đất trơ |
-| Mèo | giếng và cối xay, chuồng lớn, chỗ cao | nệm phơi nắng, đống lá, chỗ cao | bếp lửa, chuồng lớn | mái hiên, chuồng lớn, bóng râm |
-| Thỏ | hang, bụi cây, bóng râm | luống rau, đống lá | đống rơm, bãi cỏ | bãi cỏ, luống rau |
+| Chicken | shade, bushes, barn | haystacks, leaves | barn, haystacks, fires | bare earth |
+| Duck | lake, shore | haystacks, leaves, shore | lake, shore | shore, lake |
+| Pig | mud, shade, barn | shade, leaves | barn, haystacks, fires | bare earth, mud |
+| Goat | high places, shade | leaves, high places | high places, haystacks | eaves, shade |
+| Goose | shore, lake | open ground, leaves | shore | nests, shore |
+| Sheep | shade, barn | grass, apart from each other | haystacks, corners of the yard, close together | shade, eaves |
+| Cow | mud, shade, shore | haystacks | fires, haystacks | grass, mud |
+| Dog | shade, barn, bushes | leaves, shade | open ground, fires | open ground, bare earth |
+| Cat | well and mill, barn, high places | sunny cushions, leaves, high places | fires, barn | eaves, barn, shade |
+| Rabbit | burrows, bushes, shade | vegetable beds, leaves | haystacks, grass | grass, vegetable beds |
 
-Chủ sân tắt sự kiện trên bảng thì không có Tuyết Rơi, nhưng ngỗng trời và mưa rào vẫn có. Từng luật tắt riêng được trong `src/shared/season.ts`. Cảnh thì giữ nguyên.
+With the events switched off on the board there is no snowfall, but geese and showers still come. Each rule can be switched off by itself in `src/shared/season.ts`. The look stays.
 
-## 12. Hình, tiếng và màn hình
+## 12. Presentation
 
-- **Hình.** Đồ chơi gỗ vẽ tay dưới ánh sáng của từng mùa. Thú, Nông Dân, nhà cửa, cây và hầu hết đồ vật dựng bằng script Blender trong repo này. Hoa trên cành, cành trơ, bụi hoa, đống lá, chim, mặt đất và vài thứ nhỏ dựng bằng mã. Mọi thứ dùng màu đỉnh hoặc họa tiết tính ngay trong trình duyệt: không tải file ảnh nào.
-- **Tiếng.** Tất cả tổng hợp bằng mã. Tiếng của thú, xe và Nông Dân đặt đúng vị trí trong không gian và nhỏ dần theo khoảng cách. Chuông xe và chuông trại thì ở đâu cũng nghe. Nhạc có ở màn hình đầu, sảnh và kết quả, còn trong ván chỉ có lúc Nhạc Đồng Quê.
-- **Giữ kín.** Trong ván không ai mang tên. Gói tin trạng thái không nói con nào là người, mã số bị xáo trộn, và chỉ mình bạn được báo con nào là của bạn.
-- **Màn hình đầu.** Gõ tên tối đa 16 ký tự hoặc để xúc xắc đặt giùm, chọn ngôn ngữ, rồi mở sân, vào sân bằng mã, hoặc tập một mình.
-- **Cách chơi.** Một tờ năm trang: luật, sự kiện, việc nhà nông, mười con và bốn mùa. Mở được từ màn hình đầu, ở sảnh và lúc tạm dừng.
-- **Cài đặt.** Ngôn ngữ (mặc định tiếng Việt), năm thanh âm lượng riêng, độ nhạy chuột, đảo chuột lên xuống, bớt rung, bớt chớp sáng, hiện hướng tiếng động (mặc định tắt), hiện ping và FPS, và chất lượng hình (tự động, nhẹ, vừa, đẹp). Bớt rung và bớt chớp sáng bật sẵn từ đầu nếu hệ điều hành đang đặt chế độ giảm chuyển động. Mức tự động bắt đầu ở đẹp và chỉ hạ xuống: khi dưới 48 hình mỗi giây, rồi khi dưới 36.
-- **Lời văn.** Hai ngôn ngữ viết riêng chứ không dịch, mỗi bên có câu chú thích ảnh của mình.
+- **Look.** Hand-painted wooden toys in the light of the season. Animals, the Farmer, buildings, trees and most things come from Blender scripts in this repository. Blossom and bare boughs, flowers, heaps of leaves, birds, the ground and some small things are built in code. Everything uses vertex colours or patterns computed in the browser: no image file is loaded.
+- **Sound.** Everything is synthesised in code. What the animals, the cart and the Farmer do is placed in space and fades with distance. The carts' bells and the farm bells are heard everywhere. Music plays in the menu, the lobby and the results, and during a round only when the country radio is on.
+- **Secrecy.** Inside a round nobody wears a name. Snapshots do not say who is human, IDs are shuffled, and only you are told which animal is yours.
+- **Title page.** Type a name of up to 16 characters or let the dice pick one, choose the language, and open a yard, join one with its code, or practise alone.
+- **How to play.** A sheet with five pages: rules, events, chores, animals and seasons. It opens from the title page, in the lobby and in the pause.
+- **Settings.** Language (Vietnamese until you change it), five volumes, mouse speed, inverted mouse, less shake, softer flashes, the direction of important sounds on screen (off at first), ping and frames per second, and picture quality (automatic, light, medium, high). Less shake and softer flashes are on from the start if the system asks for reduced motion. Automatic quality starts at high and only steps down: below 48 frames per second, then below 36.
+- **Writing.** Both languages are written separately, with their own captions under the photos.
 
-## 13. Tập một mình
+## 13. Practice alone
 
-Cùng luật với ba bot, làm Nông Dân hoặc Kẻ Trốn, chạy ngay trong trình duyệt. Luôn là bàn bốn người: sân vừa, 77 con thú thật, 240 giây (mùa xuân 270 giây), không đấu đôi. Cả mười sự kiện có thể tới ngay từ ván đầu. Không có điểm, không có giải, và ván kế bắt đầu ngay được. Bạn giữ vai của mình tới khi bấm đổi vai.
+The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s (270 s in spring), no duel. All ten events can come from the first round on. There are no points and no prizes, and the next round can start at once. You keep your role until you swap it.
 
-Mỗi ván sang mùa kế tiếp, và trình duyệt nhớ đang ở mùa nào. Thêm `?season=winter` (hoặc `summer`, `autumn`, `spring`) vào cuối địa chỉ thì ván tập nào cũng ở mùa đó. Thẻ trình duyệt bị ẩn thì game tạm dừng. Bot Nông Dân chỉ nhận được những gì một người ngồi ghế đó nhận. Chơi với bạn bè thì chủ sân cho bot ngồi ghế trống được, xem phần 15.
+Every round is in the next season, and the browser remembers where the year has got to. With `?season=winter` (or `summer`, `autumn`, `spring`) at the end of the address every practice round stays in that season. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 15.
 
-## 14. Nói chuyện
+## 14. Talking
 
-Mọi người nói chuyện được ngay trong game. Tiếng đi qua máy chủ của mình và không ghi âm gì. Vào phòng mới thì mic luôn tắt tới khi bạn bật: **giữ `V`** hoặc **mở luôn**. Bấm `V` lần đầu là chọn "giữ `V`", và trình duyệt hỏi xin mic. "Mở luôn" chỉ gửi khi trình duyệt nhận ra bạn đang nói, và ngừng 0,4 giây sau khi bạn nói xong. Chủ sân tắt phần nói chuyện của cả phòng được trên bảng nội quy ở sảnh.
+People can talk to each other in the game. It runs over our own server and nothing is recorded. The microphone is off in every new room until you switch it on: **hold `V`** or **always on**. The first press of `V` chooses "hold `V`", and the browser asks for permission. "Always on" sends only while the browser notices that you speak, and stops 0.4 s after you do. The host can close voices for everybody on the board in the lobby.
 
-| Ai nói | Khi nào | Ai nghe |
+| Who talks | When | Who hears it |
 |---|---|---|
-| Bất cứ ai | Sảnh, tải, kết quả | Mọi người |
-| Một Kẻ Trốn | Chuẩn bị và săn | Các Kẻ Trốn khác và hồn ma, không bao giờ là Nông Dân |
-| Kẻ Trốn duy nhất của ván, như khi chơi hai người | Chuẩn bị và săn | Nông Dân cũng nghe |
-| Nông Dân | Chuẩn bị và săn, chỉ khi giữ `V` | Mọi người, như nói loa |
-| Hồn ma | Tới màn kết quả | Các hồn ma khác |
-| Người đang chờ ván sau | Trong ván | Những người cùng chờ |
+| Anybody | Lobby, loading, results | Everybody |
+| A hider | Prep and hunt | The other hiders and the ghosts, never the Farmer |
+| The only hider of a round, as with two players | Prep and hunt | The Farmer, too |
+| The Farmer | Prep and hunt, only while `V` is held | Everybody, as a megaphone |
+| A ghost | Until the results | Other ghosts |
+| Somebody waiting for the next round | During a round | Others who wait |
 
-**Nói là kêu.** Chủ sân tắt được. Khi bạn nói, ở sảnh cũng như trong ván, con thú của bạn há miệng lầm bầm, nghe được trong 8 m. Mọi con khác thỉnh thoảng cũng lầm bầm, khoảng 20 giây một lần, kể cả con của người không bao giờ nói. Vì vậy một con đang lầm bầm không chứng minh được gì, nhưng đáng để ngó.
+**Talking is calling.** The host can switch this off. While you talk, in the lobby as well as in a round, your animal opens its beak and mutters. That can be heard up to 8 m away. All other animals mutter every now and then too, about once in 20 s, and so does the animal of somebody who never talks. A muttering animal therefore proves nothing, but it is worth a look.
 
-**Ai quyết định.** Máy chủ, cho từng 20 mili giây, dựa trên đúng các vai mà luật chơi dùng. Từ hai Kẻ Trốn trở lên, trình duyệt của Nông Dân không bao giờ nhận giọng của Kẻ Trốn, và không có gì cho nó biết là có người đang nói. Đường tiếng mở bằng mã bí mật của từng ghế, và cửa sổ mới thay cửa sổ cũ. Một giây tiếng nói là 50 gói. Không ai gửi được quá 60 gói mỗi giây trong thời gian dài, một lúc tối đa 150 gói.
+**Who decides.** The server, for every 20 ms, from the same roles the rules use. As soon as there are two hiders or more, the Farmer's browser never receives a hider's voice, and nothing tells it that somebody talks. A seat's secret token opens the line, and a newer window replaces an older one. A second of speech is 50 packets. Nobody can send more than 60 a second for long, with up to 150 in one go.
 
-**Tiếng đi thế nào.** Giọng nói có đường WebSocket riêng (`/voice`), nên tiếng bị nghẽn không bao giờ làm chậm trò chơi. Tiếng nén bằng Opus, một kênh, khoảng 24 kbit/giây, cắt thành đoạn 20 mili giây. Máy chủ chỉ chuyển tiếp, không giải nén.
+**How it travels.** Voices have a WebSocket of their own (`/voice`), so that a voice stuck on a bad line never holds up the game. They are sent as Opus, mono, about 24 kbit/s, in pieces of 20 ms. The server passes them on and does not decode them.
 
-**Trên màn hình.** Một dòng ở góc cho biết bạn có đang được nghe không, ai nghe, và ai đang nói. Ở sảnh, màn kết quả và lúc tạm dừng có một tờ với các nút bật tắt và âm lượng của từng người, từ tắt hẳn tới to gấp đôi. Chỉnh ở đó thì rời trang là quên. Ai kéo âm lượng tổng hoặc giọng bạn bè về 0 trong cài đặt là đóng luôn đường tiếng: không nghe ai và không ai nghe mình.
+**On screen.** A line in the corner shows whether you are heard, by whom, and who is talking. In the lobby, at the results and in the pause there is a sheet with the switches and a volume for each person, from off to twice as loud. What you set there is forgotten when you leave the page. Whoever sets the overall volume or the friends' voices to zero in the settings closes the line altogether: they hear nobody, and nobody hears them.
 
-**Giới hạn.** Tiếng đi thành một dòng theo thứ tự. Mạng xấu thì tiếng tới trễ thêm tối đa khoảng một phần năm giây, và sau khi nghẽn thì phần cũ bị bỏ qua. Muốn nói phải dùng Chrome, Edge hoặc trình duyệt khác có phần nén tiếng, và trang phải có https. Người khác vẫn nghe được nếu trình duyệt của họ giải nén được.
+**Limits.** The sound travels in one ordered stream. On a bad line it comes late, up to about a fifth of a second more, and after a jam the old part is skipped. Talking needs Chrome, Edge or another browser with audio encoding, and a page with https. Others can listen where the browser can decode.
 
-## 15. Phòng và kết nối
+## 15. Rooms and connection
 
-Phòng nào cũng riêng tư, có mã bốn chữ cái và một link mời. Không có tài khoản, và ngoài một dòng không tên sau mỗi ván (xem "Máy chủ giữ gì") thì máy chủ không lưu gì. Một phòng chứa tám người, tính cả người đang chờ ván sau; bot không tính. Tên đã có người dùng thì được thêm một con số.
+Rooms are private. They have a code of four letters and an invite link. There are no accounts, and apart from one line without names after every round (see "What the server keeps") nothing is stored on the server. A room holds eight people, including those who wait for the next round; bots do not count. If a name is taken, a number is added.
 
-**Bảng nội quy cạnh cổng.** Bảng nằm ở sảnh và chỉ chủ sân viết được. Màn kết quả không có bảng: muốn đổi gì giữa hai ván thì chủ sân đưa cả bàn về sảnh.
+**The board by the gate.** It hangs in the lobby, and only the host can write on it. There is no board at the results: a host who wants to change something between two rounds takes everybody back to the lobby.
 
-| Trên bảng | Ở phòng mới |
+| On the board | In a new room |
 |---|---|
-| Chơi thẻ, sự kiện (trên bảng ghi "Chuyện trong ngày"), nói chuyện bằng mic, nói là kêu, đi hết một vòng trại | có |
-| Mùa | xoay tua; hoặc ghim một mùa |
-| Máy ngồi ghế trống, cho đủ | không; hoặc bốn, sáu hay tám |
+| Cards, events, voice chat, talking is calling, once around the farm | on |
+| Season | in turn; or pinned to one |
+| Bots fill up to | none; or four, six or eight |
 
-Bot ngồi vào khi chủ sân bấm bắt đầu, rời đi khi về sảnh, và nhường chỗ cho người vào sau. Có bot thì một người cũng chơi được trong phòng.
+Bots take their seats when the host starts a round, leave them again in the lobby, and give way to people who join. With bots one person can also play alone in a room.
 
-**Phút đầu tiên.** Người mới gặp ba bài tập nhỏ ở sảnh: ăn, đổi lốt, làm một việc. Sảnh nào cũng hiện lại cho tới khi làm đủ cả ba mà chưa tải lại trang giữa chừng. Xong rồi thì trình duyệt đó không hiện nữa.
+**The first minute.** Whoever is new finds three small lessons in the lobby: eat, change, do one chore. They come back in every lobby until all three have been done without reloading the page in between. Then that browser never shows them again.
 
-**Quay lại.** Rớt mạng thì trình duyệt tự nối lại, tải lại trang cũng được. Trong 30 giây bạn lấy lại đúng ghế, con thú, thẻ và số ván thắng. Quá 30 giây thì mất ghế.
+**Coming back.** A browser that loses the line reconnects by itself, and reloading the tab works too. Within 30 s you get the same seat, animal, card and wins back. After that the seat is gone.
 
-Đóng thẻ trình duyệt thì máy chủ biết ngay. Đang trong ván mà đường truyền của một Kẻ Trốn im 2,5 giây thì con thú tự sống tiếp cho tới khi đường truyền có tín hiệu lại. Đường truyền nào im 9 giây thì bị cắt. Với Nông Dân mất tín hiệu, tới lúc đó sân mới đứng lại. Trình duyệt thì sau 4 giây không nghe gì từ máy chủ là bỏ và gọi lại.
+The server notices a closed tab at once. If a hider's line says nothing for 2.5 s during a round, the animal carries on by itself until the line speaks again. Any line that says nothing for 9 s is cut. Only then does the yard stand still for a Farmer whose line has gone silent. The browser gives up on a silent server after 4 s and dials again.
 
-| Chuyện gì xảy ra | Kết quả |
+| What happens | Result |
 |---|---|
-| Có người vào giữa ván hoặc lúc xem kết quả | Họ chờ ván sau. Họ thấy đồng hồ, danh sách người chơi, mã sân, bảng nội quy và mùa kế tiếp, nhưng không thấy chuyện gì đang diễn ra trên sân. |
-| Một Kẻ Trốn rớt mạng | Con thú sống tiếp như mọi con khác và vẫn bị chụp được, 30 giây mỗi ván, cộng dồn mọi lần rớt. Hết 30 giây thì nó đứng yên. Nông Dân không được báo là có người rớt mạng. Nếu 30 giây không ai quay lại thì mất ghế: cả phòng được báo người đó đã về nhà, và không tính là một ảnh. |
-| Nông Dân rớt mạng lúc đang săn | Sân và đồng hồ đứng lại, ai cũng thấy lý do, tối đa 30 giây mỗi ván. Nông Dân quay lại thì 1,5 giây sau chạy tiếp. Không ai quay lại thì hủy ván, cả bàn về sảnh. |
-| Có người tự rời đi | Như trên, nhưng không có 30 giây chờ. |
-| Có người chỉ chuyển sang thẻ trình duyệt hay cửa sổ khác | Họ vẫn giữ ghế. Con thú, hoặc Nông Dân, đứng yên, còn ván vẫn chạy. |
-| Thẻ trình duyệt bị nhân đôi, một ghế mở hai nơi | Thẻ trình duyệt mới hơn lấy ghế, thẻ cũ về màn hình đầu. |
-| Kẻ Trốn cuối cùng đi mất trước khi bắt đầu săn | Hủy ván. |
-| Chủ sân rời đi hoặc rớt mạng | Người kế tiếp đang có mạng lên làm chủ sân ngay. Chủ sân cũ quay lại kịp thì nhận lại vai. |
-| Một người ngồi một mình ở sảnh 30 phút | Phòng đóng. |
-| Mọi người đã đi hết | Phòng đóng ngay, hoặc trong 30 giây sau khi người cuối rớt mạng. Mã sân hết dùng được. |
-| Máy chủ được thay bằng bản mới | Các ván đang chạy được chơi cho xong, tối đa 5 phút, quá thì bị ngắt. Bàn đang ở sảnh sang máy chủ mới ngay, bàn đang xem kết quả thì 16 giây sau khi hết ván. Mã sân giữ nguyên, và thường vẫn chủ sân cũ. Số ván thắng, điểm, bảng nội quy và thứ tự mùa tính lại từ đầu. |
-| Máy chủ sập | Mất hết các phòng. |
+| Somebody joins during a round or its results | They wait for the next one. They see the clock, the player list, the code, the board and the next season, but nothing of what happens in the yard. |
+| A hider loses the connection | Their animal goes on living like any other and can be photographed, for 30 s per round, all gaps together. After that it just stands still. The Farmer is not told that the line is down. If nobody is back within 30 s, the seat is given up: everybody reads that this person went home, and it does not count as a photo. |
+| The Farmer loses the connection during the hunt | The yard and the clock stand still and everybody sees why, for at most 30 s per round. It goes on 1.5 s after the Farmer is back. If nobody comes, the round is cancelled and everybody is back in the lobby. |
+| Somebody leaves on purpose | The same, without the 30 s. |
+| Somebody only switches to another tab or window | They keep their seat. Their animal, or the Farmer, stands still, and the round goes on. |
+| The tab is duplicated, so that the same seat is open twice | The newer tab gets the seat, and the older one goes back to the title. |
+| The last hider is gone before the hunt starts | The round is cancelled. |
+| The host leaves or loses the connection | The next connected player becomes the host at once. A host who comes back in time gets the role back. |
+| One person sits alone in a lobby for 30 min | The room closes. |
+| Everybody has gone | The room closes at once, or within 30 s after the last line was lost. Its code no longer works. |
+| The server is replaced by a new version | Running rounds are finished first, for up to 5 minutes, and broken off after that. A table in the lobby moves to the new server at once, one at the results 16 s after the end of the round. It keeps its code and, as a rule, its host. Wins, points, the board and the order of the seasons start from the beginning. |
+| The server crashes | All rooms are lost. |
 
-**Đường truyền tốt không?** Góc màn hình hiện thời gian đi về tới máy chủ và số hình mỗi giây. Tắt được trong cài đặt. Giữ `Tab` để xem thêm: độ lên xuống và số gói tới trễ. Có trục trặc quá 3 giây thì tự hiện một dòng cho biết do mạng hay do máy: trên 200 mili giây, trên 15 % gói tới trễ, hoặc dưới 28 hình mỗi giây. Ở sảnh ai cũng thấy số của nhau. Trong ván thì không, vì mạng xấu có thể làm lộ một Kẻ Trốn.
+**How good is the line?** A corner shows the time to the server and back, and the frames per second. It can be switched off in the settings. Hold `Tab` for more: jitter and late messages. If something is wrong for more than 3 s, a hint appears by itself and says whether the network or the computer is the problem: more than 200 ms, more than 15 % late messages, or fewer than 28 frames per second. In the lobby everybody sees everybody's number. During a round nobody does, since a bad line could give a hider away.
 
-**Gửi những gì.** Con thú trong 16 m quanh bạn được gửi 20 lần mỗi giây, xa hơn thì 10 lần, còn con nào chỉ làm đúng điều đã đoán trước thì 4 lần. Con nào là người không ảnh hưởng gì tới chuyện này.
+**What is sent.** Animals within 16 m of you are sent 20 times per second, those further away 10 times, and those that do nothing but what was expected 4 times. Who is human plays no part in it.
 
-**Máy chủ giữ gì.** Mỗi ván chơi xong, máy chủ ghi một dòng không có tên, địa chỉ hay mã sân: ngày giờ, mùa, số người, phe nào thắng và vì sao, dài bao lâu, số ảnh cần, đã chụp và trật, phim, số việc xong, từng Kẻ Trốn bị chụp lúc nào và đang là con gì, người trót lọt đang là con gì, mọi người giữ những thẻ nào và có dùng không, mấy người bỏ về, mấy lần rớt mạng, và sân đã đứng lại bao lâu. Ván bị hủy và ván tập không ghi gì.
+**What the server keeps.** After every finished round it writes one line without names, addresses or codes: date and time, season, number of players, who won and why, how long it took, photos needed, taken and missed, film, chores done, when and as what hiders were caught, as what the others got away, which cards were kept and whether they were used, how many left, lost connections, and how long the yard stood still. Cancelled rounds and practice leave no line.
 
-**Trình duyệt giữ gì.** Tên của bạn, cài đặt, ba bài tập đã xong chưa, và mùa của ván tập gần nhất. Cái ghế thì chỉ nhớ khi thẻ trình duyệt còn mở.
+**What the browser keeps.** Your name, your settings, whether the three lessons are done, and the season of the last practice. The seat is remembered only as long as the tab is open.
 
-**Công nghệ.** TypeScript từ đầu tới cuối. Trình duyệt dùng Three.js và Web Audio, máy chủ dùng Node và WebSocket. Một tiến trình chạy mọi phòng ở 20 bước mỗi giây và quyết định tất cả. Trình duyệt gửi phím bấm và hướng nhìn, tự đoán trước chuyển động của con thú mình, và vẽ mọi con khác trễ khoảng 0,1 giây, mạng chập chờn thì tới 0,35 giây. Máy chủ xét một tấm ảnh theo đúng những gì Nông Dân đã thấy, lùi lại tối đa 0,4 giây.
+**Technology.** TypeScript throughout. Three.js and Web Audio in the browser, Node and WebSockets on the server. One process runs all rooms at 20 steps per second and decides everything. Browsers send key presses and the view direction, predict their own body, and draw everybody else about 0.1 s in the past, up to 0.35 s on a shaky line. The server judges a photo by what the Farmer saw, up to 0.4 s back.
 
-**Giới hạn.**
+**Limits.**
 
-| Cái gì | Giới hạn |
+| What | Limit |
 |---|---:|
-| Số phòng mỗi tiến trình | mặc định 200, trang đang chạy là 20 |
-| Số phòng một địa chỉ mở cùng lúc | một phần mười số đó, ít nhất là 3. Vậy trang đang chạy là 3 |
-| Số kết nối của một địa chỉ (mỗi người hai: game và tiếng nói) | 64 |
-| Số lần gõ sai mã từ một địa chỉ | 10 mỗi phút |
-| Số phòng mới từ một địa chỉ | 20 mỗi phút |
-| Số tin trên một đường truyền | 90 mỗi giây, kéo dài thì bị cắt |
+| Rooms per process | 200 by default, 20 on the live site |
+| Rooms kept open by one address | a tenth of that, but at least 3. So 3 on the live site |
+| Connections of one address (two per player: game and voice) | 64 |
+| Wrong codes from one address | 10 a minute |
+| New rooms from one address | 20 a minute |
+| Messages on one line | 90 a second for long, then it is cut |
 
-## 16. Con số nằm ở đâu
+## 16. Where the numbers live
 
-| Muốn đổi | Sửa file |
+| To change | Edit |
 |---|---|
-| Độ dài các giai đoạn, số thú, đói, đổi lốt mất bao lâu và bao lâu mới đổi lại được, xe thóc, máy ảnh, thóc rải, thẻ, nối lại | `src/shared/constants.ts` |
-| Tốc độ, kích thước và trò của từng loài, tốc độ Nông Dân | `src/shared/species.ts` |
-| Các cỡ sân, đồ ăn, chỗ làm việc, tuyến xe, hang, đống lá (`LEAVES`) | `src/shared/map.ts` |
-| Việc nhà nông: loài nào, bao lâu, kẹt ở đâu, danh sách chia thế nào | `src/shared/chores.ts` |
-| Những thứ thay đổi trên sân (trứng, lỗ, cọc, xe rơm, xe đạp) | `src/shared/props.ts` |
-| Cách di chuyển và đổi lốt | `src/shared/body.ts` |
-| Nhìn sâu vào ngô và lúa mì được bao nhiêu | `src/shared/collide.ts` |
-| Ảnh chụp, bữa ăn, tác dụng của thẻ | `src/shared/world.ts`, `src/shared/sight.ts` |
-| Sự kiện: bao lâu, ở đâu, con nào phản ứng ra sao. Lúc nào có mưa rào và ngỗng trời | `src/shared/happenings.ts`, `src/shared/npc.ts` |
-| Hành vi thú máy | `src/shared/npc.ts` |
-| Mùa: thứ tự, luật nào có hiệu lực, mưa dài bao lâu, giờ cộng thêm mùa xuân | `src/shared/season.ts` |
-| Mỗi loài thích ở đâu trong mùa nào | `src/shared/habits.ts` |
-| Dấu chân: bao lâu, dày cỡ nào, khi nào tan | `src/shared/tracks.ts`. Chỗ nào đất trắng: `src/shared/frost.ts` |
-| Màu của từng mùa | `src/client/scene/seasons.ts` |
-| Đồ người ta bày ra theo mùa | `src/client/scene/season-props.ts` |
-| Cảnh vật và chim chóc ngoài hàng rào | `src/client/scene/land.ts`, `src/client/scene/outland.ts`, `src/client/scene/life.ts` |
-| Mẫu 3D | `blender/*.py`, rồi chạy `npm run assets`. Xem [ART.md](ART.md) |
-| Bot | `src/shared/bots.ts` |
-| Thứ tự các giai đoạn, đấu đôi, điểm, giải, kết quả, số bot khi tập | `src/shared/room.ts`. Con số 8 giây của tấm ảnh cuối nằm ở đây **và** trong `constants.ts` |
-| Thẻ của mỗi phe, bảng nội quy lúc mới mở, bot ngồi tới mấy ghế | `src/shared/protocol.ts` |
-| Số phòng, khi nào cắt đường truyền im, ngồi một mình được bao lâu, bản mới chờ ván đang chạy bao lâu | `src/server/index.ts` |
-| Phím bấm | `src/client/game.ts`, `src/client/ui/hud.ts`, `src/client/ui/prep.ts` |
-| Cài đặt lúc đầu | `src/client/ui/settings.ts` |
-| Chữ trong game | `src/client/ui/i18n.ts`, `src/client/ui/captions.ts` |
-| Ai nghe được ai, và chất lượng tiếng | `src/shared/voice.ts` |
-| Tiếng động vang xa bao nhiêu | `src/client/audio/ranges.ts`. Máy chủ cũng tự cắt tiếng đổi lốt, bụng réo và hắt xì trong `src/shared/world.ts` |
+| Length of the phases, herd size, hunger, time and cooldown of a change, cart, camera, grain, cards, reconnecting | `src/shared/constants.ts` |
+| Speeds, sizes and actions of the species, speed of the Farmer | `src/shared/species.ts` |
+| Yards, food, places of the chores, cart routes, burrows, heaps of leaves (`LEAVES`) | `src/shared/map.ts` |
+| Chores: who, how long, where it sticks, how lists are made | `src/shared/chores.ts` |
+| What changes in the yard (eggs, holes, posts, wagon, bicycle) | `src/shared/props.ts` |
+| How movement and changing species work | `src/shared/body.ts` |
+| How deep one sees into corn and wheat | `src/shared/collide.ts` |
+| Photos, meals, effects of cards | `src/shared/world.ts`, `src/shared/sight.ts` |
+| Events: how long, where, who reacts how. When showers and wild geese come | `src/shared/happenings.ts`, `src/shared/npc.ts` |
+| NPC behaviour | `src/shared/npc.ts` |
+| Seasons: order, which rules count, length of the showers, extra time in spring | `src/shared/season.ts` |
+| Where each species likes to be in which season | `src/shared/habits.ts` |
+| Tracks: how long, how dense, when they melt | `src/shared/tracks.ts`. Where the ground is white: `src/shared/frost.ts` |
+| Colours of the year | `src/client/scene/seasons.ts` |
+| What people put out in each season | `src/client/scene/season-props.ts` |
+| What lies and moves beyond the fence | `src/client/scene/land.ts`, `src/client/scene/outland.ts`, `src/client/scene/life.ts` |
+| Models | `blender/*.py`, then `npm run assets`. See [ART.md](ART.md) |
+| Bots | `src/shared/bots.ts` |
+| Order of the phases, duel, points, prizes, results, number of practice bots | `src/shared/room.ts`. The 8 s of the last photo are written here **and** in `constants.ts` |
+| Cards of each role, what the board starts with, how far bots fill up | `src/shared/protocol.ts` |
+| Number of rooms, when a silent line is cut, how long somebody may sit alone in a room, how long an update waits for running rounds | `src/server/index.ts` |
+| Keys | `src/client/game.ts`, `src/client/ui/hud.ts`, `src/client/ui/prep.ts` |
+| What the settings start with | `src/client/ui/settings.ts` |
+| Texts | `src/client/ui/i18n.ts`, `src/client/ui/captions.ts` |
+| Who hears whom, and the quality of the sound | `src/shared/voice.ts` |
+| How far sounds carry | `src/client/audio/ranges.ts`. The server also cuts off changes, growls and sneezes in `src/shared/world.ts` |
 
-Kiểm tra: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:rematch`. Đo đạc: `npm run balance`, `npm run perf`, `npm run loadtest`.
+Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:rematch`. Measurements: `npm run balance`, `npm run perf`, `npm run loadtest`.
 
-## 17. Chỗ còn thiếu
+## 17. Known gaps
 
-- **Chưa biết cân bằng giữa người với người.** Số ảnh và số phim rút ra từ các ván bot đấu bot, xem [PLAYTEST.md](PLAYTEST.md).
-- **Gian lận.** Con thú giữ nguyên mã số khi đổi lốt, mà thú máy thì không bao giờ đổi lốt. Ai sửa bản game trên máy mình có thể dựa vào đó để nhận ra người chơi.
-- **Chưa thử:** nghe âm thanh bằng tai, laptop tầm trung, trình duyệt khác ngoài Chromium, điện thoại, và một nhóm bạn thật.
-- **Chưa có:** ghép người lạ, trò chuyện bằng chữ, cấp độ, mở khóa ngoại hình, nút cảm ứng, nông trại thứ hai, mời một người ra khỏi phòng.
+- **Balance between people is unknown.** The numbers for photos and film come from games between bots, see [PLAYTEST.md](PLAYTEST.md).
+- **Cheating.** An animal keeps its ID when it changes species, and only people change. A modified client could use that to spot a player.
+- **Untested:** the sound by ear, a mid-range laptop, other browsers than Chromium, phones, and a real group of friends.
+- **Not there:** public matchmaking, text chat, progression, unlockable looks, touch controls, more than one farm, removing a player from a room.
