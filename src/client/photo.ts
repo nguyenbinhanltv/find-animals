@@ -89,15 +89,15 @@ export class PhotoLab {
 
   /** Rebuild a recorded moment from the server's notes, then point at the culprits. */
   recorded(rec: PhotoRecord, kits: AnimalKits, live: AnimalSet, farm: FarmView, map: FarmMap, hide: (THREE.Object3D | null)[], w = 960): { image: HTMLCanvasElement; labels: Label[] } {
-    const stage = new THREE.Group(), views: AnimalView[] = [];
-    for (const a of rec.animals) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze({ ...a, low: nestle(map, a.sp, a.x, a.z) }); stage.add(v.root); views.push(v); }
+    const stage = new THREE.Group(), views: AnimalView[] = [], sunk = rec.animals.map((a) => ({ ...a, y: a.y - nestle(map, a.sp, a.x, a.z) }));
+    for (const a of sunk) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
     this.scene.add(stage); live.group.visible = false; live.shade(rec.animals);
     farm.setCarts(map.routes.map((r, i) => cartPose(r, cartTime(i, rec.tick, rec.epoch))), 0); farm.follow(rec.cam.x, rec.cam.z);
-    aimCamera(this.cam, this.enlarge(rec), PHOTO_ASPECT);
+    aimCamera(this.cam, this.enlarge({ ...rec, animals: sunk }), PHOTO_ASPECT);
     const image = this.develop(w, hide);
     const labels: Label[] = [];
     for (const l of rec.labels) {
-      const a = rec.animals.find((q) => q.id === l.id);
+      const a = sunk.find((q) => q.id === l.id);
       if (!a || buried(a.act, a.actT)) continue;
       const b = this.frameOf(a);
       labels.push({ name: l.name, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: clamp(Math.hypot(b.x1 - b.x0, (b.y1 - b.y0) / PHOTO_ASPECT) * 0.5 + 0.012, 0.03, 0.3) });

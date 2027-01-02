@@ -11,7 +11,7 @@ import { dist, yawTo } from '../../src/shared/math.ts';
 import { getNav } from '../../src/shared/nav.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 import { NO_RULES, RULES, type Season } from '../../src/shared/season.ts';
-import { ALL_SPECIES, CHICKEN, GOAT, RABBIT, SHEEP, type Species } from '../../src/shared/species.ts';
+import { ALL_SPECIES, CAT, CHICKEN, DUCK, GOAT, RABBIT, SHEEP, type Species } from '../../src/shared/species.ts';
 import { World, type Animal } from '../../src/shared/world.ts';
 import { Stage } from './kit.ts';
 
@@ -51,6 +51,12 @@ describe('a Farmer in autumn', () => {
     return seen.size;
   };
   it('looks into heaps from a metre and a half', () => { let a = 0, b = 0; for (let seed = 1; seed <= 5; seed++) { a += looked(true, seed); b += looked(false, seed); } expect(a).toBeGreaterThanOrEqual(8); expect(b).toBeLessThan(a / 2); });
+  // Only the head of somebody in the middle sticks out, and that is where he has to point the lens.
+  it.each([['hen', CHICKEN], ['duck', DUCK], ['cat', CAT], ['rabbit', RABBIT]] as const)('photographs the %s in a heap that he is sure of', (_, sp) => {
+    let n = 0; for (let seed = 1; seed <= 6; seed++) { const s = farm('autumn', seed), l = s.w.map.leaves[seed], nav = getNav(s.w.map, 'farmer'), a = s.npc(sp, l.x, l.z, seed); s.w.startHunt(); const from = Array.from({ length: 16 }, (_, k) => ({ x: l.x + Math.sin(k * 0.4) * 5, z: l.z + Math.cos(k * 0.4) * 5 })).find((q) => nav.open(q.x, q.z))!; s.place(from.x, from.z);
+      const bot = new BotFarmer(seed, 'observe', T(135), 9, RULES.autumn), mem = (bot as unknown as { mem: Map<number, { sus: number }> }).mem; hunt(s, bot, T(20), () => { const m = mem.get(a.id); if (m) m.sus = 30; }); if (s.shots().some((e) => e.id === a.id)) n++; }
+    expect(n).toBeGreaterThanOrEqual(5);
+  });
   it('goes to a heap that growls', () => {
     let n = 0; for (let seed = 1; seed <= 6; seed++) { const s = farm('autumn', seed), l = s.w.map.leaves[seed], nav = getNav(s.w.map, 'farmer'); let d = Infinity; s.w.startHunt(); const from = Array.from({ length: 16 }, (_, k) => ({ x: l.x + Math.sin(k * 0.4) * 9, z: l.z + Math.cos(k * 0.4) * 9 })).find((q) => nav.open(q.x, q.z))!; s.place(from.x, from.z);
       hunt(s, new BotFarmer(seed, 'observe', T(135), 9, RULES.autumn), T(9), () => { d = Math.min(d, dist(s.w.farmer!.b.x, s.w.farmer!.b.z, l.x, l.z)); }, [{ e: 'growl', x: l.x + 0.2, z: l.z } as WorldEvent]); if (d < 2) n++; }
@@ -112,5 +118,7 @@ describe('no habit wins by itself', () => {
   // The small version. The big one with a hundred rounds per table: npm run balance -- g8, npm run balance -- g9.
   const play = (c: Partial<Cell> & Pick<Cell, 'season'>, n: number): Stat => { const s = { ...NONE }; for (let i = 0; i < n; i++) round({ players: 2, hider: 'perform', farmer: 'observe', rules: RULES[c.season], ignore: '', ...c }, 1000 + i * 7919, s); return s; };
   it('a Farmer who believes in marks and nothing else loses more often than not (G8)', () => { const s = play({ season: 'winter', farmer: 'track' }, 10); expect(s.shots).toBeGreaterThan(8); expect(s.farmerWins).toBeLessThan(5); });
-  it('and whoever lies in a heap all round is found (G9)', () => { const s = play({ season: 'autumn', hider: 'heap', players: 4 }, 8); expect(s.rounds - s.farmerWins).toBeLessThanOrEqual(1); });
+  it('and whoever lies in a heap all round is found (G9)', () => { const s = play({ season: 'autumn', hider: 'heap', players: 4 }, 8); expect(s.rounds - s.farmerWins).toBeLessThanOrEqual(1);
+    // The clock alone would beat them as well. He has to find some of them.
+    expect(s.caught, `${s.caught} of ${s.hiders}`).toBeGreaterThanOrEqual(s.hiders * 0.2); });
 });

@@ -22,20 +22,22 @@ export const rainWord = (role: Role, species: number, pours = true, dry = false)
 export const leaf = (ctx: Ctx, s: Season): HTMLElement =>
   h('div', { class: 'leaf', attrs: { 'data-season': s } }, h('i', { class: 'string' }), h('i', { class: 'string' }), icon(SEASON[s]), h('div', {}, h('b', { text: ctx.t('season.next', { s: ctx.t(`season.${s}`) }) }), h('span', { text: ctx.t(`leaf.${s}`) })));
 
-export interface Year extends View { set(now: SeasonPick, host: boolean): void }
+export interface Year extends View { set(now: SeasonPick, host: boolean, next: Season): void }
 /** One line on the notice board: in turn, or always the same. */
 export function createYear(ctx: Ctx): Year {
-  const t = ctx.t, word = h('span'), why = h('small'), state = h('em');
+  const t = ctx.t, word = h('span'), why = h('small'), due = h('small', { class: 'due' }), state = h('em');
   const picks = PICKS.map((s) => {
     const input = h('input', { attrs: { type: 'radio', name: 'ld-season', value: s, id: `ld-season-${s}`, 'data-keep': `ld-season-${s}` }, on: { change: () => ctx.actions.board({ season: s }) } }), name = h('b');
     return { s, input, name, el: h('label', {}, input, h('span', {}, icon(PICK[s]), name)) };
   });
-  const seg = h('div', { class: 'seg', attrs: { role: 'radiogroup' } }, ...picks.map((p) => p.el)), el = h('li', { class: 'year' }, h('div', {}, word, why), seg, state);
-  let now: SeasonPick = 'turn', host = false;
+  const seg = h('div', { class: 'seg', attrs: { role: 'radiogroup' } }, ...picks.map((p) => p.el)), el = h('li', { class: 'year' }, h('div', {}, word, why, due), seg, state);
+  let now: SeasonPick = 'turn', host = false, next: Season = 'summer';
   function draw(): void {
     setText(word, t('season')); seg.setAttribute('aria-label', t('season')); setText(why, t(now === 'turn' ? 'pickx.turn' : 'pickx.fix'));
+    // Only for windows too small for the leaf.
+    setText(due, t('season.next', { s: t(`season.${next}`) })); el.classList.toggle('turns', now === 'turn');
     seg.hidden = !host; state.hidden = host; setText(state, t(`season.${now}`)); state.className = now === 'turn' ? '' : 'on';
     for (const p of picks) { p.input.checked = p.s === now; setText(p.name, t(`pick.${p.s}`)); }
   }
-  return { el, set(n, mine) { now = n; host = mine; draw(); }, relang: draw };
+  return { el, set(n, mine, then) { now = n; host = mine; next = then; draw(); }, relang: draw };
 }

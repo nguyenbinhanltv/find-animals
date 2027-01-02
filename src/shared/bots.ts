@@ -198,6 +198,11 @@ export class HiderMind extends Mind {
 }
 
 // ---------------------------------------------------------------- farmer
+/** What to aim at: the chest. Of somebody in a heap of leaves only the head sticks out. */
+function sticks(map: FarmMap, a: SnapAnimal): [number, number, number] {
+  const deep = map.leaves.some((l) => dist(l.x, l.z, a.x, a.z) < LEAF.r + 0.1), [f, u] = SPEC[a.sp].hit[deep ? 2 : 1], k = deep ? f * a.size : 0;
+  return [a.x + Math.sin(a.yaw) * k, a.y + u * a.size - nestle(map, a.sp, a.x, a.z), a.z + Math.cos(a.yaw) * k];
+}
 /** Does this one do what is done? Above zero = no. Nothing = cannot tell yet. */
 function verdict(h: Hap, a: SnapAnimal, t: number): number {
   const c = t - h.t, left = h.until - t, me = 1 << a.sp;
@@ -281,7 +286,7 @@ export class BotFarmer {
     }
     const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
     const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
-      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1] - nestle(map, live.sp, live.x, live.z), live.z);
+      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, ...sticks(map, live));
     // Came out from behind the hay as something else: as far as anyone can tell, that is another animal.
     const other = seen && live.sp !== this.last.sp && t - this.last.seen > T(0.5);
     if (seen && !other) this.last = { x: live.x, z: live.z, sp: live.sp, seen: t };
@@ -292,8 +297,8 @@ export class BotFarmer {
     let wantYaw = this.yaw, wantPitch = -0.12, turn = 2.4;
     let goal: P2 | null = null;
     if (prey && this.target) {
-      const d = dist(self.x, self.z, prey.x, prey.z), h = SPEC[prey.sp].hit[1];
-      wantYaw = yawTo(self.x, self.z, prey.x, prey.z); wantPitch = Math.atan2(prey.y + h[1] * prey.size - nestle(map, prey.sp, prey.x, prey.z) - EYE, d); turn = 3.2;
+      const [px, py, pz] = sticks(map, prey), d = dist(self.x, self.z, px, pz);
+      wantYaw = yawTo(self.x, self.z, px, pz); wantPitch = Math.atan2(py - EYE, d); turn = 3.2;
       const off = Math.abs(wrap(wantYaw - this.yaw));
       if (d < FOCUS_RANGE - 1.2) {
         if (off < 0.3) msg.b |= B.aim;

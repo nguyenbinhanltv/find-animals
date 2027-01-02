@@ -603,7 +603,8 @@ export class Game {
 
     this.moveCamera(dt, farmerNow);
     const own = this.me$.farmer, up = !!own && own.up > 0.5;
-    for (const a of this.list) a.low = nestle(this.map, a.sp, a.x, a.z);
+    // In the lobby a heap is only something to look at, but whoever tries it should see what it is good for.
+    const raked = getMap(this.map.yard, RULES[this.season].piles); for (const a of this.list) a.low = nestle(raked, a.sp, a.x, a.z);
     this.hands.update(dt, ph?.role === 'farmer' && ph.phase === 'hunt' && !this.resultShown && !up, this.input.aim && !own?.ride, this.jam() > 0, this.me$.drawFarmer()?.speed ?? 0, this.time, ui.settings.reducedShake, !!own?.ride);
 
     // Everybody who is not the Farmer sees one.

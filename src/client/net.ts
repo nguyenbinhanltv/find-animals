@@ -21,7 +21,7 @@ export class LocalConn implements Conn {
     // ?season=winter: for whoever wants to look at one of them in peace.
     const s = new URLSearchParams(location.search).get('season'); if (isPick(s)) this.room.board.season = s; else this.room.from(SEASONS.indexOf(localStorage.getItem(LAST) as Season) + 1);
     const link: Link = {
-      send: (m) => { const c = structuredClone(m); if (c.t === 'phase' && c.phase === 'hunt' && !isPick(s)) localStorage.setItem(LAST, c.season); this.inbox.push(() => this.ev.msg(c)); },
+      send: (m) => { const c = structuredClone(m); if (c.t === 'phase' && c.phase === 'hunt' && !isPick(s)) try { localStorage.setItem(LAST, c.season); } catch { /* then the year starts over next time */ } this.inbox.push(() => this.ev.msg(c)); },
       snap: (b) => { const s = decodeSnapshot(b); this.inbox.push(() => this.ev.snap(s)); },
     };
     const p = this.room.join(name, link);

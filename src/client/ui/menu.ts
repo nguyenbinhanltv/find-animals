@@ -101,7 +101,7 @@ export function createMenu(ctx: Ctx): Menu {
       : null;
     if (start && few) start.disabled = true;
     const why = o.running ? '' : few && start ? t('needTwo') : !start ? t('waitStart', { n: host?.name ?? t('isHost') }) : '';
-    board.set(o.board, !!me?.host && !o.running);
+    board.set(o.board, !!me?.host && !o.running, o.next);
     // What comes next hangs from the board, or by itself where there is no board.
     const next = leaf(ctx, o.next); board.el.querySelector('.leaf')?.remove(); if (!o.practice) board.el.append(next);
     el.replaceChildren(
