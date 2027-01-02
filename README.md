@@ -10,6 +10,8 @@ Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một 
 | ![Chụp nhầm, kẹt phim](docs/img/wrong.jpg) | ![Chọn loài để đổi lốt](docs/img/wheel.jpg) |
 | ![Cúp điện, chỉ còn cây đèn pin](docs/img/dark.jpg) | ![Đĩa bay bốc một con lên trời](docs/img/ufo.jpg) |
 
+![Một góc trại ở bốn mùa: hạ, thu, đông, xuân](docs/img/seasons.jpg)
+
 Clip: [Nông dân](docs/img/clip-farmer.mp4) · [Kẻ trốn](docs/img/clip-hider.mp4)
 
 ## Chạy / Run
@@ -58,7 +60,7 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | `npm run test:rematch` | Three rematches in one room, counting anything that piles up |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run loadtest` | 8 players + 100 animals with simulated lag (`-- 25 50`: 25 seconds, 50 animals) |
-| `npm run balance` | Strategy tournament between bots |
+| `npm run balance` | Strategy tournament between bots (`season=winter` plays it in the snow) |
 | `npm run perf` | Frame cost of the busiest scene |
 | `npm run assets` | Rebuild all models from the Blender scripts (Blender 5.x) |
 

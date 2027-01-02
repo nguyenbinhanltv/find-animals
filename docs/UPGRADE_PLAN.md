@@ -15,7 +15,7 @@ Các phần này cần nhau:
 
 ## 2. Thứ tự làm
 
-**Tiến độ ngày 2/1/2027:** A, B, C, D, E, F đã xong. G mới là kế hoạch.
+**Tiến độ ngày 2/1/2027:** cả bảy đợt A, B, C, D, E, F, G đã xong. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
 
 | Đợt | Nội dung | Cỡ | Vì sao ở vị trí này |
 |---|---|---|---|
@@ -325,15 +325,29 @@ Lần tải đầu hiện là 3,05 MB, đúng sát trần khoảng 3 MB. Con cá
 
 Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nhất. Nếu thiếu thời gian, bản 1 cộng việc số 6 đã đủ để trại có bốn mùa thật.
 
-### G6. Để sau, và không làm
+### G6. Những chỗ làm khác kế hoạch
+
+| Kế hoạch | Đã làm | Lý do |
+|---|---|---|
+| Bản 2 chờ một buổi chơi thật | Làm cả hai bản một lượt | Bạn bảo làm trọn đợt. Mỗi luật có công tắc riêng trong `src/shared/season.ts`, chơi thật thấy luật nào dở thì tắt luật đó, cảnh vẫn giữ |
+| Thùng sắt đốt lửa | Bếp lửa nhỏ quây đá, đèn bão | Đồ vật trong sân giờ toàn là thứ một nông trại phương Tây bày ra |
+| Nhìn sâu 0,7 m vào đống lá | 0,65 m, và con nhỏ lún xuống tới 26 cm | Đầu gà ló ra trên đống lá, đứng đâu cũng thấy |
+| Ít nhất 20 % mỗi loài không theo mùa | Khoảng một phần tám không bao giờ theo, số khác lâu lâu bỏ qua | Tính nết cố định thì con vật không đổi ý giữa chừng, kẻo trông giống người |
+| Ngỗng ngẩng đầu khi ngỗng trời bay qua | Cả trại cùng nghe, nhiều loài cùng ngẩng lên, thành một chuyện nhỏ riêng | Nếu không thì chỉ có mỗi tiếng kêu |
+| Mỗi phút khoảng 18 giây mưa | 14 giây, khoảng phút rưỡi một trận | Trú mưa lâu quá thì phe trốn (bot) không kịp làm việc vặt, Nông Dân thắng tới 65–70 % |
+| Mùa đông tuyết rơi thay vòi tưới | Mùa xuân cũng không có vòi tưới | Trời mưa mà tưới cỏ thì vô lý |
+| Cánh hoa, lá, sương chung một lượt vẽ | Một lượt cho không khí, hai lượt cho mọi đồ vật của mùa | Phần phát sáng trong tối cần chất liệu riêng |
+
+**Việc vặt.** Thú thật vẫn làm mỗi loại việc vặt nhiều như trước, lệch không quá 25 %, trừ một việc: chốt cổng bị nghịch ít hơn khoảng một phần ba.
+
+### G7. Để sau, và không làm
 
 - **Để sau:** trâu mặc áo bao tải (có thật: dưới 12 °C người ta may áo cho trâu bằng bao tải hoặc chăn), ruộng lúa đổi màu ngoài hàng rào, băng đi được trên hồ.
 - **Không làm:** mùa theo lịch thật, đổi mùa giữa ván, mỗi loài một kiểu dấu chân, thú thở dốc khi phơi nắng (chỉ người đang làm việc mới bị), tuyết mù che tầm nhìn (máy người chơi ngay thẳng mới bị mù), pháo, bàn thờ, ông già Noel.
 
-### G7. Điều còn chưa biết
+### G8. Điều còn chưa biết
 
-- Chưa ai dựng thử hình mùa nào. Mức chậm thêm 0,2–0,5 ms mỗi khung là ước tính.
-- Bot không thấy màu lông, sương hay cành trơ. Giải đấu bot có thể báo cân bằng trong khi người thật thấy lệch, nên cần bài đo độ tương phản trên ảnh và người chơi thật.
+- Bot không thấy màu lông, sương hay cành trơ. Giải đấu bot có thể báo cân bằng trong khi người thật thấy lệch. Độ tương phản của bộ lông với mặt đất mới được tính bằng máy, chưa có người nhìn thử.
 - Người thật lần theo vệt giỏi tới đâu, và có thấy vui không.
 
 ## 10. Những thứ vẫn không lấy

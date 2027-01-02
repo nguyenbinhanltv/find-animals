@@ -14,7 +14,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **D** | Tasks, new win rules, ghosts | L | Done, together with C |
 | **E** | Ten events | L | Done |
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
-| **G** | Four seasons | L | Researched and planned, nothing built |
+| **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -353,6 +353,21 @@ The first download is 3.05 MB today, which is right at the limit of about 3 MB. 
 
 Winter comes before autumn and spring because it is the riskiest and the most wanted. If time runs short, release 1 plus G6 already gives the farm four real seasons.
 
+### Built differently
+
+| Planned | Built | Why |
+|---|---|---|
+| Release 2 after a real evening | Both releases at once | You asked for the whole wave. Every rule has its own switch in `src/shared/season.ts`, so an evening with friends can still undo one without touching the look |
+| An iron fire barrel | Small fires in rings of field stones, barn lanterns | Everything in the yard is now what a Western family farm puts out |
+| One sees 0.7 m into a heap | 0.65 m, and small animals sink up to 26 cm into the leaves | The head of a hen stuck out of the top and was seen from everywhere |
+| At least 20 % of each species ignore the season | About one in eight never cares, others skip it now and then | A fixed trait keeps the same animal from changing its mind, which would look like a person |
+| Geese look up when wild geese pass | Everybody hears them and many species look up, as a small event of its own | Otherwise only the sound would have been there |
+| 18 seconds of rain in every minute | 14 seconds, every minute and a half | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
+| Snow replaces the sprinklers in winter | And there are no sprinklers in spring either | A lawn sprinkler in the rain makes no sense |
+| Petals, leaves and frost have one draw call | One for the air, two for all props of a season | The parts that shine in the dark need a material of their own |
+
+**Errands.** Real animals do each kind of chore as often as before, within 25 %, with one exception: the gate latch is tried about a third less often.
+
 ### Later, and never
 
 - **Later:** a sack coat for the buffalo (real: below 12 °C they are dressed in sacks or blankets), rice fields that change colour outside the fence, ice that can be walked on.
@@ -360,8 +375,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 
 ### Not known yet
 
-- Nobody has rendered a season. The expected cost of 0.2–0.5 ms per frame is an estimate.
-- Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not, so it also needs a contrast test on pictures, and people.
+- Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not. The coats were checked against the ground by calculation, but not by people.
 - How well people follow marks, and whether they enjoy it.
 
 ## 9. Not included

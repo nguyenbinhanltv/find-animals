@@ -12,6 +12,7 @@
 //   workers=4                  how many at once (10 if there are that many cores)
 //   npm run balance -- 100 season=winter        one to five minutes, depending on who else is using the machine
 // A hundred rounds are good for 5 points either way, so two seasons can be 10 apart by luck alone. To turn a knob take 400.
+//   from=200                    other rounds than the first 200, to add to an earlier run
 //   npm run balance -- g8 | g9                  what has to hold before a rule may stay (docs/UPGRADE_PLAN.en.md, section 8)
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -40,7 +41,7 @@ if (arg[0] === '--cell') {
   const self = fileURLToPath(import.meta.url), isBundle = self.endsWith('.mjs'), sums = cells.map((): Stat => ({ ...NONE }));
   // Leave cores for whatever else the machine is doing.
   const workers = Number(opt('workers')) || Math.max(2, Math.min(10, availableParallelism() - 2)), each = Math.max(4, Math.ceil((cells.length * rounds) / (workers * 3)));
-  const jobs = cells.flatMap((c, i) => Array.from({ length: Math.ceil(rounds / each) }, (_, k) => ({ c, i, from: k * each, n: Math.min(each, rounds - k * each) }))).sort((a, b) => b.c.players - a.c.players);
+  const first = Number(opt('from')) || 0, jobs = cells.flatMap((c, i) => Array.from({ length: Math.ceil(rounds / each) }, (_, k) => ({ c, i, from: first + k * each, n: Math.min(each, rounds - k * each) }))).sort((a, b) => b.c.players - a.c.players);
   const one = ({ c, i, from, n }: (typeof jobs)[number]): Promise<void> => new Promise((done, bad) => {
     const p = spawn(process.execPath, [...(isBundle ? [] : ['--import', 'tsx']), self, '--cell', JSON.stringify(c), String(n), String(1000 + i * 100003), arg[1] ?? '120', String(from)], { stdio: ['ignore', 'pipe', 'inherit'] });
     let out = ''; p.stdout.on('data', (d) => { out += d; });

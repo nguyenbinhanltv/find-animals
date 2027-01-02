@@ -22,7 +22,7 @@ export interface SeasonRules {
 }
 export const NO_RULES: SeasonRules = { habits: false, frost: false, piles: false, showers: false };
 /** A shower: thunder so long before it, how long it pours, and how far a change, a growl or a pair of boots can be heard meanwhile. */
-export const THUNDER = T(3), SHOWER = T(18), RAIN_EARS = 0.6;
+export const THUNDER = T(3), SHOWER = T(14), RAIN_EARS = 0.6;
 
 /** What is in force. Looks have no switch here: a rule that turns out to be unfair goes, and the season stays. */
 export const RULES: Record<Season, SeasonRules> = {

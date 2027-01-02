@@ -15,8 +15,8 @@ export const HAPS: readonly HapKind[] = ['three', 'roll', 'dark', 'ufo', 'fox', 
 export const EARS: readonly HapKind[] = ['three', 'roll', 'radio'];
 /** So far apart are the first drops and anything that is meant for the ears. */
 export const HUSH = T(4);
-/** Seconds from the start of the hunt to the first drops, and from one shower to the next. Just over a minute, so that nothing that has to wait for quiet has to wait twice. */
-export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [61.5, 66] as const;
+/** Seconds from the start of the hunt to the first drops, and from one shower to the next: two or three in a round. With one a minute the herd spent so long under a roof that the hiders hardly got through their lists. */
+export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [84, 96] as const;
 /** Autumn: seconds until wild geese pass for the first time, and from one flight to the next. */
 export const GEESE_FIRST = [14, 40] as const, GEESE_GAP = [42, 85] as const;
 /** For people who have never been here: what these ask for is written all over them. */
@@ -105,7 +105,7 @@ export class Director {
   constructor(private readonly w: World, private readonly rng: Rng) {}
 
   begin(ticks: number, kinds: readonly HapKind[]): void {
-    // Nobody waters a yard on which it rains once a minute, either.
+    // Nobody waters a yard on which it rains every other minute, either.
     this.kinds = this.w.rules.frost ? kinds.map((k) => (k === 'sprinkler' ? 'snow' : k)) : this.w.rules.showers ? kinds.filter((k) => k !== 'sprinkler') : kinds; this.deck = []; this.now = null; this.wished = [];
     this.end = this.w.tick + ticks; this.nextAt = kinds.length ? this.w.tick + Math.round(FIRST_HAP * this.rng.range(0.85, 1.15)) : Infinity;
   }

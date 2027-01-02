@@ -1,4 +1,4 @@
-// Spring: it rains once a minute, whoever is out there, and never when somebody has to listen.
+// Spring: it rains two or three times a round, whoever is out there, and never when somebody has to listen.
 import { describe, expect, it } from 'vitest';
 import { T } from '../../src/shared/constants.ts';
 import { roofOver } from '../../src/shared/habits.ts';
@@ -17,9 +17,9 @@ const day = (seed: number, secs: number, npcs = 0, each: (w: World, i: number) =
 };
 
 describe('a shower', () => {
-  it('comes once a minute, with thunder three seconds ahead, and lasts for eighteen', () => {
+  it('comes again and again, with thunder three seconds ahead, and lasts for fourteen', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const { rain } = day(seed, 300); expect(rain.length).toBeGreaterThanOrEqual(4);
+      const { rain } = day(seed, 300); expect(rain.length).toBeGreaterThanOrEqual(3);
       expect(rain[0].t).toBeGreaterThanOrEqual(T(SHOWER_FIRST[0]) - 1); expect(rain[0].t).toBeLessThanOrEqual(T(SHOWER_FIRST[1]) + 1);
       for (const [i, r] of rain.entries()) { expect(r.until - r.t).toBe(SHOWER); expect(Math.abs(r.t - r.at - THUNDER)).toBeLessThanOrEqual(1); if (i) { expect(r.t - rain[i - 1].t).toBeGreaterThanOrEqual(T(SHOWER_GAP[0]) - 1); expect(r.t - rain[i - 1].t).toBeLessThanOrEqual(T(SHOWER_GAP[1]) + 1); } }
     }

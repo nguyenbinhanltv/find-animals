@@ -36,7 +36,7 @@
 /* With the voice box open there is a quarter less table. */
 @media (max-width: 1060px) { .ld[data-mode=results]:has(.talkbox:not([hidden], .closed)) .acts { gap: .55rem; } }
 
-/* rain: smaller than the news, because it comes every minute */
+/* rain: smaller than the news, because it comes again and again */
 .ld .rainy { display: flex; align-items: center; gap: .6rem; padding: .3rem .7rem .3rem .6rem; animation: ld-unroll .32s cubic-bezier(.2, 1.3, .5, 1) backwards; rotate: .25deg; }
 .ld .rainy > .ic { width: 2.1rem; }
 .ld .rainy .words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }

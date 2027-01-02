@@ -271,17 +271,18 @@ Every round has one: summer, autumn, winter, spring, and round again. Both legs 
 | Trees and plants | dark crowns, a cherry tree in fruit, water lilies | orange, rust and yellow, daisies and asters | bare boughs, a rowan with red berries, rows of winter cabbage | apple and cherry blossom, a magnolia, tulips and daffodils |
 | Put out by people | rows of drying hay, a rain barrel, a lemonade stand | jack-o'-lanterns that shine in the dark, wheat sheaves, corn | small fires in stone rings, barn lanterns, a hay rack | a flower cart, crates of tulips, a copper kettle over a fire |
 | In the air | nothing | falling leaves | glittering frost | petals, drizzle |
-| To hear | cicadas that all stop at once now and then. It means nothing | crickets, dry leaves, geese passing | low wind, the nearest fire | drips, frogs |
+| To hear | cicadas that all stop at once now and then. It means nothing | crickets, dry leaves, wild geese passing | low wind, the nearest fire | drips, frogs |
 
 **What it does to the rules**
 
 | Season | Rule |
 |---|---|
-| All | Real animals live by the season. Those that know about it (at least two thirds, never all) go to its places when they have nothing to do: shade, mud and water in summer, hay and heaps of leaves in autumn, hay, barn and fires in winter, fresh earth, eaves and nests in spring. Never more than 44 % of the herd at once. The rest of the day is as always |
-| Autumn | **Heaps of leaves**: 5 in the small yard, 9 in the middle one, 14 in the large one. Chicken, duck, cat and rabbit disappear in them, but only seen from afar: one sees 0.7 m deep into the leaves. A heap stirs when somebody in it moves, whoever that is. Nobody bumps into one |
-| Winter | **Tracks**: where the ground is white, every foot leaves a mark for 20 s. Meadows are white. Paths, yards, and the ground under trees and roofs are not. Marks have no direction and no species, and people and animals leave the same. Whoever stands for a moment melts a clean patch around itself, so a change of species cannot be read from the ground |
+| All | Real animals live by the season. Those that know about it (at least two thirds, never all) go to its places when they have nothing to do: shade, mud and water in summer, hay and heaps of leaves in autumn, hay, barn and fires in winter, fresh earth, eaves and nests in spring. Never more than 44 % of the herd at once. About one in eight never cares, and it is the same one all round. The rest of the day is as always |
+| Autumn | **Heaps of leaves**: 5 in the small yard, 9 in the middle one, 14 in the large one. Chicken, duck, cat and rabbit disappear in the middle of one. They sink in, so that no head sticks out at the top. One sees 0.65 m deep into the leaves: nobody can be made out from 6 m, everybody from 1.5 m, and whoever lies off to one side sticks out there. A heap stirs when somebody in it moves, whoever that is. Nobody bumps into one |
+| Winter | **Tracks**: where the ground is white, every foot leaves a mark for 20 s. Meadows are white. Paths, yards, and the ground under trees and roofs are not. Marks have no direction and no species, and people and animals leave the same. Whoever stands for a moment melts a clean patch around itself, so a change of species cannot be read from the ground. An Echo leaves no patch on frost, and that can give it away. Trails are still there after a dropped line |
+| Autumn | **Wild geese** pass now and then, never during an event. Everybody hears them, and many of the herd look up |
 | Winter | **Snowfall** takes the place of the sprinklers among the events: for 12 s old tracks vanish and new ones do not stay |
-| Spring | **Showers**: the first after 16 to 40 s, then about one a minute. Thunder comes 3 s ahead, the rain lasts 18 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof. Duck, goose, pig and buffalo stay out. There are no sprinklers, and three o'clock, the roll call and the radio never begin while the rain does |
+| Spring | **Showers**: the first after 16 to 40 s, then one every 84 to 96 s, so two or three in a round. Thunder comes 3 s ahead, the rain lasts 14 s. Changes, stomachs and footsteps carry only 60 % as far, for everybody. Most animals that hate water run for a roof, and a tree counts as one. Duck, goose, pig and buffalo stay out, and so do a few of the others. The strip at the top tells a hider when to run, when to stay, and when the place is dry. There are no sprinklers, and three o'clock, the roll call and the radio never begin while the rain does |
 
 Each rule can be switched off by itself in `src/shared/season.ts`. The look stays.
 
@@ -295,7 +296,7 @@ Each rule can be switched off by itself in `src/shared/season.ts`. The look stay
 
 ## 13. Practice alone
 
-The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s, no duel. You keep your role until you swap it. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 15.
+The same rules with three bots, as Farmer or as hider, running inside the browser. It is always a table of four: middle yard, 77 real animals, 240 s, no duel. You keep your role until you swap it. Every round is in the next season, and the browser remembers where the year has got to. A hidden tab pauses the game. The bot Farmer receives only what a person in that seat would. In a room with friends the host can let bots take the empty chairs, see section 15.
 
 ## 14. Talking
 
