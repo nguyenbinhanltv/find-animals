@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { getMap, MUD, POND, rotX, rotZ, ROUTES, type MapObject } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { cellAt, COURSE, courseX, FH, FW, ground, lakeside, noise2, PAINTED, RES, shore, wear, type Pt2 } from '../../shared/soil.ts';
-import { brushTexture, FOG_END, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { brushTexture, FOG_END, LIES_PARS, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { YEAR } from './seasons.ts';
 
 /** The numbers behind the picture are shared with the server; whoever only paints finds them here. */
 export { courseX, noise2, PAINTED, shore, wear };
@@ -308,12 +309,23 @@ const GROUND_PARS = /* glsl */`
 uniform sampler2D uBrush;
 uniform sampler2D uGround;
 uniform sampler2D uShade;
-uniform sampler2D uFields;
+uniform sampler2D uPatches;
 uniform vec4 uRect;
 uniform vec3 uMud;
-uniform vec3 uSkyTint;
-varying vec3 vPaintW;
+uniform vec3 uPuddle;
+uniform vec4 uGrass;
+uniform vec4 uFields;
+uniform vec4 uLitter;
+uniform vec3 uLitter2;
+${LIES_PARS}varying vec3 vPaintW;
 vec2 gShade = vec2( 0.0 );
+/** A leaf, or a petal, in every cell that has drawn a lucky number: how much of it is here, and which one it is. From far away they run together. */
+vec2 strewn( vec2 p, float much, float px ) {
+  vec2 c = floor( p ), f = fract( p ) - 0.5; vec3 h = fract( sin( vec3( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ), dot( c, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+  float a = h.z * 40.0; f -= ( h.xy - 0.5 ) * 0.44; f = mat2( cos( a ), sin( a ), - sin( a ), cos( a ) ) * f;
+  float leaf = step( fract( h.x * 7.3 + h.y * 3.1 ), much ) * smoothstep( 0.27 + px, 0.27 - px, length( f * vec2( 1.0, 1.8 + h.z ) ) );
+  return vec2( mix( leaf, much * 0.1, smoothstep( 0.25, 0.8, px ) ), h.z );
+}
 `;
 const GROUND_COLOR = /* glsl */`
 {
@@ -326,11 +338,31 @@ const GROUND_COLOR = /* glsl */`
   // Dragging the lookup along the strokes turns a soft map into brushed edges at any distance.
   vec2 uv = ( w + rough - uRect.xy ) / uRect.zw;
   vec2 rim = smoothstep( 0.5, 0.455, abs( ( w + rough * 5.0 - uRect.xy ) / uRect.zw - 0.5 ) );
-  diffuseColor.rgb = mix( texture2D( uFields, ( w + rough * 7.0 ) / ${(LAND * 2).toFixed(1)} + 0.5 ).rgb, texture2D( uGround, uv ).rgb, rim.x * rim.y );
+  float ours = rim.x * rim.y, flicks = texture2D( uBrush, mat2( 0.28, 0.96, - 0.96, 0.28 ) * w * 1.37 ).a;
+  vec4 lies = texture2D( uLies, uv );
+  vec3 near = texture2D( uGround, uv ).rgb, far = texture2D( uPatches, ( w + rough * 7.0 ) / ${(LAND * 2).toFixed(1)} + 0.5 ).rgb;
+  // Grass turns with the year. Earth, sand and straw have seen it all before.
+  float green = smoothstep( - 0.34, - 0.02, 1.0 - near.r / max( 1e-4, near.g ) ) * smoothstep( 1.5, 2.1, near.g / max( 1e-4, near.b ) ), crop = smoothstep( 1.5, 2.1, far.g / max( 1e-4, far.b ) );
+  // No meadow turns everywhere on the same day.
+  float early = 0.72 + 0.56 * smoothstep( 0.36, 0.62, texture2D( uBrush, w * 0.045 + 0.3 ).b * 0.75 + broad.b * 0.25 );
+  near = mix( near, uGrass.rgb * dot( near, vec3( 0.3, 0.55, 0.15 ) ), green * min( 1.0, uGrass.a * early ) );
+  far = mix( far, uFields.rgb * dot( far, vec3( 0.3, 0.55, 0.15 ) ), crop * uFields.a );
+  // What has come down from the trees, in two colours and two layers, thick by the trunk.
+  float px = length( fwidth( w ) ), fallen = uLitter.a * lies.g * ( 0.7 + 0.8 * broad.b );
+  if ( fallen > 0.004 ) {
+    vec2 one = strewn( w * 5.2, fallen, px * 5.2 ), two = strewn( mat2( 0.8, 0.6, - 0.6, 0.8 ) * w * 6.3 + 7.0, fallen * 0.8, px * 6.3 );
+    near = mix( near, mix( uLitter2, uLitter.rgb, two.y ) * ( 0.75 + 0.3 * two.y ), two.x * 0.9 ); near = mix( near, mix( uLitter.rgb, uLitter2, step( 0.5, one.y ) ), one.x * 0.92 );
+  }
+  diffuseColor.rgb = mix( far, near, ours );
+  if ( uFrost.z > 0.0 ) {
+    // The same map the marks go by, with an edge of its own. Blades and clods are white on top and dark in between.
+    float white = smoothstep( 0.3, 0.95, mix( 1.0, lies.r, ours ) + ( broad.b - 0.5 ) * 0.6 + ( fine.r - 0.5 ) * 0.4 ), tips = smoothstep( 0.34, 0.6, broad.g * 0.3 + fine.g * 0.3 + flicks * 0.4 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uRime, white * mix( uFrost.w * crop, uFrost.z, ours ) * mix( 1.0, tips, 0.42 ) );
+  }
   gStroke = ( mix( broad.r, broad.g, turn ) - 0.5 ) * 0.4 + ( mix( fine.g, fine.r, turn ) - 0.5 ) * 0.3;
   diffuseColor.rgb *= 1.0 + gStroke * 0.2;
   // Crisp little flicks of a small brush keep the foreground from looking out of focus.
-  float flick = texture2D( uBrush, mat2( 0.28, 0.96, - 0.96, 0.28 ) * w * 1.37 ).a + ( broad.a - 0.5 ) * 0.25;
+  float flick = flicks + ( broad.a - 0.5 ) * 0.25;
   diffuseColor.rgb *= 1.0 - 0.15 * smoothstep( 0.24, 0.19, flick ) + 0.13 * smoothstep( 0.77, 0.82, flick );
   diffuseColor.rgb *= mix( vec3( 1.04, 1.0, 0.94 ), vec3( 0.97, 1.0, 1.03 ), broad.b );
   // Standing water in the wallow mirrors the sky at a low angle.
@@ -338,7 +370,7 @@ const GROUND_COLOR = /* glsl */`
   if ( wet > 0.0 ) {
     float pool = smoothstep( 0.5, 0.56, broad.b * 0.6 + fine.b * 0.4 + ( fine.r - 0.5 ) * 0.1 ) * wet;
     float low = pow( 1.0 - abs( normalize( cameraPosition - vPaintW ).y ), 2.5 );
-    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.3 * pool ), uSkyTint, pool * ( 0.04 + 0.42 * low ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.3 * pool ), uPuddle, pool * ( 0.04 + 0.42 * low ) );
   }
   vec2 su = ( w + rough * 0.3 - uRect.xy ) / uRect.zw;
   vec2 si = step( abs( su - 0.5 ), vec2( 0.499 ) );
@@ -362,9 +394,7 @@ export class Ground {
     brushTexture();
     const rect = { value: new THREE.Vector4(PAINTED.x, PAINTED.z, PAINTED.w, PAINTED.d) };
     this.mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, PAINT, {
-        uGround: this.uGround, uShade: this.uShade, uFields: { value: this.fields }, uRect: rect, uMud: { value: new THREE.Vector3(MUD.x, MUD.z, MUD.r) }, uSkyTint: { value: new THREE.Color('#b7ab8e') },
-      });
+      Object.assign(s.uniforms, PAINT, YEAR, { uGround: this.uGround, uShade: this.uShade, uPatches: { value: this.fields }, uRect: rect, uMud: { value: new THREE.Vector3(MUD.x, MUD.z, MUD.r) } });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vPaintW;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvPaintW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
