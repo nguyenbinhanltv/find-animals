@@ -5,7 +5,7 @@ import { later } from '../shared/gate.ts';
 import { clamp, lerp, lerpAngle } from '../shared/math.ts';
 import type { SnapAnimal, SnapFarmer, Snapshot } from '../shared/protocol.ts';
 
-export interface RenderAnimal extends SnapAnimal { /** fractional */ actF: number }
+export interface RenderAnimal extends SnapAnimal { /** fractional */ actF: number; /** So deep it has sunk into a heap of leaves (m). */ low?: number }
 interface Point { tick: number; a: SnapAnimal }
 
 /** Longest coasting, in ticks. */

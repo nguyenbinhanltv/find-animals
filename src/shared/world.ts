@@ -8,7 +8,9 @@ import {
   MORPH_HEAR, QUIT_RANGE, SCATTER_RADIUS, SHOT_COOLDOWN, SPILL_LIFE, T,
 } from './constants.ts';
 import { buried, GHOST, makeBody, makeFarmer, morphBlock, NO_INPUT, stepAnimal, stepFarmer, stepGhost, type AnimalBody, type AnimalInput, type FarmerBody, type FarmerInput, type GhostBody, type Neighbor, type StepEnv } from './body.ts';
-import { Director, PRANK_TICKS, type HapKind } from './happenings.ts';
+import { Director, GEESE_FIRST, GEESE_GAP, PRANK_TICKS, SHOWER_FIRST, SHOWER_GAP, type HapKind } from './happenings.ts';
+import { DEAF } from './habits.ts';
+import { NO_RULES, RAIN_EARS, SHOWER, THUNDER, type Season, type SeasonRules } from './season.ts';
 import { assign, counts, HAUNT, HERD_SPOT, nextAt, tickOff, toil, WORK, type ChoreKind, type Job } from './chores.ts';
 import { clearLine, type Cloud } from './collide.ts';
 import { cartPoint, FEED_MASK, type Collider, type FarmMap, type FoodSpot, type Spot, type SpotKind } from './map.ts';
@@ -117,6 +119,16 @@ export class World {
   onChore: () => void = () => {};
   /** What the day has in store. */
   readonly show: Director;
+  /** It thunders, or it pours already. Every tick of it is known from the first roll on. */
+  rain: { t: number; until: number } | null = null;
+  /** Right now, and not just about to. */
+  get wet(): boolean { return !!this.rain && this.tick >= this.rain.t && this.tick < this.rain.until; }
+  /** The sky throws its own dice, and looks at nobody while it does: first drops of the shower before and of the one to come, and when the day is over. */
+  private readonly sky: Rng; private rained = -Infinity; private pours = Infinity; private dusk = Infinity; private flies = Infinity;
+  /** When wild geese last passed over the farm. Everybody hears them at the same moment, and most animals look up. */
+  geese = -Infinity;
+  /** Does a shower begin between these two ticks? Only good for the next minute. */
+  breaks(from: number, to: number): boolean { return (this.rained >= from && this.rained <= to) || (this.pours >= from && this.pours <= to); }
   private pranks = 0;
   hungerOn = false;
   hunting = false;
@@ -137,10 +149,10 @@ export class World {
   private errandAt = Infinity; private errandEvery = Infinity; private idle: SpotKind[] = [];
   readonly errands: SpotKind[] = [];
 
-  constructor(readonly map: FarmMap, seed: Seed) {
+  constructor(readonly map: FarmMap, seed: Seed, readonly season: Season = 'summer', readonly rules: SeasonRules = NO_RULES) {
     this.rng = new Rng(seed);
     this.pool = this.rng.shuffle(Array.from({ length: 250 }, (_, i) => i + 1));
-    this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed));
+    this.props = new Props(map); this.past = this.props.spare(); this.show = new Director(this, new Rng(typeof seed === 'number' ? seed ^ 0x5bd1e995 : seed)); this.sky = new Rng(typeof seed === 'number' ? seed ^ 0x2c1b3c6d : seed);
     this.env = { map, tick: 0, props: this.props, solids: this.props.solids(0, -1), others: this.near, selfId: 0, freeMorph: false, work: false };
   }
 
@@ -178,16 +190,18 @@ export class World {
     for (const sp of ALL_SPECIES) {
       const homes = r.shuffle(this.map.zones.filter((z) => z.who & (1 << sp)));
       if (!homes.length) homes.push(this.map.zones[0]);
-      let left = count[sp], h = 0;
+      const minds: Mind[] = []; let left = count[sp], h = 0;
       while (left > 0) {
         const home = homes[h++ % homes.length], n = Math.min(left, HERDS[sp][0] + r.int(HERDS[sp][1]));
         const meals = this.map.food.filter((f) => f.mask & (1 << sp) && dist(f.x, f.z, home.x, home.z) < home.r + 3), at = meals.length && r.chance(0.7) ? r.pick(meals) : { x: home.x + r.range(-0.5, 0.5) * home.r, z: home.z + r.range(-0.5, 0.5) * home.r };
         for (let i = 0; i < n; i++) {
           const p = this.freeSpot(sp, at.x, at.z, 0.4, 3.4) ?? this.freeSpot(sp, home.x, home.z, 0, home.r + 2) ?? this.freeSpot(sp, 0, 2, 0, 11);
-          if (p) { const mind = new Mind(r.fork(1e9)); mind.home = home; const a = this.add(sp, p.x, p.z, mind, null); a.ate = this.tick - r.int(HUNGER_WARN); }
+          if (p) { const mind = new Mind(r.fork(1e9)); mind.home = home; minds.push(mind); const a = this.add(sp, p.x, p.z, mind, null); a.ate = this.tick - r.int(HUNGER_WARN); }
         }
         left -= n;
       }
+      // Some of every kind have never heard of seasons.
+      if (this.rules.habits) { r.shuffle(minds); minds.slice(Math.ceil(minds.length * r.range(DEAF[0], DEAF[1]))).forEach((m) => (m.cares = true)); }
     }
   }
 
@@ -209,6 +223,7 @@ export class World {
     if (!p && !at) for (const o of this.rng.shuffle(this.animals.filter((n) => n.b.sp === sp && n.caughtAt < 0))) { p = this.freeSpot(sp, o.b.x, o.b.z, 0.8, 3); if (p) break; }
     p ??= this.freeSpot(sp, at?.x ?? 0, at?.z ?? 2, 0, 9) ?? { x: at?.x ?? 0, z: at?.z ?? 2 };
     const a = this.add(sp, p.x, p.z, mind, actor);
+    if (mind && this.rules.habits) mind.cares = this.rng.chance(1 - DEAF[1]) && mind.heed;
     if (at) a.b.yaw = at.yaw;
     actor.animal = a; actor.last = { ...EMPTY_INPUT, s: actor.ack, m: a.b.yaw, y: a.b.yaw };
     if (actor.away) this.away(actor.pid, true);
@@ -247,6 +262,8 @@ export class World {
   startHunt(ticks = Infinity, haps: readonly HapKind[] = []): void {
     this.errandEvery = this.idle.length ? ticks / (this.idle.length * (INNOCENT_SHARE / (1 - INNOCENT_SHARE))) : Infinity; this.errandAt = this.tick + this.errandEvery * this.rng.range(0.3, 0.9);
     for (const a of this.actors.values()) a.hand = null;
+    this.dusk = this.tick + ticks; if (this.rules.showers) this.pours = this.tick + T(this.sky.range(SHOWER_FIRST[0], SHOWER_FIRST[1]));
+    if (this.season === 'autumn' && this.rules.habits) this.flies = this.tick + T(this.sky.range(GEESE_FIRST[0], GEESE_FIRST[1]));
     this.hunting = this.farmerOut = this.hungerOn = true; this.epoch = this.tick; this.pranks = 0; this.show.begin(ticks, haps);
     // Every stomach starts over, so that an early growl does not say "not a player". NPC clocks are staggered.
     for (const a of this.animals) { a.ate = this.tick + (a.owner ? 0 : this.rng.int(T(12))); a.spot = 0; a.growl = 0; }
@@ -281,7 +298,10 @@ export class World {
     if (!p || p.bot) return;
     p.away = on; p.queue.length = 0; p.last = { ...p.last, b: 0, k: -1 };
     // In the lobby there is nothing to hide, and a body without its owner simply waits.
-    if (p.animal) p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.fork(1e9)) : null;
+    if (!p.animal) return;
+    p.animal.mind = on && p.alone > 0 && !this.freeMorph && p.caughtAt < 0 ? new Mind(this.rng.fork(1e9)) : null;
+    if (p.animal.mind && this.rules.habits) p.animal.mind.cares = this.rng.chance(1 - DEAF[1]);
+    p.animal.mind?.settle(this);
   }
   /** A reloaded client counts from one again. */
   resetInput(pid: string): void { const a = this.actors.get(pid); if (a) { a.queue.length = 0; a.seen = a.ack = 0; a.last = { ...a.last, b: 0, k: -1, s: 0 }; } }
@@ -290,7 +310,8 @@ export class World {
   talk(pid: string): void { const a = this.actors.get(pid)?.animal; if (this.calling && a && a.caughtAt < 0) a.chat = Math.max(a.chat, this.tick + TALK_TAIL); }
 
   // ------------------------------------------------------------ simulation
-  emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r }); }
+  /** `r`: how far it can be heard, for both sides alike. In a downpour that is not far. */
+  emit(ev: WorldEvent, x = 0, z = 0, r = 0): void { this.events.push({ ev, x, z, r: this.wet && (ev.e === 'morph' || ev.e === 'growl') ? r * RAIN_EARS : r }); }
   stir(what: Stimulus, x: number, z: number, radius: number, except = 0): void {
     for (const a of this.animals) {
       if (!a.mind || a.caughtAt >= 0 || a.id === except) continue;
@@ -305,6 +326,7 @@ export class World {
     this.map.routes.forEach((_, i) => this.stepCart(i, t));
     for (let i = this.piles.length - 1; i >= 0; i--) if (t >= this.piles[i].until) { this.emit({ e: 'eaten', id: this.piles[i].id }); this.piles.splice(i, 1); }
     for (let i = this.clouds.length - 1; i >= 0; i--) if (t >= this.clouds[i].until) this.clouds.splice(i, 1);
+    this.stepSky(t);
 
     const near = this.near; near.length = 0;
     for (const a of this.animals) if (a.caughtAt < 0 && !buried(a.b.act, a.b.actT)) near.push({ id: a.id, x: a.b.x, z: a.b.z, y: a.b.y, r: SPEC[a.b.sp].radius, sp: a.b.sp });
@@ -321,6 +343,15 @@ export class World {
     if (!this.hunting) return;
     for (const a of this.actors.values()) if (a.role === 'hider') { if (a.ghost) this.stepGhost(a, a.ghost, t); else if (a.animal && a.caughtAt < 0) this.stepJobs(a, a.animal, t); }
     this.stepTraps(t);
+  }
+
+  /** Thunder, rain, and blue again. A shower that has begun pours itself out, whatever becomes of the round; but none begins just to be cut off. */
+  private stepSky(t: number): void {
+    // They wait until nothing else is going on: a yard that holds its breath for a photograph has no eyes for the sky.
+    if (this.hunting && t >= this.flies && !this.show.now) { this.geese = t; this.flies = t + T(this.sky.range(GEESE_GAP[0], GEESE_GAP[1])); this.emit({ e: 'geese' }); }
+    if (this.rain && t >= this.rain.until) this.rain = null;
+    if (!this.hunting || t < this.pours - THUNDER || this.pours > this.dusk - T(6)) return;
+    const s = (this.rain = { t: this.pours, until: this.pours + SHOWER }); this.rained = s.t; this.pours += T(this.sky.range(SHOWER_GAP[0], SHOWER_GAP[1])); this.emit({ e: 'rain', ...s });
   }
 
   private stepCart(i: number, t: number): void {
@@ -706,7 +737,7 @@ export class World {
     const gx = f.b.x + (x - f.b.x) * k, gz = f.b.z + (z - f.b.z) * k;
     const bd = this.map.bounds;
     const px = clamp(gx, bd.x0 + 0.3, bd.x1 - 0.3), pz = clamp(gz, bd.z0 + 0.3, bd.z1 - 0.3);
-    if (f.b.ride || f.b.up > 0 || !clearLine(this.map, this.env.solids, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz)) return false;
+    if (f.b.ride || f.b.up > 0 || !clearLine(this.map, this.env.solids, [], DUST_RADIUS, f.b.x, EYE, f.b.z, px, 0.5, pz, true)) return false;
     f.grainAt = this.tick + GRAIN_COOLDOWN; f.throwAt = this.tick;
     const p = this.pile('grain', px, pz, this.tick + GRAIN_LIFE);
     this.emit({ e: 'grain', id: p.id, x: px, z: pz, fx: f.b.x, fz: f.b.z, until: p.until });
@@ -726,7 +757,7 @@ export class World {
         if (!a || x === undefined || z === undefined || !Number.isFinite(x) || !Number.isFinite(z)) return fail('echoFar');
         if (dist(a.b.x, a.b.z, x, z) > ECHO_RANGE) return fail('echoFar');
         const eye = a.b.y + SPEC[a.b.sp].camY;
-        if (!clearLine(this.map, this.env.solids, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z)) return fail('echoFar');
+        if (!clearLine(this.map, this.env.solids, [], DUST_RADIUS, a.b.x, eye, a.b.z, x, 0.35, z, true)) return fail('echoFar');
         const n = ALL_SPECIES.length, from = this.rng.int(n) as Species, to = ((from + 1 + this.rng.int(n - 1)) % n) as Species;
         this.emit({ e: 'morph', x, z, a: from, b: to }, x, z, MORPH_HEAR + 3);
         break;

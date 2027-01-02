@@ -3,10 +3,11 @@ import type { AnimalBody, FarmerBody, GhostBody } from './body.ts';
 import type { ChoreKind } from './chores.ts';
 import type { Hap, HapKind } from './happenings.ts';
 import type { Trace } from './props.ts';
+import type { Season, SeasonPick } from './season.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting' | 'bow';
@@ -21,8 +22,10 @@ export interface Board {
   match: boolean;
   /** Empty seats are taken by bots until there are so many at the table. 0 = no bots. */
   fill: number;
+  /** One season for every round, or all four in turn. */
+  season: SeasonPick;
 }
-export const BOARD: Board = { cards: true, events: true, voice: true, calling: true, match: true, fill: 0 };
+export const BOARD: Board = { cards: true, events: true, voice: true, calling: true, match: true, fill: 0, season: 'turn' };
 export const FILLS = [0, 4, 6, 8] as const;
 export type Lang = 'vi' | 'en';
 
@@ -71,6 +74,8 @@ export interface PhaseMsg {
   tick: number; ends: number;
   /** How much of the farm is open. */
   yard: 0 | 1 | 2;
+  /** What the year is doing. In the lobby: what it will be doing in the next round. */
+  season: Season;
   /** Tick from which the cart clock counts. */
   epoch: number;
   hiders: number; left: number;
@@ -129,6 +134,9 @@ export type WorldEvent =
   | { e: 'flash'; i: number }
   /** The day takes a turn. */
   | { e: 'hap'; h: Hap }
+  /** Thunder. It pours from t to until, and little noises do not carry. */
+  | { e: 'rain'; t: number; until: number }
+  | { e: 'geese' }
   /** Somebody gets a red ribbon. id 0: it has come off, and lies there. */
   | { e: 'bow'; id: number; x: number; z: number; until: number }
   /** A click that is not about anybody in particular. */
@@ -171,7 +179,8 @@ export interface ResultMsg {
 }
 export type ServerMsg =
   | { t: 'welcome'; id: string; code: string; token: string; practice: boolean }
-  | { t: 'players'; list: PlayerInfo[]; board: Board }
+  /** `next`: the season of the round to come. */
+  | { t: 'players'; list: PlayerInfo[]; board: Board; next: Season }
   /** Round-trip times in ms, in the lobby only: a slow line next to an animal that hesitates would be a confession. */
   | { t: 'pings'; list: [id: string, ms: number][] }
   /** This server is being replaced. Reload, and meet again under the same code. */

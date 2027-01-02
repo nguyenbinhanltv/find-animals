@@ -10,6 +10,7 @@ import { getNav, navClass } from '../../src/shared/nav.ts';
 import { Room, type Link, type Player } from '../../src/shared/room.ts';
 import { GOAT, SPEC, type Species } from '../../src/shared/species.ts';
 import { World, type Actor, type Animal } from '../../src/shared/world.ts';
+import type { Season, SeasonRules } from '../../src/shared/season.ts';
 
 /** Keys that pull to one side, seen from a camera that looks along +Z. */
 export const pulling = (way: number): Pick<InputMsg, 'm' | 'y'> & { mv: number } => ({ mv: way ? B.move : 0, m: way > 0 ? -Math.PI / 2 : Math.PI / 2, y: 0 });
@@ -81,7 +82,7 @@ export class Guest implements Link {
 /** A room with people in it. */
 export class Table {
   r: Room; gs: Guest[] = [];
-  constructor(names: readonly string[], seed = 1, forced?: { yard?: Yard; npcs?: number }) { this.r = new Room('TEST', seed, null, (() => { let n = 0; return () => `tok${seed}-${++n}`; })(), forced); for (const n of names) this.sit(n); }
+  constructor(names: readonly string[], seed = 1, forced?: { yard?: Yard; npcs?: number; season?: Season; rules?: SeasonRules }) { this.r = new Room('TEST', seed, null, (() => { let n = 0; return () => `tok${seed}-${++n}`; })(), forced); for (const n of names) this.sit(n); }
   sit(name: string): Guest { const g = new Guest(); g.clock = () => this.r.clock; const p = this.r.join(name, g); if (typeof p === 'string') throw new Error(p); g.p = p; this.gs.push(g); return g; }
   run(n: number, each?: (i: number) => void): void { for (let i = 0; i < n; i++) { each?.(i); this.r.tick(); } }
   /** Start and get everybody into the hunt. */
@@ -98,6 +99,6 @@ export class Table {
 /** What may be in an event, and nothing else. */
 export const SHAPES: Readonly<Record<string, string>> = {
   trace: 'e,id,k,n,t,x,yaw,z', flash: 'e,i', morph: 'a,b,e,x,z', growl: 'e,x,z', sneeze: 'e,x,z', dust: 'e,until,x,z', grain: 'e,fx,fz,id,until,x,z', spill: 'e,id,until,x,z', eaten: 'e,id', bell: 'e,i', quit: 'e,x,z', fixed: 'e', shot: 'c,cam,e,id,left,name,ok,sp',
-  hap: 'e,h', upshot: 'e,ids,k,n,of', bow: 'e,id,until,x,z', group: 'e,x,z',
+  hap: 'e,h', rain: 'e,t,until', geese: 'e', upshot: 'e,ids,k,n,of', bow: 'e,id,until,x,z', group: 'e,x,z',
 };
 export const NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];

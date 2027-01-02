@@ -9,7 +9,8 @@ import { spWords } from './captions.ts';
 import type { Ctx } from './ctx.ts';
 import { h, icon, key, setText, wiggle } from './dom.ts';
 import type { Key } from './i18n.ts';
-import { ARROW, HAP } from './icons.ts';
+import { ARROW, HAP, RAIN, THUNDER } from './icons.ts';
+import { rainWord } from './season.ts';
 
 export interface Happen {
   readonly strip: HTMLElement; readonly tickets: HTMLElement;
@@ -40,14 +41,17 @@ function advice(s: HudState, l: HapLine): Key {
 
 export function createHappen(ctx: Ctx): Happen {
   const t = ctx.t;
-  const art = icon(''), say = h('p', { class: 'say' }), now = h('b', { class: 'now' }), secs = h('b', { class: 'num tminus' });
-  const needle = icon(ARROW, 'arrow'), far = h('b', { class: 'num' }), way = h('div', { class: 'heading', attrs: { hidden: true } }, needle, far);
+  const art = icon(''), say = h('p', { class: 'say' }), now = h('b', { class: 'now' }), secs = h('b', { class: 'num tminus', attrs: { 'aria-hidden': 'true' } });
+  const needle = icon(ARROW, 'arrow'), far = h('b', { class: 'num', attrs: { 'aria-hidden': 'true' } }), way = h('div', { class: 'heading', attrs: { hidden: true } }, needle, far);
   const vane = icon(ARROW, 'arrow'), wind = h('div', { class: 'vane', attrs: { hidden: true } }, icon(HAP.gust, 'mill'), vane);
   const beats = h('div', { class: 'beats', attrs: { hidden: true } }, ...Array.from({ length: BEATS }, () => h('i')));
-  const strip = h('div', { class: 'happen', attrs: { role: 'status', hidden: true } }, h('i', { class: 'string' }), h('i', { class: 'string' }), art, wind, h('div', { class: 'words' }, say, now), way, beats, secs);
+  const paper = h('div', { class: 'happen', attrs: { role: 'status', hidden: true } }, h('i', { class: 'string' }), h('i', { class: 'string' }), art, wind, h('div', { class: 'words' }, say, now), way, beats, secs);
+  // Rain keeps no appointments: it may come down on top of any of the others, so it has a strip of its own.
+  const drops = icon(''), sky = h('b', { class: 'sky' }), does = h('b', { class: 'now' }), dry = h('b', { class: 'num tminus', attrs: { 'aria-hidden': 'true' } });
+  const shower = h('div', { class: 'rainy', attrs: { role: 'status', hidden: true } }, drops, h('div', { class: 'words' }, sky, does), dry), strip = h('div', { class: 'strips' }, paper, shower);
 
   let said: { k: HapKind; sp: Species; n: number; until: number } | null = null, result: { k: HapKind; key: Key; n: number; of: number; mine: boolean; until: number } | null = null;
-  let turn = Math.floor(Math.random() * LINES), last: HapLine | null = null, shown = '', spoken = '', wayDeg = NaN, windDeg = NaN, beat = -2, metres = -1;
+  let wet = ''; let turn = Math.floor(Math.random() * LINES), last: HapLine | null = null, shown = '', spoken = '', wayDeg = NaN, windDeg = NaN, beat = -2, metres = -1;
 
   const speech = (): string => (said ? t(`hap.${said.k}.s${said.n}` as Key, spWords(said.sp, ctx.settings.lang)) : '');
 
@@ -57,12 +61,12 @@ export function createHappen(ctx: Ctx): Happen {
     const r = result, k = r?.k ?? l?.k ?? null, mode = r ? `up${r.key}${r.n}/${r.of}` : l ? `${l.k}${l.sp}${advice(s, l)}` : '';
     if (mode !== shown) {
       const fresh = !shown || !k || !last || last.k !== k;
-      shown = mode; strip.hidden = !mode;
+      shown = mode; paper.hidden = !mode;
       if (k) {
         art.innerHTML = HAP[k];
-        strip.className = `happen on-${k} ${r ? 'upshot' : s.role === 'farmer' ? 'watch' : ''} ${(r ?? l)?.mine ? 'mine' : 'quiet'}`;
+        paper.className = `happen on-${k} ${r ? 'upshot' : s.role === 'farmer' ? 'watch' : ''} ${(r ?? l)?.mine ? 'mine' : 'quiet'}`;
         setText(now, r ? t(r.key, { n: r.n, of: r.of }) : t(advice(s, l!), spWords(l!.sp, ctx.settings.lang)));
-        if (!fresh) wiggle(strip, [{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(.8deg)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+        if (!fresh) wiggle(paper, [{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(.8deg)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
       }
       spoken = '-';
     }
@@ -72,6 +76,15 @@ export function createHappen(ctx: Ctx): Happen {
     const line = !r && said && said.k === k && at < said.until ? speech() : '';
     if (line !== spoken) { spoken = line; say.hidden = !line; setText(say, line); }
     drawAside(r ? null : l);
+  }
+
+  function drawRain(s: HudState): void {
+    const r = s.rain, key = rainWord(s.role, s.species, !r?.soon, r?.dry), now = r ? `${r.soon > 0 ? 'soon' : 'now'} ${key}` : '';
+    if (now !== wet) {
+      wet = now; shower.hidden = !r;
+      if (r) { drops.innerHTML = r.soon > 0 ? THUNDER : RAIN; shower.className = `rainy ${s.role === 'farmer' ? 'watch' : key === 'rain.run' ? 'mine' : 'quiet'}`; setText(sky, t(r.soon > 0 ? 'rain.soon' : 'rain.now')); setText(does, t(key)); }
+    }
+    if (r) setText(dry, String(r.soon || r.left));
   }
 
   function drawAside(l: HapLine | null): void {
@@ -118,8 +131,8 @@ export function createHappen(ctx: Ctx): Happen {
   return {
     strip, tickets,
     update(s, p) {
-      if (!p) { shown = spoken = pair = '-'; metres = -1; }
-      draw(s); drawTickets(s);
+      if (!p) { shown = spoken = pair = wet = '-'; metres = -1; }
+      draw(s); drawRain(s); drawTickets(s);
     },
     speaker(k, sp) { turn = (turn + 1) % LINES; said = { k, sp, n: turn, until: performance.now() + SAY_MS }; result = null; },
     upshot(k, n, of, mine) {
@@ -127,6 +140,6 @@ export function createHappen(ctx: Ctx): Happen {
         : k === 'roll' ? (!of ? 'up.roll.none' : n ? 'up.roll.n' : 'up.roll.0') : k === 'ufo' ? (mine ? 'up.ufo.me' : n ? 'up.ufo.n' : 'up.ufo.0') : k === 'fox' && mine ? 'up.fox.me' : null;
       if (key) result = { k, key, n, of, mine, until: performance.now() + UPSHOT_MS };
     },
-    clear() { said = result = last = null; strip.hidden = tickets.hidden = true; shown = spoken = pair = '-'; },
+    clear() { said = result = last = null; paper.hidden = shower.hidden = tickets.hidden = true; shown = spoken = pair = wet = '-'; },
   };
 }

@@ -11,7 +11,7 @@ const found = () => {
   return existsSync(mac) ? mac : 'blender';
 };
 const blender = found(), want = process.argv.slice(2);
-const HARD = ['kit', 'kit2', 'kit3', 'cart', 'camera'];
+const HARD = ['kit', 'kit2', 'kit3', 'cart', 'camera', 'seasons_props'];
 const all = ['goat', 'pig', 'chicken', 'duck', 'goose', 'sheep', 'buffalo', 'dog', 'cat', 'rabbit', 'fox', 'farmer', ...HARD].filter((n) => existsSync(`blender/${n}.py`) && (!want.length || want.includes(n)));
 const run = (n) => new Promise((ok) => {
   const t = Date.now(), args = ['-b', '--factory-startup', '--python-exit-code', '1', '--python', `blender/${n}.py`], p = spawn(blender, HARD.includes(n) && n !== 'camera' ? args : [...args, '--', 'build'], { stdio: ['ignore', 'pipe', 'pipe'] });

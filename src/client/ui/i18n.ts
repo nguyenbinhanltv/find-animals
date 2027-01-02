@@ -116,7 +116,7 @@ const VI = {
 
   // sound cues
   'cue.bell': 'chuông xe', 'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
-  'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp', 'cue.saucer': 'ù ù trên trời', 'cue.fox': 'con cáo', 'cue.spray': 'vòi nước', 'cue.crash': 'rầm', 'cue.group': 'chụp cả nhà',
+  'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp', 'cue.saucer': 'ù ù trên trời', 'cue.fox': 'con cáo', 'cue.spray': 'vòi nước', 'cue.crash': 'rầm', 'cue.group': 'chụp cả nhà', 'cue.thunder': 'sấm', 'cue.geese': 'ngỗng trời',
 
   // results
   and: ' và ', gang: 'Cả đám này',
@@ -164,6 +164,8 @@ const VI = {
   'hap.gust.do': 'Xoay lưng lại gió: quay mặt theo mũi tên', 'hap.gust.f': 'Cả bầy quay lưng lại gió. Ai quay ngược là đáng ngờ', 'hap.gust.x': 'Chong chóng quay trước, gió tới sau. Xoay lưng lại gió như cả bầy.',
   'hap.sprinkler': 'Vòi Nước', 'hap.sprinkler.s0': 'Tới giờ tưới cây. Ai đứng dưới vòi thì coi như cây.', 'hap.sprinkler.s1': 'Mở vòi rồi đó. Tiền nước trừ vô tiền cám.', 'hap.sprinkler.s2': 'Tắm miễn phí. Xà bông tự túc.',
   'hap.sprinkler.do': 'Loài bạn mê nước. Chạy vô tắm đi!', 'hap.sprinkler.dry': 'Loài bạn ghét nước. Né cái vòi ra!', 'hap.sprinkler.no': 'Vòi ở xa, hoặc bạn không quan tâm. Cứ gặm cỏ tiếp', 'hap.sprinkler.f': 'Vịt, ngỗng, heo, trâu chạy vô. Gà, mèo, cừu, thỏ chạy ra', 'hap.sprinkler.x': 'Vịt, ngỗng, heo, trâu chạy vô tắm. Gà, mèo, cừu, thỏ chạy ra. Dê với chó thì sao cũng được.',
+  'hap.snow': 'Tuyết Rơi', 'hap.snow.s0': 'Tuyết rơi. Không, tôi không có rải bột mì.', 'hap.snow.s1': 'Có tuyết. Ai quên áo thì qua mượn con cừu.', 'hap.snow.s2': 'Tuyết lấp hết dấu chân rồi. Nông Dân tự nhớ đi.',
+  'hap.snow.do': 'Tuyết lấp hết dấu chân. Đang đi thì đứng lại một chút, rồi đi đâu cũng được!', 'hap.snow.f': 'Dấu chân mất hết. Ngó con thú, đừng ngó đất', 'hap.snow.x': 'Mười hai giây tuyết rơi. Dấu chân cũ mất sạch, dấu mới cũng không giữ được. Đi lúc này là khỏi để lại gì.',
   'hap.burnt': 'Cơm Khét', 'hap.burnt.s0': 'Nồi cơm khét rồi. Ai cũng đói. Đừng ai nhìn tôi.', 'hap.burnt.s1': 'Bữa trưa huỷ. Mời tự kiếm cái gì mà nhai.', 'hap.burnt.s2': 'Mùi khét đó là cơm. Từng là cơm.',
   'hap.burnt.do': 'Ăn liền đi, không thì bụng réo!', 'hap.burnt.f': 'Cả bầy lo ăn. Nghe coi bụng ai réo', 'hap.burnt.x': 'Cả sân đói cùng một lúc. Có 14 giây để ăn, trễ là bụng réo.',
   'hap.heap': 'Lật Xe Thóc', 'hap.heap.s0': 'Xe thóc lật. Tài xế nói tại con đường.', 'hap.heap.s1': 'Đổ nguyên xe thóc. Ai dọn giùm thì dọn bằng miệng.', 'hap.heap.s2': 'Thóc đổ đầy sân. Mời xếp hàng. Thôi, biết rồi, khỏi.',
@@ -198,6 +200,19 @@ const VI = {
   // the board by the gate
   'board': 'Bảng nội quy', 'board.host': 'Bạn là chủ sân. Bấm để sửa.', 'board.guest': 'Chủ sân viết, cả nhà đọc.', 'board.on': 'có', 'board.off': 'không',
   'board.cards': 'Chơi thẻ', 'board.events': 'Chuyện trong ngày', 'board.voice': 'Nói chuyện bằng mic', 'board.calling': 'Nói là kêu', 'board.calling.x': 'Bạn nói ra tiếng thì con thú của bạn cũng kêu.', 'board.match': 'Đi hết một vòng trại', 'board.match.x': 'Từ ba người: ai cũng cầm máy một lần, rồi cộng điểm.', 'board.fill': 'Máy ngồi ghế trống', 'board.fill.0': 'Không',
+
+  // the time of year: what it is called, what it wants from you, what it gives away, one page for the book
+  'season': 'Mùa', 'season.turn': 'xoay tua', 'season.summer': 'mùa hè', 'season.autumn': 'mùa thu', 'season.winter': 'mùa đông', 'season.spring': 'mùa xuân', 'season.next': 'Ván tới: {s}',
+  'pick.turn': 'Xoay tua', 'pick.summer': 'Hè', 'pick.autumn': 'Thu', 'pick.winter': 'Đông', 'pick.spring': 'Xuân', 'pickx.turn': 'mỗi ván một mùa', 'pickx.fix': 'mùa này hoài, khỏi đổi',
+  'leaf.summer': 'Nắng bể đầu. Kiếm bóng mát trước đi.', 'leaf.autumn': 'Lá rụng đầy sân, không ai chịu quét.', 'leaf.winter': 'Lạnh teo. Nhớ nằm sát vô nhau.', 'leaf.spring': 'Nghe sấm là biết rồi đó.',
+  'brief.summer': 'Kiếm bóng mát mà nằm, nhiều con cũng làm vậy.', 'brief.autumn': 'Gà, vịt, mèo, thỏ chui vô nằm ngay giữa đống lá thì đứng xa không ai thấy. Nằm lệch, hay to hơn mấy con đó, là lòi ra.', 'brief.winter': 'Nhiều con thích nằm gần nhau. Chân giẫm lên sương là để dấu 20 giây, đi trên đất thì không.', 'brief.spring': 'Có sấm là sắp mưa. Con nào ghét nước thì chạy vô mái. Mưa to thì đổi lốt, bụng réo, bước chân nghe không xa.',
+  'dark.summer': 'Trưa nắng, số con kiếm bóng mát đông hơn mọi khi. Đứng ngoài nắng chưa phải là bằng chứng.', 'dark.autumn': 'Đống lá che mấy con nhỏ, đứng xa không thấy. Lại gần mà ngó.', 'dark.winter': 'Sương giữ dấu chân 20 giây, đất trống thì không. Nhiều con thích nằm gần nhau, nhưng không phải con nào cũng vậy.', 'dark.spring': 'Có sấm là sắp mưa. Mưa át tiếng đổi lốt. Nhiều con chạy vô mái. Vịt, ngỗng, heo, trâu và vài con lì thì không.',
+  'help.seasons': 'Bốn mùa', 'help.seasons1': 'Mỗi ván một mùa, hè đi trước, xuân đi sau. Chủ sân ưng mùa nào thì ghim lại mùa đó. Nhiều thú thật sống theo mùa, nhưng không phải con nào cũng vậy.',
+  'seasonx.summer': 'Trưa nắng, nhiều con rút vô bóng cây, trâu heo hay xuống bùn, vịt hay xuống nước. Ve kêu rân trời rồi nín ngang một cái. Nín vậy thôi, không có nghĩa gì hết.', 'seasonx.autumn': 'Đống lá che mấy con nhỏ nằm ngay giữa: đứng xa không thấy, lại gần mới thấy. Nằm lệch là lòi ra một bên. Ai cục cựa trong đó thì lá rung rinh, nằm im thì lá cũng im. Thú thật cũng chui vô nằm y vậy. Ngỗng trời bay qua thì nhiều con ngước lên coi.', 'seasonx.winter': 'Đi trên sương là để dấu chân 20 giây, đi trên đất thì không. Tuyết rơi thì mất hết dấu. Nhiều con nằm gần nhau cho ấm. Thẻ Vọng Tiếng xài trên sương vẫn được, nhưng đổi lốt thật thì có dấu, đồ giả thì không. Coi chừng bị lộ.', 'seasonx.spring': 'Chừng hai phút có một đám mưa: sấm trước 3 giây, rồi mưa 14 giây. Mưa to thì tiếng đổi lốt, bụng réo, bước chân đều không đi xa. Con ghét nước chạy vô mái. Bù lại ván dài thêm 12 giây.',
+  'seasonx.run': 'chạy mưa', 'seasonx.stay': 'khoái mưa',
+
+  // the shower
+  'rain.soon': 'Ầm! Sắp mưa', 'rain.now': 'Đang mưa', 'rain.run': 'Loài bạn ghét mưa. Chạy vô mái!', 'rain.wait': 'Khoan chạy. Đợi giọt đầu tiên đã', 'rain.dry': 'Có chỗ trú rồi. Ở yên tới khi tạnh', 'rain.stay': 'Loài bạn khoái mưa. Cứ ở ngoài!', 'rain.f': 'Mưa át tiếng đổi lốt. Ngó cho kỹ', 'rain.ghost': 'Ma thì khỏi ướt. Bay tiếp đi',
 
   // the first minute
   'lesson': 'Tập làm thú', 'lesson.eat': 'Ăn khi nút sáng lên', 'lesson.change': 'Giữ, chọn con khác, thả', 'lesson.chore': 'Tới chỗ có vòng, giữ', 'lesson.fit': 'Việc này kén thú. Đổi thành', 'lesson.done': 'Đủ tiêu chuẩn làm thú.',
@@ -308,7 +323,7 @@ const EN: Record<Key, string> = {
   'toast.saddle': 'Both hands on the handlebars. Get off to take photos.', 'toast.tower': 'Up here you only look. Photos happen on the ground.', 'toast.ghost': 'Photographed, so now you haunt. Go and finish your chores.',
 
   'cue.bell': 'cart bell', 'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
-  'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle', 'cue.saucer': 'humming, above', 'cue.fox': 'the fox', 'cue.spray': 'sprinkler', 'cue.crash': 'a crash', 'cue.group': 'family photo',
+  'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle', 'cue.saucer': 'humming, above', 'cue.fox': 'the fox', 'cue.spray': 'sprinkler', 'cue.crash': 'a crash', 'cue.group': 'family photo', 'cue.thunder': 'thunder', 'cue.geese': 'wild geese',
 
   and: ' and ', gang: 'This whole gang',
   farm: "Three O'Clock Farm", report: 'End-of-day report', photoTitle: 'Photo of the day', toReport: 'See the report',
@@ -353,6 +368,8 @@ const EN: Record<Key, string> = {
   'hap.gust.do': 'Back to the wind: face where the arrow points', 'hap.gust.f': 'The herd turns its back to the wind. Who faces it?', 'hap.gust.x': 'The pinwheels know first, then it blows. Turn your back to the wind like the herd.',
   'hap.sprinkler': 'Sprinklers', 'hap.sprinkler.s0': 'Watering time. Whoever stands under it counts as a plant.', 'hap.sprinkler.s1': 'The water is on. It comes out of your feed money.', 'hap.sprinkler.s2': 'Free showers. Bring your own soap.',
   'hap.sprinkler.do': 'Your kind loves water. Run in!', 'hap.sprinkler.dry': 'Your kind hates water. Get away from it!', 'hap.sprinkler.no': 'Too far away, or not your thing. Carry on grazing', 'hap.sprinkler.f': 'In: ducks, geese, pigs, buffalo. Out: chickens, cats, sheep, rabbits', 'hap.sprinkler.x': 'Ducks, geese, pigs and buffalo run in. Chickens, cats, sheep and rabbits run out. Goats and dogs do not mind.',
+  'hap.snow': 'Snowfall', 'hap.snow.s0': 'Snow. No, I have not spilled the flour.', 'hap.snow.s1': 'It is snowing. If you forgot your coat, ask the sheep.', 'hap.snow.s2': 'All the tracks are gone. The Farmer will have to remember.',
+  'hap.snow.do': 'Snow covers every trail. Walking? Stop for a moment, then go anywhere!', 'hap.snow.f': 'The tracks are gone. Watch the animals, not the ground', 'hap.snow.x': 'Twelve seconds of snow. Old tracks vanish and new ones do not last. Whoever walks now leaves nothing.',
   'hap.burnt': 'Burnt Rice', 'hap.burnt.s0': 'The rice has burnt. Everybody is hungry. Do not look at me.', 'hap.burnt.s1': 'Lunch is cancelled. Please find something to chew.', 'hap.burnt.s2': 'That smell is the rice. It used to be rice.',
   'hap.burnt.do': 'Eat now, or your stomach will talk!', 'hap.burnt.f': 'The herd is eating. Listen for a stomach', 'hap.burnt.x': 'Everybody is hungry at once. Eat within 14 seconds or your stomach tells on you.',
   'hap.heap': 'Overturned Cart', 'hap.heap.s0': 'The grain cart has tipped over. The driver blames the road.', 'hap.heap.s1': 'A whole cartload of grain on the ground. Please clean up with your mouths.', 'hap.heap.s2': 'Grain everywhere. Form an orderly queue. Never mind.',
@@ -382,10 +399,20 @@ const EN: Record<Key, string> = {
   'board': 'Yard rules', 'board.host': 'Your yard, your rules. Click to change.', 'board.guest': 'The host writes it, you read it.', 'board.on': 'on', 'board.off': 'off',
   'board.cards': 'Cards', 'board.events': 'Events', 'board.voice': 'Voice chat', 'board.calling': 'Talking is calling', 'board.calling.x': 'Say something and your animal calls.', 'board.match': 'Once around the farm', 'board.match.x': 'Three or more: everybody farms once, then points.', 'board.fill': 'Bots fill up to', 'board.fill.0': 'None',
 
+  'season': 'Season', 'season.turn': 'in turn', 'season.summer': 'summer', 'season.autumn': 'autumn', 'season.winter': 'winter', 'season.spring': 'spring', 'season.next': 'Next: {s}',
+  'pick.turn': 'In turn', 'pick.summer': 'Summer', 'pick.autumn': 'Autumn', 'pick.winter': 'Winter', 'pick.spring': 'Spring', 'pickx.turn': 'another one every round', 'pickx.fix': 'this one, until further notice',
+  'leaf.summer': 'The sun means it. Shade first.', 'leaf.autumn': 'Leaves everywhere. Nobody is raking.', 'leaf.winter': 'Cold. Lie close together.', 'leaf.spring': 'You will hear it coming.',
+  'brief.summer': 'Find some shade. Many of them do.', 'brief.autumn': 'Chickens, ducks, cats and rabbits vanish in the middle of a heap of leaves, seen from afar. Off to one side, or any bigger, and you stick out.', 'brief.winter': 'Many like to lie close together. Feet leave marks in the frost for 20 seconds. Bare earth keeps none.', 'brief.spring': 'Thunder, then rain. Whoever hates water runs for a roof. Changes, stomachs and steps carry less until it stops.',
+  'dark.summer': 'At noon more of them look for shade than usual. Standing in the sun proves nothing.', 'dark.autumn': 'Heaps of leaves hide what is small. From afar you see nothing, so walk up and look.', 'dark.winter': 'Frost keeps tracks for 20 seconds, bare earth none. Many like to lie close together. Not all of them.', 'dark.spring': 'Thunder, then rain. Changes carry less. Many run for a roof. Ducks, geese, pigs, buffaloes and a few others do not.',
+  'help.seasons': 'The seasons', 'help.seasons1': 'Every round has its season, summer first, spring last. The host can pin the one they like. Many real animals live by the season. Not all of them.',
+  'seasonx.summer': 'At noon many move into the shade, pigs and buffaloes like the mud, ducks the water. The cicadas scream, and now and then all of them stop at once. It means nothing.', 'seasonx.autumn': 'Heaps of leaves hide small animals lying in the middle: not seen from afar, seen from close by. Off to one side they stick out. The leaves stir when somebody moves in there, not when they lie still. Real animals lie in them too. When wild geese pass, many look up.', 'seasonx.winter': 'Feet leave marks in the frost for 20 seconds, but none on bare earth. Snowfall covers them all. Many lie close together to keep warm. An echo on frost leaves no marks, and that can give it away.', 'seasonx.spring': 'Every two minutes or so it pours: 3 seconds of thunder, then 14 of rain. Changing, stomachs and footsteps do not carry as far. Whoever hates water runs for a roof. The round is 12 seconds longer to make up for it.',
+  'seasonx.run': 'run from rain', 'seasonx.stay': 'love it',
+  'rain.soon': 'Thunder! Rain is coming', 'rain.now': 'It is raining', 'rain.run': 'Your kind hates rain. Run for a roof!', 'rain.wait': 'Do not run yet. Wait for the first drops', 'rain.dry': 'You are under cover. Stay until it stops', 'rain.stay': 'Your kind loves this. Stay out!', 'rain.f': 'Changes carry less. Use your eyes', 'rain.ghost': 'Ghosts stay dry. Carry on',
+
   'lesson': 'Livestock for beginners', 'lesson.eat': 'Eat when the key lights up', 'lesson.change': 'Hold, point, let go', 'lesson.chore': 'Go to the ring and hold', 'lesson.fit': 'A job for some only. Change into', 'lesson.done': 'You qualify as livestock.',
 };
 
-const DICT: Record<Lang, Record<Key, string>> = { vi: VI, en: EN };
+export const DICT: Record<Lang, Record<Key, string>> = { vi: VI, en: EN };
 export type Vars = Record<string, string | number>;
 let current: Lang = 'vi';
 

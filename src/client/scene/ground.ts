@@ -1,53 +1,13 @@
 // The painted ground: one canvas for the whole farm, a gently shaped terrain with the lake and the stream in it, and its material.
 import * as THREE from 'three';
-import { getMap, MUD, POND, rotX, rotZ, ROUTES, STREAM_HW, STREAMS, type MapObject } from '../../shared/map.ts';
+import { getMap, MUD, POND, rotX, rotZ, ROUTES, type MapObject } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
-import { brushTexture, FOG_END, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { cellAt, COURSE, courseX, FH, FW, ground, lakeside, noise2, PAINTED, RES, shore, wear, type Pt2 } from '../../shared/soil.ts';
+import { brushTexture, FOG_END, LIES_PARS, LIGHT_END, LIGHT_PARS, lightLoop, PAINT } from './paint.ts';
+import { YEAR } from './seasons.ts';
 
-/** World rectangle covered by the painted canvas and the baked shade: all of the farm, whatever part of it is open. */
-export const PAINTED = { x: -53, z: -43, w: 106, d: 86 } as const;
-
-// ------------------------------------------------------------------ small noise
-const NG = 64;
-const grid = (() => { const r = new Rng(90210); return Float32Array.from({ length: NG * NG }, () => r.next()); })();
-/** Smooth value noise, 0..1, period 64 cells. */
-export function noise2(x: number, y: number): number {
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = (iy & 63) * NG, b = ((iy + 1) & 63) * NG, p = ix & 63, q = (ix + 1) & 63;
-  return lerp(lerp(grid[a + p], grid[a + q], u), lerp(grid[b + p], grid[b + q], u), v);
-}
-
-// ------------------------------------------------------------------ water
-type Pt2 = readonly [number, number];
-/** Middle line of the stream from horizon to horizon, north to south. What it does inside the lake nobody sees. */
-const COURSE: readonly Pt2[] = [[10, -170], [34, -105], [23, -70], ...[...STREAMS[0]].reverse(), ...STREAMS[1], [22, 75], [9, 110], [30, 170]];
-/** Where the middle line is at z. Terrain and water are woven along it, so the banks run clean. */
-export function courseX(z: number): number {
-  let i = 1;
-  while (i < COURSE.length - 1 && COURSE[i][1] < z) i++;
-  const [ax, az] = COURSE[i - 1], [bx, bz] = COURSE[i];
-  return lerp(ax, bx, clamp((z - az) / (bz - az), 0, 1));
-}
-/** 1 by the lake, 0 by the stream. Belongs to the last call of shore(). */
-let lakeside = 0;
-/** Metres from the nearest waterline, negative = wet. Bridges do not count. */
-export function shore(x: number, z: number): number {
-  const ux = (x - POND.x) / POND.rx, uz = (z - POND.z) / POND.rz, e = Math.hypot(ux, uz);
-  const lake = e < 0.05 ? -POND.rz : (e - 1) * e / Math.hypot(ux / POND.rx, uz / POND.rz);
-  let run = 1e9;
-  for (let i = 1; i < COURSE.length; i++) {
-    const [ax, az] = COURSE[i - 1], [bx, bz] = COURSE[i];
-    if (z < az - 8 || z > bz + 8) continue;
-    const dx = bx - ax, dz = bz - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-    run = Math.min(run, Math.hypot(x - ax - dx * k, z - az - dz * k));
-  }
-  run -= STREAM_HW;
-  lakeside = smooth((run - lake) / 3 + 0.5);
-  // The corners at the mouths are washed round, and no bank was drawn with a ruler.
-  const h = clamp(0.5 + (run - lake) / 1.2, 0, 1), d = lerp(run, lake, h) - 0.6 * h * (1 - h);
-  return d > 3 ? d : d + (noise2(x * 0.8 + 3, z * 0.8) - 0.5) * 0.2;
-}
+/** The numbers behind the picture are shared with the server; whoever only paints finds them here. */
+export { courseX, noise2, PAINTED, shore, wear };
 
 /** Ground height. 0 everywhere bodies walk, except the beds of the lake and the stream. */
 export function groundY(x: number, z: number): number {
@@ -58,75 +18,6 @@ export function groundY(x: number, z: number): number {
   // The stream keeps its level, so the hills have to let it through.
   return (smooth(out / 90) * (7 + 6 * noise2(x * 0.022 + 9, z * 0.022)) + smooth(out / 14) * (noise2(x * 0.06, z * 0.06 + 5) - 0.45) * 1.2) * smooth((s - 1) / 18);
 }
-
-// ------------------------------------------------------------------ where feet have been
-interface Trail { pts: readonly Pt2[]; w: number }
-/** Worn routes. Widths are half-widths. */
-const TRAILS: readonly Trail[] = [
-  { w: 1.3, pts: [[6, 74], [9.6, 52], [10.4, 38], [11, 30], [10.6, 24.4], [8.4, 19.6], [3.4, 18.3], [0, 17.4], [0, 12], [-1, 7], [-1.4, 2]] },
-  ...ROUTES.map((r) => ({ w: 1.3, pts: r.points })),
-  // Through the barn, the coop run and the hay, and over the north bridge.
-  { w: 1.3, pts: [[-3, 0], [-8, -1.2], [-14, -2], [-18.5, -2], [-20, -6.5], [-20, -10.4], [-17.2, -13], [-13, -12], [-10, -12], [-7.8, -13.4], [-6.4, -14.7], [-2, -14.9], [4, -15.1], [9, -15], [13, -14.7], [16.4, -14.5], [17.8, -12.4], [19.8, -10.8], [26, -11.8], [29, -11.4]] },
-  { w: 1, pts: [[2.6, -2], [6, -5.6], [10.6, -7.8], [15, -9.8], [18, -10.8]] },
-  { w: 0.9, pts: [[-1.2, -2], [-1.7, -8], [-1.6, -14.6]] },
-  // Over the south bridge; the other one to the tower.
-  { w: 1.1, pts: [[0, 17.4], [5, 17.8], [10, 16.2], [14.7, 15.1], [21, 14.5], [26, 14.7], [31, 15]] },
-  { w: 0.9, pts: [[4, 5], [7.4, 9.8], [9.8, 14], [10.4, 15.8]] },
-  // All round the far bank: pen, road, orchard, mill.
-  { w: 1.2, pts: [[29, -11.4], [30.6, -9.6], [31, -7.2], [32.2, -5.6], [34, -3.4], [34, -2]] },
-  { w: 1, pts: [[30.7, 7.4], [31, 10.4], [31, 15], [29.5, 16.8], [29.5, 19.6], [30.1, 21.4], [28.8, 23.8], [28.8, 26.2], [33, 26], [35.4, 24.4], [38.2, 23.9], [39.2, 22.2], [38.2, 19.6], [38.1, 16.6], [39.6, 13.2], [42, 11.4], [42.8, 7.4], [42.2, 3.6], [41.3, 1.2], [40, -1.2], [38.6, -3], [38.4, -5], [39, -10.6], [37.8, -14.2], [34, -14.4]] },
-  { w: 1, pts: [[36.4, -3.6], [38.6, -3]] },
-  { w: 0.95, pts: [[38, -14], [41.2, -17.4], [41, -22.6], [37.2, -25.6], [31.4, -25.6]] },
-  // West: between the sunflowers, past the shed to the machines, and through the market.
-  { w: 1, pts: [[-2.6, 9.6], [-7, 10.1], [-11.3, 10.1], [-13.6, 11.9], [-19.4, 12.6], [-26.8, 12.4], [-30.2, 8.8], [-30.1, 4.6], [-31, -1], [-32.4, -6.4], [-31, -11.8], [-32.6, -16.2], [-34.4, -18], [-36.4, -18], [-39.6, -18], [-41.8, -20.6]] },
-  { w: 1, pts: [[-30.4, 8.2], [-32, 7.2], [-34.4, 7.9], [-36.2, 9.1], [-38.8, 10.3], [-38.6, 4.6], [-38, -1], [-38.4, -7], [-37.9, -11.6], [-38.6, -15.4], [-39.4, -18]] },
-  { w: 0.95, pts: [[-31, -11.8], [-26.4, -11], [-20, -10.4]] },
-  { w: 0.8, pts: [[-27, 12.4], [-27, 17.4], [-26.4, 20], [-26.8, 22.8], [-23.4, 23.6], [-19.4, 24], [-17.4, 26], [-13.8, 25.6], [-13, 22.8], [-12.6, 21], [-8.6, 19.6], [-4, 18.4], [0, 17.4]] },
-  // The track behind the hedges.
-  { w: 1.1, pts: [[-34.4, -18], [-32.6, -23], [-27, -24.8], [-22.6, -23.8], [-18, -23.2], [-14, -23.5], [-8, -24.6], [6, -24.6], [9.4, -23.7], [15, -23.6], [18.6, -21.6], [18.4, -16], [18.2, -11]] },
-  { w: 0.85, pts: [[5, -25], [4.8, -29], [6, -33]] },
-];
-/** Trampled places: x, z, half-sizes, how bare. */
-const BARE: readonly (readonly [number, number, number, number, number])[] = [
-  [-1, 1.8, 10.2, 7.8, 1], [0, 16.4, 3.6, 2.6, 0.9], [4.3, 10.2, 2.4, 2.4, 0.8], [12, 12.2, 2, 2, 0.7], [-21.6, -15, 4.8, 3.8, 0.8], [31, -13.5, 5, 4.6, 0.8],
-  [-41.4, 5, 3.8, 9.4, 0.9], [-41.6, -24.6, 5, 6, 0.85], [-34, 5.6, 2.4, 1.8, 0.85], [39.6, -1.6, 2.4, 3, 0.7],
-  // Under the corn: too dry for grass.
-  [-0.4, 26.6, 7.6, 5, 0.5], [-2.4, 34.2, 9, 3.2, 0.5], [31.6, -31.1, 5.2, 5.2, 0.5],
-];
-
-const RES = 4, FW = PAINTED.w * RES, FH = PAINTED.d * RES;
-/** What does not depend on who plays: distance to the next trail, its heading, and how bare the earth is. */
-interface Worn { d: Float32Array; a: Float32Array; w: Float32Array }
-let worn: Worn | null = null;
-function ground(): Worn {
-  if (worn) return worn;
-  const d = new Float32Array(FW * FH).fill(9), a = new Float32Array(FW * FH), w = new Float32Array(FW * FH), farm = getMap(2);
-  const each = (x0: number, z0: number, x1: number, z1: number, f: (i: number, x: number, z: number) => void): void => {
-    for (let j = Math.max(0, Math.floor((z0 - PAINTED.z) * RES)); j < Math.min(FH, (z1 - PAINTED.z) * RES); j++)
-      for (let k = Math.max(0, Math.floor((x0 - PAINTED.x) * RES)); k < Math.min(FW, (x1 - PAINTED.x) * RES); k++) f(j * FW + k, PAINTED.x + (k + 0.5) / RES, PAINTED.z + (j + 0.5) / RES);
-  };
-  for (const t of TRAILS) for (let i = 1; i < t.pts.length; i++) {
-    const [ax, az] = t.pts[i - 1], dx = t.pts[i][0] - ax, dz = t.pts[i][1] - az, l2 = dx * dx + dz * dz, m = t.w + 2, turn = Math.atan2(dz, dx);
-    each(Math.min(ax, ax + dx) - m, Math.min(az, az + dz) - m, Math.max(ax, ax + dx) + m, Math.max(az, az + dz) + m, (c, x, z) => {
-      const k = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), ex = x - ax - dx * k, ez = z - az - dz * k, q = Math.sqrt(ex * ex + ez * ez) - t.w;
-      if (q < d[c]) { d[c] = q; a[c] = turn; }
-    });
-  }
-  const rag = (x: number, z: number): number => (noise2(x * 0.55 + 3, z * 0.55) - 0.5) * 1.1 + (noise2(x * 1.7, z * 1.7 + 7) - 0.5) * 0.5;
-  each(PAINTED.x, PAINTED.z, PAINTED.x + PAINTED.w, PAINTED.z + PAINTED.d, (c, x, z) => { if (d[c] < 1.5) w[c] = smooth(0.5 - (d[c] + rag(x, z)) / 1.1); });
-  // Wherever there is something to eat, somebody has been standing.
-  for (const [x0, z0, rx, rz, k] of [...BARE, ...farm.food.filter((f) => f.kind === 'trough').map((f) => [f.x, f.z, 2.1, 2.1, 0.75] as const)])
-    each(x0 - rx * 1.5, z0 - rz * 1.5, x0 + rx * 1.5, z0 + rz * 1.5, (c, x, z) => {
-      const u = Math.abs(x - x0) / rx, v = Math.abs(z - z0) / rz, q = Math.cbrt(u * u * u + v * v * v);
-      w[c] = Math.max(w[c], smooth((1.1 - q) * Math.min(rx, rz) / 1.6 + rag(x, z) * 0.6) * k);
-    });
-  // Clover wins against any number of feet.
-  for (const f of farm.food) if (f.kind === 'grass') each(f.x - f.r * 1.3, f.z - f.r * 1.3, f.x + f.r * 1.3, f.z + f.r * 1.3, (c, x, z) => { w[c] *= smooth((Math.hypot(x - f.x, z - f.z) - f.r * 0.75) / (f.r * 0.5)); });
-  return (worn = { d, a, w });
-}
-const cellAt = (x: number, z: number): number => clamp(Math.floor((z - PAINTED.z) * RES), 0, FH - 1) * FW + clamp(Math.floor((x - PAINTED.x) * RES), 0, FW - 1);
-/** 0 = meadow, 1 = bare dusty earth. Drives both the paint and where grass refuses to grow. */
-export const wear = (x: number, z: number): number => ground().w[cellAt(x, z)];
 
 // ------------------------------------------------------------------ painting
 type RGB = readonly [number, number, number];
@@ -418,12 +309,23 @@ const GROUND_PARS = /* glsl */`
 uniform sampler2D uBrush;
 uniform sampler2D uGround;
 uniform sampler2D uShade;
-uniform sampler2D uFields;
+uniform sampler2D uPatches;
 uniform vec4 uRect;
 uniform vec3 uMud;
-uniform vec3 uSkyTint;
-varying vec3 vPaintW;
+uniform vec3 uPuddle;
+uniform vec4 uGrass;
+uniform vec4 uFields;
+uniform vec4 uLitter;
+uniform vec3 uLitter2;
+${LIES_PARS}varying vec3 vPaintW;
 vec2 gShade = vec2( 0.0 );
+/** A leaf, or a petal, in every cell that has drawn a lucky number: how much of it is here, and which one it is. From far away they run together. */
+vec2 strewn( vec2 p, float much, float px ) {
+  vec2 c = floor( p ), f = fract( p ) - 0.5; vec3 h = fract( sin( vec3( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ), dot( c, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+  float a = h.z * 40.0; f -= ( h.xy - 0.5 ) * 0.44; f = mat2( cos( a ), sin( a ), - sin( a ), cos( a ) ) * f;
+  float leaf = step( fract( h.x * 7.3 + h.y * 3.1 ), much ) * smoothstep( 0.27 + px, 0.27 - px, length( f * vec2( 1.0, 1.8 + h.z ) ) );
+  return vec2( mix( leaf, much * 0.1, smoothstep( 0.25, 0.8, px ) ), h.z );
+}
 `;
 const GROUND_COLOR = /* glsl */`
 {
@@ -436,11 +338,31 @@ const GROUND_COLOR = /* glsl */`
   // Dragging the lookup along the strokes turns a soft map into brushed edges at any distance.
   vec2 uv = ( w + rough - uRect.xy ) / uRect.zw;
   vec2 rim = smoothstep( 0.5, 0.455, abs( ( w + rough * 5.0 - uRect.xy ) / uRect.zw - 0.5 ) );
-  diffuseColor.rgb = mix( texture2D( uFields, ( w + rough * 7.0 ) / ${(LAND * 2).toFixed(1)} + 0.5 ).rgb, texture2D( uGround, uv ).rgb, rim.x * rim.y );
+  float ours = rim.x * rim.y, flicks = texture2D( uBrush, mat2( 0.28, 0.96, - 0.96, 0.28 ) * w * 1.37 ).a;
+  vec4 lies = texture2D( uLies, uv );
+  vec3 near = texture2D( uGround, uv ).rgb, far = texture2D( uPatches, ( w + rough * 7.0 ) / ${(LAND * 2).toFixed(1)} + 0.5 ).rgb;
+  // Grass turns with the year. Earth, sand and straw have seen it all before.
+  float green = smoothstep( - 0.34, - 0.02, 1.0 - near.r / max( 1e-4, near.g ) ) * smoothstep( 1.5, 2.1, near.g / max( 1e-4, near.b ) ), crop = smoothstep( 1.5, 2.1, far.g / max( 1e-4, far.b ) );
+  // No meadow turns everywhere on the same day.
+  float early = 0.72 + 0.56 * smoothstep( 0.36, 0.62, texture2D( uBrush, w * 0.045 + 0.3 ).b * 0.75 + broad.b * 0.25 );
+  near = mix( near, uGrass.rgb * dot( near, vec3( 0.3, 0.55, 0.15 ) ), green * min( 1.0, uGrass.a * early ) );
+  far = mix( far, uFields.rgb * dot( far, vec3( 0.3, 0.55, 0.15 ) ), crop * uFields.a );
+  // What has come down from the trees, in two colours and two layers, thick by the trunk.
+  float px = length( fwidth( w ) ), fallen = uLitter.a * lies.g * ( 0.7 + 0.8 * broad.b );
+  if ( fallen > 0.004 ) {
+    vec2 one = strewn( w * 5.2, fallen, px * 5.2 ), two = strewn( mat2( 0.8, 0.6, - 0.6, 0.8 ) * w * 6.3 + 7.0, fallen * 0.8, px * 6.3 );
+    near = mix( near, mix( uLitter2, uLitter.rgb, two.y ) * ( 0.75 + 0.3 * two.y ), two.x * 0.9 ); near = mix( near, mix( uLitter.rgb, uLitter2, step( 0.5, one.y ) ), one.x * 0.92 );
+  }
+  diffuseColor.rgb = mix( far, near, ours );
+  if ( uFrost.z > 0.0 ) {
+    // The same map the marks go by, with an edge of its own. Blades and clods are white on top and dark in between.
+    float white = smoothstep( 0.3, 0.95, mix( 1.0, lies.r, ours ) + ( broad.b - 0.5 ) * 0.6 + ( fine.r - 0.5 ) * 0.4 ), tips = smoothstep( 0.34, 0.6, broad.g * 0.3 + fine.g * 0.3 + flicks * 0.4 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uRime, white * mix( uFrost.w * crop, uFrost.z, ours ) * mix( 1.0, tips, 0.42 ) );
+  }
   gStroke = ( mix( broad.r, broad.g, turn ) - 0.5 ) * 0.4 + ( mix( fine.g, fine.r, turn ) - 0.5 ) * 0.3;
   diffuseColor.rgb *= 1.0 + gStroke * 0.2;
   // Crisp little flicks of a small brush keep the foreground from looking out of focus.
-  float flick = texture2D( uBrush, mat2( 0.28, 0.96, - 0.96, 0.28 ) * w * 1.37 ).a + ( broad.a - 0.5 ) * 0.25;
+  float flick = flicks + ( broad.a - 0.5 ) * 0.25;
   diffuseColor.rgb *= 1.0 - 0.15 * smoothstep( 0.24, 0.19, flick ) + 0.13 * smoothstep( 0.77, 0.82, flick );
   diffuseColor.rgb *= mix( vec3( 1.04, 1.0, 0.94 ), vec3( 0.97, 1.0, 1.03 ), broad.b );
   // Standing water in the wallow mirrors the sky at a low angle.
@@ -448,7 +370,7 @@ const GROUND_COLOR = /* glsl */`
   if ( wet > 0.0 ) {
     float pool = smoothstep( 0.5, 0.56, broad.b * 0.6 + fine.b * 0.4 + ( fine.r - 0.5 ) * 0.1 ) * wet;
     float low = pow( 1.0 - abs( normalize( cameraPosition - vPaintW ).y ), 2.5 );
-    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.3 * pool ), uSkyTint, pool * ( 0.04 + 0.42 * low ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.3 * pool ), uPuddle, pool * ( 0.04 + 0.42 * low ) );
   }
   vec2 su = ( w + rough * 0.3 - uRect.xy ) / uRect.zw;
   vec2 si = step( abs( su - 0.5 ), vec2( 0.499 ) );
@@ -472,9 +394,7 @@ export class Ground {
     brushTexture();
     const rect = { value: new THREE.Vector4(PAINTED.x, PAINTED.z, PAINTED.w, PAINTED.d) };
     this.mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, PAINT, {
-        uGround: this.uGround, uShade: this.uShade, uFields: { value: this.fields }, uRect: rect, uMud: { value: new THREE.Vector3(MUD.x, MUD.z, MUD.r) }, uSkyTint: { value: new THREE.Color('#b7ab8e') },
-      });
+      Object.assign(s.uniforms, PAINT, YEAR, { uGround: this.uGround, uShade: this.uShade, uPatches: { value: this.fields }, uRect: rect, uMud: { value: new THREE.Vector3(MUD.x, MUD.z, MUD.r) } });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vPaintW;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvPaintW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');

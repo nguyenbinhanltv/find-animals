@@ -1,7 +1,8 @@
 // Movement resolution and ray tests over the shared obstacle list.
-import { byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
+import { LEAF, byStream, CART, cartPoint, makeCollider, onBridge, POND, streamAt, STREAM_HW, type Collider, type FarmMap, type Route } from './map.ts';
 import { CART_EVERY, CART_FIRST, CART_TRAVEL } from './constants.ts';
-import { smooth } from './math.ts';
+import { CAT, CHICKEN, DUCK, type Species } from './species.ts';
+import { clamp, dist, smooth } from './math.ts';
 
 export interface CartPose { x: number; z: number; yaw: number; moving: boolean; run: number; k: number }
 
@@ -198,27 +199,38 @@ export interface Cloud { x: number; z: number; until: number }
 /** So much corn can be seen through (m). */
 const CORN_SEE = 1.5;
 const spans: [number, number][] = [];
-/** Where a ray gets lost among the stalks, or `max`. */
-function throughCorn(soft: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
+/** Where a ray gets lost among the stalks or in the leaves, or `max`. */
+function throughSoft(soft: readonly Collider[], see: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
   spans.length = 0;
+  // Nothing is measured from under the ground: a ray that ends in the part of somebody that has sunk in would find no leaves on its way back.
+  const end0 = dy < 0 && oy > 0 ? Math.min(max, -oy / dy) : max;
   for (const c of soft) {
     const rx = c.x - ox, rz = c.z - oz, reach = max + c.br;
     if (rx * rx + rz * rz > reach * reach) continue;
     const t0 = rayCollider(c, ox, oy, oz, dx, dy, dz);
     if (t0 >= max) continue;
     // The far side is the near side seen from the other end.
-    const t1 = max - rayCollider(c, ox + dx * max, oy + dy * max, oz + dz * max, -dx, -dy, -dz);
+    const t1 = end0 - rayCollider(c, ox + dx * end0, Math.max(0, oy + dy * end0), oz + dz * end0, -dx, -dy, -dz);
     if (t1 > t0) spans.push([t0, t1]);
   }
   if (!spans.length) return max;
   spans.sort((a, b) => a[0] - b[0]);
   let sum = 0, end = 0;
-  for (const [a, b] of spans) { const s = Math.max(a, end); if (b <= s) continue; if (sum + b - s > CORN_SEE) return s + CORN_SEE - sum; sum += b - s; end = b; }
+  for (const [a, b] of spans) { const s = Math.max(a, end); if (b <= s) continue; if (sum + b - s > see) return s + see - sum; sum += b - s; end = b; }
   return max;
 }
 
-/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences, but no corn (for the camera boom). */
-export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false): number {
+/** So deep they sink into a heap of leaves (m): all four end up equally low in it. A hen on tiptoe would look out at the top. */
+const SINK: Partial<Record<Species, number>> = { [CHICKEN]: 0.24, [DUCK]: 0.26, [CAT]: 0.04 };
+/** How much lower somebody sits for being in a heap. It follows from the place and the kind alone, so it is the same for the lens, for the eye, and for everybody. */
+export function nestle(map: FarmMap, sp: Species, x: number, z: number): number {
+  const s = map.leaves.length ? SINK[sp] : undefined; if (!s) return 0;
+  let k = 0; for (const l of map.leaves) k = Math.max(k, smooth(clamp((LEAF.r + 0.1 - dist(l.x, l.z, x, z)) / 0.35, 0, 1)));
+  return s * k;
+}
+
+/** First sight-blocking hit along a unit ray. `solid` also counts see-through fences, but neither corn nor leaves (for the camera boom). `over`: something is thrown, and leaves are no wall. */
+export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, solid = false, over = false): number {
   let best = max;
   const b = buckets(map);
   for (const c of solid ? b.solid : b.opaque) {
@@ -228,16 +240,17 @@ export function raycast(map: FarmMap, extra: readonly Collider[], ox: number, oy
     if (t < best) best = t;
   }
   for (const c of extra) { const t = rayCollider(c, ox, oy, oz, dx, dy, dz); if (t < best) best = t; }
-  return solid || !b.soft.length ? best : throughCorn(b.soft, ox, oy, oz, dx, dy, dz, best);
+  if (!solid && b.soft.length) best = throughSoft(b.soft, CORN_SEE, ox, oy, oz, dx, dy, dz, best);
+  return solid || over || !map.leaves.length ? best : throughSoft(map.leaves, LEAF.see, ox, oy, oz, dx, dy, dz, best);
 }
 
 /** Straight line of sight between two points, including dust. */
-export function clearLine(map: FarmMap, extra: readonly Collider[], clouds: readonly Cloud[], dustR: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+export function clearLine(map: FarmMap, extra: readonly Collider[], clouds: readonly Cloud[], dustR: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, over = false): boolean {
   let dx = bx - ax, dy = by - ay, dz = bz - az;
   const len = Math.hypot(dx, dy, dz);
   if (len < 1e-6) return true;
   dx /= len; dy /= len; dz /= len;
-  if (raycast(map, extra, ax, ay, az, dx, dy, dz, len) < len - 1e-4) return false;
+  if (raycast(map, extra, ax, ay, az, dx, dy, dz, len, false, over) < len - 1e-4) return false;
   for (const c of clouds) if (raySphere(c.x, 0.7, c.z, dustR, ax, ay, az, dx, dy, dz) < len) return false;
   return true;
 }

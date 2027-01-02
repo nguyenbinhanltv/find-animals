@@ -2,23 +2,60 @@
 // (a snapshot, audible events, its own HUD state) and nothing else.
 import { CART_EVERY, CART_FIRST, EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
 import { moveDir, type AnimalInput } from './body.ts';
+import { frosty } from './frost.ts';
+import { dry } from './habits.ts';
 import { DRY, foxPose, onBar, SPRAY, WET, type Hap, type HapKind } from './happenings.ts';
 import { CHORE_WHO, HERD_SPOT, nextAt, WORK, type Job } from './chores.ts';
-import { clearLine, NO_SOLIDS, type Cloud } from './collide.ts';
-import { BARN_DOOR, type Collider, type FarmMap, type Spot } from './map.ts';
+import { clearLine, nestle, NO_SOLIDS, type Cloud } from './collide.ts';
+import { BARN_DOOR, LEAF, type Collider, type FarmMap, type Spot } from './map.ts';
 import { clamp, dist, Rng, wrap, yawTo, type Seed } from './math.ts';
-import { getNav, type P2 } from './nav.ts';
+import { getNav, navClass, type P2 } from './nav.ts';
 import { Mind, type Stimulus, type Task } from './npc.ts';
 import { Props } from './props.ts';
 import { B, type InputMsg, type MeMsg, type Snapshot, type SnapAnimal, type WorldEvent } from './protocol.ts';
+import { NO_RULES, type SeasonRules } from './season.ts';
 import { aimDir, rayAnimal } from './sight.ts';
-import { Act, ALL_SPECIES, CAT, CHICKEN, DOG, DUCK, eatActId, isWork, RABBIT, SHEEP, SPEC, type Species } from './species.ts';
+import { Act, ALL_SPECIES, bit, CAT, CHICKEN, DOG, DUCK, eatActId, isWork, RABBIT, SHEEP, SPEC, type Species } from './species.ts';
+import { MARK_CLEAN, MARK_LIFE, MARK_STEP, Tracks, type Mark, type Walker } from './tracks.ts';
 import type { Animal, World } from './world.ts';
 
+// ---------------------------------------------------------------- the year
+/** How the bots take the seasons. These, and the knobs in tracks.ts, are what there is to turn when a season favours one side. */
+export const WISE = {
+  /** Farmer, winter: what it is worth to find somebody at the end of a trail that began with a change or a finished job, or just somewhere. A photograph is taken at 7 to 18. */
+  morph: 5, trace: 5, stroll: 1.5, kin: 1.2,
+  /**
+   * When it sets out for such a place, and when that is no use any more. In no other season does it walk towards a noise, only look where it happens to be looking anyway,
+   * and a noise is forgotten after 7 s. If it ran there at once in winter, the winter would get the credit for the running: that alone is worth 25 points and more.
+   */
+  late: T(7), stale: T(16),
+  /** How far away a scuff can be made out (m), and how often a Farmer with nobody in sight takes up any old trail. */
+  eyes: 13, curious: 0.25,
+  /** Farmer, autumn: how often the next walk leads to a heap, and what it means that the same animal lies in it as last time. */
+  rake: 0.4, lodger: 8,
+  /** Farmer, spring: whoever stays out although it hates the rain and all the others have run. */
+  soaked: 6,
+  /** Hiders: metres of detour that a metre of white grass is worth; how often a heap looks inviting, and how often with the Farmer about; who runs from the rain, and who would rather be a duck. */
+  detour: 0.5, nap: 0.04, dive: 0.15, runs: 0.55, duck: 0.3,
+  /** And how much of the lazy life of the herd somebody can afford who has a list: how often, and for how long. */
+  lazy: 0.12, doze: 0.4,
+} as const;
+/** Low enough to disappear in a heap of leaves. */
+export const LOW = bit(CHICKEN, DUCK, CAT, RABBIT);
+/** Somewhere on bare ground, all over the farm. */
+const bare: P2[][] = [];
+const bareGround = (map: FarmMap): P2[] => (bare[map.yard] ??= (() => { const b = map.bounds, nav = getNav(map, 'huge'), out: P2[] = []; for (let x = b.x0 + 1.5; x < b.x1; x += 3) for (let z = b.z0 + 1.5; z < b.z1; z += 3) if (frosty(x, z) < 0.1 && nav.open(x, z)) out.push({ x, z }); return out; })());
+/** Metres of a walk, and how many of them leave something behind. */
+function walkOf(x: number, z: number, way: readonly P2[]): { len: number; white: number } {
+  let len = 0, white = 0;
+  for (const p of way) { const d = dist(x, z, p.x, p.z), n = Math.ceil(d / 0.6); len += d; for (let i = 1; i <= n; i++) if (frosty(x + ((p.x - x) * i) / n, z + ((p.z - z) * i) / n) >= 0.5) white += d / n; x = p.x; z = p.z; }
+  return { len, white };
+}
+
 // ---------------------------------------------------------------- hider
-export type HiderStyle = 'perform' | 'still';
+export type HiderStyle = 'perform' | 'still' | 'heap';
 /** What somebody with a list goes along with. A dark yard or a crowd around a heap of grain is rather an opportunity. */
-const OBEYS: Record<HapKind, number> = { three: 0.9, roll: 0.85, dark: 0.3, ufo: 0.55, fox: 0.7, radio: 0.5, gust: 0.7, sprinkler: 0.75, burnt: 0.97, heap: 0.45 };
+const OBEYS: Record<HapKind, number> = { three: 0.9, roll: 0.85, dark: 0.3, ufo: 0.55, fox: 0.7, radio: 0.5, gust: 0.7, sprinkler: 0.75, burnt: 0.97, heap: 0.45, snow: 0 };
 
 /** A friend pretending to be an animal: NPC habits plus nerves, hunger and bad ideas. */
 export class HiderMind extends Mind {
@@ -28,8 +65,11 @@ export class HiderMind extends Mind {
   private want: Species | -1 = -1;
   /** Filled by the room: spend the card, optionally at a point. */
   useCard: (x?: number, z?: number) => boolean = () => false;
-  constructor(seed: Seed, readonly style: HiderStyle = 'perform') {
-    super(seed);
+  private there = false;
+  /** Would rather be a duck, as soon as it really pours. */
+  private soak: { sp: Species; at: number } | null = null;
+  constructor(seed: Seed, readonly style: HiderStyle = 'perform', /** false: has not noticed what time of year it is */ heed = true) {
+    super(seed); this.heed = heed; this.lazy = WISE.lazy; this.doze = WISE.doze;
     this.nextMorph = T(this.rng.range(50, 120));
   }
 
@@ -43,10 +83,15 @@ export class HiderMind extends Mind {
   override happen(w: World, a: Animal, h: Hap): void { if (this.style === 'perform' && this.rng.chance(OBEYS[h.k] * (a.b.work ? 0.75 : 1))) super.happen(w, a, h); }
 
   override think(w: World, a: Animal): AnimalInput {
-    if (this.style === 'still') { const i = this.inp; i.mx = i.mz = 0; i.run = i.act1 = i.act2 = i.call = i.use = false; i.morph = -1; return i; }
+    if (this.style === 'heap') this.there ||= a.b.speed < 0.1 && w.map.leaves.some((l) => dist(l.x, l.z, a.b.x, a.b.z) < 0.35);
+    if (this.style === 'still' || this.there) { const i = this.inp; i.mx = i.mz = 0; i.run = i.act1 = i.act2 = i.call = i.use = false; i.morph = -1; return i; }
     const inp = super.think(w, a);
     const f = w.farmer;
-    if (!w.hunting || !f) return inp;
+    if (!w.hunting || !f || this.style === 'heap') return inp;
+    // Winter: has just set out. Is there a way round on bare ground?
+    const t = this.q[0]; if (this.heed && w.rules.frost && t?.k === 'go' && t.t === 1 && t.path?.length) { t.path = this.discreet(w, a.b, t.path, t.run); t.i = 0; }
+    // Nobody hears a change in the rain. During the thunder everybody does.
+    if (this.soak && w.tick >= this.soak.at) { if (w.wet && this.want < 0) this.want = this.soak.sp; this.soak = null; }
     const b = a.b, d = dist(f.b.x, f.b.z, b.x, b.z);
     const line = d < 24 && clearLine(w.map, NO_SOLIDS, w.clouds, 2.1, f.b.x, EYE, f.b.z, b.x, b.y + 0.4, b.z);
     const off = Math.abs(wrap(yawTo(f.b.x, f.b.z, b.x, b.z) - f.b.yaw));
@@ -70,11 +115,43 @@ export class HiderMind extends Mind {
     return inp;
   }
 
+  /** A list can wait, as long as nothing has been begun. */
+  protected override busy(): boolean { return this.q[0]?.k === 'work'; }
+  /** Most run like everybody else, and take their time like everybody else: whoever does not, is easy to tell. But a duck may go on with its list. */
+  protected override thunder(w: World, a: Animal, s: { t: number; until: number }): void {
+    if (!this.heed) return;
+    const r = this.rng, k = r.next(), j = a.owner!.jobs.find((q) => !q.done && CHORE_WHO[q.k] & WET);
+    if (!(WET & (1 << a.b.sp)) && k < WISE.duck && j) this.soak = { sp: r.pick(ALL_SPECIES.filter((q) => CHORE_WHO[j.k] & WET & (1 << q))), at: s.t + T(r.range(0.3, 4)) };
+    else if (WET & (1 << a.b.sp) || k < WISE.duck + WISE.runs) super.thunder(w, a, s);
+  }
+  private discreet(w: World, b: P2 & { sp: Species }, way: P2[], run: boolean): P2[] {
+    const end = way[way.length - 1], nav = getNav(w.map, navClass(b.sp)), worth = (q: { len: number; white: number }): number => q.len + q.white * WISE.detour * (run ? 0.8 : 1), first = walkOf(b.x, b.z, way);
+    if (first.white < 5) return way;
+    let best = way, bw = worth(first);
+    const on = bareGround(w.map).filter((p) => dist(b.x, b.z, p.x, p.z) + dist(p.x, p.z, end.x, end.z) < first.len * 1.5 + 3);
+    for (let i = 0; i < 5 && on.length; i++) {
+      const p = this.rng.pick(on), c = nav.path(b.x, b.z, p.x, p.z), d = c && nav.path(p.x, p.z, end.x, end.z); if (!d) continue;
+      const q = [...c, ...d], v = worth(walkOf(b.x, b.z, q)); if (v < bw) { bw = v; best = q; }
+    }
+    return best;
+  }
+  /** Autumn: a heap with nobody in it. */
+  private den(w: World, a: Animal, reach: number): Task[] | null {
+    const l = w.map.leaves.filter((o) => dist(o.x, o.z, a.b.x, a.b.z) < reach && !w.animals.some((n) => n !== a && dist(n.b.x, n.b.z, o.x, o.z) < 0.6)).sort((p, q) => dist(p.x, p.z, a.b.x, a.b.z) - dist(q.x, q.z, a.b.x, a.b.z))[0];
+    return l ? [this.go(l.x, l.z, false, 0.3)] : null;
+  }
+
   protected override choose(w: World, a: Animal): void {
+    if (this.style === 'heap') { this.q.push(...(this.den(w, a, 99) ?? []), { k: 'wait', n: T(1) }); return; }
     // Mud dries, a flock scatters and a key wants to be somewhere: what has been begun is brought to its end.
     const begun = a.owner!.jobs.find((j) => !j.done && j.at.length < j.all.length && (j.k === 'mud' || j.k === 'flock' || j.k === 'key'));
     if (begun) { const t = this.chore(w, a, begun); if (t) { this.q.push(...t); return; } }
     if (w.hungerOn && (w.tick - a.ate) / (SPEC[a.b.sp].full ?? 1) > HUNGER_WARN - T(6)) { const g = this.graze(w, a, a.spot); if (g.length) { this.q.push(...g); return; } }
+    // Nobody can do anything to somebody who is a heap of leaves.
+    if (this.heed && w.rules.piles && w.hunting && LOW & (1 << a.b.sp)) {
+      const f = w.farmer?.b, g = f ? dist(f.x, f.z, a.b.x, a.b.z) : 99;
+      if (g > 5 && this.rng.chance(g < 18 ? WISE.dive : WISE.nap)) { const d = this.den(w, a, 12); if (d) { this.q.push(...d, { k: 'wait', n: T(this.rng.range(3, 9)) }); return; } }
+    }
     // Overthinking it.
     if (this.rng.chance(0.06)) { this.q.push({ k: 'wait', n: T(this.rng.range(4, 9)) }); return; }
     if (w.hunting && this.rng.chance(0.8)) { const t = this.chore(w, a); if (t) { this.q.push(...t, { k: 'wait', n: T(this.rng.range(0.4, 2.5)) }); return; } }
@@ -118,6 +195,11 @@ export class HiderMind extends Mind {
 }
 
 // ---------------------------------------------------------------- farmer
+/** What to aim at: the chest. Of somebody in a heap of leaves only the head sticks out. */
+function sticks(map: FarmMap, a: SnapAnimal): [number, number, number] {
+  const deep = map.leaves.some((l) => dist(l.x, l.z, a.x, a.z) < LEAF.r + 0.1), [f, u] = SPEC[a.sp].hit[deep ? 2 : 1], k = deep ? f * a.size : 0;
+  return [a.x + Math.sin(a.yaw) * k, a.y + u * a.size - nestle(map, a.sp, a.x, a.z), a.z + Math.cos(a.yaw) * k];
+}
 /** Does this one do what is done? Above zero = no. Nothing = cannot tell yet. */
 function verdict(h: Hap, a: SnapAnimal, t: number): number {
   const c = t - h.t, left = h.until - t, me = 1 << a.sp;
@@ -136,10 +218,13 @@ function verdict(h: Hap, a: SnapAnimal, t: number): number {
     default: return 0;
   }
 }
-export type FarmerStyle = 'observe' | 'spray';
+/** Two that believe in nothing but marks in the frost and photograph whoever stands at the end: `track` follows any fresh ones, `hound` only those that begin where something has just happened. */
+export type FarmerStyle = 'observe' | 'spray' | 'track' | 'hound';
 export interface FarmerAct { msg: InputMsg; card: boolean; grain: P2 | null }
 
 interface Memory { sp: Species; x: number; z: number; seen: number; still: number; runs: number; act: number; sus: number; fed: number }
+/** A trail somebody is on: where the eyes are, how old it is there, which way it goes, and what it is worth to find somebody at the end. */
+interface Trail { x: number; z: number; t: number; yaw: number; from: number; worth: number; /** what somebody has turned into, or -1 */ sp: number }
 interface Rumor { kind: 'morph' | 'growl' | 'spill' | 'grain' | 'quit' | 'bow'; x: number; z: number; tick: number; b: Species; done: boolean }
 
 export class BotFarmer {
@@ -163,9 +248,15 @@ export class BotFarmer {
   private readonly nerve: number;
   /** What is going on, and who has already been judged by it. */
   private hap: Hap | null = null; private readonly judged = new Set<number>();
+  /** Winter: the same scuffs that a screen would draw, all but its own, and where something has just happened that somebody is now walking away from. */
+  private readonly tracks: Tracks | null; private trail: Trail | null = null; private clue: { x: number; z: number; t: number; worth: number; sp: number } | null = null; private cold: P2 & { t: number } = { x: 0, z: 0, t: -999 };
+  /** Autumn: the heap it is going to look into, since when it has been looking, and when it was last at each of them (negative: somebody was in it). */
+  private heap = -1; private heapAt = 0; private readonly heaps = new Map<number, number>();
+  /** Spring: the shower, and who has run from it and who has not. */
+  private rain: { t: number; until: number } | null = null; private readonly fled = new Set<number>(); private readonly out = new Set<number>();
 
-  constructor(seed: Seed, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99) {
-    this.rng = new Rng(seed);
+  constructor(seed: Seed, readonly style: FarmerStyle = 'observe', /** ticks of hunt, to judge the clock */ private readonly total = T(135), /** frames for mistakes */ private film = 99, /** what the season has changed, as the notice at the gate says. None = does not care what time of year it is */ private readonly rules: SeasonRules = NO_RULES) {
+    this.rng = new Rng(seed); this.tracks = rules.frost ? new Tracks() : null;
     this.nerve = this.rng.range(0.85, 1.2);
   }
 
@@ -176,13 +267,15 @@ export class BotFarmer {
     if (!self) return out;
     if (this.start < 0) { this.start = t; this.yaw = self.yaw; }
     this.props ??= new Props(map);
-    this.listen(evs, t, self.x, self.z);
+    this.listen(map, evs, t, self.x, self.z);
     const solids = this.props.solids(t, epoch);
     if (t % 4 === 0) this.observe(map, s, t, self.x, self.z, solids);
+    if (this.tracks) { const h = this.hap; if (h?.k === 'snow' && t > h.t + 7 && t < h.until - 10) this.tracks.cover(); this.tracks.step(t, this.walkers(s)); }
 
     const jam = t < me.jamUntil;
     const late = clamp((t - this.start) / this.total, 0, 1);
     if (!this.target && !jam && t % 5 === 0) this.decide(t, self.x, self.z, late);
+    if (this.tracks && !this.target && t % 2 === 0) this.nose(map, this.tracks, t, self.x, self.z, solids); if (this.target) this.trail = null;
     // Not sure enough for a frame, but sure enough for a ribbon.
     if (me.card === 'bow' && !me.cardUsed && !this.target && t % 10 === 0) {
       const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > 9 && dist(v.x, v.z, self.x, self.z) < 9);
@@ -190,19 +283,19 @@ export class BotFarmer {
     }
     const live = this.target ? s.animals.find((a) => a.id === this.target && a.act !== Act.Caught) : undefined;
     const seen = !!live && Math.abs(wrap(yawTo(self.x, self.z, live.x, live.z) - this.yaw)) < 0.95
-      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, live.x, live.y + SPEC[live.sp].hit[1][1], live.z);
+      && clearLine(map, solids, this.clouds, 2.1, self.x, EYE, self.z, ...sticks(map, live));
     // Came out from behind the hay as something else: as far as anyone can tell, that is another animal.
     const other = seen && live.sp !== this.last.sp && t - this.last.seen > T(0.5);
     if (seen && !other) this.last = { x: live.x, z: live.z, sp: live.sp, seen: t };
     const lost = !seen && (t - this.last.seen > T(4) || dist(self.x, self.z, this.last.x, this.last.z) < 1.4);
     if (this.target && (!live || other || lost || t - this.targetAt > T(7) || jam)) { const m = this.mem.get(this.target); if (m) m.sus *= 0.55; this.target = 0; }
-    const prey = this.target ? (seen ? live! : null) : null, trail = this.target && !prey ? this.last : null;
+    const prey = this.target ? (seen ? live! : null) : null, trail = this.target ? (prey ? null : this.last) : this.trail ?? (this.clue && t - this.clue.t > (this.style === 'observe' ? WISE.late : 0) ? this.clue : null);
 
     let wantYaw = this.yaw, wantPitch = -0.12, turn = 2.4;
     let goal: P2 | null = null;
     if (prey && this.target) {
-      const d = dist(self.x, self.z, prey.x, prey.z), h = SPEC[prey.sp].hit[1];
-      wantYaw = yawTo(self.x, self.z, prey.x, prey.z); wantPitch = Math.atan2(prey.y + h[1] * prey.size - EYE, d); turn = 3.2;
+      const [px, py, pz] = sticks(map, prey), d = dist(self.x, self.z, px, pz);
+      wantYaw = yawTo(self.x, self.z, px, pz); wantPitch = Math.atan2(py - EYE, d); turn = 3.2;
       const off = Math.abs(wrap(wantYaw - this.yaw));
       if (d < FOCUS_RANGE - 1.2) {
         if (off < 0.3) msg.b |= B.aim;
@@ -211,15 +304,18 @@ export class BotFarmer {
       } else goal = prey;
     } else if (trail) {
       const d = dist(self.x, self.z, trail.x, trail.z);
-      wantYaw = yawTo(self.x, self.z, trail.x, trail.z); turn = 3.2; goal = trail;
+      wantYaw = yawTo(self.x, self.z, trail.x, trail.z); turn = 3.2; goal = this.target || d > 2 ? trail : null; if (!this.target) wantPitch = -Math.atan2(EYE, d + 1);
       if (d > 4) msg.b |= B.run;
     } else {
       // Patrol: amble between places, sweep the eyes.
       if (this.pi >= this.path.length || t - this.goalAt > T(14)) this.patrol(map, self.x, self.z, t);
       if (t > this.calm) goal = this.path[this.pi] ?? null;
+      const pile = this.heap >= 0 ? map.leaves[this.heap] : null, near = pile ? dist(self.x, self.z, pile.x, pile.z) : 99;
       if (t > this.lookAt) { this.lookAt = t + T(this.rng.range(1.2, 3)); this.look = this.rng.range(-0.9, 0.9); }
       const best = this.visible.length && this.rng.chance(0.5) ? this.visible[0] : null;
       wantYaw = goal ? yawTo(self.x, self.z, goal.x, goal.z) + this.look : best ? yawTo(self.x, self.z, best.x, best.z) : this.yaw + this.look * 0.2;
+      // Close enough to see what is inside. That takes a second.
+      if (pile && near < 2) { if (!this.heapAt) this.heapAt = t; goal = null; wantYaw = yawTo(self.x, self.z, pile.x, pile.z); wantPitch = -Math.atan2(EYE - 0.3, near); if (t - this.heapAt > T(1)) this.peep(pile, t); }
       const crowd = this.visible.filter((a) => dist(a.x, a.z, self.x, self.z) < 10);
       if (this.style === 'observe') {
         if (t >= me.grainAt && crowd.length >= 3 && this.rng.chance(0.05)) {
@@ -254,7 +350,71 @@ export class BotFarmer {
     return out;
   }
 
+  private *walkers(s: Snapshot): Iterable<Walker> { const w: Walker = { key: 0, x: 0, z: 0, y: 0, swim: false, act: 0 }; for (const a of s.animals) if (a.act !== Act.Caught) { w.key = a.id; w.x = a.x; w.z = a.z; w.y = a.y; w.swim = a.swim; w.act = a.act; yield w; } }
+  /** Winter: on a trail, or looking for the beginning of one. */
+  private nose(map: FarmMap, tr: Tracks, t: number, x: number, z: number, solids: readonly Collider[]): void {
+    const plain = (q: P2): boolean => dist(x, z, q.x, q.z) < WISE.eyes && Math.abs(wrap(yawTo(x, z, q.x, q.z) - this.yaw)) < 0.85 && clearLine(map, solids, this.clouds, 2.1, x, EYE, z, q.x, 0.08, q.z);
+    const live = (m: Mark): boolean => m.t >= 0 && t - m.t < MARK_LIFE * 0.9;
+    if (!this.trail) {
+      let best: Mark | null = null, bs = Infinity; const c = this.clue;
+      if (c) {
+        if (t - c.t > WISE.stale) { this.clue = null; return; }
+        if (!plain(c)) return;
+        // The first scuff outside the clean patch that is newer than what has happened here. Not always the right one.
+        for (const m of tr.marks) { if (!live(m) || m.t < c.t + T(0.6)) continue; const d = dist(m.x, m.z, c.x, c.z); if (d < MARK_CLEAN + MARK_STEP * 3 && m.t < bs && plain(m)) { bs = m.t; best = m; } }
+        if (best) { this.trail = { x: best.x, z: best.z, t: best.t, yaw: yawTo(c.x, c.z, best.x, best.z), from: t, worth: c.worth, sp: c.sp }; this.clue = null; this.path = []; } else if (dist(x, z, c.x, c.z) < 5 && t - c.t > WISE.late + T(3)) this.clue = null;
+        return;
+      }
+      // Nothing has happened. Any fresh trail leads to somebody.
+      if (t % 20 || this.style === 'hound' || (this.style !== 'track' && (this.visible.length || !this.rng.chance(WISE.curious)))) return;
+      for (const m of tr.marks) { if (!live(m) || t - m.t > T(7)) continue; const s = (t - m.t) * 0.05 + dist(m.x, m.z, x, z) * 0.3; if (s < bs && dist(m.x, m.z, this.cold.x, this.cold.z) > 5 && plain(m)) { bs = s; best = m; } }
+      if (best) this.trail = { x: best.x, z: best.z, t: best.t, yaw: NaN, from: t, worth: WISE.stroll, sp: -1 }, this.path = [];
+      return;
+    }
+    const q = this.trail;
+    if (t - q.from > T(14)) { this.trail = null; return; }
+    // The eyes run ahead, a few steps at a time, to the nearest newer mark that more or less goes on the same way; across a clean patch if need be.
+    for (let n = 0; n < 2; n++) {
+      let best: Mark | null = null, bs = Infinity;
+      for (const m of tr.marks) {
+        if (!live(m) || m.t < q.t) continue;
+        const d = dist(m.x, m.z, q.x, q.z); if (d < 0.2 || d > MARK_CLEAN * 2 + MARK_STEP) continue;
+        const bend = Number.isNaN(q.yaw) ? 0 : Math.abs(wrap(yawTo(q.x, q.z, m.x, m.z) - q.yaw)), far = d > MARK_STEP * 2.3;
+        if (bend > (far ? 1 : 2.2)) continue;
+        const s = d + bend * 0.5 + (m.t - q.t) * 0.02 + (far ? 2 : 0); if (s < bs) { bs = s; best = m; }
+      }
+      if (!best) break; if (!plain(best)) return;
+      q.yaw = yawTo(q.x, q.z, best.x, best.z); q.x = best.x; q.z = best.z; q.t = best.t;
+      if (n) return;
+    }
+    // That was the last one. Whoever is there now has made it, or happens to be lying there.
+    if (dist(x, z, q.x, q.z) > FOCUS_RANGE - 1 || !plain(q)) return;
+    const on = (a: SnapAnimal): number => dist(a.x, a.z, q.x + Math.sin(q.yaw || 0) * 0.8, q.z + Math.cos(q.yaw || 0) * 0.8), here = this.visible.filter((a) => on(a) < MARK_CLEAN + 1.2 && a.y < 0.3).sort((a, b) => on(a) - on(b));
+    if (!here.length) { if (t - q.t > T(1.5) && dist(x, z, q.x, q.z) < 5) { this.cold = { x: q.x, z: q.z, t }; this.trail = null; } return; }
+    if (t - q.t < T(1)) { const m = here.find((a) => a.speed > 0.3); if (m) here.splice(0, here.length, m); }
+    this.cold = { x: q.x, z: q.z, t }; this.trail = null;
+    // The voice has said what it was going to be.
+    const kin = here.filter((a) => a.sp === q.sp); if (kin.length) here.splice(0, here.length, ...kin);
+    if (this.style !== 'observe') { const a = here.find((o) => (this.mem.get(o.id)?.sus ?? 0) > -50); if (a) this.aimAt(a, t); } else here.slice(0, 3).forEach((a, i, l) => { this.mem.get(a.id)!.sus += (q.worth * (kin.length ? WISE.kin : 1) * (i ? 0.5 : 1)) / (1 + (l.length - 1) * 0.5); });
+  }
+  /** Autumn: what lies in this heap? Real animals do as well, but not for half a round. */
+  private peep(l: Collider, t: number): void {
+    const inside = this.visible.filter((a) => dist(a.x, a.z, l.x, l.z) < LEAF.r + 0.1);
+    for (const a of inside) { const m = this.mem.get(a.id)!; m.sus += m.still > T(26) ? WISE.lodger : 0.5; }
+    this.heaps.set(this.heap, inside.length ? -t : t); this.heap = -1; this.heapAt = 0; this.pi = this.path.length;
+  }
+  private rake(map: FarmMap, x: number, z: number, t: number): boolean {
+    if (!this.rules.piles || !map.leaves.length) return false;
+    // Back to where somebody was at home, later to where nobody was, and to begin with to the next best.
+    const due = map.leaves.map((l, i) => ({ l, i, d: dist(l.x, l.z, x, z), v: this.heaps.get(i) ?? -Infinity })).filter((q) => q.d < 24 && (q.v === -Infinity || (q.v < 0 ? t + q.v > T(27) : t - q.v > T(45)))).sort((a, b) => a.d - (a.v < 0 && a.v > -Infinity ? 12 : 0) - b.d + (b.v < 0 && b.v > -Infinity ? 12 : 0))[0];
+    if (!due || !this.rng.chance(WISE.rake)) return false;
+    this.look_(map, due.i, x, z, t);
+    return true;
+  }
+  private look_(map: FarmMap, i: number, x: number, z: number, t: number): void { const l = map.leaves[i], a = yawTo(l.x, l.z, x, z); this.heap = i; this.heapAt = 0; this.path = getNav(map, 'farmer').path(x, z, l.x + Math.sin(a) * 1.5, l.z + Math.cos(a) * 1.5) ?? []; this.pi = 0; this.goalAt = t; }
+
   private patrol(map: FarmMap, x: number, z: number, t: number): void {
+    this.heap = -1; if (this.rake(map, x, z, t)) return;
     // Where it has not been for a while, and not at the other end of the world.
     const far = map.zones.map((o, i) => ({ o, i, d: dist(o.x, o.z, x, z) })).filter((q) => q.d > 5 && !this.seenZones.includes(q.i)).sort((a, b) => a.d - b.d).slice(0, 4);
     const c = far.length ? this.rng.pick(far) : { o: this.rng.pick(map.zones), i: -1 }, o = c.o;
@@ -262,8 +422,15 @@ export class BotFarmer {
     this.path = getNav(map, 'farmer').path(x, z, o.x + this.rng.range(-2, 2), o.z + this.rng.range(-2, 2)) ?? []; this.pi = 0; this.goalAt = t;
   }
 
-  private listen(evs: readonly WorldEvent[], t: number, _x: number, _z: number): void {
+  private listen(map: FarmMap, evs: readonly WorldEvent[], t: number, x: number, z: number): void {
+    // Winter: whoever leaves a place where something has happened leaves a trail as well. Of two places the better one, if it is not too far.
+    const lead = (px: number, pz: number, worth: number, sp = -1): void => { if (this.tracks && !this.trail && !this.target && dist(x, z, px, pz) < 20 && (!this.clue || worth >= this.clue.worth)) this.clue = { x: px, z: pz, t, worth, sp }; };
     for (const e of evs) {
+      if (e.e === 'morph') lead(e.x, e.z, WISE.morph, e.b);
+      // A job that is done is no news by itself. One has to see it.
+      else if (e.e === 'trace' && e.k !== 'bike' && e.n && dist(x, z, e.x, e.z) < 24 && Math.abs(wrap(yawTo(x, z, e.x, e.z) - this.yaw)) < 0.85 && clearLine(map, NO_SOLIDS, this.clouds, 2.1, x, EYE, z, e.x, 0.9, e.z)) lead(e.x, e.z, WISE.trace);
+      else if (e.e === 'growl') { if (this.rules.piles && !this.target) { const i = map.leaves.findIndex((l) => dist(l.x, l.z, e.x, e.z) < LEAF.r); if (i >= 0) this.look_(map, i, x, z, t); } }
+      if (e.e === 'rain') { this.rain = { t: e.t, until: e.until }; this.fled.clear(); this.out.clear(); }
       if (e.e === 'morph') this.rumors.push({ kind: 'morph', x: e.x, z: e.z, tick: t, b: e.b, done: false });
       else if (e.e === 'growl' || e.e === 'spill' || e.e === 'grain' || e.e === 'quit') this.rumors.push({ kind: e.e, x: e.x, z: e.z, tick: t, b: 0, done: false });
       else if (e.e === 'trace') this.props!.apply(e);
@@ -310,6 +477,7 @@ export class BotFarmer {
         m.sus += food ? -2.5 : 3; if (food) m.fed = t;
       }
       if (h && !this.judged.has(a.id)) { const v = verdict(h, a, t); if (v) { this.judged.add(a.id); m.sus += v; } }
+      if (this.rules.showers && this.rain) this.drip(map, a, m, t);
       if (t - m.fed > T(40) * (SPEC[a.sp].full ?? 1) && gap < T(1)) m.sus += 0.12;
       m.sus *= 0.9975;
       m.sp = a.sp; m.x = a.x; m.z = a.z; m.act = a.act; m.seen = t;
@@ -342,7 +510,16 @@ export class BotFarmer {
     }
   }
 
+  /** Spring: it has been pouring for a while, and this one hates it. Does it stand there although the others have run? If nobody has, that says nothing. */
+  private drip(map: FarmMap, a: SnapAnimal, m: Memory, t: number): void {
+    const r = this.rain!; if (t < r.t + T(5) || t > r.until - T(1) || WET & (1 << a.sp) || a.speed > 0.6 || this.out.has(a.id)) return;
+    if (dry(map, a.sp, a.x, a.z)) { if (!this.fled.has(a.id)) { this.fled.add(a.id); m.sus -= 2; } return; }
+    if (this.fled.size < 2) return;
+    this.out.add(a.id); m.sus += (WISE.soaked * this.fled.size) / (this.fled.size + this.out.size);
+  }
+
   private decide(t: number, x: number, z: number, late: number): void {
+    if (this.style === 'track' || this.style === 'hound') return;
     if (this.style === 'spray') { const a = this.visible.find((v) => (this.mem.get(v.id)?.sus ?? 0) > -50); if (a) this.aimAt(a, t); return; }
     // The last frame is not for guessing.
     const bar = (15 - 8 * late) * this.nerve * (this.film <= 1 ? 1.6 : 1);

@@ -2,8 +2,10 @@
 import { FILLS, type Board } from '../../shared/protocol.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, setText } from './dom.ts';
+import type { Season } from '../../shared/season.ts';
+import { createYear } from './season.ts';
 
-export interface BoardView extends View { set(b: Board, host: boolean): void }
+export interface BoardView extends View { set(b: Board, host: boolean, next: Season): void }
 
 type Switch = 'cards' | 'events' | 'voice' | 'calling' | 'match';
 const SWITCHES: readonly Switch[] = ['cards', 'events', 'match', 'voice', 'calling'];
@@ -19,9 +21,9 @@ export function createBoard(ctx: Ctx): BoardView {
     const input = h('input', { attrs: { type: 'radio', name: 'ld-fill', value: n, id: `ld-fill-${n}`, 'data-keep': `ld-fill-${n}` }, on: { change: () => ctx.actions.board({ fill: n }) } }), word = h('span', { text: String(n) });
     return { n, input, word, el: h('label', {}, input, word) };
   });
-  const seg = h('div', { class: 'seg', attrs: { role: 'radiogroup' } }, ...fills.map((f) => f.el)), filled = h('em');
-  const el = h('section', { class: 'board' }, h('i', { class: 'string' }), h('i', { class: 'string' }), h('div', { class: 'cork' }, title, sub, h('ul', {}, ...rows.map((r) => r.el), h('li', { class: 'fill' }, fillWord, seg, filled))));
-  let b: Board | null = null, host = false;
+  const seg = h('div', { class: 'seg', attrs: { role: 'radiogroup' } }, ...fills.map((f) => f.el)), filled = h('em'), year = createYear(ctx);
+  const el = h('section', { class: 'board' }, h('i', { class: 'string' }), h('i', { class: 'string' }), h('div', { class: 'cork' }, title, sub, h('ul', {}, ...rows.map((r) => r.el), h('li', { class: 'fill' }, fillWord, seg, filled), year.el)));
+  let b: Board | null = null, host = false, due: Season = 'summer';
 
   function draw(): void {
     if (!b) return;
@@ -37,7 +39,8 @@ export function createBoard(ctx: Ctx): BoardView {
       setText(r.state, t(on && !moot ? 'board.on' : 'board.off')); r.state.className = on && !moot ? 'on' : ''; r.el.classList.toggle('moot', moot);
     }
     seg.hidden = !host; filled.hidden = host; setText(filled, now.fill ? String(now.fill) : t('board.fill.0')); filled.className = now.fill ? 'on' : '';
+    year.set(now.season, host, due);
     for (const f of fills) { f.input.checked = f.n === now.fill; if (!f.n) setText(f.word, t('board.fill.0')); }
   }
-  return { el, set(next, mine) { b = next; host = mine; draw(); }, relang: draw };
+  return { el, set(next, mine, then) { b = next; host = mine; due = then; draw(); }, relang: draw };
 }

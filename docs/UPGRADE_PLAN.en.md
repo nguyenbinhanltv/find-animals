@@ -14,7 +14,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **D** | Tasks, new win rules, ghosts | L | Done, together with C |
 | **E** | Ten events | L | Done |
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
-| **G** | Four seasons | L | Researched and planned, nothing built |
+| **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -269,7 +269,7 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | Who picks the season? | By default it goes round: **summer, autumn, winter, spring**, one per round. The host can fix one | Seasons tied to the real calendar lock people out. Summer comes first because today's balance was measured in that setting |
 | Change during a round? | No | Four minutes are too short to learn the rules again |
 | The two legs of a duel | Same season | The times have to be comparable |
-| Is winter snow or frost? | **Hoar frost:** white roofs, hay and grass tips. Yard, roads and the ground under trees stay bare | Closer to northern Vietnam. On an all-white farm white coats vanish and dark ones stand out |
+| Is winter snow or frost? | **Hoar frost:** white roofs, hay and grass tips. Yard, roads and the ground under trees stay bare | On an all-white farm white coats vanish and dark ones stand out |
 | Can the frozen lake be walked on? | Not yet. Thin ice and mist at the rim only | It needs new walking maps and new braking for every animal, and takes the diving chore from ducks and geese |
 | What if a season upsets the balance? | Its rule is switched off, its look stays | Look and rule have separate switches |
 
@@ -278,8 +278,8 @@ Always on: **mind the boots**. Animals step aside when the Farmer runs at them, 
 | | Spring | Summer | Autumn | Winter |
 |---|---|---|---|---|
 | **Light** | Soft morning, drizzle | Noon, green and clear | Golden afternoon, as today | Early morning, bluish, thin mist |
-| **Plants** | Peach and plum blossom, a red cotton tree at the gate | Dark green crowns, lotus on the lake, a flame tree | Orange crowns, leaves on the ground, yellow daisies | Bare branches, one red-leaved almond tree, rows of mustard |
-| **Props** | A cake pot on a wood fire, a stall with peach branches and kumquats | Straw drying on the paths, a water jar with a coconut ladle | Star lanterns at the market, rice sheaves | Smouldering husk heaps, full hay racks |
+| **Plants** | Apple and cherry blossom, a magnolia at the gate, tulips and daffodils | Dark green crowns, water lilies on the lake, one cherry tree full of fruit | Maples in orange and rust, leaves on the ground, yellow daisies | Bare branches, one rowan with red berries, rows of winter cabbage |
+| **Props** | A copper kettle on a wood fire, a cart with tulips and daffodils | Cut hay drying on the paths, a rain barrel with a tin dipper | Carved pumpkins on the gate and the posts, wheat sheaves | An iron fire barrel, full hay racks |
 | **In the air** | Petals, drizzle | Nothing, clear sky | Leaves | Frost dust, flakes when it snows |
 | **Sound** | Light rain, dripping eaves, frogs | Cicadas that all stop at once | Crickets, dry leaves, wild geese passing | No insects, low wind, a crackling fire |
 | **On the briefing** | Watch who runs from the rain. | Find some shade. | Any heap of leaves may be breathing. | Do not lie alone. |
@@ -298,9 +298,9 @@ No species gets a new key. A season only changes **where animals rest, where the
 | Pig | Roots in soft earth | Wallows, then rests in the shade | Roots under the trees | Piles up in the barn |
 | Goat | Runs from the rain | High up where there is a breeze | Eats the leaf heaps | Stays on the bales |
 | Sheep | Under a roof when it rains | All under one tree | Spreads out to graze | Tight together at the hay |
-| Buffalo | Ignores the rain | Long wallow, hardly walks | Chews by the sheaves | Lies by the husk heap |
+| Buffalo | Ignores the rain | Long wallow, hardly walks | Chews by the sheaves | Lies by the fire barrel |
 | Dog | Chases about, muddy | Lies under a tree | Carries sticks, rolls in leaves | Runs in circles |
-| Cat | Under the eaves | Stretched out on cool stone | In the sun on a tray | Curled up by the husk heap |
+| Cat | Under the eaves | Stretched out on cool stone | In the sun on a tray | Curled up by the fire barrel |
 | Rabbit | Nibbles shoots | In the burrow at noon | Near the vegetables | Livelier, digs more |
 
 Starting values: 70 % of the animals choose a seasonal place to rest, at most 45 % of the herd is there at once, and at least 20 % of each species ignore the season. Behaving differently is therefore suspicious and never proof.
@@ -353,6 +353,23 @@ The first download is 3.05 MB today, which is right at the limit of about 3 MB. 
 
 Winter comes before autumn and spring because it is the riskiest and the most wanted. If time runs short, release 1 plus G6 already gives the farm four real seasons.
 
+### Built differently
+
+| Planned | Built | Why |
+|---|---|---|
+| Release 2 after a real evening | Both releases at once | You asked for the whole wave. Every rule has its own switch in `src/shared/season.ts`, so an evening with friends can still undo one without touching the look |
+| The herd lies down by an iron fire barrel | The barrel stands outside the fence. Inside, where the herd lies down, are small fires in rings of field stones, and barn lanterns hang on the gate and the barn | Everything there is now what a Western family farm puts out |
+| One sees 0.7 m into a heap | 0.65 m, and small animals sink up to 26 cm into the leaves | The head of a hen stuck out of the top and was seen from everywhere |
+| At least 20 % of each species ignore the season | As planned, and it is the same ones all round. About one in eight never minds the rain either | An animal that keeps changing its mind would look like a person |
+| Geese look up when wild geese pass | Everybody hears them and many species look up, as a small event of its own | Otherwise only the sound would have been there |
+| 18 seconds of rain in every minute | 14 seconds, every two minutes or so, and the round is 12 seconds longer | Everybody spent so long under a roof that the bot hiders did not finish their chores, and the Farmer won 65–70 % |
+| Snow replaces the sprinklers in winter | And there are no sprinklers in spring either | A lawn sprinkler in the rain makes no sense |
+| Petals, leaves and frost have one draw call | One for the air, two for all props of a season | The parts that shine in the dark need a material of their own |
+
+**Errands.** Real animals do each kind of chore as often as before, within 25 %, with one exception: the gate latch is tried about a third less often.
+
+**Not shown yet.** That a season costs less than 5 % more frame time (the measurements lie between −6 and +3 %, on a computer that was busy with other things), and that 9 of 10 people name the season from a picture, because nobody has been asked. Numbers: [PLAYTEST.md](PLAYTEST.md).
+
 ### Later, and never
 
 - **Later:** a sack coat for the buffalo (real: below 12 °C they are dressed in sacks or blankets), rice fields that change colour outside the fence, ice that can be walked on.
@@ -360,8 +377,7 @@ Winter comes before autumn and spring because it is the riskiest and the most wa
 
 ### Not known yet
 
-- Nobody has rendered a season. The expected cost of 0.2–0.5 ms per frame is an estimate.
-- Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not, so it also needs a contrast test on pictures, and people.
+- Bots do not see coats, frost or bare crowns. A tournament can call a season fair that is not. The coats were checked against the ground by calculation, but not by people.
 - How well people follow marks, and whether they enjoy it.
 
 ## 9. Not included

@@ -2,9 +2,14 @@
 import { Room, type Link, type Player } from '../shared/room.ts';
 import { decodeSnapshot, PROTOCOL, type ClientMsg, type ServerMsg, type Snapshot } from '../shared/protocol.ts';
 import { TICK_RATE } from '../shared/constants.ts';
+import { isPick, SEASONS, type Season } from '../shared/season.ts';
+import { forever } from './keep.ts';
 
 export interface ConnEvents { msg(m: ServerMsg): void; snap(s: Snapshot): void; lost(): void }
 export interface Conn { readonly local: boolean; send(m: ClientMsg): void; /** Called every frame. */ pump(now: number): void; close(): void }
+
+/** The season of the last practice. The next one goes on from there, so that nobody meets the frost for the first time in front of friends. */
+const LAST = 'lo-duoi-practice';
 
 export class LocalConn implements Conn {
   readonly local = true;
@@ -14,8 +19,10 @@ export class LocalConn implements Conn {
   private inbox: (() => void)[] = [];
   constructor(name: string, practice: 'hider' | 'farmer' | null, private ev: ConnEvents) {
     this.room = new Room('SOLO', (Math.random() * 2 ** 31) | 0, practice ?? 'hider');
+    // ?season=winter: for whoever wants to look at one of them in peace.
+    const s = new URLSearchParams(location.search).get('season'); if (isPick(s)) this.room.board.season = s; else this.room.from(SEASONS.indexOf(forever.get(LAST) as Season) + 1);
     const link: Link = {
-      send: (m) => { const c = structuredClone(m); this.inbox.push(() => this.ev.msg(c)); },
+      send: (m) => { const c = structuredClone(m); if (c.t === 'phase' && c.phase === 'hunt' && !isPick(s)) forever.set(LAST, c.season); this.inbox.push(() => this.ev.msg(c)); },
       snap: (b) => { const s = decodeSnapshot(b); this.inbox.push(() => this.ev.snap(s)); },
     };
     const p = this.room.join(name, link);

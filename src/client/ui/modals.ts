@@ -4,13 +4,14 @@ import type { Quality, Settings } from '../contracts.ts';
 import type { Ctx, View } from './ctx.ts';
 import { h, icon, key, setText, type Child } from './dom.ts';
 import { CHORE_KINDS } from '../../shared/chores.ts';
-import { HAPS } from '../../shared/happenings.ts';
+import { HAPS, WET } from '../../shared/happenings.ts';
+import { SEASONS } from '../../shared/season.ts';
 import { ALL_SPECIES } from '../../shared/species.ts';
 import { whoCan } from './errands.ts';
-import { BIKE, CALL, callOf, CARD, CHORE, CROSS, GATE, GHOST, GRAIN, GROUP, HAP, HAT, HORN, LIST, MIC, MORPH, mouse, SPECIES_HEAD, TAIL, TRAPCAM, VERBS, WHEEL } from './icons.ts';
+import { BIKE, CALL, callOf, CARD, CHORE, CROSS, GATE, GHOST, GRAIN, GROUP, HAP, HAT, HORN, LIST, MIC, MORPH, mouse, RAIN, SEASON, SPECIES_HEAD, TAIL, TRAPCAM, VERBS, WHEEL } from './icons.ts';
 import type { Key } from './i18n.ts';
 
-const PAGES = ['rules', 'events', 'chores', 'herd'] as const;
+const PAGES = ['rules', 'events', 'chores', 'herd', 'seasons'] as const;
 
 export interface Modals extends View { settings(): void; help(): void; paused(on: boolean): void; readonly open: boolean; readonly curtain: HTMLElement }
 
@@ -75,12 +76,15 @@ export function createModals(ctx: Ctx): Modals {
         h('section', { class: 'side f' }, h('h3', {}, icon(HAT), t('farmer')), h('p', { class: 'creed', text: t('help.f') }),
           h('ul', {}, walk(), line([icon(mouse('r'), 'ms')], null, t('help.aim')), line([icon(mouse('l'), 'ms')], null, t('help.shoot')), line([key('R')], BIKE, t('help.hand')), line([key('E')], GRAIN, t('help.grain')), line([key('G')], GROUP, t('help.group')), line([key('F')], CARD.quickfix, t('help.card')), line(hold('V'), HORN, t('help.horn')), line(hold('Tab'), null, t('help.net'))),
           h('p', { text: t('help.f2') }), h('p', { text: t('help.f1') }), h('p', { class: 'extra' }, icon(TRAPCAM), t('help.f3'))))];
-    const events = (): Child[] => [h('p', { class: 'creed', text: t('help.events1') }), h('ul', { class: 'almanac day' }, ...HAPS.map((k) => h('li', {}, icon(HAP[k]), h('div', {}, h('b', { text: t(`hap.${k}`) }), h('span', { text: t(`hap.${k}.x`) })))))];
+    const events = (): Child[] => [h('p', { class: 'creed', text: t('help.events1') }), h('ul', { class: 'almanac day' }, ...([...HAPS, 'snow'] as const).map((k) => h('li', {}, icon(HAP[k]), h('div', {}, h('b', { text: t(`hap.${k}`) }), h('span', { text: t(`hap.${k}.x`) })))))];
     const chores = (): Child[] => [h('p', { class: 'creed', text: t('help.chores1') }), h('ul', { class: 'almanac' }, ...CHORE_KINDS.map((k) => h('li', {}, icon(CHORE[k]), h('div', {}, h('div', { class: 'row' }, h('b', { text: t(`job.${k}`) }), whoCan(ctx, k)), h('span', { text: t(`jobx.${k}`) })))))];
     const herd = (): Child[] => [h('p', { class: 'creed', text: t('help.herd1') }), h('ul', { class: 'almanac' }, ...ALL_SPECIES.map((sp) => h('li', {}, icon(SPECIES_HEAD[sp]), h('div', {}, h('b', { text: t(`sp.${sp}`) }), h('span', { text: t(`blurb.${sp}`) }),
       h('div', { class: 'tricks' }, ...[...VERBS[sp], callOf(sp)].map((svg, i) => h('span', {}, icon(svg), t(`verb.${sp}.${i + 1}` as Key))))))))];
+    const heads = (list: readonly number[]): Child[] => list.map((sp) => h('span', { class: 'head', attrs: { role: 'img', 'aria-label': t(`sp.${sp}` as Key) } }, icon(SPECIES_HEAD[sp])));
+    const seasons = (): Child[] => [h('p', { class: 'creed', text: t('help.seasons1') }), h('ul', { class: 'almanac year' }, ...SEASONS.map((s) => h('li', {}, icon(SEASON[s]), h('div', {}, h('b', { text: t(`season.${s}`) }), h('span', { text: t(`seasonx.${s}`) }))))),
+      h('div', { class: 'wets' }, icon(RAIN), h('span', {}, h('b', { text: t('seasonx.run') }), ...heads(ALL_SPECIES.filter((sp) => !(WET & (1 << sp))))), h('span', {}, h('b', { text: t('seasonx.stay') }), ...heads(ALL_SPECIES.filter((sp) => WET & (1 << sp)))))];
     box.replaceChildren(h('div', { class: 'sheet rules' }, h('header', {}, h('b', { class: 'q', text: '?' }), h('h2', { text: t('help'), attrs: { id: 'ld-dlg', tabindex: -1, autofocus: true } }), tabs, closer()),
-      ...(page === 'rules' ? rules() : page === 'events' ? events() : page === 'chores' ? chores() : herd()),
+      ...(page === 'rules' ? rules() : page === 'events' ? events() : page === 'chores' ? chores() : page === 'herd' ? herd() : seasons()),
       h('button', { class: 'plank teal', attrs: { type: 'button' }, on: { click: () => box.close() } }, h('span', { class: 'paint', text: t('done') }))));
   }
 

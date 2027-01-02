@@ -15,7 +15,7 @@ Các phần này cần nhau:
 
 ## 2. Thứ tự làm
 
-**Tiến độ ngày 2/1/2027:** A, B, C, D, E, F đã xong. G mới là kế hoạch.
+**Tiến độ ngày 2/1/2027:** cả bảy đợt A, B, C, D, E, F, G đã xong. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
 
 | Đợt | Nội dung | Cỡ | Vì sao ở vị trí này |
 |---|---|---|---|
@@ -243,7 +243,7 @@ Ngoài ra, luôn bật: **né ủng**, thú dạt ra khi Nông Dân chạy tới
 | Ai chọn mùa? | Mặc định xoay vòng: **hạ, thu, đông, xuân**, mỗi ván một mùa. Chủ phòng khóa được một mùa | Khóa theo lịch thật thì nhiều người chơi cả tuần chỉ thấy một mùa. Hạ đứng đầu vì các số cân bằng hiện tại đo ở cảnh này |
 | Đổi mùa giữa ván? | Không | 4 phút quá ngắn để học lại luật |
 | Hai lượt đấu đôi | Cùng một mùa | Để so thời gian cho công bằng |
-| Mùa đông là tuyết hay sương muối? | **Sương muối:** mái nhà, rơm, ngọn cỏ trắng. Sân, đường và gốc cây vẫn trơ đất | Gần với miền Bắc thật hơn. Cả trại trắng xóa thì con thú lông trắng gần như tàng hình, con lông đen thì lộ rõ |
+| Mùa đông là tuyết hay sương muối? | **Sương muối:** mái nhà, rơm, ngọn cỏ trắng. Sân, đường và gốc cây vẫn trơ đất | Cả trại trắng xóa thì con thú lông trắng gần như tàng hình, con lông đen thì lộ rõ |
 | Đi trên hồ đóng băng? | Chưa. Chỉ có băng mỏng và hơi nước ở mép hồ | Phải làm lại đường đi và cách phanh của mọi con thú, lại lấy mất việc lặn của vịt và ngỗng |
 | Mùa nào làm lệch cân bằng thì sao? | Tắt luật của mùa đó, giữ cảnh | Cảnh và luật có công tắc riêng |
 
@@ -252,8 +252,8 @@ Ngoài ra, luôn bật: **né ủng**, thú dạt ra khi Nông Dân chạy tới
 | | Xuân | Hạ | Thu | Đông |
 |---|---|---|---|---|
 | **Ánh sáng** | Sáng dịu, mưa bụi | Trưa, xanh và trong | Chiều vàng như hiện nay | Sáng sớm, hơi xanh, sương mỏng |
-| **Cây cối** | Đào hồng, mận trắng, cây gạo đỏ ở cổng | Tán xanh đậm, sen nở trong hồ, cây phượng | Tán vàng cam, lá rụng đầy gốc, cúc vàng | Cành trơ, cây bàng lá đỏ, luống cải |
-| **Đồ vật riêng** | Nồi bánh chưng trên bếp củi, sạp bán đào và quất | Rơm phơi trên đường, chum nước gáo dừa | Đèn ông sao ở chợ, bó lúa | Đống trấu âm ỉ khói, máng cỏ khô đầy |
+| **Cây cối** | Hoa táo, hoa anh đào, cây mộc lan ở cổng, tulip và thuỷ tiên vàng | Tán xanh đậm, hoa súng trong hồ, một cây anh đào trĩu quả | Cây phong vàng cam, lá rụng đầy gốc, cúc vàng | Cành trơ, một cây thanh lương trà đầy quả đỏ, luống bắp cải mùa đông |
+| **Đồ vật riêng** | Nồi đồng treo trên bếp củi, xe bán tulip và thuỷ tiên | Cỏ cắt phơi trên đường, thùng gỗ hứng nước mưa với gáo thiếc | Bí ngô khắc mặt trên cổng và cọc, bó lúa mì | Thùng sắt đốt lửa, máng cỏ khô đầy |
 | **Trong không khí** | Cánh hoa, mưa bụi | Không có gì, trời quang | Lá bay | Hạt sương, lúc có tuyết rơi thì thành bông |
 | **Âm thanh** | Mưa nhỏ, mái nhỏ giọt, ếch | Ve kêu rồi im bặt cùng lúc | Dế, lá khô, ngỗng trời bay qua | Không côn trùng, gió thấp, củi nổ lách tách |
 | **Câu trên phiếu** | Nhìn xem ai chạy mưa. | Tìm bóng râm mà nằm. | Đống lá nào cũng có thể đang thở. | Đừng nằm một mình. |
@@ -272,9 +272,9 @@ Không loài nào có phím mới. Mùa chỉ đổi **chỗ nằm, chỗ đứn
 | Heo | Ủi đất mềm | Đầm bùn rồi nằm râm | Ủi dưới gốc cây | Chen nhau trong chuồng |
 | Dê | Chạy mưa | Nằm chỗ cao có gió | Gặm đống lá | Ở trên kiện rơm |
 | Cừu | Đứng dưới mái khi mưa | Túm dưới một gốc cây | Tản ra gặm cỏ | Đứng khít bên máng cỏ |
-| Trâu | Mặc kệ mưa | Đầm lâu, lười đi | Nhai bên bó lúa | Nằm cạnh đống trấu |
+| Trâu | Mặc kệ mưa | Đầm lâu, lười đi | Nhai bên bó lúa mì | Nằm cạnh thùng lửa |
 | Chó | Chạy nhảy, lấm bùn | Nằm dưới gốc cây | Tha que, lăn trong lá | Chạy vòng vòng |
-| Mèo | Nép dưới hiên | Duỗi dài trên đá mát | Phơi nắng trên mẹt | Cuộn tròn bên đống trấu |
+| Mèo | Nép dưới hiên | Duỗi dài trên đá mát | Phơi nắng trên khay gỗ | Cuộn tròn bên thùng lửa |
 | Thỏ | Gặm mầm non | Ở trong hang lúc trưa | Quanh luống rau | Nhanh nhẹn hơn, hay đào |
 
 Mức khởi điểm: 70 % con vật chọn chỗ nằm theo mùa, nhiều nhất 45 % đàn ở đó cùng lúc, và ít nhất 20 % mỗi loài không theo. Nhờ vậy làm khác đàn chỉ đáng ngờ chứ không phải bằng chứng.
@@ -304,7 +304,7 @@ Mỗi mùa nhiều nhất một luật. Luật nào cũng có phần lợi cho c
 
 | # | Việc | Cỡ | Đạt khi |
 |---|---|---|---|
-| 1 | **Số mùa.** Một số 0–3 do máy chủ gửi, bảng chủ sân, báo trước mùa kế tiếp ở màn kết quả | S | Hai phòng khác mùa chạy cùng lúc không lẫn nhau. Người vào muộn thấy đúng mùa. Cùng một ván cho kết quả y hệt ở cả bốn mùa |
+| 1 | **Số mùa.** Tên mùa do máy chủ gửi, bảng chủ sân, báo trước mùa kế tiếp ở màn kết quả | S | Hai phòng khác mùa chạy cùng lúc không lẫn nhau. Người vào muộn thấy đúng mùa. Cùng một ván cho kết quả y hệt ở cả bốn mùa |
 | 2 | **Cây, cỏ, ánh sáng.** Đổi màu ngay trong lúc vẽ, không vẽ lại mặt đất. Tán lá tách riêng để mùa đông trơ cành | M | Đổi mùa không khựng quá 20 ms. Mỗi mùa chậm hơn hiện nay không quá 5 %. Chủ phòng bấm mùa nào thì sảnh đổi ngay |
 | 3 | **Mặt đông.** Trắng ở chỗ ngửa lên trời, không trắng dưới mái. Mép hồ có băng | M | Cả 40 bộ lông nhìn rõ trên bốn loại nền ở 10 m và 30 m |
 | 4 | **Không khí.** Cánh hoa, mưa, lá, tuyết chung một lớp vẽ | S | Một lượt vẽ. Mức hình nào cũng thấy như nhau |
@@ -320,20 +320,36 @@ Lần tải đầu hiện là 3,05 MB, đúng sát trần khoảng 3 MB. Con cá
 | 7 | **Bot biết nhìn dấu vết**, giải đấu bot nhận thêm mùa | M | Có mốc 400 ván cho mỗi số người, chưa bật luật mùa |
 | 8 | **Vết trong sương** | M | Không tốn thêm băng thông. Người và thú đi cùng đường thì vệt giống hệt. Nông Dân chỉ lần theo vệt thắng dưới 50 % |
 | 9 | **Đống lá** | M | Con nào cũng chụp được từ 1,5 m và khuất từ 6 m. Ai nằm lì trong lá cả ván thắng dưới 10 % |
-| 10 | **Mưa rào** | S–M | Hai phe nghe cùng một tầm. Không mưa trong 4 giây trước sự kiện cần nghe |
+| 10 | **Mưa rào** | S–M | Hai phe nghe cùng một tầm. Không cơn mưa nào bắt đầu trong vòng 4 giây trước hoặc sau sự kiện cần nghe |
 | 11 | **Chốt số** bằng giải đấu bot, 400 ván mỗi mùa và mỗi số người | M | Nông Dân thắng 35–65 % ở mọi mùa. Hai mùa lệch nhau không quá 10 điểm |
 
 Mùa đông làm trước thu và xuân vì rủi ro nhất và đáng chờ nhất. Nếu thiếu thời gian, bản 1 cộng việc số 6 đã đủ để trại có bốn mùa thật.
 
-### G6. Để sau, và không làm
+### G6. Những chỗ làm khác kế hoạch
+
+| Kế hoạch | Đã làm | Lý do |
+|---|---|---|
+| Bản 2 chờ một buổi chơi thật | Làm cả hai bản một lượt | Bạn bảo làm trọn đợt. Mỗi luật có công tắc riêng trong `src/shared/season.ts`, chơi thật thấy luật nào dở thì tắt luật đó, cảnh vẫn giữ |
+| Thú nằm quanh thùng sắt đốt lửa | Thùng lửa đặt ngoài hàng rào. Trong sân, chỗ thú nằm, là bếp lửa nhỏ quây đá; cổng và chuồng treo đèn bão | Đồ vật giờ toàn là thứ một nông trại phương Tây bày ra |
+| Nhìn sâu 0,7 m vào đống lá | 0,65 m, và con nhỏ lún xuống tới 26 cm | Đầu gà ló ra trên đống lá, đứng đâu cũng thấy |
+| Ít nhất 20 % mỗi loài không theo mùa | Đúng như vậy, và là những con cố định suốt ván. Thêm khoảng một phần tám không bao giờ sợ mưa | Con vật cứ đổi ý thì trông giống người |
+| Ngỗng ngẩng đầu khi ngỗng trời bay qua | Cả trại cùng nghe, nhiều loài cùng ngẩng lên, thành một chuyện nhỏ riêng | Nếu không thì chỉ có mỗi tiếng kêu |
+| Mỗi phút khoảng 18 giây mưa | 14 giây, khoảng hai phút một trận, và ván dài thêm 12 giây | Trú mưa lâu quá thì phe trốn (bot) không kịp làm việc vặt, Nông Dân thắng tới 65–70 % |
+| Mùa đông tuyết rơi thay vòi tưới | Mùa xuân cũng không có vòi tưới | Trời mưa mà tưới cỏ thì vô lý |
+| Cánh hoa, lá, sương chung một lượt vẽ | Một lượt cho không khí, hai lượt cho mọi đồ vật của mùa | Phần phát sáng trong tối cần chất liệu riêng |
+
+**Việc vặt.** Thú thật vẫn làm mỗi loại việc vặt nhiều như trước, lệch không quá 25 %, trừ một việc: chốt cổng bị nghịch ít hơn khoảng một phần ba.
+
+**Chưa chứng minh được.** Mỗi mùa tốn thêm dưới 5 % thời gian mỗi khung hình (đo ra từ −6 đến +3 %, nhưng lúc đó máy đang bận việc khác), và 9 trên 10 người nhìn ảnh gọi đúng tên mùa, vì chưa hỏi ai. Số đo: [PLAYTEST.md](PLAYTEST.md).
+
+### G7. Để sau, và không làm
 
 - **Để sau:** trâu mặc áo bao tải (có thật: dưới 12 °C người ta may áo cho trâu bằng bao tải hoặc chăn), ruộng lúa đổi màu ngoài hàng rào, băng đi được trên hồ.
 - **Không làm:** mùa theo lịch thật, đổi mùa giữa ván, mỗi loài một kiểu dấu chân, thú thở dốc khi phơi nắng (chỉ người đang làm việc mới bị), tuyết mù che tầm nhìn (máy người chơi ngay thẳng mới bị mù), pháo, bàn thờ, ông già Noel.
 
-### G7. Điều còn chưa biết
+### G8. Điều còn chưa biết
 
-- Chưa ai dựng thử hình mùa nào. Mức chậm thêm 0,2–0,5 ms mỗi khung là ước tính.
-- Bot không thấy màu lông, sương hay cành trơ. Giải đấu bot có thể báo cân bằng trong khi người thật thấy lệch, nên cần bài đo độ tương phản trên ảnh và người chơi thật.
+- Bot không thấy màu lông, sương hay cành trơ. Giải đấu bot có thể báo cân bằng trong khi người thật thấy lệch. Độ tương phản của bộ lông với mặt đất mới được tính bằng máy, chưa có người nhìn thử.
 - Người thật lần theo vệt giỏi tới đâu, và có thấy vui không.
 
 ## 10. Những thứ vẫn không lấy

@@ -4,6 +4,7 @@ import { NO_SOLIDS, raycast, type CartPose } from '../../shared/collide.ts';
 import { BARN_DOOR, GATE, type FarmMap, type Yard } from '../../shared/map.ts';
 import { clamp, lerp, smooth, wrap } from '../../shared/math.ts';
 import type { Props } from '../../shared/props.ts';
+import type { Season } from '../../shared/season.ts';
 import type { Quality } from '../contracts.ts';
 import { CartView, Piles, type Pile } from './farm-cart.ts';
 import { Kit } from './farm-kit.ts';
@@ -12,6 +13,7 @@ import { PropsView } from './farm-props.ts';
 import { buildStatic, Rustle, type StaticWorld } from './farm-static.ts';
 import { Ground } from './ground.ts';
 import { PAINT, paintMaterial, TORCHLIGHT } from './paint.ts';
+import { landTexture, LOOKS, turn, YEAR, type Look } from './seasons.ts';
 import { Sign } from './sign.ts';
 import { DARK, LOOK, Sky, SUN_DIR } from './sky.ts';
 import { Water } from './water.ts';
@@ -27,10 +29,9 @@ const SHADOW = { low: 0, medium: 1024, high: 2048 } as const;
 const REACH = { low: 0, medium: 20, high: 27 } as const;
 
 export interface FarmParts { kit: THREE.Object3D | null; kit2: THREE.Object3D | null; kit3: THREE.Object3D | null; cart: THREE.Object3D | null }
-/** The lamp of the sky and the light from everywhere, by day and when the power is gone. */
-const SUN = { day: new THREE.Color('#ffe5b8'), night: new THREE.Color('#86a8ff'), on: 3.4, off: 0.13 } as const;
-const FILL = { sky: new THREE.Color('#c3d3ec'), ground: new THREE.Color('#ecd2ac'), skyN: new THREE.Color('#5a80f0'), groundN: new THREE.Color('#22357c'), on: 1.65, off: 0.15 } as const;
-const FOG = { day: new THREE.Color(LOOK.fogColor), night: new THREE.Color(DARK.fog), clear: new THREE.Color(LOOK.clear), clearN: new THREE.Color(DARK.clear) } as const;
+/** The moon, and the light from everywhere when the power is gone. By day both are up to the season. In the dark all of them are alike. */
+const MOON = { color: new THREE.Color('#86a8ff'), power: 0.13 } as const;
+const GLOOM = { sky: new THREE.Color('#5a80f0'), ground: new THREE.Color('#22357c'), power: 0.15, fog: new THREE.Color(DARK.fog), clear: new THREE.Color(DARK.clear) } as const;
 /** How far one sees in the dark, and how much of the moon reaches the eye: everybody, and the Farmer, who has a torch and is blind beside it. */
 const SEES = { all: { near: 3, far: 20, moon: 1.8 }, farmer: { near: 1, far: 9, moon: 0.3 } } as const;
 /** A yard that has been built once is kept: rounds begin in the blink of an eye. */
@@ -54,6 +55,9 @@ export class FarmView {
   private readonly shafts: THREE.Mesh;
   private readonly torch = new Torch();
   private dark = 0;
+  /** The Farmer's own eyes. */
+  private his = false;
+  private look: Look = LOOKS.summer;
   private sign: Sign | null = null;
   private vane: THREE.Mesh | null = null;
   private readonly yards = new Map<Yard, Built>();
@@ -71,13 +75,14 @@ export class FarmView {
     this.root.name = 'farm';
     scene.fog = new THREE.Fog(LOOK.fogColor, LOOK.fogNear, LOOK.fogFar);
     scene.background = new THREE.Color(LOOK.clear);
+    YEAR.uLies.value = landTexture((k) => this.kit.get(k).geo);
 
-    this.sun = new THREE.DirectionalLight(SUN.day, SUN.on);
+    this.sun = new THREE.DirectionalLight();
     this.sun.shadow.camera.near = 1; this.sun.shadow.camera.far = 130;
     this.sun.shadow.bias = -0.0002; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 2.2;
     this.right.crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize();
     this.up.crossVectors(SUN_DIR, this.right);
-    this.fill = new THREE.HemisphereLight(FILL.sky, FILL.ground, FILL.on);
+    this.fill = new THREE.HemisphereLight();
 
     this.sky = new Sky(this.kit);
     this.carts = [new CartView(parts.cart), new CartView(parts.cart, true)];
@@ -87,7 +92,7 @@ export class FarmView {
     this.ground.paint(CANVAS[quality]);
     this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam, ...this.carts.map((c) => c.root));
     scene.add(this.root);
-    this.setQuality(quality);
+    this.setQuality(quality); this.dye();
     this.follow(0, 0);
   }
 
@@ -107,7 +112,7 @@ export class FarmView {
       this.yards.set(map.yard, b = { world, plants: new Plants(map, this.kit) });
       this.timing.plants = lap();
     }
-    this.now = b;
+    this.now = b; b.world.dress(this.season); b.plants.dress(this.season);
     b.plants.setLush(this.quality !== 'low');
     this.ground.setShade(b.world.shade);
     this.root.add(b.world.group, b.plants.group);
@@ -137,6 +142,14 @@ export class FarmView {
     return s;
   }
 
+  /** Another time of the year, at once. Costs no more than a frame, and nothing at all when it is that season already. */
+  setSeason(s: Season): void {
+    if (s === this.season) return;
+    this.season = s; this.dye(); this.now?.world.dress(s); this.now?.plants.dress(s);
+  }
+  private dye(): void { this.look = LOOKS[this.season]; turn(this.look); this.sky.setLook(this.look); this.shine(); }
+  season: Season = 'summer';
+
   setTitle(text: string): void { this.title = text; this.sign?.setTitle(text); }
   /** One pose per road; a cart without a road stays at home. */
   setCarts(poses: readonly CartPose[], dt: number): void { this.carts.forEach((c, i) => { const p = poses[i]; c.root.visible = !!p; if (p) c.set(p, dt); }); }
@@ -157,17 +170,22 @@ export class FarmView {
    */
   setNight(dark: number, torch: TorchPose | null, farmer: boolean): void {
     if (!dark && !this.dark) return;
-    this.dark = dark;
-    // Light is a matter of proportion: half dark to the eye is a quarter of the sun.
-    const day = (1 - dark) ** 2, k = 1 - day, see = farmer ? SEES.farmer : SEES.all, fog = this.scene.fog as THREE.Fog;
-    PAINT.uNight.value = k;
-    this.sun.color.copy(SUN.day).lerp(SUN.night, k); this.sun.intensity = lerp(SUN.off * see.moon, SUN.on, day);
-    this.fill.color.copy(FILL.sky).lerp(FILL.skyN, k); this.fill.groundColor.copy(FILL.ground).lerp(FILL.groundN, k); this.fill.intensity = lerp(FILL.off * see.moon, FILL.on, day);
-    fog.color.copy(FOG.day).lerp(FOG.night, k); fog.near = lerp(see.near, LOOK.fogNear, day); fog.far = lerp(see.far, LOOK.fogFar, day ** 2);
-    (this.scene.background as THREE.Color).copy(FOG.clear).lerp(FOG.clearN, k);
-    this.sky.setNight(k);
+    this.dark = dark; this.his = farmer; this.shine();
     this.shafts.visible = this.quality !== 'low' && !dark;
     this.torch.set(dark, torch, farmer, this.map);
+  }
+  /** The light of this season, and as much of the night as there is right now. */
+  private shine(): void {
+    // Light is a matter of proportion: half dark to the eye is a quarter of the sun.
+    const { sun, fill, fog: air, frost } = this.look, day = (1 - this.dark) ** 2, k = 1 - day, see = this.his ? SEES.farmer : SEES.all, fog = this.scene.fog as THREE.Fog;
+    PAINT.uNight.value = k;
+    // By moonlight white is only a paler dark, or the meadow would be a lamp.
+    YEAR.uFrost.value.set(frost.things, frost.tips, frost.ground, frost.far).multiplyScalar(1 - 0.45 * k);
+    this.sun.color.copy(sun.color).lerp(MOON.color, k); this.sun.intensity = lerp(MOON.power * see.moon, sun.power, day);
+    this.fill.color.copy(fill.sky).lerp(GLOOM.sky, k); this.fill.groundColor.copy(fill.ground).lerp(GLOOM.ground, k); this.fill.intensity = lerp(GLOOM.power * see.moon, fill.power, day);
+    fog.color.copy(air.color).lerp(GLOOM.fog, k); fog.near = lerp(see.near, air.near, day); fog.far = lerp(see.far, air.far, day ** 2);
+    (this.scene.background as THREE.Color).copy(air.color).lerp(GLOOM.clear, k);
+    this.sky.setNight(k);
   }
 
   setQuality(q: Quality): void {
@@ -212,7 +230,7 @@ export class FarmView {
     this.ground.dispose(); this.water.dispose(); this.sky.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
     this.shafts.geometry.dispose(); (this.shafts.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose(); this.sun.dispose(); this.fill.dispose();
-    this.scene.fog = null; this.scene.background = null;
+    this.scene.fog = null; this.scene.background = null; YEAR.uLies.value?.dispose(); YEAR.uLies.value = null;
   }
 }
 
@@ -437,17 +455,17 @@ function lightShafts(): THREE.Mesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const m = new THREE.ShaderMaterial({
-    uniforms: { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime },
+    uniforms: { uBrush: PAINT.uBrush, uPaintTime: PAINT.uPaintTime, uShafts: YEAR.uShafts },
     vertexShader: 'varying vec2 vU; varying vec3 vP; void main() { vU = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uBrush; uniform float uPaintTime; varying vec2 vU; varying vec3 vP;
+      uniform sampler2D uBrush; uniform float uPaintTime; uniform vec3 uShafts; varying vec2 vU; varying vec3 vP;
       void main() {
         // The north wall catches the slanted ones.
         if ( vP.z < -4.68 ) discard;
         float streak = texture2D( uBrush, vec2( vU.y * 0.12, vU.x * 0.3 + vP.z * 0.02 ) ).r;
         float dust = texture2D( uBrush, vec2( vP.x * 0.13 + uPaintTime * 0.006, vP.y * 0.2 - uPaintTime * 0.004 ) ).b;
         float a = ( 0.03 + 0.1 * smoothstep( 0.35, 0.65, streak ) ) * ( 0.5 + dust ) * smoothstep( 1.0, 0.75, vU.y ) * ( 1.0 - 0.45 * vU.y );
-        gl_FragColor = vec4( vec3( 1.0, 0.8, 0.48 ) * a, 1.0 );
+        gl_FragColor = vec4( uShafts * a, 1.0 );
       }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
   });

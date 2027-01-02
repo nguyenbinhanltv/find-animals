@@ -1,6 +1,7 @@
 // The one surface of the whole farm: vertex colour, flat-brush strokes and a warm-to-cool ramp.
 import * as THREE from 'three';
 import { Rng } from '../../shared/math.ts';
+import { PLAIN, ROOFS, YEAR } from './seasons.ts';
 
 export interface PaintOptions {
   tint?: THREE.ColorRepresentation;
@@ -13,6 +14,8 @@ export interface PaintOptions {
   scale?: number;
   /** 'attr' sways by the vertex colour's alpha, 'height' by local height (instanced plants). */
   sway?: 'attr' | 'height';
+  /** false: this one brings colours of its own for every season, so its green is not dyed a second time. Means nothing without `sway`. See seasons.ts. */
+  season?: boolean;
 }
 
 /** Uniforms shared by every painted surface, so one write per frame drives them all. */
@@ -167,6 +170,8 @@ export const LIGHT_PARS = /* glsl */`
 uniform vec4 uRoom;
 uniform vec4 uDoors;
 uniform float uNight;
+/** What the sunny side gets on top, from everything around it. */
+uniform vec3 uBounce;
 /** Signed stroke height at this fragment, about -0.5..0.5. */
 float gStroke = 0.0;
 /** How brightly the torch shines on it. */
@@ -240,18 +245,59 @@ export function lightLoop(far: string): string {
     + src.slice(at + shadowCall.length);
 }
 
+/** Where things lie in the yard: see landTexture(). */
+export const LIES_PARS = /* glsl */`
+uniform sampler2D uLies;
+uniform vec4 uLand;
+uniform vec4 uFrost;
+uniform vec3 uRime;
+`;
 const FRAG_PARS = /* glsl */`
 uniform sampler2D uBrush;
 uniform float uBrushAmt;
 varying vec3 vPaintP;
 varying vec3 vPaintN;
 varying vec3 vPaintW;
+#if defined( SWAY_ATTR ) || defined( SWAY_HEIGHT )
+  #define LAND
+  uniform float uPaintScale;
+  uniform vec4 uDye;
+  /** Where green begins, and how much frost stays on it. */
+  uniform vec2 uKey;
+${LIES_PARS}
+#endif
+`;
+/** Of all this only what is green turns with the year: more green than red by so much, and far from blue. */
+const TURN = /* glsl */`
+  #ifdef LAND
+  {
+    float leafy = smoothstep( uKey.x, uKey.x + 0.12, 1.0 - diffuseColor.r / max( 1e-4, diffuseColor.g ) ) * smoothstep( 1.35, 1.7, diffuseColor.g / max( 1e-4, diffuseColor.b ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uDye.rgb * dot( diffuseColor.rgb, vec3( 0.3, 0.55, 0.15 ) ), leafy * uDye.a );
+    if ( uFrost.x > 0.0 ) {
+      // Frost falls from the open sky: on what looks up, not under a roof, and near the ground only where the ground is white as well.
+      vec4 lies = texture2D( uLies, ( vPaintW.xz - uLand.xy ) / uLand.zw );
+      float open = smoothstep( - 0.17, - 0.06, vPaintW.y - lies.b * ${ROOFS.toFixed(1)} ), ragged = ( stroke.a - 0.5 ) * 0.4 + ( stroke.b - 0.5 ) * 0.3, white, thaw = 0.0;
+      #ifdef SWAY_HEIGHT
+        float high = vPaintP.y / uPaintScale;
+        white = uFrost.y * smoothstep( 0.05, 0.34, high + ragged * 0.12 ) * mix( 1.0, 0.5, smoothstep( 0.45, 0.7, high ) ) * lies.r;
+      #else
+        white = uFrost.x * uKey.y * smoothstep( 0.15, 0.65, dot( normalize( vNormal ), viewMatrix[ 1 ].xyz ) + ragged ) * mix( lies.r, 1.0, smoothstep( 0.1, 0.45, vPaintW.y ) );
+        // Where the sun looks straight at it, it has begun to go. It would be too bright there anyway.
+        #if NUM_DIR_LIGHTS > 0
+          thaw = smoothstep( 0.4, 1.0, dot( normalize( vNormal ), directionalLights[ 0 ].direction ) );
+        #endif
+      #endif
+      diffuseColor.rgb = mix( diffuseColor.rgb, uRime * ( 1.0 - 0.35 * thaw ), white * open * ( 1.0 - 0.4 * thaw ) );
+    }
+  }
+  #endif
 `;
 const FRAG_COLOR = /* glsl */`
 {
   vec3 pw = abs( vPaintN ); pw *= pw; pw *= pw; pw /= max( 1e-4, pw.x + pw.y + pw.z );
   vec4 stroke = texture2D( uBrush, vPaintP.zy ) * pw.x + texture2D( uBrush, vPaintP.xz ) * pw.y + texture2D( uBrush, vPaintP.xy ) * pw.z;
   gStroke = ( stroke.r - 0.5 + ( stroke.a - 0.5 ) * 0.35 ) * uBrushAmt;
+${TURN}
   diffuseColor.rgb *= 1.0 + gStroke * 0.3;
   diffuseColor.rgb *= mix( vec3( 1.06, 1.0, 0.91 ), vec3( 0.94, 0.99, 1.06 ), clamp( 0.5 + ( stroke.b - 0.5 ) * 1.4 * uBrushAmt, 0.0, 1.0 ) );
 }
@@ -269,7 +315,7 @@ export const LIGHT_END = /* glsl */`
   reflectedLight.indirectDiffuse *= room;
   #if NUM_DIR_LIGHTS > 0
     float toSun = dot( normal, directionalLights[ 0 ].direction ) * 0.5 + 0.5;
-    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 0.16, 0.1, 0.045 ) * toSun * toSun * room * day;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce * toSun * toSun * room * day;
   #endif
   float rim = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
   rim *= rim; rim *= rim;
@@ -288,8 +334,11 @@ export const LIGHT_END = /* glsl */`
 }
 `;
 
-export function patchPaint(shader: THREE.WebGLProgramParametersWithUniforms, scale: number, brush: number): void {
-  Object.assign(shader.uniforms, PAINT, { uPaintScale: { value: scale }, uBrushAmt: { value: brush } });
+/** What counts as green, and how much frost stays on it: fresh leaves, tufts that were planted in all sorts of yellow. Corn brings the colours of every season along and only wants less frost. */
+const KEY = { leaves: [-0.06, 1], tufts: [-0.2, 1], corn: [-0.34, 0.45] } as const;
+/** `dye`: what becomes of its green over the year, or nothing. Only what sways asks for it. */
+export function patchPaint(shader: THREE.WebGLProgramParametersWithUniforms, scale: number, brush: number, dye: keyof typeof KEY | null = 'leaves'): void {
+  Object.assign(shader.uniforms, PAINT, YEAR, { uPaintScale: { value: scale }, uBrushAmt: { value: brush }, uDye: dye && dye !== 'corn' ? YEAR.uLeaves : PLAIN, uKey: { value: new THREE.Vector2(...KEY[dye ?? 'leaves']) } });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_BEGIN}`)
@@ -311,14 +360,14 @@ const cache = new Map<string, THREE.MeshLambertMaterial>();
 export function paintMaterial(opts: PaintOptions = {}): THREE.MeshLambertMaterial {
   const tint = new THREE.Color(opts.tint ?? 0xffffff), opacity = opts.opacity ?? 1;
   const transparent = opts.transparent ?? opacity < 1;
-  const side = opts.side ?? THREE.FrontSide, brush = opts.brush ?? 1, scale = opts.scale ?? 1.7, sway = opts.sway ?? '';
-  const key = [tint.getHexString(), transparent, opacity, side, brush, scale, sway].join('|');
+  const side = opts.side ?? THREE.FrontSide, brush = opts.brush ?? 1, scale = opts.scale ?? 1.7, sway = opts.sway ?? '', season = opts.season ?? true;
+  const key = [tint.getHexString(), transparent, opacity, side, brush, scale, sway, season].join('|');
   const hit = cache.get(key);
   if (hit) return hit;
   brushTexture();
   const mat = new THREE.MeshLambertMaterial({ color: tint, vertexColors: true, transparent, opacity, side });
   if (sway) mat.defines = { ...mat.defines, [sway === 'attr' ? 'SWAY_ATTR' : 'SWAY_HEIGHT']: '' };
-  mat.onBeforeCompile = (shader) => patchPaint(shader, scale, brush);
+  mat.onBeforeCompile = (shader) => patchPaint(shader, scale, brush, season ? sway === 'height' ? 'tufts' : 'leaves' : null);
   mat.customProgramCacheKey = () => `paint|${sway}`;
   mat.name = `paint ${key}`;
   cache.set(key, mat);

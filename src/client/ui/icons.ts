@@ -4,6 +4,7 @@ import type { CueKind } from '../contracts.ts';
 import type { ChoreKind } from '../../shared/chores.ts';
 import type { HapKind } from '../../shared/happenings.ts';
 import type { CardId, PrizeKind } from '../../shared/protocol.ts';
+import type { Season, SeasonPick } from '../../shared/season.ts';
 
 const RED = '#C4392C', BARN = '#A8402F', TEAL = '#43A59C', YEL = '#E8B13A', HAY = '#DDB55A', ORG = '#DE8A35', PINK = '#E3A294', PINKD = '#C07A6F', CREAM = '#F6EEDD', MUD = '#8A6246', GRASS = '#8C9556', METAL = '#A9AFAC', BRASS = '#D9A636', WOOL = '#F2E8D2', SLATE = '#918983', TAN = '#D29A5B', HARE = '#B79A7C';
 const INK = '#2F2118';
@@ -221,8 +222,21 @@ export const HAP: Record<HapKind, string> = {
   gust: s48(p('M24 24V46', 'none', `stroke="${INK}" stroke-width="5"`) + p('M24 22V2L36 8C38 15 31 21 24 22Z', RED) + p('M25 23H45L39 35C32 37 26 30 25 23Z', YEL) + p('M24 24V43L12 38C10 31 17 25 24 24Z', TEAL) + p('M23 22H3L9 10C16 8 22 15 23 22Z', CREAM) + `<circle cx="24" cy="22.6" r="3" fill="${INK}"/>`),
   sprinkler: s48(p('M20 28H28V46H20Z', METAL) + p('M15 24H33V29H15Z', METAL) + p('M22 21C18 11 11 9 5 12M26 21C30 11 37 9 43 12M24 20V5', 'none', `stroke="${TEAL}" stroke-width="3.4" stroke-dasharray="2 5.6"`) + p('M7 20C4 25 4 29 7 29S10 25 7 20ZM41 20C38 25 38 29 41 29S44 25 41 20Z', '#8CCBC4', 'stroke-width="2.2"')),
   burnt: s48(p('M8 24H40V38C40 44 35 46 24 46S8 44 8 38Z', '#6A6460') + p('M4 29H8M40 29H44', 'none', 'stroke-width="4"') + p('M8 24C10 19 17 20 20 21C24 17 30 18 31 21C36 19 39 21 40 24Z', INK) + p('M16 14C12 10 19 8 15 3M25 13C21 9 28 7 24 2M34 14C30 10 37 8 33 3', 'none', 'stroke-width="2.6"')),
+  snow: s48(p('M24 4V44M7 14L41 34M41 14L7 34M24 11L18 6M24 11L30 6M24 37L18 42M24 37L30 42M13 17.5L6 19M35 30.5L42 29M35 17.5L42 19M13 30.5L6 29', 'none', `stroke="${TEAL}" stroke-width="3.4"`)),
   heap: s48(p('M2 45C6 32 14 24 21 24S35 32 39 45Z', HAY) + grains(15, 39) + grains(20, 31) + p('M22 20L41 8L46 17L28 29Z', BARN) + `<circle cx="38" cy="26" r="7.4" fill="${YEL}"/>` + p('M38 18.6V33.4M30.6 26H45.4', 'none', 'stroke-width="2.2"')),
 };
+/** Sun, leaf, a hat with a bobble on it, and a blossom: what people look at to know what time of year it is. */
+const PETAL = 'M24 23C15 20 14 7 21 4L24 7.5L27 4C34 7 33 20 24 23Z';
+export const SEASON: Record<Season, string> = {
+  summer: s48(p('M24 2V9M24 39V46M2 24H9M39 24H46M8.4 8.4L13.4 13.4M34.6 34.6L39.6 39.6M39.6 8.4L34.6 13.4M13.4 34.6L8.4 39.6', 'none', `stroke="${ORG}" stroke-width="4.4"`) + `<circle cx="24" cy="24" r="11.4" fill="${YEL}"/>` + p('M17.5 22.5C18.5 18.5 21.5 17 24.5 17', 'none', 'stroke="#F6E3A0" stroke-width="3"')),
+  autumn: s48(p('M9 38C4 20 16 5 43 5C44 30 32 42 13 36.5Z', ORG) + p('M4 45C12 34 21 23 34 14M17.5 29L16 19M17.5 29L29 30M25.5 21L25 13.5M25.5 21L35 21.5', 'none', 'stroke-width="2.6"')),
+  winter: s48(p('M8 34C7 18 14 11 24 11S41 18 40 34Z', BARN) + p('M17 33C16 23 18 16 21 12M31 33C32 23 30 16 27 12', 'none', `stroke="${CREAM}" stroke-width="3"`) + p('M5 32H43V43H5Z', CREAM) + p('M12 33V42M19 33V42M29 33V42M36 33V42', 'none', 'stroke-width="2.2"') + `<circle cx="24" cy="7.5" r="5.4" fill="${CREAM}"/>`),
+  spring: s48([0, 72, 144, 216, 288].map((a) => `<g transform="rotate(${a} 24 25)">${p(PETAL, PINK, 'stroke-width="2.6"')}</g>`).join('') + `<circle cx="24" cy="25" r="5" fill="${YEL}" stroke-width="2.4"/>` + p('M24 18V13.5M30.6 23L35 21.5M28 30.6L30.8 34.4M20 30.6L17.2 34.4M17.4 23L13 21.5', 'none', `stroke="${RED}" stroke-width="2"`)),
+};
+/** The same four on one wheel, and somebody turns it. */
+export const PICK: Record<SeasonPick, string> = { turn: s48([[PINK, 'M24 24V7A17 17 0 0 1 41 24Z'], [YEL, 'M24 24H41A17 17 0 0 1 24 41Z'], [ORG, 'M24 24V41A17 17 0 0 1 7 24Z'], [CREAM, 'M24 24H7A17 17 0 0 1 24 7Z']].map(([c, d]) => p(d, c, 'stroke-width="2.4"')).join('') + p('M39 3L41 11.5L32.5 13', 'none', 'stroke-width="3.4"') + p('M9 45L7 36.5L15.5 35', 'none', 'stroke-width="3.4"')), ...SEASON };
+const CLOUD = (fill: string): string => p('M13 27C4 27 2 16 11 14C12 4 27 1 31 9C40 7 46 14 43 20C44 25 40 27 36 27Z', fill);
+export const THUNDER = s48(CLOUD(METAL) + p('M27 19L16 33H24L19 46L35 28H26.5L31 19Z', YEL, 'stroke-width="2.6"')), RAIN = s48(CLOUD(CREAM) + p('M14 32L10 42M24 32L20 45M34 32L30 42', 'none', `stroke="${TEAL}" stroke-width="4.4"`));
 /** The whole family in one frame. */
 export const GROUP = s48(p('M3 7H45V42H3Z', '#B98A5A') + p('M8 12H40V37H8Z', CREAM) + [[15, 30, 4.6], [24, 26, 5.4], [33, 30, 4.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${YEL}" stroke-width="2.2"/>` + dot(x - 1.5, y, 0.95) + dot(x + 1.5, y, 0.95)).join('') + p('M8 37C10 33 20 33 24 33S38 33 40 37', GRASS, 'stroke-width="2.2"') + p('M17 7L24 2L31 7', 'none', 'stroke-width="2.4"'));
 /** Somebody was the most of something. */
@@ -248,7 +262,8 @@ export const CUE: Record<CueKind, string> = {
   hooves: s48([[7, 24], [27, 12]].map(([x, y]) => p(`M${x + 6} ${y}C${x} ${y + 4} ${x - 1} ${y + 13} ${x + 2} ${y + 18}L${x + 6} ${y + 15}Z`, '#6B5040') + p(`M${x + 9} ${y}C${x + 15} ${y + 4} ${x + 16} ${y + 13} ${x + 13} ${y + 18}L${x + 9} ${y + 15}Z`, '#6B5040')).join('')),
   printer: s48(p('M6 8H42V24H6Z', BARN) + p('M13 18H35V43H13Z', CREAM) + p('M17 22H31V34H17Z', GRASS) + p('M18 38.5H28', 'none', 'stroke-width="2.2"')),
   shutter: s48(`<circle cx="24" cy="24" r="18" fill="${METAL}"/>` + p('M24 15L32 19.5V28.5L24 33L16 28.5V19.5Z', CREAM) + p('M24 15L38 13M32 19.5L41 31M32 28.5L26 42M24 33L10 35M16 28.5L7 17M16 19.5L22 6', 'none', 'stroke-width="2.4"')),
-  sneeze: CARD.hayfever,
+  sneeze: CARD.hayfever, thunder: THUNDER,
+  geese: s48([[24, 10], [13, 20], [35, 20], [5, 32], [43, 32]].map(([x, y]) => p(`M${x - 5} ${y + 3}C${x - 3} ${y - 1} ${x - 1} ${y} ${x} ${y + 2}C${x + 1} ${y} ${x + 3} ${y - 1} ${x + 5} ${y + 3}`, 'none', 'stroke-width="3"')).join('')),
   grain: GRAIN,
   whistle: CARD.quitting,
   steps: s48(p('M8 4H19V24C25 27 29 28 29 34H8Z', GRASS) + p('M8 34H29V38H8Z', '#6B5040') + p('M8 11H19', 'none') + p('M35 20c4 1 5 5 3 9M41 15c5 3 6 11 3 17', 'none')),

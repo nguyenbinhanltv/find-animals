@@ -6,7 +6,7 @@ import type { Buf } from './dsp.ts';
 import { sing } from './voice.ts';
 
 /** Brown-ish noise: leaky integration, no DC. */
-const brown = (r: Rng): (() => number) => { let b = 0; return () => (b = b * 0.985 + (r.next() * 2 - 1) * 0.13); };
+export const brown = (r: Rng): (() => number) => { let b = 0; return () => (b = b * 0.985 + (r.next() * 2 - 1) * 0.13); };
 
 /** Wind over grass, 9 s. The gusts have whole cycles per loop; the noise is cross-folded. */
 export function wind(r: Rng): Buf[] {

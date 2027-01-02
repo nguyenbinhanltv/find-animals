@@ -10,6 +10,8 @@ Trốn tìm 3D cho 2–8 người bạn, chơi ngay trên trình duyệt. Một 
 | ![Chụp nhầm, kẹt phim](docs/img/wrong.jpg) | ![Chọn loài để đổi lốt](docs/img/wheel.jpg) |
 | ![Cúp điện, chỉ còn cây đèn pin](docs/img/dark.jpg) | ![Đĩa bay bốc một con lên trời](docs/img/ufo.jpg) |
 
+![Một góc trại ở bốn mùa: hạ, thu, đông, xuân](docs/img/seasons.jpg)
+
 Clip: [Nông dân](docs/img/clip-farmer.mp4) · [Kẻ trốn](docs/img/clip-hider.mp4)
 
 ## Chạy / Run
@@ -37,6 +39,7 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 
 - Mỗi kẻ trốn có ba việc riêng, như đẻ trứng, trộm cà rốt, gặm dây cổng, lùa cừu. Việc nào cũng kén loài, nên phải đổi lốt. Không cần xong hết: làm đủ khoảng ba phần tư số việc của cả phe là phe trốn thắng.
 - Cứ khoảng nửa phút cả trại lại gặp chuyện: ba giờ đứng hình, điểm danh, cúp điện, đĩa bay, cáo, nhạc đồng quê, gió lớn, vòi tưới, cơm khét, xe thóc đổ. Thú thật đều biết phải làm gì. Ai làm sai thì lộ.
+- Mỗi ván một mùa, lần lượt hạ, thu, đông, xuân, hoặc chủ phòng ghim một mùa. Mùa thu có đống lá cho con nhỏ chui vô. Mùa đông đi trên sương thì để lại dấu chân. Mùa xuân mưa rào át tiếng động. Thú thật sống theo mùa, nên đứng sai chỗ cũng lộ.
 - Hết ván xem dải ảnh: tấm trượt, tấm trúng, ai đã đứng ngay trong khung mà không bị nhận ra. Chủ phòng bật **Đi hết một vòng trại** thì mỗi người cầm máy một lần, cộng điểm, cuối cùng trao giải.
 - Bị chụp rồi thì thành ma: bay khắp trại và làm nốt việc, chậm gấp đôi.
 - Cứ khoảng 35 giây kẻ trốn phải ăn ở một chỗ **khác** chỗ cũ, không thì bụng réo cho cả chuồng nghe.
@@ -57,7 +60,7 @@ Chơi ngay: <https://find-animals.alandev.io.vn>. Còn chạy trên máy mình t
 | `npm run test:rematch` | Three rematches in one room, counting anything that piles up |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run loadtest` | 8 players + 100 animals with simulated lag (`-- 25 50`: 25 seconds, 50 animals) |
-| `npm run balance` | Strategy tournament between bots |
+| `npm run balance` | Strategy tournament between bots (`season=winter` plays it in the snow) |
 | `npm run perf` | Frame cost of the busiest scene |
 | `npm run assets` | Rebuild all models from the Blender scripts (Blender 5.x) |
 
