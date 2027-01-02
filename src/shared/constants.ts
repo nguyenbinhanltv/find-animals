@@ -35,7 +35,7 @@ export interface SizeRule {
   yard: 0 | 1 | 2;
   /** Jobs on every hider's list. Enough of them done = the hiders have won; time up = the Farmer has. */
   chores: number;
-  /** What is enough, as a share of all jobs on all lists. Less is asked for on a day when something happens every half minute. */
+  /** What is enough, as a share of all jobs on all lists. Never more on a day with events than on one without. Measured with scripts/pace.ts. */
   calm: number; busy: number;
   /** Photos of hiders that win the round for the Farmer. */
   need: number;
@@ -43,7 +43,7 @@ export interface SizeRule {
   film: number;
 }
 /** One column per table size, two players to eight. Enough means this many of all chores: one unlucky list must not lose the evening for everybody. */
-const CALM = [3, 4, 6, 10, 12, 15, 17], BUSY = [3, 4, 6, 9, 11, 13, 15];
+const CALM = [3, 5, 7, 11, 13, 16, 18], BUSY = [3, 5, 7, 11, 13, 15, 17];
 const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 250, 250, 255], HERD = [50, 70, 77, 84, 100, 110, 120], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;

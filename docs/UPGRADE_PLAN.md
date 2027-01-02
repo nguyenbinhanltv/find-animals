@@ -16,7 +16,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
 | **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
 | **H** | A wider, more beautiful map that stays a Western farm | L | Done. The owner approved it both times |
-| **I** | Fixes from the playtest, two Farmers, bare-handed rounds, cutscenes for a catch, roles and species from the hat | L | Planned, waiting for approval. See section 10 |
+| **I** | Fixes from the playtest, two Farmers, bare-handed rounds, cutscenes for a catch, roles and species from the hat | L | Approved as a whole on 2 January 2027. Step 1 is built, not released yet. See section 10 |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -478,7 +478,7 @@ The water buffalo becomes a dairy cow: another shape, name, icon and voice, the 
 
 ## 10. Wave I: two Farmers, bare-handed rounds, roles and species from the hat
 
-Asked for by the owner on 2 January 2027. **Nothing is built yet, this plan waits for approval.** Grabbing used to be on the list of things not to do, because it would replace the photograph. It is done now because rounds with the camera stay as they are beside it.
+Asked for by the owner on 2 January 2027. **Approved as a whole the same day.** Step 1 is built: in 1,000 simulated calendars nothing overlaps or comes within 45 s, and the thickest crowd is about 8 animals instead of 26 (5 players). Without the carts the hiders finish sooner, so enough is now 3, 5, 7, 11, 13, 15 and 17 chores for two to eight players. Grabbing used to be on the list of things not to do, because it would replace the photograph. It is done now because rounds with the camera stay as they are beside it.
 
 Added on the same day: up to two Farmers, a female Farmer, and chance decides who farms and who is an animal. Then came what the owner and the team found when they played, see I5. Those fixes go first, because they mend the version that is live.
 
