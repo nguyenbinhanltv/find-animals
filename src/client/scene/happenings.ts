@@ -623,8 +623,7 @@ export class HapView {
     const i = this.slots.get(id); let a: RenderAnimal | undefined;
     for (const q of f.animals) if (q.id === id) { a = q; break; }
     if (i === undefined || !a) return;
-    const tr = this.trails[i], W = this.way, hit = SPEC[a.sp].hit, far = dist(a.x, a.z, f.camera.position.x, f.camera.position.z);
-    if (far > 75) return;
+    const tr = this.trails[i], W = this.way, hit = SPEC[a.sp].hit;
     if (!tr.known) this.coat(a, tr);
     const body = (hit[0][2] + hit[1][2]) * a.size, long = body + (hit[1][0] - hit[0][0]) * a.size, mid = (hit[0][1] + hit[1][1]) / 2 * a.size, head = hit[2][2] * 2.1 * a.size;
     let px = a.x, py = a.y, pz = a.z;

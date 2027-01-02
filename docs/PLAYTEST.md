@@ -179,6 +179,9 @@ A Farmer who only follows trails that begin where something has just happened wo
 - The first room, and the first round for two, made the server work out its walking maps on the spot and froze every other room for a few hundred milliseconds. That now happens before the server accepts visitors.
 - After a rematch an animal could be missing from somebody's screen for most of a round. The filter that sends only news compared it with an animal of the round before that happened to have the same number.
 - Behind a tunnel all visitors looked like one address and would have shared one limit of 32 connections (64 now). See `ADDRESS_HEADER` in [DEPLOY.md](DEPLOY.md).
+- In the large yard in autumn five of the 19 heaps of leaves hid people but were not drawn. The drawing had room for 14, from before the farm was made wider. It now takes the number from the map.
+- In the small yard the third carrot bed and the post of one trap camera had been cleared away with what stood close to the hurdles. Thieves were sent to an empty place, and one could walk through the camera. A test now checks that something stands wherever somebody is sent.
+- Three more limits dated from the narrower farm. From the corners of the large yard the mountains were cut off in the middle of the picture, the arrows for the farm bell and the saucer did not reach the far corner, and at three o'clock whoever moved more than 75 m away was named but not drawn as a blur.
 
 ## Known limits
 

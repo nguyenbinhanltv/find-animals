@@ -6,6 +6,7 @@ import type { SoundName } from '../../src/client/audio/bank.ts';
 import { Svf } from '../../src/client/audio/dsp.ts';
 import { Loader, Shuffle } from '../../src/client/audio/loader.ts';
 import { DROWNED_CUES, DROWNS, edge, heard, RANGE, through } from '../../src/client/audio/ranges.ts';
+import { FULL } from '../../src/shared/map.ts';
 import { RAIN_EARS, SEASONS } from '../../src/shared/season.ts';
 
 /** Mean power between two frequencies, per ear: 24 dB an octave on either side. */
@@ -42,6 +43,10 @@ describe('the sound of a season', () => {
       expect(top).toBeLessThan(0.91); expect(top).toBeGreaterThan(0.005); expect(Math.abs(x[0] - x[x.length - 1]), l.name).toBeLessThanOrEqual(step);
     }
   });
+});
+
+describe('what is meant for the whole yard', () => {
+  it('gets from one corner to the other, for ears and for arrows', () => { for (const s of ['bell', 'ring', 'saucerIn'] as const) expect(RANGE[s].gone, s).toBeGreaterThan(Math.hypot(FULL.x1 - FULL.x0, FULL.z1 - FULL.z0)); });
 });
 
 describe('through the rain', () => {
