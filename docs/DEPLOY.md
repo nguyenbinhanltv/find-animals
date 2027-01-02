@@ -1,4 +1,4 @@
-# Deploying Lộ Đuôi!
+# Deploying Barnyard Alibis
 
 One Node process serves the built client and the WebSocket rooms on one port. No database, no accounts, nothing written to disk. Rooms live in memory: restarting the process ends running rounds.
 

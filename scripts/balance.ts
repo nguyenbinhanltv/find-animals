@@ -13,7 +13,7 @@
 //   npm run balance -- 100 season=winter        one to five minutes, depending on who else is using the machine
 // A hundred rounds are good for 5 points either way, so two seasons can be 10 apart by luck alone. To turn a knob take 400.
 //   from=200                    other rounds than the first 200, to add to an earlier run
-//   npm run balance -- g8 | g9                  what has to hold before a rule may stay (docs/UPGRADE_PLAN.en.md, section 8)
+//   npm run balance -- g8 | g9                  what has to hold before a rule may stay (docs/UPGRADE_PLAN.md, section 8)
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
