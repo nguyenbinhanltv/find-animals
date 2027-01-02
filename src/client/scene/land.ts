@@ -1,6 +1,6 @@
 // The country round the farm: whose field is whose, what stands in it, and the picture of it all that lies beyond the painted yard.
 import * as THREE from 'three';
-import { FULL, type Rect } from '../../shared/map.ts';
+import { GROUNDS, type Rect } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { courseX, noise2, shore, type Pt2 } from '../../shared/soil.ts';
 
@@ -50,8 +50,8 @@ export function roadside(x: number, z: number): number {
   }
   return d;
 }
-/** Metres beyond the fence, negative inside. */
-export const beyond = (x: number, z: number, r: Rect = FULL): number => Math.max(r.x0 - x, x - r.x1, r.z0 - z, z - r.z1);
+/** Metres beyond the land of this farm, negative inside. Its fence stands a good deal further in. */
+export const beyond = (x: number, z: number, r: Rect = GROUNDS): number => Math.max(r.x0 - x, x - r.x1, r.z0 - z, z - r.z1);
 
 export type Far = 'farmhouse' | 'barn' | 'silo' | 'hillTree' | 'tree' | 'spruce' | 'maple' | 'pole' | 'haystack' | 'church' | 'townHouse1' | 'townHouse2' | 'roundBale' | 'farCow' | 'farSheep' | 'stoneWall' | 'bridge';
 /** Nothing grows within so many metres of these. */

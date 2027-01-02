@@ -44,7 +44,7 @@ describe('an evening of nonsense', () => {
       const w = r.world; if (r.phase === 'hunt' && !r.paused && !w.show.now && rng.chance(0.05)) { if (!todo.length) todo = rng.shuffle([...HAPS]); const k = todo.pop()!; if (!w.show.play(k)) todo.unshift(k); }
       const h = w.show.now; if (h) { if (h.t === w.tick - 1 || !seen.has(h.k)) seen.set(h.k, (seen.get(h.k) ?? 0) + 1); const a = w.herd().find((q) => w.byId(q.id)?.owner); if (h.k === 'ufo' && w.tick - h.t < UFO_OVER && a) { h.x = a.x; h.z = a.z; } }
       // Nobody who bangs on the keys ever finishes a job, so now and then one is finished for them.
-      if (r.phase === 'hunt' && rng.chance(0.004)) { const a = rng.pick([...w.actors.values()]), j = a.jobs.find((q) => !q.done && q.k !== 'bells'); if (j && a.animal && !a.ghost) (w as unknown as { tick_(a: unknown, j: unknown, id: number): void }).tick_(a, j, j.at[0]); }
+      if (r.phase === 'hunt' && rng.chance(0.006)) { const a = rng.pick([...w.actors.values()]), j = a.jobs.find((q) => !q.done && q.k !== 'bells'); if (j && a.animal && !a.ghost) (w as unknown as { tick_(a: unknown, j: unknown, id: number): void }).tick_(a, j, j.at[0]); }
       if (r.paused) paused++; r.tick();
     };
     for (let round = 1; round <= rounds; round++) {

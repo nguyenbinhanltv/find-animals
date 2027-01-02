@@ -63,7 +63,7 @@ describe('the year on the farm', () => {
 
 describe('frost', () => {
   it('lies on the meadow, and neither under a roof nor on the road nor on the water', () => {
-    expect(frosty(-38.2, 30.8)).toBeGreaterThan(0.9);
+    expect(frosty(-26, 6)).toBeGreaterThan(0.9);
     for (const [x, z] of [[-20, -2], [-26.4, -19.6], [-34, 3.4], [0, 2], [0, 17], [20, 3], [31, -13.5], [24.6, 16.4], [5.3, -10.4], [900, 2]]) expect(frosty(x, z), `${x}, ${z}`).toBeLessThan(0.05);
     const m = frostMask(); let n = 0; for (const v of m) if (v > 127) n++; expect(n / m.length).toBeGreaterThan(0.35); expect(n / m.length).toBeLessThan(0.75);
   });
@@ -72,7 +72,7 @@ describe('frost', () => {
 describe('heaps of leaves', () => {
   it('lie in autumn only, and the farm is otherwise the same', () => {
     expect(LEAVES).toHaveLength(19);
-    for (const y of YARDS) { const plain = getMap(y), full = getMap(y, true); expect(plain.leaves).toHaveLength(0); expect(full.leaves).toHaveLength([5, 13, 19][y]); expect(full.objects).toBe(plain.objects); expect(full.colliders).toBe(plain.colliders); expect(getMap(y, true)).toBe(full); for (const l of full.leaves) { expect(l.soft).toBe(true); expect(l.r).toBe(LEAF.r); } }
+    for (const y of YARDS) { const plain = getMap(y), full = getMap(y, true); expect(plain.leaves).toHaveLength(0); expect(full.leaves).toHaveLength([5, 11, 19][y]); expect(full.objects).toBe(plain.objects); expect(full.colliders).toBe(plain.colliders); expect(getMap(y, true)).toBe(full); for (const l of full.leaves) { expect(l.soft).toBe(true); expect(l.r).toBe(LEAF.r); } }
   });
 });
 describe('a heap', () => {

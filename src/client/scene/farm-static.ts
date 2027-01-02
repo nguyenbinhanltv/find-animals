@@ -1,7 +1,7 @@
 // Merges every static prop into spatial chunks, bakes the sun's shade onto the ground, and keeps the corn apart, because corn talks.
 // Whatever grows is written anew into the same chunks with every season: same places, same trunks, not one draw call more.
 import * as THREE from 'three';
-import { DUCK_POND, FULL, GATE, POND, type FarmMap, type Kind } from '../../shared/map.ts';
+import { DUCK_POND, FULL, GATE, POND, WEIR, type FarmMap, type Kind } from '../../shared/map.ts';
 import { clamp, Rng, smooth } from '../../shared/math.ts';
 import { SEASONS, type Season } from '../../shared/season.ts';
 import type { Kit, Part, PartName } from './farm-kit.ts';
@@ -35,7 +35,7 @@ function place(map: FarmMap): Placed[] {
   });
   const props = out.length, near = (x: number, z: number): boolean => map.objects.some((o) => (o.kind === 'barn' ? Math.abs(x - o.x) < 7 && Math.abs(z - o.z) < 6 : (x - o.x) ** 2 + (z - o.z) ** 2 < (o.kind === 'bridge' ? 14 : 2)));
   // Where the stream leaves the farm the fence wades through it. Ducks have been told.
-  for (const z of [FULL.z0 - 0.5, FULL.z1 + 0.5]) for (const s of [-1, 1]) out.push({ part: 'fence', x: (z < 0 ? 25 : 16.25) + s * (z < 0 ? 1 : 1.12), y: 0, z, rot: 0, tilt: s * 0.008, s: 1, sy: 1, v: rng.next() });
+  for (const z of [FULL.z0 - 0.5, FULL.z1 + 0.5]) for (const s of [-1, 1]) out.push({ part: 'fence', x: (z < 0 ? WEIR.n : WEIR.s) + s * (z < 0 ? 1 : 1.12), y: 0, z, rot: 0, tilt: s * 0.008, s: 1, sy: 1, v: rng.next() });
   // Loose stones: broken rows on the banks and a few kicked to the side of the paths. Ankle-high, no collision.
   const stone = (x: number, z: number, s: number): void => { out.push({ part: 'stone', x, y: -0.02, z, rot: rng.range(0, 6.28), tilt: 0, s, sy: 1, v: rng.next() }); };
   for (let i = 0; i < 46; i++) {

@@ -131,7 +131,8 @@ export class Director {
     // No promises for a day that is as good as over. Whoever thinks for long may miss the next turn and gets the one after.
     const t = this.w.tick + PRANK_TICKS; let at = this.nextAt, ahead = this.wished.length + [...this.w.actors.values()].filter((a) => a.prank).length;
     // The sky has turns as well, and no wish gets one of those. As if everything took as long as it can.
-    for (const k of this.turns) { if (k === 'hap' && at > t && !ahead--) break; at += (k === 'hap' ? LONGEST : THUNDER + SHOWER) + T(QUIET[1]); }
+    // Once the list of turns is used up, every further one belongs to the farm.
+    for (let i = 0; at <= this.end; i++) { const k = this.turns[i] ?? 'hap'; if (k === 'hap' && at > t && !ahead--) break; at += (k === 'hap' ? LONGEST : THUNDER + SHOWER) + T(QUIET[1]); }
     if (at > this.end - LAST_CALL) return null;
     const a = this.draw(); let b = this.draw(a);
     while (b === a) b = this.draw(a);

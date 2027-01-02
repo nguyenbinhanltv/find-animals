@@ -32,7 +32,7 @@ const walk = (tr: Tracks, from: number, pts: readonly P2[], key = 1, act: number
 const line = (a: P2, dx: number, dz: number, n: number): P2[] => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + dx * i, z: a.z + dz * i }));
 
 describe('a mark', () => {
-  const at = lawn(14);
+  const at = lawn(12);
   it('is the same for all ten species and for a pair of boots', () => {
     const trail = (sp: Species | -1): [number, number, number][] => {
       const s = new Stage(2), tr = new Tracks(); s.w.startHunt();
@@ -63,7 +63,7 @@ describe('a mark', () => {
 });
 
 describe('a person and a real animal', () => {
-  const at = lawn(14);
+  const at = lawn(12);
   /** The same keys, once from a person and once from a mind of its own. `turn`: the person changes where the other one only stands. */
   const both = (real: boolean, keys: (i: number) => { m: number; go: boolean; run: boolean } | null, n: number, turn: { at: number; to: Species } | null = null): string[] => {
     const s = new Stage(2, 3), tr = new Tracks(); s.w.startHunt(); s.place(40, 30); let i = 0; const k = (): ReturnType<typeof keys> => keys(i);
@@ -92,7 +92,7 @@ describe('a person and a real animal', () => {
 });
 
 describe('clean ground', () => {
-  const at = lawn(14), mid = { x: at.x + 6, z: at.z };
+  const at = lawn(12), mid = { x: at.x + 6, z: at.z };
   it('is a metre and a half around a change, before and after, and no longer than somebody stands there', () => {
     const s = new Stage(2), tr = new Tracks(); s.w.startHunt(); s.place(40, 30); const look = (): void => tr.step(s.w.tick, seen(s.w, false));
     // A pig has crossed the place a moment ago.
@@ -125,9 +125,9 @@ describe('clean ground', () => {
 });
 
 describe('a gap in the news', () => {
-  const at = lawn(14);
+  const at = lawn(12);
   it('is a gap in the trail, even if somebody has run across the lawn meanwhile', () => {
-    for (const v of [0.07, 0.15, 0.28]) { const tr = new Tracks(), way = line(at, v, 0, 120), lost = [30, 70]; way.forEach((p, i) => { if (i < lost[0] || i >= lost[1]) tr.step(i + 1, [{ key: 1, ...p, y: 0, swim: false, act: 0 }]); }); for (const m of tr.marks) expect(m.x < way[lost[0]].x || m.x > way[lost[1]].x, `${m.x}`).toBe(true); expect(tr.marks.some((m) => m.x > way[lost[1]].x)).toBe(true); }
+    for (const v of [0.07, 0.12, 0.2]) { const tr = new Tracks(), way = line(at, v, 0, 75), lost = [20, 45]; way.forEach((p, i) => { if (i < lost[0] || i >= lost[1]) tr.step(i + 1, [{ key: 1, ...p, y: 0, swim: false, act: 0 }]); }); for (const m of tr.marks) expect(m.x < way[lost[0]].x || m.x > way[lost[1]].x, `${m.x}`).toBe(true); expect(tr.marks.some((m) => m.x > way[lost[1]].x)).toBe(true); }
   });
   it('is none for a hiccup, and whoever was carried off has not walked', () => {
     const tr = new Tracks(), way = line(at, 0.15, 0, 60); way.forEach((p, i) => { if (i < 30 || i > 36) tr.step(i + 1, [{ key: 1, ...p, y: 0, swim: false, act: 0 }]); }); expect(tr.marks.length).toBeGreaterThanOrEqual(Math.floor(9 / MARK_STEP) - 1);

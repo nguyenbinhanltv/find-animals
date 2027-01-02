@@ -1,7 +1,7 @@
 // Instanced greenery: tufts that avoid the paths, clover at the grazing spots, reeds along the water and lily pads on the lake.
 // A season repaints it and lets flowers come and go. Whatever is big enough to stand behind stays where it is, all year round.
 import * as THREE from 'three';
-import { BRIDGES, DUCK_POND, FULL, getMap, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
+import { BRIDGES, DUCK_POND, FULL, getMap, HOUSE, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
 import type { Kit } from './farm-kit.ts';
@@ -58,7 +58,7 @@ export class Plants {
   constructor(map: FarmMap, kit: Kit) {
     const rng = new Rng(31337), solid = map.colliders.filter((c) => c.br > 0), barn = map.objects.find((o) => o.kind === 'barn');
     // Nothing grows between the rows of corn either.
-    const free = (x: number, z: number, m: number): boolean => !solid.some((c) => near(c, x, z, c.soft && c.h > 1 ? 1 : m)) && !(x > -60.1 && x < -50.7 && z > -14.6 && z < -8.2) && !(barn && Math.abs(x - barn.x) < 6.2 && Math.abs(z - barn.z) < 5.2);
+    const free = (x: number, z: number, m: number): boolean => !solid.some((c) => near(c, x, z, c.soft && c.h > 1 ? 1 : m)) && !(x > HOUSE.x - 3.2 && x < HOUSE.x + 3.2 && z > HOUSE.z - 4.7 && z < HOUSE.z + 4.7) && !(barn && Math.abs(x - barn.x) < 6.2 && Math.abs(z - barn.z) < 5.2);
     const b = map.bounds, rim = (r: typeof b, x: number, z: number): number => { const dx = Math.max(r.x0 - x, x - r.x1), dz = Math.max(r.z0 - z, z - r.z1), d = Math.max(dx, dz); return d > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dz)) : -d; };
     const col = (h: string, jitter = 0.06): THREE.Color => new THREE.Color(h).multiplyScalar(1 + rng.range(-jitter, jitter));
     // No scythe gets into the corner between a wall and the ground.
@@ -89,7 +89,7 @@ export class Plants {
     const tint = (): THREE.Color => col(rng.pick(['#a78fd0', '#8f86cf', '#c992c0', '#e7b7c4', '#f3ecdc']), 0.05);
     for (let i = 0; i < 9000 && lupines.length < 250; i++) {
       const x = rng.range(PAINTED.x + 0.5, PAINTED.x + PAINTED.w - 0.5), z = rng.range(PAINTED.z + 0.5, PAINTED.z + PAINTED.d - 0.5);
-      if ((x > FULL.x0 - 0.9 && x < FULL.x1 + 0.9 && z > FULL.z0 - 0.9 && z < FULL.z1 + 0.9) || noise2(x * 0.16 + 60, z * 0.16) < 0.6 || wear(x, z) > 0.25 || shore(x, z) < 0.4) continue;
+      if ((x > FULL.x0 - 0.9 && x < FULL.x1 + 0.9 && z > FULL.z0 - 0.9 && z < FULL.z1 + 0.9) || noise2(x * 0.16 + 60, z * 0.16) < 0.6 || wear(x, z) > 0.25 || shore(x, z) < 0.4 || !free(x, z, 0.2)) continue;
       lupines.push({ x, y: 0, z, rot: rng.next() * TAU, s: rng.range(0.8, 1.25), c: tint() });
     }
     for (const c of getMap(2).colliders) if (c.box && c.hw === 1 && c.hd === 0.25) for (let i = 0; i < 3; i++) {

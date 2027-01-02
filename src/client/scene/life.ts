@@ -2,6 +2,7 @@
 // somebody with a load of hay, and somebody with a balloon. Four draw calls for all of it, and nothing that could be taken for somebody in the yard.
 import * as THREE from 'three';
 import { Rng, TAU } from '../../shared/math.ts';
+import { HOUSE } from '../../shared/map.ts';
 import type { Season } from '../../shared/season.ts';
 import { groundY } from './ground.ts';
 import type { Kit } from './farm-kit.ts';
@@ -10,7 +11,7 @@ import { PAINT, paintMaterial } from './paint.ts';
 
 const BIRDS = 11, SWALLOWS = 9;
 /** The roofs they live under: x, z, how far out they fly, how high. */
-const EAVES = [[-20, -2, 9, 6.4], [-55, -11, 8, 6.2], [42, -3, 8, 8.4]] as const;
+const EAVES = [[-20, -2, 9, 6.4], [HOUSE.x, HOUSE.z, 8, 6.2], [42, -3, 8, 8.4]] as const;
 /** Two triangles for the body, two for each wing. */
 const BIRD_V = 12, BACK = '#7d6c58', DARK = '#3b322b', PALE = '#d9cdb4', BLUE = '#2c3a4f', THROAT = '#b5533a', BELLY = '#efe4cc';
 const HAUL_LENGTH = HAUL.pts.slice(1).reduce((s, [x, z], i) => s + Math.hypot(x - HAUL.pts[i][0], z - HAUL.pts[i][1]), 0);
