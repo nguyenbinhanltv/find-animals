@@ -17,7 +17,7 @@ export interface Assets {
 export const loadFox = (): Promise<GLTF | null> => new GLTFLoader().loadAsync(new URL('models/fox.glb', document.baseURI).href).catch(() => null);
 
 /** What is put out for one season. It comes when that season does, and never before the title page. */
-export const loadSeason = (_s: Season): Promise<GLTF | null> => Promise.resolve(null);
+export const loadSeason = (s: Season): Promise<GLTF | null> => new GLTFLoader().loadAsync(new URL(`models/${s}.glb`, document.baseURI).href).catch(() => null);
 
 export async function loadAssets(progress: (p: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();

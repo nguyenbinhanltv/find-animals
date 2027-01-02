@@ -16,6 +16,7 @@
 | `public/models/camera.glb` | first-person camera prop |
 | `public/models/cart.glb` | feed cart, nodes `cart`, `wheelFL/FR/BL/BR`, `bell` |
 | `public/models/kit.glb` | all static props, one top-level node per `Kind` in `src/shared/map.ts` |
+| `public/models/summer.glb`, `autumn.glb`, `winter.glb`, `spring.glb` | what people put out for the season; one file each, fetched only when its season comes, never before the title page |
 | `public/models/anim.json` | `{ "<species>": { "walk": m/s, "run": m/s } }` ground speed at which the clip plays with planted feet at timeScale 1 |
 
 **Animal mesh.** ≤ 2 600 triangles, a single mesh and material, smooth-blended body, crisp eyes/beak/horns. Four coats: vertex colour sets `COLOR_0`…`COLOR_3`, same geometry.
@@ -85,3 +86,32 @@ Footprints are `width (x) × depth (z) × height` in metres, centred on the orig
 | `bowl` | enamel bowl radius 0.2 with scraps |
 | `cushion` | a sunny sack, radius 0.42, 0.14 high, dented by a cat |
 | `redBow` | satin bow 0.26 wide, pivot at the knot |
+
+**Props of the season.** `blender/seasons_props.py` builds all four files. At most 150 KB each as delivered (they travel compressed), same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm; `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.
+
+| `summer.glb` | |
+|---|---|
+| `straw` | straw raked out to dry, 4.6 × 3 and a fringe, nowhere higher than 0.03, with the rake beside it |
+| `jar` | water jar on a stand, 1.55 high, wooden lid, half a coconut on a stick for a ladle |
+
+| `autumn.glb` | |
+|---|---|
+| `starRed`, `starGold`, `starGreen` + `…Lit` | five-pointed lantern in a hoop, radius 0.45 with its fringe; frame and tassels, and the cellophane on its own. The origin is the knot it hangs from, the middle is 0.41 below |
+| `pole` | bamboo pole 3.45 high, hook at (0.42, 3.44, 0) |
+| `cord` | one metre of cord along x, the client stretches it |
+| `sheaf` | six bundles of rice leaning on each other, radius 0.55, 1.2 high |
+| `bunch` | one bundle hanging by its feet, 0.66 long, origin at the nail |
+
+| `winter.glb` | |
+|---|---|
+| `husks`, `husksLit` | smouldering heap of rice husks, radius 1.14, 0.66 high, tin pipe up to 1.44, shovel, basket, three sweet potatoes; the cracks that glow |
+| `hayRack` | two trestles and five poles hung with hay, 3.5 × 1.5 × 2.2 |
+| `hayLoft` | hay on poles under the platform of `watchtower`, everything above 2.2, free on the side of the ladder |
+| `hayBundle` | a tied bundle on a hook, 1.35 from the nail down |
+
+| `spring.glb` | |
+|---|---|
+| `cakePot`, `cakePotLit` | big pot on three stones over a wood fire, bench with sticky-rice cakes at x = 1.5, firewood at x = −1.35; the embers |
+| `stand` | flower seller's table 2.7 × 0.95 with a red cloth, two vases, parasol up to 2.7 |
+| `peach` | peach branches in bloom, 1.1 high, origin where they are tied or stuck in |
+| `kumquat` | kumquat tree in a pot, 1.1 high, round |
