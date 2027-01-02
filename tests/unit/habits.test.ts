@@ -110,9 +110,10 @@ describe('wild geese', () => {
     for (const s of ['summer', 'winter', 'spring'] as const) expect(flights(s, 2, 0)).toEqual([]);
   });
   it('and a good part of the herd stands still for it', () => {
-    let calm = 0, usual = 0, n = 0, since = Infinity;
-    for (let seed = 1; seed <= 4; seed++) flights('autumn', seed, 60, (w, h) => { since = h ? 0 : since + 1; const still = w.animals.filter((a) => a.b.speed < 0.1).length / 60; if (since === 40) { calm += still; n++; } if (since === T(20)) usual += still; });
-    expect(n).toBeGreaterThan(8); expect(calm / n).toBeGreaterThan(usual / n + 0.04);
+    // Each flight against the moment before it was heard: how busy a herd is changes more from round to round than by the geese.
+    let calm = 0, before = 0, was = 0, n = 0, since = Infinity;
+    for (let seed = 1; seed <= 8; seed++) flights('autumn', seed, 60, (w, h) => { const still = w.animals.filter((a) => a.b.speed < 0.1).length / 60; if (h) was = still; since = h ? 0 : since + 1; if (since === 40) { calm += still; before += was; n++; } });
+    expect(n).toBeGreaterThan(16); expect(calm / n).toBeGreaterThan(before / n + 0.08);
   }, 60_000);
 });
 

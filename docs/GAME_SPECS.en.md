@@ -508,8 +508,6 @@ Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:remat
 
 ## 17. Known gaps
 
-- **Five heaps of leaves cannot be seen.** In autumn the large yard has 19 by the rules, but the browser draws only the first 14. The other five still hide whoever lies in them. The limit is `HEAPS` in `src/client/scene/leaves.ts`.
-- **One carrot bed is missing in the small yard.** It stands so close to the hurdles that it is cleared away with the other things there, while the food and the chore stay. The small yard has exactly three beds, so everybody who steals carrots there is sent to a place where nothing can be seen. The same happens to the post of one trap camera: one can walk through it. Both are decided at the end of the object list in `src/shared/map.ts`.
 - **Balance between people is unknown.** The numbers for photos and film come from games between bots, see [PLAYTEST.md](PLAYTEST.md).
 - **Cheating.** An animal keeps its ID when it changes species, and only people change. A modified client could use that to spot a player.
 - **Untested:** the sound by ear, a mid-range laptop, other browsers than Chromium, phones, and a real group of friends.

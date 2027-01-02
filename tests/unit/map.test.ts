@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WORK } from '../../src/shared/chores.ts';
 import { cartPose, fits, NO_SOLIDS, perchAhead, resolveMove } from '../../src/shared/collide.ts';
 import { CART_EVERY, CART_FIRST, CART_SPILLS, CART_TRAVEL, LOBBY_NPCS, sizeRule } from '../../src/shared/constants.ts';
-import { BOUNDS, CART, cartPoint, getMap, inWater, LOBBY_SPAWN, onBridge, WAGON, YARDS, type FarmMap, type SpotKind } from '../../src/shared/map.ts';
+import { BOUNDS, CART, cartPoint, getMap, inWater, LOBBY_SPAWN, onBridge, WAGON, YARDS, type FarmMap, type FoodKind, type Kind, type SpotKind } from '../../src/shared/map.ts';
 import { dist, lerp, yawTo } from '../../src/shared/math.ts';
 import { getNav, NAV_CLASSES, navClass } from '../../src/shared/nav.ts';
 import { Props } from '../../src/shared/props.ts';
@@ -15,6 +15,11 @@ interface P { x: number; z: number }
 const disc = (c: P, r0: number, r1: number): P[] => { const out: P[] = r0 ? [] : [{ x: c.x, z: c.z }]; for (let d = Math.max(r0, 0.15); d <= r1 + 1e-9; d += 0.15) for (let i = 0; i < 24; i++) out.push({ x: c.x + Math.sin((i * Math.PI) / 12) * d, z: c.z + Math.cos((i * Math.PI) / 12) * d }); return out; };
 const gets = (map: FarmMap, sp: Species, c: P, r1: number, r0 = 0): boolean => { const nav = getNav(map, navClass(sp)); return disc(c, r0, r1).some((p) => nav.open(p.x, p.z)); };
 const who = (mask: number): Species[] => ALL_SPECIES.filter((s) => mask & (1 << s));
+/** What stands where something is done or eaten, and how far from the spot. The rest happens on the ground, in the pond or on top of things. */
+const THING: Partial<Record<SpotKind, readonly [Kind, number]>> = { nest: ['nest', 0.1], bed: ['carrotBed', 0.1], rope: ['sideGate', 1.4], post: ['loosePost', 0.1], latch: ['gate', 3], meet: ['meetSign', 0.1], porch: ['shed', 1.6], bell: ['bellPost', 0.1], trap: ['trapcam', 0.1] };
+const DISH: Partial<Record<FoodKind, Kind>> = { trough: 'trough', tray: 'coopTray', bed: 'carrotBed', bowl: 'bowl' };
+/** Water this small is a bucket. */
+const BUCKET = 1.1;
 /** Places that are not work but still have to be walked to. */
 const WALKS: Partial<Record<SpotKind, number>> = { wallow: bit(PIG, BUFFALO), print: bit(PIG, BUFFALO), meet: bit(SHEEP) };
 
@@ -31,6 +36,14 @@ describe.each(YARDS)('yard %i', (yard) => {
       const at = s.kind === 'wagon' ? props.wagon(0)! : s, mask = WORK[s.kind]?.who ?? WALKS[s.kind]; expect(mask, s.kind).toBeDefined();
       for (const sp of who(mask!)) expect(gets(map, sp, at, s.r - 0.05), `${SPECIES_KEYS[sp]} at ${s.kind} ${at.x},${at.z}`).toBe(true);
     }
+  });
+  it('sends nobody to a place where nothing stands', () => {
+    const near = (kind: Kind, p: P, r: number): boolean => map.objects.some((o) => o.kind === kind && dist(o.x, o.z, p.x, p.z) < r);
+    for (const s of map.spots) { const t = THING[s.kind]; if (t) expect(near(t[0], s, t[1]), `${s.kind} ${s.x},${s.z}`).toBe(true); }
+    for (const f of map.food) { const k = DISH[f.kind] ?? (f.kind === 'water' && f.r <= BUCKET ? 'bucket' : undefined); if (k) expect(near(k, f, 0.1), `${f.kind} ${f.x},${f.z}`).toBe(true); }
+    for (const h of map.burrows) expect(near('burrow', h, 0.1), `hole ${h.x},${h.z}`).toBe(true);
+    // The post of a trap camera is something one can bump into.
+    for (const t of map.traps) expect(map.colliders.some((c) => dist(c.x, c.z, t.x, t.z) < 0.1), `trap ${t.x},${t.z}`).toBe(true);
   });
   it('has the wagon within reach at both of its places', () => {
     if (!map.wagon) { expect(yard).toBe(0); expect(map.spots.some((s) => s.kind === 'wagon')).toBe(false); return; }

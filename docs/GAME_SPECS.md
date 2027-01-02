@@ -508,8 +508,6 @@ Kiểm tra: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run test:r
 
 ## 17. Chỗ còn thiếu
 
-- **Năm đống lá không nhìn thấy được.** Mùa thu ở sân lớn, luật chơi có 19 đống nhưng trình duyệt chỉ vẽ 14 đống đầu. Năm đống còn lại vẫn che ai nằm trong đó. Giới hạn này là `HEAPS` trong `src/client/scene/leaves.ts`.
-- **Sân nhỏ thiếu một luống cà rốt.** Luống đó nằm sát rào tạm nên bị dọn đi cùng những thứ khác ở đó, trong khi chỗ ăn và chỗ làm việc vẫn còn. Sân nhỏ có đúng ba luống, nên ai có việc trộm cà rốt ở đó cũng bị chỉ tới một chỗ trống trơn. Cây cọc của một máy bẫy cũng bị như vậy: đi xuyên qua được. Cả hai do đoạn cuối danh sách đồ vật trong `src/shared/map.ts`.
 - **Chưa biết cân bằng giữa người với người.** Số ảnh và số phim rút ra từ các ván bot đấu bot, xem [PLAYTEST.md](PLAYTEST.md).
 - **Gian lận.** Con thú giữ nguyên mã số khi đổi lốt, mà thú máy thì không bao giờ đổi lốt. Ai sửa bản game trên máy mình có thể dựa vào đó để nhận ra người chơi.
 - **Chưa thử:** nghe âm thanh bằng tai, laptop tầm trung, trình duyệt khác ngoài Chromium, điện thoại, và một nhóm bạn thật.

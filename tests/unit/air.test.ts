@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { clearLine } from '../../src/shared/collide.ts';
 import { EYE, FOV_AIM } from '../../src/shared/constants.ts';
 import { frosty } from '../../src/shared/frost.ts';
-import { getMap, LEAF, LEAVES, rotX, rotZ, type Kind } from '../../src/shared/map.ts';
+import { getMap, LEAF, LEAVES, rotX, rotZ, YARDS, type Kind } from '../../src/shared/map.ts';
 import { Rng, TAU } from '../../src/shared/math.ts';
 import { CAT, CHICKEN, RABBIT, SPEC, type Species } from '../../src/shared/species.ts';
 import { Tracks, MARK_LIFE } from '../../src/shared/tracks.ts';
@@ -149,7 +149,15 @@ describe('heaps of leaves', () => {
     // Calm again, and nothing says that anybody has been here but the place, which nothing reads any more.
     expect(full.mesh.geometry.attributes.aStir.getZ(3)).toBe(0); expect(stirs(0)).toBe(0); expect(stirs(5)).toBe(1);
   });
-  it('are one call, and none when it is not autumn', () => { const s = new THREE.Scene(), p = new LeafPiles(s); expect(s.children).toHaveLength(1); p.set(map.leaves); expect(p.mesh.visible).toBe(true); expect(p.mesh.count).toBe(14); p.set([]); expect(p.mesh.visible).toBe(false); expect(heapY(0)).toBeGreaterThanOrEqual(LEAF.h); });
+  it('are all there, each where the rules have it', () => {
+    for (const y of YARDS) {
+      const p = new LeafPiles(new THREE.Scene()), at = getMap(y, true).leaves, m = new THREE.Matrix4(); p.set(at); expect(p.mesh.count).toBe(at.length);
+      at.forEach((h, i) => { p.mesh.getMatrixAt(i, m); expect([m.elements[12], m.elements[14]].map((v) => +v.toFixed(3)), `yard ${y}`).toEqual([h.x, h.z]); });
+      // And the last one stirs like the first.
+      const l = at.length - 1; p.update(0.05, 0, new THREE.PerspectiveCamera(), [{ x: at[l].x, z: at[l].z, speed: 5 }]); expect(p.mesh.geometry.attributes.aStir.getZ(l)).toBe(1);
+    }
+  });
+  it('are one call, and none when it is not autumn', () => { const s = new THREE.Scene(), p = new LeafPiles(s); expect(s.children).toHaveLength(1); p.set(map.leaves); expect(p.mesh.visible).toBe(true); p.set([]); expect(p.mesh.visible).toBe(false); expect(heapY(0)).toBeGreaterThanOrEqual(LEAF.h); });
 });
 
 describe('marks in the frost, drawn', () => {
