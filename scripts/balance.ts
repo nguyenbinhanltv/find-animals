@@ -10,7 +10,8 @@
 //   ignore=farmer|hiders|both  who has not noticed what time of year it is
 //   knobs=morph:5,late:180     other values for WISE in src/shared/bots.ts, to try them without touching the file (times in ticks, 20 to the second)
 //   workers=4                  how many at once (10 if there are that many cores)
-//   npm run balance -- 100 season=winter        about a minute
+//   npm run balance -- 100 season=winter        one to five minutes, depending on who else is using the machine
+// A hundred rounds are good for 5 points either way, so two seasons can be 10 apart by luck alone. To turn a knob take 400.
 //   npm run balance -- g8 | g9                  what has to hold before a rule may stay (docs/UPGRADE_PLAN.en.md, section 8)
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';

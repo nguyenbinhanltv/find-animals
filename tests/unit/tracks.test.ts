@@ -157,7 +157,8 @@ describe('a whole round with a hundred animals, seven people and a Farmer on the
       if (i % 40 !== 39) continue;
       const a = live(all, t), b2 = live(half, t); most = Math.max(most, a.length); of += a.length + b2.length; same += near(a, b2, 0.3, 3) + near(b2, a, 0.3, 3); for (const m of a) if (frosty(m.x, m.z) < 0.5) bare.push(m);
       const c = live(screen, t).filter((m) => m.t < v - 6); scrOf += c.length; scr += near(c, a, 0.45, 5);
-      for (const n of now) { const o = still.get(n.key)!; if (n.key && n.act !== Act.Burrow && n.act !== Act.Float && t - o.t > SETTLED + 2) inside += a.filter((m) => dist(m.x, m.z, n.x, n.z) < MARK_CLEAN - 0.32).length; }
+      // Whoever is standing may shift 0.3 m either way, so the middle of the patch is never more than 0.6 m from where they are now.
+      for (const n of now) { const o = still.get(n.key)!; if (n.key && n.act !== Act.Burrow && n.act !== Act.Float && t - o.t > SETTLED + 2) inside += a.filter((m) => dist(m.x, m.z, n.x, n.z) < MARK_CLEAN - 0.61).length; }
       if (i % 600 < 560) { const set = new Set(been); for (const m of live(torn, t)) { tornOf++; const x = Math.round(m.x * 2), z = Math.round(m.z * 2); let ok = false; for (let k = -1; k < 2; k++) for (let l = -1; l < 2; l++) ok ||= set.has(`${x + k},${z + l}`); if (!ok) tornOff++; } } wrong += a.filter((m) => m.yaw < 0 || m.yaw >= Math.PI).length;
     }
     console.log(`marks at once: ${most}, made within 20 s: ${worst} of ${MARK_ROOM}; ${((took / ticks) * 1000).toFixed(0)} us per tick; every other picture: ${((same / of) * 100).toFixed(1)} % the same; on a screen: ${((scr / scrOf) * 100).toFixed(1)} %; stops under 1.5 s: ${((stops.filter((n) => n < T(1.5)).length / stops.length) * 100).toFixed(0)} % of ${stops.length}`);
