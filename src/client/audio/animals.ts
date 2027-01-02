@@ -311,7 +311,7 @@ export function growl(v: number, r: Rng): Buf {
   return o;
 }
 
-/** "Hắt… XÌ!" */
+/** "Ah… CHOO!" */
 export function sneeze(v: number, r: Rng): Buf {
   const p = [1, 1.28, 0.8][v], hold = [0.14, 0.24, 0.1][v], o = secs(1.25);
   noise(o, r, { t: 0.005, dur: 0.2, f: (u) => 900 + 500 * u, q: 1.2, g: 0.45, env: swell });

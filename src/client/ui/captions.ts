@@ -7,7 +7,7 @@ export type CaptionKind = 'wrong' | 'caught' | 'survivor' | 'trap' | 'group';
 
 const WRONG: Record<Lang, readonly (readonly string[])[]> = {
   vi: [
-    [ // gà
+    [ // chicken
       'Đây là con gà. Nó làm gà toàn thời gian.',
       'Gà thật. Gà chính chủ.',
       'Căn cước ghi rõ: Gà. Quê quán: trứng.',
@@ -17,7 +17,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Không tiền án. Chỉ có vài quả trứng.',
       'Con gà này đang đi làm. Đừng làm phiền.',
     ],
-    [ // vịt
+    [ // duck
       'Vịt. Kiểm tra cả hai mặt rồi, vẫn là vịt.',
       'Đi lạch bạch đâu phải cái tội.',
       'Ảnh thẻ bị trả về vì không thấy tai.',
@@ -26,7 +26,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Vịt không giận. Vịt chỉ buồn.',
       'Mặt nó lúc nào cũng vậy. Mặt vịt mà.',
     ],
-    [ // heo
+    [ // pig
       'Lịch sự từ bao giờ thành cái tội vậy?',
       'Heo nguyên chất. Không pha người.',
       'Nó đang bận. Bận nằm.',
@@ -35,7 +35,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Góc nào của nó cũng là góc đẹp.',
       'Bạn vừa làm trễ lịch của một con heo.',
     ],
-    [ // dê
+    [ // goat
       'Dê thật. Cái mặt khinh người có sẵn từ nhỏ.',
       'Nó đòi gặp luật sư, rồi ăn luôn tấm danh thiếp.',
       'Râu thật. Giật thử rồi.',
@@ -44,7 +44,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Tấm này nó sẽ nhai trước bữa tối.',
       'Dê. Hàng thật, tính tình cũng thật.',
     ],
-    [ // ngỗng
+    [ // goose
       'Ngỗng thật. Nó đang hỏi ai cho bạn vào đây.',
       'Không phải người. Người không ai dữ vậy.',
       'Nó không trốn. Bạn mới là đứa nên trốn.',
@@ -53,7 +53,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Ngỗng. Chức vụ: bảo vệ. Lương: không ai dám hỏi.',
       'Ảnh hơi rung. Người chụp vừa chụp vừa lùi.',
     ],
-    [ // cừu
+    [ // sheep
       'Cừu thật. Nó đồng ý với con đứng trước.',
       'Nó ở đây vì cả bầy ở đây.',
       'Hỏi ý kiến rồi. Nó không có.',
@@ -62,7 +62,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Nó tưởng mọi người đang xếp hàng mua gì.',
       'Áo len nguyên bản, chưa qua tay thợ đan.',
     ],
-    [ // bò sữa
+    [ // cow
       'Bò sữa thật. Đang nhai bữa trưa hôm qua.',
       'To vậy mà bạn còn nghi là người, cũng lạ.',
       'Nó về hưu rồi. Tới đây vì quen đường.',
@@ -71,7 +71,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Chụp một nửa thôi mà hết cả khung hình.',
       'Ly sữa bạn uống sáng nay là của nó. Làm ơn nói nhỏ tiếng.',
     ],
-    [ // chó
+    [ // dog
       'Chó thật. Nó tưởng bạn kêu nó.',
       'Ai là chó ngoan? Câu này nó trả lời được.',
       'Nó chạy theo vì thích bạn. Giờ thì hết thích.',
@@ -80,7 +80,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Nó sẽ tha thứ. Chừng ba giây nữa.',
       'Chó nhà mình mà cũng chụp.',
     ],
-    [ // mèo
+    [ // cat
       'Mèo thật. Bạn vừa đánh thức bà chủ.',
       'Nó thấy đèn chớp. Nó không quan tâm.',
       'Giấy tờ đất đứng tên con này.',
@@ -89,7 +89,7 @@ const WRONG: Record<Lang, readonly (readonly string[])[]> = {
       'Người không ai nằm đẹp được vậy.',
       'Khiếu nại xin gửi vào chén cơm của nó.',
     ],
-    [ // thỏ
+    [ // rabbit
       'Thỏ thật. Nó đứng im là vì sợ bạn.',
       'Nó thấy hết. Nó sẽ không ra làm chứng.',
       'Tai dài vậy mà không nghe ai kêu là người.',
