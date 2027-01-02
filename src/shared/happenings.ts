@@ -11,6 +11,12 @@ import type { World } from './world.ts';
 export type HapKind = 'three' | 'roll' | 'dark' | 'ufo' | 'fox' | 'radio' | 'gust' | 'sprinkler' | 'burnt' | 'heap' | 'snow';
 /** `snow` stands in for the sprinklers in winter: nobody waters a frozen yard. */
 export const HAPS: readonly HapKind[] = ['three', 'roll', 'dark', 'ufo', 'fox', 'radio', 'gust', 'sprinkler', 'burnt', 'heap'];
+/** Whoever does not hear these loses by it. None of them comes together with the first drops. */
+export const EARS: readonly HapKind[] = ['three', 'roll', 'radio'];
+/** So far apart are the first drops and anything that is meant for the ears. */
+export const HUSH = T(4);
+/** Seconds from the start of the hunt to the first drops, and from one shower to the next. Just over a minute, so that nothing that has to wait for quiet has to wait twice. */
+export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [61.5, 66] as const;
 /** For people who have never been here: what these ask for is written all over them. */
 export const EASY_HAPS: readonly HapKind[] = ['burnt', 'heap', 'sprinkler', 'ufo', 'gust'];
 
@@ -75,7 +81,7 @@ export function dimness(h: Hap, tick: number): number {
 /** How long everybody has to fill an empty stomach. */
 export const BURNT = T(14);
 
-const LASTS: Record<HapKind, number> = { three: T(7), roll: T(18), dark: T(20), ufo: T(15), fox: T(16), radio: BAR * BARS, gust: T(12), sprinkler: T(13), burnt: BURNT, heap: T(20), snow: T(12) };
+export const LASTS: Record<HapKind, number> = { three: T(7), roll: T(18), dark: T(20), ufo: T(15), fox: T(16), radio: BAR * BARS, gust: T(12), sprinkler: T(13), burnt: BURNT, heap: T(20), snow: T(12) };
 export const FIRST_HAP = T(25), HAP_GAP = [28, 35] as const;
 /** No beginning that would not get an end. */
 const LAST_CALL = T(12);
@@ -97,20 +103,30 @@ export class Director {
   constructor(private readonly w: World, private readonly rng: Rng) {}
 
   begin(ticks: number, kinds: readonly HapKind[]): void {
-    this.kinds = this.w.rules.frost ? kinds.map((k) => (k === 'sprinkler' ? 'snow' : k)) : kinds; this.deck = []; this.now = null; this.wished = [];
+    // Nobody waters a yard on which it rains once a minute, either.
+    this.kinds = this.w.rules.frost ? kinds.map((k) => (k === 'sprinkler' ? 'snow' : k)) : this.w.rules.showers ? kinds.filter((k) => k !== 'sprinkler') : kinds; this.deck = []; this.now = null; this.wished = [];
     this.end = this.w.tick + ticks; this.nextAt = kinds.length ? this.w.tick + Math.round(FIRST_HAP * this.rng.range(0.85, 1.15)) : Infinity;
   }
+  /** Could everybody hear it, if it began now? The rain does not wait, so the radio has to. */
+  private clear(k: HapKind): boolean { const t = this.w.tick; return !EARS.includes(k) || !this.w.breaks(t - HUSH, t + LASTS[k] + HUSH); }
   /** The next one from the deck. Everything comes once before anything comes twice. */
   private draw(but: HapKind | null = null): HapKind {
     if (!this.deck.length) { const out = [this.last, but, ...this.wished], left = this.kinds.filter((k) => !out.includes(k)); this.deck = this.rng.shuffle(left.length ? left : [...this.kinds].filter((k) => k !== but)); }
     return this.deck.pop()!;
+  }
+  /** The next one that suits the weather; what does not stays on top for the next turn. So a shower changes what comes, and never when: a gap in the day would tell that somebody has wished for something. */
+  private drawNow(): HapKind | null {
+    const back: HapKind[] = []; let k: HapKind | null = null;
+    for (let i = 0; i < 12 && !k; i++) { const q = this.draw(); if (this.clear(q)) k = q; else if (back.includes(q)) break; else back.push(q); }
+    this.deck.push(...back.reverse()); return k;
   }
   /** Two cards from the top, for somebody to choose between. */
   offer(): [HapKind, HapKind] | null {
     if (this.kinds.length < 3) return null;
     // No promises for a day that is as good as over. Whoever thinks for long may miss the next turn and gets the one after.
     const t = this.w.tick + PRANK_TICKS, turn = Math.max(this.nextAt, this.now?.until ?? 0), before = this.wished.length + [...this.w.actors.values()].filter((a) => a.prank).length;
-    if ((turn > t ? turn : t + T(HAP_GAP[1])) + before * T(HAP_GAP[1]) > this.end - LAST_CALL) return null;
+    // In spring a wish may have to let one turn pass, because of the rain. Never two: showers are farther apart than that.
+    if ((turn > t ? turn : t + T(HAP_GAP[1])) + (before + (this.w.rules.showers ? 1 : 0)) * T(HAP_GAP[1]) > this.end - LAST_CALL) return null;
     const a = this.draw(); let b = this.draw(a);
     while (b === a) b = this.draw(a);
     return [a, b];
@@ -124,8 +140,8 @@ export class Director {
     if (this.now || t < this.nextAt || this.end - t < LAST_CALL) return;
     // Not every day is fit for everything (a roll call for two ducks?). Then something else has to do.
     // And a wish waits for its turn like everything else: something out of turn would tell the Farmer that somebody has just finished a job.
-    const wish = this.wished.shift(); if (wish) this.deck = this.deck.filter((k) => k !== wish);
-    if (!(wish && this.play(wish))) for (let i = 0; i < 4 && !this.play(this.draw()); i++);
+    const turn = this.wished.findIndex((k) => this.clear(k)), wish = turn < 0 ? undefined : this.wished.splice(turn, 1)[0]; if (wish) this.deck = this.deck.filter((k) => k !== wish);
+    if (!(wish && this.play(wish))) for (let i = 0; i < 4; i++) { const k = this.drawNow(); if (k && this.play(k)) break; }
     this.nextAt = t + T(this.rng.range(HAP_GAP[0], HAP_GAP[1]));
   }
 

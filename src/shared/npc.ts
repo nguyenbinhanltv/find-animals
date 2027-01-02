@@ -2,6 +2,7 @@
 import { FLOCK_NEED, T } from './constants.ts';
 import { NO_INPUT, type AnimalInput } from './body.ts';
 import { hitch, HERD_SPOT, WORK } from './chores.ts';
+import { CROWD, FAR, HABITS, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
 import { BAR, BEAT, DRY, EXPOSE, onBar, SPRAY, UFO_DROP, WET, type Hap } from './happenings.ts';
 import { BARN_DOOR, MUD, POND, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
@@ -12,8 +13,8 @@ import type { Animal, World } from './world.ts';
 export type Stimulus = 'bell' | 'spill' | 'grain' | 'scatter' | 'quit' | 'fox';
 
 export type Task =
-  | { k: 'wait'; n: number }
-  | { k: 'go'; x: number; z: number; run: boolean; stop: number; path?: P2[] | null; i: number; stuck: number; t: number; /** tick at which to give up */ until?: number }
+  | { k: 'wait'; n: number; /** not beyond this tick, however late it began */ until?: number }
+  | { k: 'go'; x: number; z: number; run: boolean; stop: number; path?: P2[] | null; i: number; stuck: number; t: number; /** tick at which to give up */ until?: number; /** where it was a while ago */ was?: P2 }
   | { k: 'face'; x: number; z: number; n: number }
   | { k: 'act'; w: 1 | 2; started: boolean; n: number }
   | { k: 'call' }
@@ -38,12 +39,19 @@ export class Mind {
   protected q: Task[] = [];
   protected inp = blank();
   protected rng: Rng;
-  private pending: { at: number; tasks: () => Task[]; weight: number } | null = null;
+  /** `on`: only in between. Afterwards it goes on with what it was doing. */
+  private pending: { at: number; tasks: () => Task[]; weight: number; on?: boolean } | null = null;
   /** Personality. */
   readonly energy: number; readonly greed: number; readonly loyal: number; readonly odd: number;
   friend = 0;
   /** Where it lives. */
   home: Zone | null = null;
+  /** Knows what time of year it is. From birth, and one in five does not. */
+  cares = false;
+  /** The place of the season it is at or on its way to, and the roof it has run for. */
+  nook: Nook | null = null; private roof: Nook | null = null;
+  /** The shower it has heard of already. */
+  private heard = -1;
   private lastSpot = -1;
   /** Has just made way, or has just been frightened: not again so soon. */
   private shy = 0;
@@ -58,10 +66,14 @@ export class Mind {
   think(w: World, a: Animal): AnimalInput {
     const inp = this.inp;
     inp.mx = inp.mz = 0; inp.run = inp.act1 = inp.act2 = inp.call = false; inp.morph = -1; inp.use = false; inp.pull = 0;
-    if (this.pending && w.tick >= this.pending.at) { this.q = this.pending.tasks(); this.pending = null; }
+    if (w.rain && w.rain.t !== this.heard) { this.heard = w.rain.t; this.thunder(w, a, w.rain); }
+    if (this.pending && w.tick >= this.pending.at) { const p = this.pending, was = this.roof; this.roof = null; const t = p.tasks(), stays = p.on || ((this.nook || was) && !t.some((x) => x.k === 'go' || x.k === 'follow' || x.k === 'work' || x.k === 'heel'));
+      // Whoever only looks up or answers does not lose a good place by it.
+      this.pending = null; if (t === this.q) this.roof = was; else if (stays) { this.roof = was; this.q.unshift(...t); } else { this.q = t; this.nook = null; }
+    }
     this.boots(w, a);
     for (let guard = 0; guard < 4; guard++) {
-      if (!this.q.length) this.choose(w, a);
+      if (!this.q.length) { this.roof = null; if (this.nook && (a.b.y < 0.1 || !this.nook.up)) this.nook = null; this.choose(w, a); }
       if (!this.q.length) break;
       if (!this.run(w, a, this.q[0])) break;
       this.q.shift();
@@ -84,6 +96,8 @@ export class Mind {
       later(() => [{ k: 'wait', n: T(r.range(1.8, 4.5)) }, ...(snack ? this.feast(w, a, x, z, false) : [])], 0.05, 0.4, 5);
       return;
     }
+    // It would have to be a very good cart to get anybody out from under a roof.
+    if ((what === 'bell' || what === 'spill') && this.roof && w.wet && r.chance(0.65)) return;
     // Cats have heard it all before.
     if (sp === CAT && (what === 'spill' || what === 'grain' || what === 'bell') && !r.chance(0.12)) return;
     switch (what) {
@@ -199,6 +213,11 @@ export class Mind {
         else if (DRY & me && bd < SPRAY + 1.2 && r.chance(0.9)) then(0.2, 1.3, () => { const t = yawTo(x, z, b.x, b.z) + r.range(-0.5, 0.5), p = this.around(w, a, x + Math.sin(t) * (SPRAY + 2.4), z + Math.cos(t) * (SPRAY + 2.4), 0, 1.4); return [...(p ? [this.go(p.x, p.z, r.chance(0.8))] : [{ k: 'dash', yaw: t, n: T(1.2) } as Task]), this.face(x, z, 14), over(-5, 1)]; }, 5);
         return;
       }
+      case 'snow':
+        // One look up, and on with the day. Nobody has to do anything about it, and nobody gets up for it.
+        if (this.pending || b.act === Act.Rest || b.work || !r.chance(0.75)) return;
+        this.pending = { at: h.t + T(r.range(0.3, 2.6)), weight: 1, on: true, tasks: () => (this.busy() ? [] : [{ k: 'wait', n: T(r.range(0.7, 2.4)) }, ...(r.chance(0.12) ? [{ k: 'call' } as Task] : [])]) };
+        return;
       case 'burnt':
         if (!r.chance(0.93)) return;
         then(0.4, 3.6, () => { const g = this.graze(w, a), to = g[0]; if (to?.k === 'go') to.run = dist(b.x, b.z, to.x, to.z) > 9 || r.chance(0.4); return g; });
@@ -209,15 +228,92 @@ export class Mind {
         return;
     }
   }
+  /** In the middle of a piece of work that would be lost. */
+  private busy(): boolean { return this.q.some((t) => t.k === 'work'); }
+
+  // ------------------------------------------------------------ the time of year
+  /** Somewhere that suits the season, and what its kind does there. Null = the good places are taken, or too far away. */
+  private season(w: World, a: Animal): Task[] | null {
+    const b = a.b, r = this.rng, all: { n: Nook; h: Habit; s: number }[] = [];
+    if (w.animals.reduce((n, o) => n + (o.mind?.nook ? 1 : 0), 1) > CROWD * w.animals.length) return null;
+    for (const h of HABITS[w.season][b.sp]) for (const n of nooks(w.map, h.at)) {
+      const d = dist(n.x, n.z, b.x, b.z);
+      if (d > FAR || n.up > (SPEC[b.sp].climbs ?? 0)) continue;
+      all.push({ n, h, s: ((d + 4) * r.range(0.6, 1.4)) / h.p - (h.mates ? h.mates * 5 * Math.min(3, this.others(w, a, n, b.sp)) : 0) });
+    }
+    all.sort((p, q) => p.s - q.s);
+    for (const { n, h } of all.slice(0, 5)) {
+      const p = this.berth(w, a, n); if (!p) continue;
+      this.nook = n; const out: Task[] = h.do[0] === 'file' ? [] : [this.go(p.x, p.z)];
+      for (const d of h.do) if (d === 'lie' || d === 'up' || r.chance(0.85)) this.deed(w, a, d, n, p, h, out);
+      return out;
+    }
+    return null;
+  }
+  /** How many are there already or on their way: of one kind, or how much room all of them take. */
+  private others(w: World, a: Animal, n: Nook, sp = -1): number {
+    let sum = 0;
+    for (const o of w.animals) if (o !== a && o.caughtAt < 0 && (sp < 0 || o.b.sp === sp) && (dist(o.b.x, o.b.z, n.x, n.z) < n.b + 0.2 || (o.mind && (o.mind.nook === n || o.mind.roof === n)))) sum += sp < 0 ? SPEC[o.b.sp].radius / SPEC[SHEEP].radius : 1;
+    return sum;
+  }
+  /** A free bit of ground there, if there is still room and nobody has to work on it. */
+  private berth(w: World, a: Animal, n: Nook): P2 | null {
+    const size = SPEC[a.b.sp].radius, nx = n.up ? 1.15 : n.a ? n.a + size : 0, far = n.up ? 1.6 : Math.max(n.b, nx + 0.3);
+    if (this.others(w, a, n) + Math.min(1, size / SPEC[SHEEP].radius) > n.n + 0.01) return null;
+    for (let i = 0; i < 3; i++) { const p = this.around(w, a, n.x, n.z, nx, far); if (!p) return null; if (!inTheWay(w.map, p.x, p.z, size)) return p; }
+    return null;
+  }
+  private hollow(w: World, a: Animal): boolean { return (w.tick - a.ate) / (SPEC[a.b.sp].full ?? 1) > T(26); }
+  /** When its stomach gets it up, however good the place. Before it is heard, mostly. */
+  private peckish(a: Animal): number { return a.ate + T(this.rng.range(25, 38)) * (SPEC[a.b.sp].full ?? 1); }
+  private deed(w: World, a: Animal, d: Deed, n: Nook, p: P2, h: Habit, out: Task[]): void {
+    const r = this.rng, sp = a.b.sp, act = (k: 1 | 2): void => { out.push({ k: 'act', w: k, started: false, n: 0 }); if (r.chance(0.5)) out.push({ k: 'wait', n: T(r.range(0.2, 1.6)) }); };
+    switch (d) {
+      case 'lie': out.push({ k: 'wait', n: T(r.range(15, 36) * (h.long ?? 1)), until: this.peckish(a) }); return;
+      case 'stand': out.push({ k: 'wait', n: T(r.range(2, 6.5)) }); return;
+      case 'one': if (n.a > 1) out.push(this.face(n.x, n.z, 20)); act(1); return;
+      case 'two': act(2); return;
+      case 'call': out.push({ k: 'call' }); return;
+      case 'up': out.push(this.face(n.x, n.z, 20)); act(2); return;
+      case 'file': { const o = this.ahead(w, a, n.x, n.z); if (o) out.push({ k: 'follow', id: o.id, n: T(r.range(4, 8)), gap: 0.62, side: 0 }); out.push(this.go(p.x, p.z)); return; }
+      case 'down': {
+        // It is somewhere else afterwards, and just as comfortable.
+        const o = w.map.burrows[n.hole]; out.push(this.face(o.x, o.z, 14)); act(2); return;
+      }
+      case 'lap': {
+        const nav = getNav(w.map, navClass(sp)), run = sp === DOG && r.chance(0.7), size = r.range(1.5, 2.6), from = r.range(0, 6.28), way = r.chance(0.5) ? 0.9 : -0.9;
+        for (let i = 0; i < 7; i++) { const t = from + i * way, x = n.x + Math.sin(t) * size, z = n.z + Math.cos(t) * size; if (nav.open(x, z)) out.push(this.go(x, z, run, 0.4)); }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ rain
+  /** Feathers and mud do not mind. Everybody else would rather be somewhere dry, some of them sooner, and some never think of it. */
+  private thunder(w: World, a: Animal, s: { t: number; until: number }): void {
+    const r = this.rng;
+    // Work is work, and it gets neither lighter nor quieter by the weather.
+    if (this.busy() || (this.pending && this.pending.weight > 4)) return;
+    if (WET & (1 << a.b.sp)) { if (!this.pending && r.chance(0.55)) this.pending = { at: s.t + T(r.range(1, 7)), weight: 1, on: true, tasks: () => (this.busy() || !w.wet ? [] : [{ k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }, { k: 'wait', n: T(r.range(0.5, 3)) }, { k: 'act', w: r.chance(0.5) ? 1 : 2, started: false, n: 0 }]) }; return; }
+    if (r.chance(0.9)) this.pending = { at: s.t + T(r.chance(0.12) ? -r.range(0.3, 2.3) : r.range(0.2, 2.8)), weight: 4, tasks: () => (this.busy() || (this.hollow(w, a) && r.chance(0.35)) ? this.q : this.shelter(w, a, s.until) ?? this.q) };
+  }
+  /** To the nearest roof at a run, and there until it is over, or until hunger is worse than getting wet. They come out one by one. */
+  private shelter(w: World, a: Animal, until: number): Task[] | null {
+    const b = a.b, r = this.rng, end = Math.min(until + T(r.range(0.4, 9)), Math.max(this.peckish(a) + T(3), w.tick + T(5))), stay: Task = { k: 'wait', n: end - w.tick, until: end };
+    this.roof = roofOver(w.map, b.sp, b.x, b.z); if (this.roof) return [stay];
+    const near = roofs(w.map, b.sp).map(([n, far]) => ({ n, s: (dist(n.x, n.z, b.x, b.z) + far) * r.range(0.8, 1.2) })).filter((q) => q.s < FAR + 6).sort((p, q) => p.s - q.s);
+    for (const { n } of near.slice(0, 12)) { const p = this.berth(w, a, n); if (p) { this.roof = n; return [this.go(p.x, p.z, r.chance(0.94)), stay]; } }
+    return null;
+  }
+
   /** Put down somewhere else, a little dizzy. Then the day goes on. */
-  land(w: World): void { this.pending = null; this.q = [{ k: 'wait', n: T(this.rng.range(0.8, 3)) }]; this.shy = w.tick + T(2); }
+  land(w: World): void { this.pending = this.nook = this.roof = null; this.q = [{ k: 'wait', n: T(this.rng.range(0.8, 3)) }]; this.shy = w.tick + T(2); }
 
   /** Entourage card, or a flock on the move: tag along with somebody for a while. */
   tail(id: number, ticks: number, slot: number, gap = 0.55 + slot * 0.12): void {
-    this.pending = null;
+    this.pending = this.nook = this.roof = null;
     this.q = [{ k: 'follow', id, n: ticks, gap, side: ((slot % 3) - 1) * (gap > 0.9 ? 0.8 : 0.55), eager: true }, { k: 'wait', n: T(1) }];
   }
-  interrupt(): void { this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 1.5)) }]; this.pending = null; }
+  interrupt(): void { this.q = [{ k: 'wait', n: T(this.rng.range(0.5, 1.5)) }]; this.pending = this.nook = this.roof = null; }
 
   // ------------------------------------------------------------ helpers
   protected go(x: number, z: number, run = false, stop = 0.22): Task { return { k: 'go', x, z, run, stop, i: 0, stuck: 0, t: 0 }; }
@@ -323,7 +419,8 @@ export class Mind {
     const solid = f.kind === 'trough';
     const p = this.around(w, a, f.x, f.z, solid ? 0.75 : 0.1, f.r - 0.3);
     if (!p) return [];
-    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p))];
+    // Nobody strolls to dinner in the rain, unless it has feathers.
+    const out: Task[] = [this.go(p.x, p.z, this.hurry(w, a, p) || (w.wet && !(WET & (1 << a.b.sp))))];
     if (solid || f.kind === 'tray' || this.rng.chance(0.4)) out.push(this.face(f.x, f.z));
     this.meal(out, a, this.mouthfuls());
     return out;
@@ -338,6 +435,7 @@ export class Mind {
 
     // Most animals notice their stomach before the neighbours do.
     if ((w.tick - a.ate) / (SPEC[sp].full ?? 1) > T(22) && r.chance(0.85)) { const g = this.graze(w, a, a.spot); if (g.length) { q.push(...g); return; } }
+    if (w.wet && !(WET & (1 << sp)) && r.chance(0.85)) { const t = this.shelter(w, a, w.rain!.until); if (t) { q.push(...t); return; } }
     if (a.b.y > 0.1 && r.chance(0.55)) { q.push({ k: 'wait', n: T(r.range(3, 9)) }); return; }
     // Home is where the others are. Now and then somebody moves.
     const home = this.home;
@@ -345,8 +443,11 @@ export class Mind {
     if (home && !a.owner && r.chance(0.02)) { const other = w.map.zones.filter((z) => z !== home && z.who & (1 << sp)); if (other.length) this.home = r.pick(other); }
     const habit = this.habit(w, a);
     if (habit) { q.push(...habit); return; }
+    // Who knows what time of year it is has something to look forward to, and lies down more often for it.
+    if (this.cares && r.chance(LAZY / this.energy)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
     if (take(0.34 * this.greed)) { q.push(...this.graze(w, a), { k: 'wait', n: T(r.chance(0.35) ? r.range(6, 14) : r.range(0.8, 5)) }); return; }
     if (take(0.27 / this.energy)) {
+      if (this.cares && r.chance(SEASONAL)) { const t = this.season(w, a); if (t) { q.push(...t); return; } }
       const near = sp === CAT ? w.map.objects.filter((o) => o.kind === 'cushion' && dist(o.x, o.z, a.b.x, a.b.z) < 15) : w.map.rests.filter((p) => dist(p.x, p.z, a.b.x, a.b.z) < 9);
       if (near.length && r.chance(0.6)) { const c = r.pick(near), p = this.around(w, a, c.x, c.z, 0, sp === CAT ? 0.4 : 1.8); if (p) q.push(this.go(p.x, p.z)); }
       q.push({ k: 'wait', n: T(r.range(12, 32)) });
@@ -458,7 +559,7 @@ export class Mind {
   private run(w: World, a: Animal, t: Task): boolean {
     const b = a.b, inp = this.inp;
     switch (t.k) {
-      case 'wait': return --t.n <= 0;
+      case 'wait': return --t.n <= 0 || (t.until !== undefined && w.tick >= t.until);
       case 'call': inp.call = true; return true;
       case 'act':
         if (!t.started) {
@@ -519,6 +620,8 @@ export class Mind {
       case 'go': {
         if (t.path === undefined) { t.path = getNav(w.map, navClass(b.sp)).path(b.x, b.z, t.x, t.z); t.i = 0; }
         if (!t.path || !t.path.length || ++t.t > T(25) || (t.until !== undefined && w.tick >= t.until)) return true;
+        // Five seconds on the same half metre: round and round the goal, or somebody is lying in front of it. It was not that important.
+        if (w.rules.habits && t.t % T(5) === 1) { if (t.was && dist(t.was.x, t.was.z, b.x, b.z) < 0.6) return true; t.was = { x: b.x, z: b.z }; }
         let p = t.path[t.i];
         const last = t.i === t.path.length - 1;
         const d = dist(b.x, b.z, p.x, p.z);
