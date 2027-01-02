@@ -45,7 +45,7 @@ spec:
           value: CF-Connecting-IP
         - name: MAX_ROOMS
           value: "20"
-        image: ghcr.io/nguyenbinhanltv/find-animals:4c1031794341bd8d6241d58f4f9462322fd79bbe
+        image: ghcr.io/nguyenbinhanltv/find-animals:014b97c5c3fcf7531dfeca725c60b55ef6ccbb94
         lifecycle:
           preStop:
             exec:
@@ -89,7 +89,7 @@ spec:
         runAsUser: 1000
         seccompProfile:
           type: RuntimeDefault
-      terminationGracePeriodSeconds: 320
+      terminationGracePeriodSeconds: 740
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
