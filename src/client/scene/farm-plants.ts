@@ -1,6 +1,6 @@
 // Instanced greenery: tufts that avoid the paths, clover at the grazing spots, reeds along the water and lily pads on the lake.
 import * as THREE from 'three';
-import { BRIDGES, FULL, getMap, inMud, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
+import { BRIDGES, FULL, getMap, inMud, LEAF, LEAVES, POND, rotX, rotZ, type Collider, type FarmMap } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Season } from '../../shared/season.ts';
 import type { Kit, PartName } from './farm-kit.ts';
@@ -48,7 +48,7 @@ export class Plants {
       const w = wear(px, pz);
       if (w > 0.3 || inMud(px, pz)) continue;
       const thick = 0.1 + 0.42 * smooth(1.6 - Math.min(rim(FULL, px, pz), rim(b, px, pz))) + 0.4 * smooth(noise2(px * 0.22 + 5, pz * 0.22) * 2.6 - 1.25);
-      if (luck > thick * (1 - w * 2.4) || shore(px, pz) < 0.45 || !free(px, pz, 0.12)) continue;
+      if (luck > thick * (1 - w * 2.4) || shore(px, pz) < 0.45 || !free(px, pz, 0.12) || LEAVES.some(([lx, lz]) => Math.hypot(lx - px, lz - pz) < LEAF.r + 0.1)) continue;
       grass.push({ x: px, y: 0, z: pz, rot: rng.next() * TAU, s: rng.range(0.7, 1.2), c: col(rng.pick(['#fff6cf', '#f1f3cd', '#fff4c4'])).multiplyScalar(1.25) });
       if (rng.next() < 0.05) for (let i = 0; i < 3; i++) flowers.push({ x: px + rng.range(-0.5, 0.5), y: 0, z: pz + rng.range(-0.5, 0.5), rot: rng.next() * TAU, s: rng.range(0.75, 1.1), c: col(rng.pick(['#ffffff', '#ffe9a8', '#f3c9b8']), 0.04) });
     }
