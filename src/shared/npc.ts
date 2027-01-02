@@ -4,7 +4,7 @@ import { NO_INPUT, type AnimalInput } from './body.ts';
 import { hitch, HERD_SPOT, WORK } from './chores.ts';
 import { CROWD, FAR, HABITS, inDoor, inTheWay, LAZY, nooks, roofOver, roofs, SEASONAL, type Deed, type Habit, type Nook } from './habits.ts';
 import { BAR, BEAT, DRY, EXPOSE, onBar, SPRAY, UFO_DROP, WET, type Hap } from './happenings.ts';
-import { BARN_DOOR, MUD, pondAt, type FoodSpot, type Spot, type Zone } from './map.ts';
+import { BARN_DOOR, bridgeEnd, eastBank, inWater, MUD, pondAt, type FoodSpot, type Spot, type Zone } from './map.ts';
 import { getNav, navClass, type P2 } from './nav.ts';
 import { dist, Rng, wrap, yawTo, type Seed } from './math.ts';
 import { Act, BUFFALO, CAT, CHICKEN, DOG, DUCK, GOAT, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
@@ -421,11 +421,13 @@ export class Mind {
   protected pickFood(w: World, a: Animal, avoid = -1, reach = 16): FoodSpot | null {
     const bit = 1 << a.b.sp;
     let best: FoodSpot | null = null, bs = Infinity;
+    // Whoever is really hungry takes the nearest plate, full house or not.
+    const starved = w.tick - a.ate > T(40);
     for (const f of w.foods()) {
       if (!(f.mask & bit) || f.id === avoid) continue;
       const d = dist(a.b.x, a.b.z, f.x, f.z);
       if (d >= reach * 2) continue;
-      const full = f.id > HEAP_ID ? 1 : this.crush(w, a.b.sp, f.x, f.z);
+      const full = starved || f.id > HEAP_ID ? 1 : this.crush(w, a.b.sp, f.x, f.z);
       let s = (d + 2) * this.rng.range(0.6, 1.4) * full + (f.id === this.lastSpot ? 9 : 0) + (full > NO_ROOM ? 12 : 0);
       if (s >= bs || (f.id > HEAP_ID && !w.seat(f.x, f.z, false))) continue;
       // Nobody likes to eat in a crowd.
@@ -647,7 +649,13 @@ export class Mind {
         return false;
       }
       case 'go': {
-        if (t.path === undefined) { t.path = getNav(w.map, navClass(b.sp)).path(b.x, b.z, t.x, t.z); t.i = 0; }
+        if (t.path === undefined) {
+          // For those who swim the map knows the water below a bridge, not the planks. Whoever stands on them has to get off at one end first.
+          const nav = getNav(w.map, navClass(b.sp)), off = navClass(b.sp) === 'duck' && !b.swim ? bridgeEnd(b.x, b.z, t.x, t.z) : null;
+          // From one bank to the other some of them take a bridge like everybody else.
+          const walks = !off && navClass(b.sp) === 'duck' && !inWater(b.x, b.z) && !inWater(t.x, t.z) && eastBank(b.x, b.z) !== eastBank(t.x, t.z) && this.rng.chance(0.5) ? getNav(w.map, 'big').path(b.x, b.z, t.x, t.z) : null;
+          t.path = walks ?? (off ? [off, ...(nav.path(off.x, off.z, t.x, t.z) ?? [])] : nav.path(b.x, b.z, t.x, t.z)); t.i = 0;
+        }
         if (!t.path || !t.path.length || ++t.t > T(25) || (t.until !== undefined && w.tick >= t.until)) return true;
         // Five seconds on the same half metre: round and round the goal, or somebody is lying in front of it. It was not that important.
         if (w.rules.habits && t.t % T(5) === 1) { if (t.was && dist(t.was.x, t.was.z, b.x, b.z) < 0.6) { this.sidestep(w, a); return true; } t.was = { x: b.x, z: b.z }; }

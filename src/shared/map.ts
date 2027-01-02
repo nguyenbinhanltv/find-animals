@@ -269,6 +269,14 @@ export const pondAt = (x: number): (typeof PONDS)[number] => (x < -20 ? DUCK_PON
 export const byStream = (x: number): boolean => x > 11 && x < 31;
 /** The lake and the duck pond, without the stream. */
 export const inPond = (x: number, z: number, grow = 0): boolean => { const p = pondAt(x); return ((x - p.x) / (p.rx + grow)) ** 2 + ((z - p.z) / (p.rz + grow)) ** 2 < 1; };
+/** Which side of the stream a place is on. */
+export const eastBank = (x: number, z: number): boolean => x > streamAt(x, z).x;
+/** For somebody on the planks of a bridge: the end of it that is on the way to a place. Null for everybody else. */
+export function bridgeEnd(x: number, z: number, tx: number, tz: number): { x: number; z: number } | null {
+  const q = onBridge(x, z) ? BRIDGES.find((o) => Math.hypot(o.x - x, o.z - z) < 4) : undefined; if (!q) return null;
+  const ends = [3.9, -3.9].map((k) => ({ x: q.x + Math.sin(q.yaw) * k, z: q.z + Math.cos(q.yaw) * k })), way = (e: { x: number; z: number }): number => Math.hypot(e.x - x, e.z - z) + Math.hypot(e.x - tx, e.z - tz);
+  return way(ends[0]) < way(ends[1]) ? ends[0] : ends[1];
+}
 export const inWater = (x: number, z: number, grow = 0): boolean => inPond(x, z, grow) || (byStream(x) && streamAt(x, z).d < STREAM_HW + grow && !onBridge(x, z));
 export const inMud = (x: number, z: number): boolean => (x - MUD.x) ** 2 + (z - MUD.z) ** 2 < MUD.r * MUD.r;
 

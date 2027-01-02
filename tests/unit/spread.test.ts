@@ -1,12 +1,13 @@
 // Nobody finds the whole farm standing in the middle of the yard: every corner holds about as many animals as it has room for.
 import { describe, expect, it } from 'vitest';
 import { sizeRule, T } from '../../src/shared/constants.ts';
-import { getMap, type Yard } from '../../src/shared/map.ts';
-import { Rng } from '../../src/shared/math.ts';
+import { bridgeEnd, BRIDGES, getMap, type Yard } from '../../src/shared/map.ts';
+import { dist, Rng } from '../../src/shared/math.ts';
+import { Mind, type Task } from '../../src/shared/npc.ts';
 import { RULES, SEASONS } from '../../src/shared/season.ts';
-import { ALL_SPECIES } from '../../src/shared/species.ts';
+import { ALL_SPECIES, DUCK, SHEEP } from '../../src/shared/species.ts';
 import { areaOf, ground, roomiest, spread } from '../../src/shared/spread.ts';
-import { World } from '../../src/shared/world.ts';
+import { World, type Animal } from '../../src/shared/world.ts';
 
 const PLAYERS = [2, 5, 8] as const;
 /** Three rounds in every season, a minute and a quarter each, looked at every five seconds after the first quarter of a minute. One round alone is a matter of luck. */
@@ -42,5 +43,23 @@ describe('the herd over the yard', () => {
   it('gives every kind more than one place to live in, in every yard with more than a handful of them', () => { for (const yard of [1, 2] as const) for (const sp of ALL_SPECIES) expect(getMap(yard).zones.filter((q) => q.who & (1 << sp)).length, `${sp}`).toBeGreaterThan(2); });
   it('fills up before anybody is asked, and is never as good as empty', () => {
     const w = new World(getMap(1), 5); w.populate(70); const all = getMap(1).zones.map((q) => w.crush(q.x, q.z)); expect(Math.min(...all)).toBeGreaterThan(0.2); expect(Math.max(...all)).toBeLessThan(5.3); expect(new Set(all).size).toBeGreaterThan(4);
+  });
+});
+
+describe('on their way', () => {
+  it('a duck on the planks of a bridge gets down to the water instead of pushing at the railing', () => {
+    for (const q of BRIDGES) for (const [dx, dz] of [[0, 0], [0.4, 0.9], [-0.5, -0.8]] as const) {
+      const w = new World(getMap(2), 3), mind = new Mind(7), a = (w as unknown as { add(sp: number, x: number, z: number, m: Mind, o: null): Animal }).add(DUCK, q.x + dx, q.z + dz, mind, null), to = { x: q.x, z: q.z + (q.z > 0 ? -4 : 4) }; w.startHunt(T(60), []);
+      expect(bridgeEnd(a.b.x, a.b.z, to.x, to.z)).not.toBeNull(); (mind as unknown as { q: Task[] }).q = [{ k: 'go', x: to.x, z: to.z, run: false, stop: 0.3, i: 0, stuck: 0, t: 0 }]; let near = 99;
+      for (let i = 0; i < T(16); i++) { w.step(); w.drain(); near = Math.min(near, dist(a.b.x, a.b.z, to.x, to.z)); } expect(near, `${q.x}, ${q.z}`).toBeLessThan(0.8);
+    }
+    expect(bridgeEnd(0, 0, 5, 5)).toBeNull();
+  });
+  it('sheep stay a flock nearly all the time, wherever the rest may go', () => {
+    for (const yard of [0, 1, 2] as const) {
+      let yes = 0, looks = 0;
+      for (const seed of [2, 3, 4]) { const s = SEASONS[seed % 4], w = new World(getMap(yard), seed * 13, s, RULES[s]); w.populate(sizeRule(PLAYERS[yard]).npcs); w.startHunt(T(200), []); for (let t = 0; t < T(70); t++) { w.step(); w.drain(); if (t % 40 || t < T(10)) continue; looks++; const all = w.animals.filter((a) => a.b.sp === SHEEP); if (all.some((a) => all.filter((o) => o !== a && dist(o.b.x, o.b.z, a.b.x, a.b.z) < 9).length >= 3)) yes++; } }
+      expect(yes / looks, `yard ${yard}`).toBeGreaterThan(0.75);
+    }
   });
 });

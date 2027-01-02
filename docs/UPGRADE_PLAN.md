@@ -628,8 +628,11 @@ As built in step 2:
 
 - The house turned round. It stands at the west fence and looks east at the barn, so the middle yard sees it as well. The duck pond lies in the south-west corner behind the market, and the stream leaves the yard under the fence at both ends.
 - There are 15 carrot beds in the large yard and 11 in the middle one. Of the 13 places to dive, 9 are in the lake and 4 in the duck pond.
-- Every animal belongs to one of 24 areas. Newcomers move to where the fewest live for the size of the ground. Whoever looks for food or a place to lie down avoids full areas. Everybody is counted where they stand, people too, so the crowd says nothing about who is who.
+- Every animal belongs to one of 24 areas. Newcomers move to where the fewest live for the size of the ground. Whoever looks for food or a place to lie down avoids full areas, unless it is really hungry. Everybody is counted where they stand, people too, so the crowd says nothing about who is who.
 - On average over four seasons the fullest area holds 1.5 times its share of the ground. Before it was 4.9 times, at the east bank of the lake. The thickest crowd within 5 m is 7 animals in the middle yard and 6 in the large one.
+- Sheep are left out of this. They stay a flock, because a hider who is a sheep has a chore that needs one, and a lost sheep looks for the others.
+- Ducks and geese no longer push at the railing of a bridge. The walking map took the planks for the water below them.
+- In rounds of two in summer the Farmer now wins 63 % of 200 rounds, before it was 55 %. At the other tables 11 to 24 rounds each gave 38 to 67 %. Step 5 measures it properly.
 - Single rounds scatter. At one moment an area may hold more. A test holds the average: `tests/unit/spread.test.ts`. To measure it: `npx tsx scripts/spread.ts`.
 
 ### I6. Cutscenes
@@ -682,7 +685,7 @@ Steps 1 to 4 mend the version that is live. Each is released as soon as it is do
 | # | Work | Size | Done when |
 |---|---|---|---|
 | 1 | **Built.** No grain carts, one calendar, a limit for every heap of food | M | In 1,000 simulated rounds no two things overlap or come within 45 s of each other. The thickest crowd is 10 animals or fewer on average |
-| 2 | **Built, waits for the owner.** Smaller yard, herd spread out | L | No area holds more than 1.5 times its share of the ground. **The owner sees the new yard from above before it is released** |
+| 2 | **Built**, approved by the owner on 3 January 2027. Smaller yard, herd spread out | L | No area holds more than 1.5 times its share of the ground. **The owner sees the new yard from above before it is released** |
 | 3 | **Built.** Rounds of 6 to 10 minutes: chores, hunger, time running out | M | Bots play to the end at every table size. Whoever loses on time can read why |
 | 4 | **Roles and species from the hat**, 4 rounds a match, points set anew | M | Everybody has the same chance. Nobody gets a useless species. The two roles are at most 1 point apart per round on average |
 | 5 | **A new baseline.** Balance of camera rounds, 400 rounds per cell. It replaces the one still owed from wave H, because yard, time and herd have all changed | S | The Farmer wins 35–65 %. Two seasons are at most 10 points apart |

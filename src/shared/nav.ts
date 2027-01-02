@@ -1,6 +1,6 @@
 // Grid navigation for everything that is not a human.
 import { fits, NO_SOLIDS } from './collide.ts';
-import { byStream, inWater, streamAt, STREAM_HW, type FarmMap } from './map.ts';
+import { byStream, inWater, onBridge, streamAt, STREAM_HW, type FarmMap } from './map.ts';
 import { clamp } from './math.ts';
 import { SPEC, type NavClass, type Species } from './species.ts';
 
@@ -45,6 +45,15 @@ export class Nav {
       const c = j * this.w + i, x = this.cx(i), z = this.cz(j), h = CELL / 2; if (!this.cost[c]) continue;
       if (i + 1 < this.w && this.cost[c + 1] && !fits(map, x + h, z, 0.15, 0, true, true, NO_SOLIDS)) this.shut[c] |= 1;
       if (j + 1 < this.h && this.cost[c + this.w] && !fits(map, x, z + h, 0.15, 0, true, true, NO_SOLIDS)) this.shut[c] |= 2;
+    }
+    // A bridge has two floors, and this map has one: below the planks somebody swims, beside that they stand on them. No stairs in between.
+    if (cls === 'duck') {
+      const floor = (i: number, j: number): number => { const x = this.cx(i), z = this.cz(j); return !onBridge(x, z) ? 0 : byStream(x) && streamAt(x, z).d < STREAM_HW - 0.3 ? 2 : 1; };
+      for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
+        const c = j * this.w + i, here = floor(i, j); if (!here || !this.cost[c]) continue;
+        if (i + 1 < this.w && here + floor(i + 1, j) === 3) this.shut[c] |= 1;
+        if (j + 1 < this.h && here + floor(i, j + 1) === 3) this.shut[c] |= 2;
+      }
     }
     this.label();
   }
