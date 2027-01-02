@@ -1,6 +1,5 @@
 // What people put out for the season is in nobody's way, in nobody's reach and in front of nobody's nose. Measured on the delivered models, corner by corner.
 import { readFileSync } from 'node:fs';
-import { brotliCompressSync, constants } from 'node:zlib';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
@@ -43,7 +42,7 @@ const walled = (yard: Yard, p: THREE.Vector3): boolean => getMap(yard).colliders
 /** Bodies stay inside the fence as a whole, so a hand's breadth outside is enough. We take the smallest animal for a hand. */
 const outside = (yard: Yard, p: THREE.Vector3): boolean => { const b = getMap(yard).bounds; return Math.max(b.x0 - p.x, p.x - b.x1, b.z0 - p.z, p.z - b.z1) >= SMALLEST; };
 
-const STRAW = 'straw', all = SEASONS.flatMap((s) => YARDS.map((y) => [s, y] as const));
+const HAY = 'hayRows', all = SEASONS.flatMap((s) => YARDS.map((y) => [s, y] as const));
 
 describe.each(all)('%s in yard %i', (season, yard) => {
   const map = getMap(yard), put = layout(season, yard), things = put.map((s) => ({ s, at: corners(season, s), name: `${s.node} at ${s.at.elements[12].toFixed(1)},${s.at.elements[14].toFixed(1)}` }));
@@ -90,15 +89,15 @@ describe.each(all)('%s in yard %i', (season, yard) => {
     const jobs = [...map.spots.filter((s) => s.kind !== 'high' && s.kind !== 'wallow' && s.kind !== 'meet' && s.kind !== 'deep'), ...map.burrows, ...map.traps, map.bike];
     for (const t of things) for (const j of jobs) for (const p of t.at) {
       if (p.y >= HIGH || outside(yard, p)) continue;
-      // Straw lies clear of the thing itself, so that no nest, print or hole is under it. A pole stays a good step away.
-      const d = Math.hypot(p.x - j.x, p.z - j.z); if (d < (t.s.node === STRAW ? 0.55 : 0.9)) throw new Error(`${t.name} is ${d.toFixed(2)} m from ${'kind' in j ? j.kind : 'a hole or a post'} ${j.x},${j.z}`);
+      // Hay lies clear of the thing itself, so that no nest, print or hole is under it. A pole stays a good step away.
+      const d = Math.hypot(p.x - j.x, p.z - j.z); if (d < (t.s.node === HAY ? 0.55 : 0.9)) throw new Error(`${t.name} is ${d.toFixed(2)} m from ${'kind' in j ? j.kind : 'a hole or a post'} ${j.x},${j.z}`);
     }
-    // And nothing of the farm stands in the straw.
-    for (const t of things) if (t.s.node === STRAW) { const b = new THREE.Box3().setFromPoints(t.at); for (const o of map.objects) expect(o.x > b.min.x && o.x < b.max.x && o.z > b.min.z && o.z < b.max.z, `${o.kind} in ${t.name}`).toBe(false); }
+    // And nothing of the farm stands in the hay.
+    for (const t of things) if (t.s.node === HAY) { const b = new THREE.Box3().setFromPoints(t.at); for (const o of map.objects) expect(o.x > b.min.x && o.x < b.max.x && o.z > b.min.z && o.z < b.max.z, `${o.kind} in ${t.name}`).toBe(false); }
   });
 
   it('shows at least one of its two things from the gate or from the middle of the yard', () => {
-    const two: Record<Season, [RegExp, RegExp]> = { summer: [/^straw$/, /^jar$/], autumn: [/^star/, /^sheaf$/], winter: [/^husks$/, /^hay/], spring: [/^cakePot$/, /^(stand|peach|kumquat)$/] };
+    const two: Record<Season, [RegExp, RegExp]> = { summer: [/^hayRows$/, /^(rainBarrel|lemonade)$/], autumn: [/^jack/, /^(bunch|cobs|sheaf|shock)$/], winter: [/^(fireBarrel|stormLamp)$/, /^hay/], spring: [/^kettle$/, /^(flowerCart|tulips|daffodils|pail|swag)/] };
     const seen = (e: { x: number; z: number }, want: RegExp): number => things.filter((t) => want.test(t.s.node) && (() => {
       const c = new THREE.Box3().setFromPoints(t.at).getCenter(new THREE.Vector3()), d = new THREE.Vector3(c.x - e.x, c.y - EYE, c.z - e.z), l = d.length(); d.divideScalar(l);
       return l < 30 && raycast(map, [], e.x, EYE, e.z, d.x, d.y, d.z, l - 0.1) >= l - 0.11;
@@ -109,7 +108,10 @@ describe.each(all)('%s in yard %i', (season, yard) => {
 });
 
 describe('the files', () => {
-  it.each(SEASONS)('%s is at most 150 KB on the wire', (s) => { expect(brotliCompressSync(file(s), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length).toBeLessThan(150 * 1024); });
+  it.each(SEASONS)('%s is at most 150 KB, even before it is packed for the journey', (s) => { expect(file(s).length).toBeLessThan(150_000); });
+  it('has nothing in it that is never put out', () => {
+    for (const s of SEASONS) { const out = new Set(YARDS.flatMap((y) => layout(s, y).map((q) => q.node))); for (const n of files[s].scene.children) expect([...out], `${n.name} in ${s}.glb`).toContain(n.name.replace(/Lit$/, '')); }
+  });
 });
 
 describe('putting it out', () => {
@@ -135,7 +137,7 @@ describe('putting it out', () => {
     await t.frames(50); expect(t.asked).toEqual(['winter']);
     up = true; t.it.set('spring', 0); await t.frames(1); t.it.set('winter', 0); await t.frames(1); expect(t.asked).toEqual(['winter', 'spring', 'winter']); expect(shown(t.scene)).toBe(2);
   });
-  it('does not put out straw in the winter because it came late', async () => {
+  it('does not put out hay to dry in the winter because it came late', async () => {
     let come = (_: GLTF | null): void => {}; const scene = new THREE.Scene(), p = new SeasonProps(scene, (s) => (s === 'summer' ? new Promise((f) => { come = f; }) : Promise.resolve(null)));
     p.set('summer', 0); for (let i = 0; i < 5; i++) p.update(0, 0, 0);
     p.set('winter', 0); come(files.summer); await new Promise((f) => setTimeout(f, 0)); expect(shown(scene)).toBe(0);

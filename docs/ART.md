@@ -87,31 +87,37 @@ Footprints are `width (x) × depth (z) × height` in metres, centred on the orig
 | `cushion` | a sunny sack, radius 0.42, 0.14 high, dented by a cat |
 | `redBow` | satin bow 0.26 wide, pivot at the knot |
 
-**Props of the season.** `blender/seasons_props.py` builds all four files. At most 150 KB each as delivered (they travel compressed), same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm; `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.
+**Props of the season.** What a family farm in the West puts out: `blender/seasons_props.py` builds all four files, each under 150 KB before anybody compresses it. Corners are stored in shorts and normals in bytes (`KHR_mesh_quantization`, which three.js reads by itself), and most shade is painted by hand so that corners that meet are one corner. Otherwise the same rules as the kits. Where things stand is decided in `src/client/scene/season-props.ts`, not here. Nobody can bump into any of it, so it only ever stands outside the fence, hangs above 2.2 m, sticks in something solid, or lies flatter than 3 cm; `tests/unit/season-props.test.ts` measures every corner. A node whose name ends in `Lit` is the part of its neighbour that shines by itself in the dark. Fire, smoke and halos are drawn by the client, and everything of a season together is two draw calls.
 
 | `summer.glb` | |
 |---|---|
-| `straw` | straw raked out to dry, 4.6 × 3 and a fringe, nowhere higher than 0.03, with the rake beside it |
-| `jar` | water jar on a stand, 1.55 high, wooden lid, half a coconut on a stick for a ladle |
+| `hayRows` | cut hay drying in four flat rows, 4.6 × 3, nowhere higher than 0.03, with the rake beside it |
+| `rainBarrel` | open barrel on two beams, radius 0.45, 1.2 high, half a lid, tin dipper hooked over the rim, tap and bucket |
+| `lemonade` | lemonade stand 1.9 × 0.9 × 2.55: striped boards and awning, a sign with lemons and no words, jug, three glasses, a crate of lemons at x = 1.3 |
 
 | `autumn.glb` | |
 |---|---|
-| `starRed`, `starGold`, `starGreen` + `…Lit` | five-pointed lantern in a hoop, radius 0.45 with its fringe; frame and tassels, and the cellophane on its own. The origin is the knot it hangs from, the middle is 0.41 below |
-| `pole` | bamboo pole 3.45 high, hook at (0.42, 3.44, 0) |
-| `cord` | one metre of cord along x, the client stretches it |
-| `sheaf` | six bundles of rice leaning on each other, radius 0.55, 1.2 high |
-| `bunch` | one bundle hanging by its feet, 0.66 long, origin at the nail |
+| `jackBig`, `jackTall` + `…Lit` | carved pumpkins, 0.84 × 0.62 and 0.6 × 0.6, with a face on either side (+Z and −Z), and never the same two. By day the cuts are dark with a pale edge, at night they are all one sees. Not to be mistaken for `pumpkin` in `kit.glb`, which has leaves, no face, and lies on the ground inside the fence: these never do |
+| `jackLamp`, `jackLampLit` | a smaller one on a cord; the origin is the knot, its middle 0.42 below |
+| `pole` | hewn pole 3.3 high with an iron hook, things hang at (0.42, 3.45, 0). Also in `winter.glb` |
+| `garland` | one metre of cord along x with maple leaves and wheat, the client stretches it |
+| `shock` | corn stalks stood up to dry and tied, radius 0.75, 2.2 high |
+| `sheaf` | one sheaf of wheat with a red band, radius 0.5 at the ears, 1.2 high |
+| `bunch`, `cobs` | a handful of wheat and three cobs in their husks, hanging, 0.66 and 0.62 long, origin at the nail |
+| `strawBale` | 1.25 × 0.72 × 0.6, a seat for pumpkins |
 
 | `winter.glb` | |
 |---|---|
-| `husks`, `husksLit` | smouldering heap of rice husks, radius 1.14, 0.66 high, tin pipe up to 1.44, shovel, basket, three sweet potatoes; the cracks that glow |
-| `hayRack` | two trestles and five poles hung with hay, 3.5 × 1.5 × 2.2 |
+| `fireBarrel`, `fireBarrelLit` | oil drum with holes, radius 0.36, 1.05 high, burning logs sticking out; chopping block with an axe at x = 1, split wood at x = −1.1; what glows through the holes and over the rim |
+| `hayRack` | two trestles and five hewn poles hung with hay, 3.5 × 1.5 × 2.2 |
 | `hayLoft` | hay on poles under the platform of `watchtower`, everything above 2.2, free on the side of the ladder |
 | `hayBundle` | a tied bundle on a hook, 1.35 from the nail down |
+| `stormLamp`, `stormLampLit` | red barn lantern, 0.72 long, hangs from its origin |
 
 | `spring.glb` | |
 |---|---|
-| `cakePot`, `cakePotLit` | big pot on three stones over a wood fire, bench with sticky-rice cakes at x = 1.5, firewood at x = −1.35; the embers |
-| `stand` | flower seller's table 2.7 × 0.95 with a red cloth, two vases, parasol up to 2.7 |
-| `peach` | peach branches in bloom, 1.1 high, origin where they are tied or stuck in |
-| `kumquat` | kumquat tree in a pot, 1.1 high, round |
+| `flowerCart` | two-wheeled cart with a shelf and a striped roof, 2.7 × 1.3 × 2.45, and nothing on it |
+| `tulipsRed`, `tulipsPink`, `daffodils` | a painted crate 0.64 × 0.38 × 0.24 with thirteen flowers, 0.65 high with them. On the cart, on the beam of the gate, in the hatch of the barn |
+| `pail`, `hanger` | zinc pail with yellow tulips, 0.7 high, and the two cords it hangs by, nail 0.95 above its foot |
+| `swag` | green and tulips on a string, 1.6 wide along x, 0.3 deep |
+| `kettle`, `kettleLit` | copper kettle on a chain under a tripod of 2.35 over a wood fire, syrup in bottles and a pail of sap on a bench at x = 1.7, firewood at x = −1.5; the embers |
