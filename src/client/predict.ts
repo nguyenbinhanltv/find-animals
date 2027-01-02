@@ -19,7 +19,6 @@ export class Predictor {
   private ex = 0; private ez = 0; private ey = 0; private eyaw = 0;
   focusId = 0; focusT = 0;
   freeMorph = false;
-  epoch = -1;
   private env: StepEnv; private past: Collider[];
   /** Worst correction of the last few seconds, for the debug overlay. */
   error = 0;
@@ -63,7 +62,7 @@ export class Predictor {
   }
 
   /** The world as it will be at this tick. */
-  private at(tick: number): void { this.env.tick = Math.floor(tick); this.env.solids = this.env.props.solids(tick, this.epoch); this.env.freeMorph = this.freeMorph; }
+  private at(tick: number): void { this.env.tick = Math.floor(tick); this.env.solids = this.env.props.solids(tick); this.env.freeMorph = this.freeMorph; }
   private stepA(b: AnimalBody, m: InputMsg, tick: number): void {
     const mv = (m.b & B.move) !== 0;
     const i: AnimalInput = { mx: mv ? Math.sin(m.m) : 0, mz: mv ? Math.cos(m.m) : 0, run: (m.b & B.run) !== 0, act1: (m.b & B.act1) !== 0, act2: (m.b & B.act2) !== 0, call: (m.b & B.call) !== 0, morph: m.k, use: (m.b & B.use) !== 0, pull: m.b & B.use ? pullOf(m) : 0 };
@@ -82,7 +81,7 @@ export class Predictor {
   private focus(m: InputMsg, scene: { animals: readonly Target[]; clouds: readonly Cloud[] }): void {
     const f = this.farmer!;
     if (!f.aim || f.up > 0 || this.blocked) { this.focusId = this.focusT = 0; return; }
-    const id = pickTarget({ map: this.env.map, solids: this.env.props.solids(m.v, this.epoch, this.past), clouds: scene.clouds }, scene.animals, f.x, EYE, f.z, aimDir(f.yaw, f.pitch), this.focusId);
+    const id = pickTarget({ map: this.env.map, solids: this.env.props.solids(m.v, this.past), clouds: scene.clouds }, scene.animals, f.x, EYE, f.z, aimDir(f.yaw, f.pitch), this.focusId);
     if (id && id === this.focusId) this.focusT = Math.min(FOCUS_TICKS, this.focusT + 1); else { this.focusId = id; this.focusT = id ? 1 : 0; }
   }
   /** Jammed or winding: no focus. */

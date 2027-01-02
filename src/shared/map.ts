@@ -139,7 +139,7 @@ export interface Collider {
 
 export type FoodKind = 'trough' | 'grass' | 'dirt' | 'water' | 'tray' | 'hay' | 'bed' | 'bowl' | 'spill' | 'grain';
 export interface FoodSpot { id: number; kind: FoodKind; x: number; z: number; r: number; /** bit per species */ mask: number }
-/** Cats do not touch what comes off a cart. */
+/** Cats do not touch grain. */
 export const FEED_MASK = ALL_MASK & ~bit(CAT);
 const MASK: Record<FoodKind, number> = {
   trough: FEED_MASK, spill: FEED_MASK, grain: FEED_MASK,
@@ -171,8 +171,6 @@ export interface FarmMap {
   zones: Zone[];
   /** Where herds like to lie down. */
   rests: { x: number; z: number }[];
-  /** Roads of the feed carts. */
-  routes: readonly Route[];
   burrows: Burrow[];
   traps: Post[];
   /** Foot of the watchtower. */
@@ -200,7 +198,7 @@ export const POND = { x: 20, z: 3, rx: 8.5, rz: 6.5 } as const;
 /** The duck pond, where the kitchen window can see it. */
 export const DUCK_POND = { x: -55.2, z: 3, rx: 4.6, rz: 5.4 } as const;
 export const PONDS = [POND, DUCK_POND] as const;
-/** Wheat, in four squares with a cart track between them. */
+/** Wheat, in four squares with a track between them. */
 export const WHEAT: readonly Rect[] = [-50.3, -43.9].flatMap((z) => [-16.6, -3.2].map((x) => ({ x0: x - 6, x1: x + 6, z0: z - 2.5, z1: z + 2.5 })));
 /** Half the width of the stream. */
 export const STREAM_HW = 1.5;
@@ -532,35 +530,18 @@ function build(yard: Yard): FarmMap {
     yard, bounds, objects, colliders,
     food: FOOD.filter(within), spots: spots.filter((s) => s.kind !== 'trap' || traps.some((t) => t.x === s.x && t.z === s.z)),
     zones: ZONES.filter((z) => inside(bounds, z.x, z.z, 2)), rests: RESTS.map(([x, z]) => ({ x, z })).filter(within),
-    routes: yard ? ROUTES : ROUTES.slice(0, 1),
     burrows: live.flatMap(([a, b], i) => [{ ...a, to: i * 2 + 1 }, { ...b, to: i * 2 }]),
     traps, tower: TOWER, bike: BIKE, wagon: yard ? WAGONS : null,
     farmerStart: { x: 0, z: 13.4, yaw: Math.PI }, leaves: [],
   };
 }
 
-// --- Carts ------------------------------------------------------------------
-export interface Route { points: readonly (readonly [number, number])[]; len: readonly number[]; total: number }
-const route = (...points: [number, number][]): Route => { const len = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1])); return { points, len, total: len.reduce((a, b) => a + b, 0) }; };
-/** One through the yard, one along the far bank. */
-export const ROUTES: readonly Route[] = [
-  route([-11.4, 0.5], [-5.5, -0.9], [0.5, -0.3], [5.4, 2.6], [7.1, 8]),
-  route([36.4, -3.6], [32.6, -1.2], [30.7, 1.6], [30.7, 7.4], [31.5, 10.9], [34.6, 11]),
+// --- Farm tracks ------------------------------------------------------------
+/** Two worn tracks, one through the yard and one along the far bank. Nothing drives there any more; the ruts are still to be seen. */
+export const TRACKS: readonly (readonly (readonly [number, number])[])[] = [
+  [[-11.4, 0.5], [-5.5, -0.9], [0.5, -0.3], [5.4, 2.6], [7.1, 8]],
+  [[36.4, -3.6], [32.6, -1.2], [30.7, 1.6], [30.7, 7.4], [31.5, 10.9], [34.6, 11]],
 ];
-/** Point and heading at fraction t of a road. */
-export function cartPoint(r: Route, t: number): { x: number; z: number; yaw: number } {
-  let d = Math.min(1, Math.max(0, t)) * r.total;
-  for (let i = 0; i < r.len.length; i++) {
-    const a = r.points[i], b = r.points[i + 1];
-    if (d <= r.len[i] || i === r.len.length - 1) {
-      const k = Math.min(1, d / r.len[i]);
-      const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, yaw };
-    }
-    d -= r.len[i];
-  }
-  return { x: r.points[0][0], z: r.points[0][1], yaw: 0 };
-}
 
 const cache: (FarmMap | null)[] = [null, null, null], raked: (FarmMap | null)[] = [null, null, null];
 /** Maps are immutable and shared. `leaves`: the same farm with this year's leaves raked together. */

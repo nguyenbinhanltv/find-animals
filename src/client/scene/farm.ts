@@ -1,12 +1,12 @@
-// The whole set: ground, props, water, sky, sign and carts behind one small interface.
+// The whole set: ground, props, water, sky and sign behind one small interface.
 import * as THREE from 'three';
-import { NO_SOLIDS, raycast, type CartPose } from '../../shared/collide.ts';
+import { NO_SOLIDS, raycast } from '../../shared/collide.ts';
 import { BARN_DOOR, GATE, type FarmMap, type Yard } from '../../shared/map.ts';
 import { clamp, lerp, smooth, wrap } from '../../shared/math.ts';
 import type { Props } from '../../shared/props.ts';
 import type { Season } from '../../shared/season.ts';
 import type { Quality } from '../contracts.ts';
-import { CartView, Piles, type Pile } from './farm-cart.ts';
+import { Piles, type Pile } from './farm-cart.ts';
 import { Kit } from './farm-kit.ts';
 import { Plants } from './farm-plants.ts';
 import { PropsView } from './farm-props.ts';
@@ -51,7 +51,8 @@ export class FarmView {
   private readonly sky: Sky;
   private readonly outland: Outland;
   private readonly life: Life;
-  private readonly carts: readonly CartView[];
+  /** As it came from the workshop. It is not on the farm until it falls over. */
+  readonly cart: THREE.Object3D | null;
   private readonly props: PropsView;
   private readonly corn = new Rustle();
   private readonly rings = new Marks();
@@ -90,12 +91,12 @@ export class FarmView {
 
     this.sky = new Sky(this.kit);
     this.outland = new Outland(this.kit); this.outland.dress(this.season); this.life = new Life(this.kit);
-    this.carts = [new CartView(parts.cart), new CartView(parts.cart, true)];
+    this.cart = parts.cart;
     this.props = new PropsView(parts.kit2, parts.kit3);
     this.shafts = lightShafts();
     // Half a second of brushwork belongs to the loading screen, not to the first round.
     this.ground.paint(CANVAS[quality]);
-    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.outland.group, this.life.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam, ...this.carts.map((c) => c.root));
+    this.root.add(this.sun, this.sun.target, this.fill, this.ground.mesh, this.water.mesh, this.sky.group, this.outland.group, this.life.group, this.props.group, this.piles.group, this.rings.mesh, this.shafts, this.torch.light, this.torch.light.target, this.torch.beam);
     scene.add(this.root);
     this.setQuality(quality); this.dye();
     this.follow(0, 0);
@@ -156,8 +157,6 @@ export class FarmView {
   season: Season = 'summer';
 
   setTitle(text: string): void { this.title = text; this.sign?.setTitle(text); }
-  /** One pose per road; a cart without a road stays at home. */
-  setCarts(poses: readonly CartPose[], dt: number): void { this.carts.forEach((c, i) => { const p = poses[i]; c.root.visible = !!p; if (p) c.set(p, dt); }); }
   /** What has been moved, gnawed or laid. `riding`: the Farmer has the bicycle. `epoch`: the clock the trap cameras run on. */
   setProps(props: Props, tick: number, riding: boolean, epoch = -1): void { this.props.set(props, tick, riding, epoch); }
   /** Golden rings round the places on somebody's own list. Nobody else may see them, not even in a photograph. */
@@ -232,7 +231,7 @@ export class FarmView {
     for (const { world, plants } of this.yards.values()) { for (const m of world.group.children) (m as THREE.Mesh).geometry.dispose(); world.shade.dispose(); plants.dispose(); }
     this.yards.clear(); this.now = null;
     this.root.removeFromParent();
-    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); this.outland.dispose(); this.life.dispose(); for (const c of this.carts) c.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
+    this.ground.dispose(); this.water.dispose(); this.sky.dispose(); this.outland.dispose(); this.life.dispose(); this.props.dispose(); this.corn.dispose(); this.rings.dispose(); this.piles.dispose(); this.torch.dispose(); this.sign?.dispose(); this.kit.dispose();
     this.shafts.geometry.dispose(); (this.shafts.material as THREE.Material).dispose();
     this.sun.shadow.map?.dispose(); this.sun.dispose(); this.fill.dispose();
     this.scene.fog = null; this.scene.background = null; YEAR.uLies.value?.dispose(); YEAR.uLies.value = null;

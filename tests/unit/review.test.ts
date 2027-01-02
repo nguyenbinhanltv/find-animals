@@ -89,8 +89,8 @@ describe('the practice farmer', () => {
     const map = getMap(1), bot = new BotFarmer(3, 'spray'), me = { t: 'me', jamUntil: 0, shotAt: 0, grainAt: 0, card: null, cardUsed: true } as unknown as MeMsg;
     const stack = map.objects.find((o) => o.kind.startsWith('haystack')) ?? map.objects.find((o) => /hay|bale/i.test(o.kind))!;
     const snap = (tick: number, x: number, z: number): Snapshot => ({ tick, ack: 0, selfAnimal: null, selfFarmer: { x: stack.x, z: stack.z + 5, vx: 0, vz: 0, yaw: Math.PI, pitch: 0, aim: false }, farmer: null, animals: [{ id: 7, sp: DUCK, coat: 0, size: 1, x, y: 0, z, yaw: 0, speed: 0, act: Act.None, actT: 0, call: 0, mud: false, swim: false }] }) as unknown as Snapshot;
-    let t = 1; for (; t < 200; t++) bot.think(map, -1, snap(t, stack.x + 2.5, stack.z + 2), [], me);
-    const yaws = new Set<string>(); for (let i = 0; i < 200; i++, t++) { const hid = i % 2 ? -0.8 : 0.8; yaws.add(bot.think(map, -1, snap(t, stack.x + hid, stack.z - 2.6), [], me).msg.b & B.shoot ? 'shot' : ''); }
+    let t = 1; for (; t < 200; t++) bot.think(map, snap(t, stack.x + 2.5, stack.z + 2), [], me);
+    const yaws = new Set<string>(); for (let i = 0; i < 200; i++, t++) { const hid = i % 2 ? -0.8 : 0.8; yaws.add(bot.think(map, snap(t, stack.x + hid, stack.z - 2.6), [], me).msg.b & B.shoot ? 'shot' : ''); }
     expect(yaws.has('shot')).toBe(false);
   });
 });

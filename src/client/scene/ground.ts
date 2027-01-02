@@ -1,6 +1,6 @@
 // The painted ground: one canvas for the whole farm, a gently shaped terrain with the lake and the stream in it, and its material.
 import * as THREE from 'three';
-import { DUCK_POND, getMap, MUD, POND, rotX, rotZ, ROUTES, type MapObject } from '../../shared/map.ts';
+import { DUCK_POND, getMap, MUD, POND, rotX, rotZ, TRACKS, type MapObject } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import { cellAt, COURSE, courseX, FH, FW, ground, lakeside, noise2, PAINTED, RES, shore, wear, type Pt2 } from '../../shared/soil.ts';
 import { LAND, paintLand } from './land.ts';
@@ -124,8 +124,8 @@ export function paintGround(px: number): PaintedGround {
     }
   }
 
-  // Ruts of the carts, of the hay wagon, and what the tractor left on its last day.
-  for (const pts of [...ROUTES.map((r) => r.points), [[-8, -24.6], [9, -24.6]], [[-36.4, -18], [-38.4, -18.6], [-40, -21], [-41, -23.4]]] as (readonly Pt2[])[])
+  // Ruts of the old carts, of the hay wagon, and what the tractor left on its last day.
+  for (const pts of [...TRACKS, [[-8, -24.6], [9, -24.6]], [[-36.4, -18], [-38.4, -18.6], [-40, -21], [-41, -23.4]]] as (readonly Pt2[])[])
     for (const side of [-0.5, 0.5]) for (const [w, color, alpha] of [[0.26, DIRT_DEEP, 0.34], [0.11, SOIL_LIT, 0.26]] as const) {
       ctx.globalAlpha = alpha; ctx.strokeStyle = css(color); ctx.lineWidth = w; ctx.beginPath();
       pts.forEach(([x, z], i) => {

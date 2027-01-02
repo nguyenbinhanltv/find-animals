@@ -30,14 +30,14 @@ const VI = {
 
   // loading, waiting
   'load.0': 'Đang lùa thú vào sân…', 'load.1': 'Đang dặn lũ dê đừng ăn hàng rào…', 'load.2': 'Đang đếm gà. Đếm lại từ đầu…', 'load.3': 'Đang đổ nước vào ao…',
-  waiting: 'Ván này đang chạy. Bạn vào ván sau.', waitingSec: 'chừng {s} giây nữa',
+  waiting: 'Ván này đang chạy. Bạn vào ván sau.', waitingSec: 'chừng {s} giây nữa', waitingMin: 'chừng {m} phút nữa',
 
   // prep
   pick: 'Hôm nay làm con gì?',
   pickHelp: 'làm được việc của bạn',
   'blurb.0': 'Bới đất cả ngày. Nghe thóc rơi là chạy.', 'blurb.1': 'Đi hàng một. Dưới nước thì lanh, trên bờ thì thôi.', 'blurb.2': 'Thấy bùn là lăn. Thắng không ăn.', 'blurb.3': 'Leo đống rơm, đứng trên đó khinh người.',
   'blurb.4': 'Đi thẳng tới Nông Dân mà xì. Không né ai hết.', 'blurb.5': 'Cả bầy đi đâu nó đi đó. Đứng một mình là thấy tội lỗi.', 'blurb.6': 'Nhai hoài một miếng. Bự đủ cho bạn bè núp ké.', 'blurb.7': 'Chạy theo Nông Dân, vẫy đuôi. Nó coi đó là nghề.', 'blurb.8': 'Nằm phơi nắng. Trại cháy cũng kệ.', 'blurb.9': 'Nghe động là đứng im như tượng. Có hang để chui.',
-  brief: 'Làm cho xong việc, cứ nửa phút ăn một lần như thú thật, và đừng lọt vào ống kính của {n}.',
+  brief: 'Làm cho xong việc, chừng một phút ăn một lần như thú thật, và đừng lọt vào ống kính của {n}.',
   briefGoal: 'Cả phe xong {t} việc là thắng. Lộ {n} đứa, hoặc hết giờ, là thua.',
   darkGoal: 'Cần {n} tấm chụp trúng người. Trật {m} tấm là hết phim.', darkChores: 'Tụi nó làm xong {t} việc là bạn thua. Hết giờ thì bạn thắng.',
   dark: 'Phòng rửa ảnh', darkSub: '{n} kẻ trốn đang chọn bộ lông. Cấm nhìn.', darkDoor: 'mở cửa sau', darkCard: 'Thẻ của bạn', darkNoCard: 'Ván này không có thẻ. Tự tin lên.',
@@ -75,7 +75,7 @@ const VI = {
   traps: 'Máy bẫy', trap: 'Máy {n}', trapSky: 'Máy {n} chỉ thấy trời', trapAskew: 'bị xoay',
 
   // chores
-  bar: 'Việc nhà nông', barLate: 'tin tới trễ', mine: 'Việc của bạn', metres: '{n} m',
+  bar: 'Việc nhà nông', barLate: 'tin tới trễ', 'hurry.2': 'Còn 2 phút', 'hurry.1': 'Còn 1 phút', 'hurry.0': 'Sắp hết giờ', short: 'thiếu {n} việc', short1: 'thiếu 1 việc', mine: 'Việc của bạn', metres: '{n} m',
   'job.egg': 'Đẻ trứng', 'jobx.egg': 'Vào ổ rơm, giữ E.',
   'job.carrots': 'Nhổ trộm cà rốt', 'jobx.carrots': 'Ba luống, mỗi luống một củ.',
   'job.rope': 'Gặm dây cổng', 'jobx.rope': 'Gặm tới khi nó chịu thua.',
@@ -115,13 +115,13 @@ const VI = {
   'toast.saddle': 'Hai tay đang cầm lái. Xuống xe rồi chụp.', 'toast.tower': 'Trên đây chỉ để ngó. Muốn chụp thì leo xuống.', 'toast.ghost': 'Lên ảnh rồi thì thành ma. Bay đi làm nốt việc.',
 
   // sound cues
-  'cue.bell': 'chuông xe', 'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
+  'cue.morph': 'sột soạt', 'cue.growl': 'bụng réo', 'cue.call': 'tiếng kêu', 'cue.splash': 'tõm', 'cue.flap': 'đập cánh', 'cue.hooves': 'lộp cộp',
   'cue.printer': 'in ảnh', 'cue.shutter': 'tách', 'cue.sneeze': 'hắt xì', 'cue.grain': 'rải thóc', 'cue.whistle': 'còi', 'cue.steps': 'tiếng ủng', 'cue.ring': 'chuông sân', 'cue.flash': 'đèn chớp', 'cue.bike': 'xe đạp', 'cue.saucer': 'ù ù trên trời', 'cue.fox': 'con cáo', 'cue.spray': 'vòi nước', 'cue.crash': 'rầm', 'cue.group': 'chụp cả nhà', 'cue.thunder': 'sấm', 'cue.geese': 'ngỗng trời',
 
   // results
   and: ' và ', gang: 'Cả đám này',
   farm: 'Nông trại Ba Giờ Chiều', report: 'Biên bản cuối ngày', photoTitle: 'Tấm ảnh để đời', toReport: 'Xem biên bản',
-  'why.photos': 'Đủ {n} tấm trúng người.', 'why.time': 'Hết giờ, việc mới xong {d}/{t}.', 'why.film': 'Hết sạch phim, mới được {n}/{m} tấm.', 'why.chores': 'Việc nhà nông xong sạch, đủ {t} việc.', 'why.empty': 'Không còn ai để tìm.',
+  'why.photos': 'Đủ {n} tấm trúng người.', 'why.time': 'Hết giờ mà còn thiếu {x}/{t} việc, phe thú trốn thua.', 'why.film': 'Hết sạch phim, mới được {n}/{m} tấm.', 'why.chores': 'Việc nhà nông xong sạch, đủ {t} việc.', 'why.empty': 'Không còn ai để tìm.',
   farmerWins: 'Nông Dân thắng', hidersWin: 'Kẻ Trốn thắng', youWon: 'Bạn thắng rồi đó.', youLost: 'Phe bạn thua. Chuyện thường ở trại.', lensMan: 'Người cầm máy: {n}',
   caughtH: 'Bị chụp trúng', freeH: 'Trót lọt', claimed: 'khai là {sp}', at: 'lúc {t}', gone: 'bỏ trại về', nobodyCaught: 'Không một ai.', nobodyFree: 'Không sót đứa nào.',
   shots: 'Bấm {s} tấm, trật {m}.', shotsNone: 'Không chụp riêng con nào. Một sự kiềm chế.', shotsClean: 'Bấm {s} tấm, trúng hết. Đáng sợ.',
@@ -143,9 +143,9 @@ const VI = {
   'talk.key': 'giữ để nói', 'talk.hornKey': 'giữ để bắc loa', 'talk.openNow': 'Mic đang mở',
   'talk.to.all': 'Cả phòng nghe bạn', 'talk.to.pair': 'Người kia nghe bạn', 'talk.to.team': 'Phe trốn nghe. Con thú của bạn cũng kêu.', 'talk.to.quiet': 'Phe trốn nghe bạn', 'talk.to.ghosts': 'Chỉ hồn ma nghe bạn', 'talk.to.farm': 'Cả trại nghe loa', 'talk.to.bench': 'Chỉ người ngồi chờ nghe bạn',
   'talk.x.denied': 'Trình duyệt chặn mic. Cho phép ở ổ khóa cạnh địa chỉ.', 'talk.x.none': 'Không tìm thấy mic nào.', 'talk.x.gone': 'Mic vừa bị rút ra.', 'talk.x.browser': 'Trình duyệt này cũ quá, chỉ nghe được thôi.', 'talk.x.http': 'Trang phải có https mới xin mic được.',
-  'help.h1': 'Gần đồ ăn thì nút ăn sáng lên. Nhịn 40 giây là bụng réo to.', 'help.h2': 'Cả phe làm đầy thanh việc, hoặc Nông Dân hết phim, là thắng. Hết giờ là thua, nên ngồi im không cứu được ai.', 'help.h3': 'Bị chụp thì thành ma: bay đi làm nốt việc, chậm gấp đôi.',
+  'help.h1': 'Gần đồ ăn thì nút ăn sáng lên. Nhịn hơn một phút là bụng réo to.', 'help.h2': 'Cả phe làm đầy thanh việc, hoặc Nông Dân hết phim, là thắng. Hết giờ là thua, nên ngồi im không cứu được ai.', 'help.h3': 'Bị chụp thì thành ma: bay đi làm nốt việc, chậm gấp đôi.',
   'help.f1': 'Chụp trúng thú thật là mất một kiểu phim và kẹt máy 6 giây. Hết phim là thua.', 'help.f2': 'Đủ số tấm ghi ở trên đầu là thắng, hết giờ cũng thắng. Tụi nó làm xong việc trước thì thua.', 'help.f3': 'Hai máy bẫy cứ 20 giây tự chụp một tấm. Bị ai xoay đi thì tới xoay lại.',
-  'help.rules': 'Luật chơi', 'help.events': 'Chuyện trong ngày', 'help.chores': 'Mười hai việc', 'help.events1': 'Chừng nửa phút là loa lại có chuyện. Thú thật đa số biết phải làm gì, nhưng lúc nào cũng có vài con làm trật, nên lỡ một lần chưa phải là bằng chứng.', 'help.herd': 'Mười con', 'help.chores1': 'Mỗi người một danh sách riêng. Việc nào cũng kén con, nên kiểu gì cũng phải đổi lốt. Làm xong là để lại dấu vết, mà thú thật cũng để lại y như vậy.', 'help.herd1': 'Mỗi con một tật. Mặc lông nào thì mang luôn tật đó.', 'help.anyone': 'con nào cũng được',
+  'help.rules': 'Luật chơi', 'help.events': 'Chuyện trong ngày', 'help.chores': 'Mười hai việc', 'help.events1': 'Chừng một phút là loa lại có chuyện. Thú thật đa số biết phải làm gì, nhưng lúc nào cũng có vài con làm trật, nên lỡ một lần chưa phải là bằng chứng.', 'help.herd': 'Mười con', 'help.chores1': 'Mỗi người một danh sách riêng. Việc nào cũng kén con, nên kiểu gì cũng phải đổi lốt. Làm xong là để lại dấu vết, mà thú thật cũng để lại y như vậy.', 'help.herd1': 'Mỗi con một tật. Mặc lông nào thì mang luôn tật đó.', 'help.anyone': 'con nào cũng được',
 
   // what the day brings: name, three things the loudspeaker may say, what to do, what to watch for, one line for the book
   'hap.three': 'Ba Giờ Đúng', 'hap.three.s0': 'A lô. Ba giờ rồi. Máy ảnh sân trại chuẩn bị mở mắt.', 'hap.three.s1': 'Ba tiếng chuông, một tấm hình. Hít vô, đừng thở ra.', 'hap.three.s2': 'Ba giờ. Chụp hình lưu niệm. Năm ngoái hư hết cũng tại mấy người.',
@@ -245,13 +245,13 @@ const EN: Record<Key, string> = {
   lobbyHint: 'Mess about all you like. Nobody is taking photos yet.', lobbyMouse: 'Click the yard to look around, Esc gives the mouse back.',
 
   'load.0': 'Herding everyone in…', 'load.1': 'Asking the goats not to eat the fence…', 'load.2': 'Counting chickens. Starting over…', 'load.3': 'Filling the pond…',
-  waiting: "A round is running. You're in the next one.", waitingSec: 'about {s} seconds',
+  waiting: "A round is running. You're in the next one.", waitingSec: 'about {s} seconds', waitingMin: 'about {m} minutes',
 
   pick: 'Who are you today?',
   pickHelp: 'can do your chores',
   'blurb.0': 'Scratches about all day. Runs for grain.', 'blurb.1': 'Walks in single file. Swims, which goes better.', 'blurb.2': 'Sees mud, rolls in it. Brakes are a suggestion.', 'blurb.3': 'Climbs the hay to judge you from higher up.',
   'blurb.4': 'Walks up to the Farmer and hisses. Steps aside for no one.', 'blurb.5': 'Goes where the flock goes. Looks guilty on its own.', 'blurb.6': 'Chews one mouthful all afternoon. Friends fit behind it.', 'blurb.7': 'Follows the Farmer and wags. Considers it a career.', 'blurb.8': 'Sleeps in the sun. Does not attend events.', 'blurb.9': 'Freezes at every noise. Has holes to leave by.',
-  brief: 'Get your chores done, eat every half minute like livestock, and stay out of {n}’s photos.',
+  brief: 'Get your chores done, eat about once a minute like livestock, and stay out of {n}’s photos.',
   briefGoal: 'Finish {t} chores between you to win. Get {n} photographed, or run out of time, and you lose.',
   darkGoal: 'People to photograph: {n}. Out of film after {m} misses.', darkChores: 'They win with {t} chores. You win if time runs out.',
   dark: 'Darkroom', darkSub: 'Hiders getting dressed: {n}. No peeking.', darkDoor: 'door opens in', darkCard: 'Your card', darkNoCard: 'No card this round. Believe in yourself.',
@@ -286,7 +286,7 @@ const EN: Record<Key, string> = {
   'hand.off': 'get off', 'hand.bike': 'get on the bicycle', 'hand.up': 'climb the watchtower', 'hand.down': 'climb down', 'hand.fix': 'straighten the trap camera',
   traps: 'Traps', trap: 'Camera {n}', trapSky: 'Camera {n}: only sky', trapAskew: 'turned away',
 
-  bar: 'Farm chores', barLate: 'old news', mine: 'Your chores', metres: '{n} m',
+  bar: 'Farm chores', barLate: 'old news', 'hurry.2': '2 minutes left', 'hurry.1': '1 minute left', 'hurry.0': 'Hurry', short: '{n} chores missing', short1: '1 chore missing', mine: 'Your chores', metres: '{n} m',
   'job.egg': 'Lay an egg', 'jobx.egg': 'In a straw nest. Hold E.',
   'job.carrots': 'Steal carrots', 'jobx.carrots': 'Three beds, one carrot each.',
   'job.rope': 'Gnaw the gate rope', 'jobx.rope': 'Until the rope gives up.',
@@ -322,12 +322,12 @@ const EN: Record<Key, string> = {
   connLost: 'Connection lost. Reconnecting…', 'toast.connBack': 'Back online.', 'toast.hungry': 'Your stomach is about to talk!', 'toast.ateSame': "The same spot won't fill you up.", 'toast.noGrain': 'Still scooping more grain.',
   'toast.saddle': 'Both hands on the handlebars. Get off to take photos.', 'toast.tower': 'Up here you only look. Photos happen on the ground.', 'toast.ghost': 'Photographed, so now you haunt. Go and finish your chores.',
 
-  'cue.bell': 'cart bell', 'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
+  'cue.morph': 'rustling', 'cue.growl': 'stomach', 'cue.call': 'a call', 'cue.splash': 'splash', 'cue.flap': 'flapping', 'cue.hooves': 'hooves',
   'cue.printer': 'printing', 'cue.shutter': 'click', 'cue.sneeze': 'sneeze', 'cue.grain': 'grain', 'cue.whistle': 'whistle', 'cue.steps': 'boots', 'cue.ring': 'farm bell', 'cue.flash': 'flash', 'cue.bike': 'bicycle', 'cue.saucer': 'humming, above', 'cue.fox': 'the fox', 'cue.spray': 'sprinkler', 'cue.crash': 'a crash', 'cue.group': 'family photo', 'cue.thunder': 'thunder', 'cue.geese': 'wild geese',
 
   and: ' and ', gang: 'This whole gang',
   farm: "Three O'Clock Farm", report: 'End-of-day report', photoTitle: 'Photo of the day', toReport: 'See the report',
-  'why.photos': 'Photos of people: {n}. That is enough.', 'why.time': 'Time ran out with {d} of {t} chores done.', 'why.film': 'The film ran out at {n} of {m} photos.', 'why.chores': 'The chores got done, all {t} of them.', 'why.empty': 'There was nobody left to look for.',
+  'why.photos': 'Photos of people: {n}. That is enough.', 'why.time': 'Time is up with {x} of {t} chores still missing. The hiders have lost.', 'why.film': 'The film ran out at {n} of {m} photos.', 'why.chores': 'The chores got done, all {t} of them.', 'why.empty': 'There was nobody left to look for.',
   farmerWins: 'The Farmer wins', hidersWin: 'The Hiders win', youWon: 'That includes you.', youLost: 'That does not include you.', lensMan: 'Behind the camera: {n}',
   caughtH: 'Photographed', freeH: 'Got away', claimed: 'claimed to be a {sp}', at: 'at {t}', gone: 'went home', nobodyCaught: 'Not a soul.', nobodyFree: 'Nobody at all.',
   shots: 'Photos: {s}. Of actual livestock: {m}.', shotsNone: 'Nobody photographed on their own. Admirable restraint.', shotsClean: 'Photos: {s}. Mistakes: none. Unsettling.',
@@ -348,9 +348,9 @@ const EN: Record<Key, string> = {
   'talk.key': 'hold to talk', 'talk.hornKey': 'hold for the megaphone', 'talk.openNow': 'Your mic is open',
   'talk.to.all': 'Everybody in the room hears you', 'talk.to.pair': 'The other one hears you', 'talk.to.team': 'The hiders hear you. Your animal mutters too.', 'talk.to.quiet': 'The hiders hear you', 'talk.to.ghosts': 'Only the ghosts hear you', 'talk.to.farm': 'The whole farm hears the megaphone', 'talk.to.bench': 'Only those who wait hear you',
   'talk.x.denied': 'The browser blocks the mic. Allow it at the padlock next to the address.', 'talk.x.none': 'No microphone found.', 'talk.x.gone': 'The microphone was unplugged.', 'talk.x.browser': 'This browser is too old to talk. You can still listen.', 'talk.x.http': 'A microphone needs a page with https.',
-  'help.h1': 'Near food, the eating key lights up. Skip meals for 40 seconds and your stomach tells everyone.', 'help.h2': 'You all win when the chore bar is full, or when the Farmer is out of film. When time runs out you lose, so sitting still saves nobody.', 'help.h3': 'Photographed? You become a ghost and finish your chores at half speed.',
+  'help.h1': 'Near food, the eating key lights up. Go without for more than a minute and your stomach tells everyone.', 'help.h2': 'You all win when the chore bar is full, or when the Farmer is out of film. When time runs out you lose, so sitting still saves nobody.', 'help.h3': 'Photographed? You become a ghost and finish your chores at half speed.',
   'help.f1': 'A photo of a real animal costs one frame and jams the camera for 6 seconds. No film left means you lose.', 'help.f2': 'You win with the number of photos at the top, or when time runs out. You lose if they finish their chores first.', 'help.f3': 'Two trap cameras take a picture every 20 seconds. If somebody has turned one away, go and turn it back.',
-  'help.rules': 'Rules', 'help.events': 'The events', 'help.chores': 'The chores', 'help.events1': 'Every half minute the loudspeaker has news. Most real animals know what to do. A few always get it wrong, so one mistake proves nothing yet.', 'help.herd': 'The animals', 'help.chores1': 'Everybody has a private list. Every chore is picky about species, so you will have to change. Finished work leaves a trace, and real animals leave the same ones.', 'help.herd1': 'Every animal has a habit. Wear the coat and the habit comes with it.', 'help.anyone': 'any animal',
+  'help.rules': 'Rules', 'help.events': 'The events', 'help.chores': 'The chores', 'help.events1': 'About once a minute the loudspeaker has news. Most real animals know what to do. A few always get it wrong, so one mistake proves nothing yet.', 'help.herd': 'The animals', 'help.chores1': 'Everybody has a private list. Every chore is picky about species, so you will have to change. Finished work leaves a trace, and real animals leave the same ones.', 'help.herd1': 'Every animal has a habit. Wear the coat and the habit comes with it.', 'help.anyone': 'any animal',
 
   'hap.three': "Three O'Clock", 'hap.three.s0': "Attention. It is three o'clock. The yard camera is waking up.", 'hap.three.s1': 'Three strokes, one photo. Breathe in. Stay in.', 'hap.three.s2': "Three o'clock, souvenir photo. Last year's was ruined. You know who you are.",
   'hap.three.do': 'Stand still after the third stroke', 'hap.three.f': "Study the three o'clock photo: a blur is suspicious", 'hap.three.x': 'Three strokes, then one slow photo of the whole yard. Whoever moves comes out as a blur.',

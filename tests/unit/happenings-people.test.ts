@@ -71,8 +71,8 @@ describe('whoever does what is asked', () => {
     if (k === 'fox') { h.path = [-8, 5, 14, 5]; h.until = h.t + T(4); } if (k === 'heap') { h.x = 4; h.z = 6; } if (k === 'sprinkler') h.path = [4, 6, 30, 30, -30, 30];
     for (let t = 0; t <= h.until - h.t; t++) {
       const q = keys(s, a, h, t); s.send('a', q ?? {}); s.w.step(); evs = s.w.drain().map((e) => e.ev);
-      const f = s.w.farmer!.b, spot = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: a.b.x + Math.sin(i * 0.8) * 5, z: a.b.z + Math.cos(i * 0.8) * 5 })).find((p) => fits(s.w.map, p.x, p.z, 0.3, 0, true, true, NO_SOLIDS) && clearLine(s.w.map, s.w.props.solids(s.w.tick, s.w.epoch), [], 2, p.x, 1.62, p.z, a.b.x, a.b.y + 0.45, a.b.z)); if (spot) s.place(spot.x, spot.z);
-      eye.yaw = yawTo(f.x, f.z, a.b.x, a.b.z); eye.target = 0; was = eye.mem.get(a.id)?.sus ?? was; const n = eye.judged.has(a.id); bot.think(s.w.map, s.w.epoch, s.w.snapshotFor('f', false), evs, s.w.meFor('f', 'farmer')); if (!n && eye.judged.has(a.id)) said = eye.mem.get(a.id)!.sus - was;
+      const f = s.w.farmer!.b, spot = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: a.b.x + Math.sin(i * 0.8) * 5, z: a.b.z + Math.cos(i * 0.8) * 5 })).find((p) => fits(s.w.map, p.x, p.z, 0.3, 0, true, true, NO_SOLIDS) && clearLine(s.w.map, s.w.props.solids(s.w.tick), [], 2, p.x, 1.62, p.z, a.b.x, a.b.y + 0.45, a.b.z)); if (spot) s.place(spot.x, spot.z);
+      eye.yaw = yawTo(f.x, f.z, a.b.x, a.b.z); eye.target = 0; was = eye.mem.get(a.id)?.sus ?? was; const n = eye.judged.has(a.id); bot.think(s.w.map, s.w.snapshotFor('f', false), evs, s.w.meFor('f', 'farmer')); if (!n && eye.judged.has(a.id)) said = eye.mem.get(a.id)!.sus - was;
     }
     return said;
   };
@@ -84,16 +84,17 @@ describe('whoever does what is asked', () => {
       ['radio', judged('radio', GOAT, (_, __, h, t) => ({ b: t > BAR && (t - BAR) % BAR === 1 ? B.act2 : 0, v: h.t })), judged('radio', GOAT, (_, __, ___, t) => ({ b: t > BAR && (t - BAR) % BAR === 26 ? B.act2 : 0 }))],
       ['gust', judged('gust', SHEEP, (s, a, h, t) => { if (t === 0) settle(a, { x: 2, z: 5 }, 0); if (t === 60) a.b.yaw = h.v; void s; }), judged('gust', SHEEP, (s, a, h, t) => { if (t === 0) settle(a, { x: 2, z: 5 }, 0); if (t === 60) a.b.yaw = h.v + Math.PI; void s; })],
       ['sprinkler, a pig', judged('sprinkler', PIG, here(4.8, 6)), judged('sprinkler', PIG, here(-2, 6))],
-      ['heap', judged('heap', CHICKEN, here(5.2, 6)), judged('heap', CHICKEN, here(-4, 2))],
       ['fox', judged('fox', CHICKEN, (_, __, ___, t) => (t > 20 ? { b: B.move | B.run, m: 0 } : {})), judged('fox', CHICKEN, here(2, 4.5))],
     ];
     for (const [what, right, wrong] of pairs) { expect(right, `${what}, as asked`).toBeLessThanOrEqual(0); expect(wrong, `${what}, the opposite`).toBeGreaterThan(2); }
+    // There is not room for everybody at the heap: to eat there is a good sign, to stay away says nothing.
+    expect(judged('heap', CHICKEN, here(5.2, 6))).toBeLessThan(0); expect(judged('heap', CHICKEN, here(-4, 2))).toBe(0);
     // Nobody gets a medal for not standing in the rain. A wet cat is another matter.
     expect(judged('sprinkler', CAT, here(-2, 6))).toBe(0); expect(judged('sprinkler', CAT, here(4.8, 6))).toBeGreaterThan(2);
   });
   it('is not alone: most real animals do the same, and some never do', () => {
     const share = (k: HapKind, at: (h: Hap) => number, who: (a: Animal, h: Hap) => boolean, ok: (a: Animal, h: Hap) => boolean): number => {
-      let good = 0, all = 0; for (let seed = 1; seed <= 4; seed++) { const w = new World(getMap(1), 50 + seed); w.populate(70); w.startHunt(T(400), []); for (let i = 0; i < FIRST_HAP; i++) { w.step(); w.drain(); }
+      let good = 0, all = 0; for (let seed = 1; seed <= 4; seed++) { const w = new World(getMap(1), 50 + seed); w.populate(70); w.startHunt(T(400), []); for (let i = 0; i < T(25); i++) { w.step(); w.drain(); }
         // There is not always somebody near one of them, so somebody is put there.
         if (k === 'sprinkler') { const ps = w.map.objects.filter((o) => o.kind === 'sprinkler'), some = (m: number): Animal[] => w.animals.filter((a) => m & (1 << a.b.sp)); ps.forEach((p, i) => { some(DRY).slice(i * 3, i * 3 + 3).forEach((a, n) => settle(a, { x: p.x + Math.sin(n * 2) * 2.4, z: p.z + Math.cos(n * 2) * 2.4 }, 0)); some(WET).slice(i * 2, i * 2 + 2).forEach((a, n) => settle(a, { x: p.x + Math.sin(n * 3) * 6, z: p.z + Math.cos(n * 3) * 6 }, 0)); }); }
         const h = begin(w, k), mine = w.animals.filter((a) => who(a, h)); for (let i = at(h); i > 0; i--) { w.step(); w.drain(); } all += mine.length; good += mine.filter((a) => ok(a, h)).length; } expect(all, k).toBeGreaterThan(15); return good / all; };
@@ -196,11 +197,11 @@ describe('people come and go in the middle of it', () => {
   it('a rematch in the middle of it starts with a clean slate', () => {
     for (const k of HAPS) {
       const { t, f, w } = table(3, 26, true); begin(w, k); t.run(50); for (const a of [...w.actors.values()]) if (a.role === 'hider' && t.r.phase === 'hunt') t.nab(a.pid); expect(t.r.phase).toBe('results'); t.run(T(8) + 2); const n = t.gs.map((g) => g.msgs.length); t.hunt(() => GOAT); const q = t.r.world; expect(q).not.toBe(w); expect(q.show.now).toBeNull();
-      t.run(T(1)); for (const g of t.gs) expect(g.last!.animals.every((a) => a.act !== Act.Float)).toBe(true); t.gs.forEach((g, i) => expect(haps(g, n[i]), k).toHaveLength(0)); for (const a of q.actors.values()) expect(a.prank).toBeNull(); t.run(Math.round(FIRST_HAP * 1.2)); t.gs.forEach((g, i) => { expect(haps(g, n[i])).toHaveLength(1); expect(haps(g, n[i])[0].t - q.epoch).toBeGreaterThanOrEqual(Math.floor(FIRST_HAP * 0.85)); }); void f;
+      t.run(T(1)); for (const g of t.gs) expect(g.last!.animals.every((a) => a.act !== Act.Float)).toBe(true); t.gs.forEach((g, i) => expect(haps(g, n[i]), k).toHaveLength(0)); for (const a of q.actors.values()) expect(a.prank).toBeNull(); t.run(T(FIRST_HAP[1]) + 5); t.gs.forEach((g, i) => { expect(haps(g, n[i])).toHaveLength(1); expect(haps(g, n[i])[0].t - q.epoch).toBeGreaterThanOrEqual(T(FIRST_HAP[0]) - 1); }); void f;
     }
   }, 60_000);
   it('a prank whose author has gone home is played all the same', () => {
-    const { t, f, hs, w } = table(5, 27, true), a = t.actor(hs[0]); w.share = 0.24; for (const h of hs) t.actor(h).jobs = [0, 1, 2].map(() => ({ k: 'egg' as const, at: [1], all: [1], done: false })); (w as unknown as { tick_(...q: unknown[]): void }).tick_(a, a.jobs[0], 1); expect(a.prank).not.toBeNull(); const two = [a.prank!.a, a.prank!.b]; t.r.leave(hs[0].p); t.run(T(13)); expect(a.prank).toBeNull(); t.run(T(20)); expect(two).toContain(haps(f)[0].k);
+    const { t, f, hs, w } = table(5, 27, true), a = t.actor(hs[0]); w.share = 0.24; for (const h of hs) t.actor(h).jobs = [0, 1, 2].map(() => ({ k: 'egg' as const, at: [1], all: [1], done: false })); (w as unknown as { tick_(...q: unknown[]): void }).tick_(a, a.jobs[0], 1); expect(a.prank).not.toBeNull(); const two = [a.prank!.a, a.prank!.b]; t.r.leave(hs[0].p); t.run(T(13)); expect(a.prank).toBeNull(); t.run(T(FIRST_HAP[1] - 12)); expect(two).toContain(haps(f)[0].k);
   });
   // Regression: with one card left in the deck it was shuffled anew between the two, and both could be the same.
   it('there are always two different pranks to choose from, and both are allowed today', () => {

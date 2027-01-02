@@ -55,7 +55,7 @@ export interface Waiting extends View { set(seconds: number | null): void }
 export function createWaiting(ctx: Ctx): Waiting {
   const a = h('b'), b = h('span'), el = h('div', { class: 'waiting', attrs: { hidden: true, role: 'status' } }, a, b);
   let last: number | null = null;
-  const text = (): void => { setText(a, ctx.t('waiting')); setText(b, last ? ctx.t('waitingSec', { s: last }) : ''); };
+  const text = (): void => { setText(a, ctx.t('waiting')); setText(b, !last ? '' : last > 90 ? ctx.t('waitingMin', { m: Math.round(last / 60) }) : ctx.t('waitingSec', { s: last })); };
   return { el, set(s) { if (s === last && !el.hidden === (s !== null)) return; last = s; el.hidden = s === null; text(); }, relang: text };
 }
 

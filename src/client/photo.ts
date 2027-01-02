@@ -1,10 +1,9 @@
 // Every print in the game is the real scene, rendered from the real camera. Nothing leaves the page.
 import * as THREE from 'three';
 import { PHOTO_ASPECT } from '../shared/constants.ts';
-import { cartPose, nestle } from '../shared/collide.ts';
+import { nestle } from '../shared/collide.ts';
 import type { FarmMap } from '../shared/map.ts';
 import { clamp } from '../shared/math.ts';
-import { cartTime } from '../shared/props.ts';
 import type { CamPose, PhotoRecord } from '../shared/protocol.ts';
 import { buried } from '../shared/body.ts';
 import { Act, BUFFALO, PIG, SPEC } from '../shared/species.ts';
@@ -92,7 +91,7 @@ export class PhotoLab {
     const stage = new THREE.Group(), views: AnimalView[] = [], sunk = rec.animals.map((a) => ({ ...a, y: a.y - nestle(map, a.sp, a.x, a.z) }));
     for (const a of sunk) { const v = new AnimalView(kits, a.id, a.sp, a.coat, a.size); v.freeze(a); stage.add(v.root); views.push(v); }
     this.scene.add(stage); live.group.visible = false; live.shade(rec.animals);
-    farm.setCarts(map.routes.map((r, i) => cartPose(r, cartTime(i, rec.tick, rec.epoch))), 0); farm.follow(rec.cam.x, rec.cam.z);
+    farm.follow(rec.cam.x, rec.cam.z);
     aimCamera(this.cam, this.enlarge({ ...rec, animals: sunk }), PHOTO_ASPECT);
     const image = this.develop(w, hide);
     const labels: Label[] = [];

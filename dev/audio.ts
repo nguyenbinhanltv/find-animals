@@ -34,14 +34,14 @@ for (const s of ['menu', 'yard', 'darkroom', 'results', 'off'] as AudioScene[]) 
   audio.scene(s);
   for (const k of $('scenes').children) k.setAttribute('aria-pressed', String(k === b));
 });
-const loops = ['cart', 'bike', 'wagon', 'jamWhirr', 'water', 'saucer', 'spray', 'wind', 'pant'] as const, on = new Set<(typeof loops)[number]>();
+const loops = ['bike', 'wagon', 'jamWhirr', 'water', 'saucer', 'spray', 'wind', 'pant'] as const, on = new Set<(typeof loops)[number]>();
 const GROUPS: readonly (readonly [string, readonly Sfx[]])[] = [
   ['Calls', SPECIES_KEYS],
   ['Acts', ['peck', 'scratch', 'preen', 'dip', 'root', 'roll', 'chew', 'thump', 'hiss', 'shake', 'cud', 'gulp', 'pant', 'lap', 'lick', 'nibble', 'sniff', 'startle', 'growl', 'sneeze', 'burrow']],
   ['Feet, wings, water', ['hoof', 'pad', 'boots', 'flap', 'splash', 'swim', 'squelch', 'skid']],
   ['Work, one stroke', ['gnaw', 'dig', 'shove', 'creak']],
   ['Jobs done', ['egg', 'pluck', 'snap', 'topple', 'jingle', 'latch', 'bubbles', 'heap', 'groan']],
-  ['About the farm', ['ring', 'bell', 'whistle', 'flash', 'knock', 'mend', 'mount', 'ladder', 'bikeBell', 'grain', 'spill', 'burst', 'hay']],
+  ['About the farm', ['ring', 'whistle', 'flash', 'knock', 'mend', 'mount', 'ladder', 'bikeBell', 'grain', 'spill', 'burst', 'hay']],
   ['The camera', ['shutter', 'printOk', 'printBad', 'jam', 'fixed', 'focusTick', 'focusLock', 'dry', 'caught']],
   ['The whole yard, flat', ['speaker', 'stroke', 'exposure', 'powerOff', 'powerOn', 'lid', 'rumble', 'whoosh', 'prank', 'onBeat', 'offBeat']],
   ['The whole yard, somewhere', ['saucerIn', 'saucerLift', 'saucerDrop', 'saucerOut', 'yap', 'feathers', 'hissOn', 'hissOff', 'crash', 'bow', 'groupShot']],

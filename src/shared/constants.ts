@@ -35,7 +35,7 @@ export interface SizeRule {
   yard: 0 | 1 | 2;
   /** Jobs on every hider's list. Enough of them done = the hiders have won; time up = the Farmer has. */
   chores: number;
-  /** What is enough, as a share of all jobs on all lists. Less is asked for on a day when something happens every half minute. */
+  /** What is enough, as a share of all jobs on all lists. Never more on a day with events than on one without. Measured with scripts/pace.ts. */
   calm: number; busy: number;
   /** Photos of hiders that win the round for the Farmer. */
   need: number;
@@ -43,13 +43,16 @@ export interface SizeRule {
   film: number;
 }
 /** One column per table size, two players to eight. Enough means this many of all chores: one unlucky list must not lose the evening for everybody. */
-const CALM = [3, 4, 6, 10, 12, 15, 17], BUSY = [3, 4, 6, 9, 11, 13, 15];
-const NEED = [1, 1, 1, 2, 2, 3, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [3, 3, 3, 3, 3, 3, 3], HUNT = [220, 220, 240, 240, 250, 250, 255], HERD = [50, 70, 77, 84, 100, 110, 120], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
+const CALM = [5, 9, 17, 24, 33, 36, 48], BUSY = [5, 9, 17, 23, 31, 35, 47];
+const NEED = [1, 1, 2, 2, 2, 2, 3], FILM = [3, 3, 4, 5, 6, 7, 8], CHORES = [5, 7, 7, 7, 8, 8, 8], HUNT = [360, 420, 420, 480, 540, 540, 600], HERD = [50, 60, 66, 72, 80, 85, 90], YARD = [0, 1, 1, 1, 2, 2, 2] as const;
 export function sizeRule(players: number): SizeRule {
   const i = Math.min(Math.max(players, 2), 8) - 2;
   const all = CHORES[i] * (i + 1);
   return { npcs: HERD[i], huntTicks: T(HUNT[i]), yard: YARD[i], chores: CHORES[i], calm: CALM[i] / all, busy: BUSY[i] / all, need: NEED[i], film: FILM[i] };
 }
+
+/** From here on the clock is red and ticks. */
+export const LAST_SECONDS = 30;
 
 // --- Chores -----------------------------------------------------------------
 /** Pulling the right way for this long gets a job past a hitch. */
@@ -80,18 +83,17 @@ export const MORPH_COOLDOWN = T(12);
 export const MORPH_HEAR = 14;
 
 // --- Hunger -----------------------------------------------------------------
-export const HUNGER_WARN = T(35);
-export const HUNGER_GROWL = T(40);
-export const HUNGER_EVERY = T(10);
+export const HUNGER_WARN = T(60);
+export const HUNGER_GROWL = T(70);
+export const HUNGER_EVERY = T(15);
 
-// --- Feed cart --------------------------------------------------------------
-export const CART_FIRST = T(8);
-export const CART_EVERY = T(30);
-export const CART_TRAVEL = T(13);
-export const SPILL_LIFE = T(21);
-export const CART_SPILLS = [0.2, 0.5, 0.8] as const;
-/** The second cart sets out this much later. */
-export const CART_SHIFT = T(15);
+// --- Heaps of food ----------------------------------------------------------
+/** So many real animals come to one heap, at least and at most. The others see the crowd and walk on. Not always the same number: whoever counts the guests must not find out that one of them is a person. */
+export const SEATS = [6, 8] as const;
+/** Heaps come and go; their numbers begin above those of every place on the map. */
+export const HEAP_ID = 1000;
+/** To somebody who is looking for a meal, everyone who is eating there already makes the way so many metres longer. */
+export const ELBOWS = 1.3;
 
 // --- Farmer -----------------------------------------------------------------
 export const EYE = 1.62;

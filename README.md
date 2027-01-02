@@ -41,12 +41,12 @@ The game starts in Vietnamese. **English** is one click away on the title screen
 | Only for your side | `4` `5` pick a prank | `G` takes a group portrait and counts the people in it |
 | Talk | hold `V`, all hiders hear you | hold `V`, the whole farm hears the megaphone |
 
-- Every hider has three chores of their own, such as laying an egg, stealing carrots, gnawing the gate rope or herding sheep. Each chore can only be done by some species, so you have to change. Not everything has to be finished: about three quarters of all the chores together and the hiders win. In a round for two the hider needs the whole list.
-- Every half minute or so something happens to the whole farm: three o'clock, roll call, a power cut, a flying saucer, a fox, country radio, a gust, sprinklers, burnt rice, an overturned cart. Real animals know what to do. Whoever gets it wrong stands out.
+- A round lasts 6 to 10 minutes, depending on how many play. Every hider has five to eight chores of their own, such as laying an egg, stealing carrots, gnawing the gate rope or herding sheep. Each chore can only be done by some species, so you have to change. Not everything has to be finished: most of all the chores together are enough, and the hiders win. In a round for two the hider needs the whole list.
+- About once a minute something happens to the whole farm, one thing at a time: three o'clock, roll call, a power cut, a flying saucer, a fox, country radio, a gust, sprinklers, burnt rice, an overturned cart. Real animals know what to do. Whoever gets it wrong stands out.
 - Each round has a season: summer, autumn, winter and spring in turn, or the one the host has pinned. In autumn small animals can hide in heaps of leaves. In winter you leave tracks in the frost. In spring a shower muffles footsteps, stomachs and changes of species. Real animals live by the season, so standing in the wrong place gives you away too.
 - After the round comes the strip of photos: the misses, the hits, and who stood right there in the frame without being noticed. With three or more people everybody is the Farmer once, points are added up, and there are prizes at the end. The host can switch this off on the board (**Once around the farm**).
 - Once you are photographed you are a ghost: you fly around the farm and go on with the chores, at half the speed.
-- About every 35 seconds a hider has to eat, and in a **different** place from the last time. Otherwise the whole barn hears your stomach.
+- About once a minute a hider has to eat, and in a **different** place from the last time. Otherwise the whole barn hears your stomach.
 - A change of species leaves a ring of golden dust and a mixed-up call that everybody nearby can hear.
 - A photo of a real animal jams the camera for 6 seconds and costs a frame of film.
 - The Farmer wins with enough photos of hiders: one at a table of 2 to 4, two at 5 or 6, three at 7 or 8. The number is on the board. The Farmer also wins when time runs out. When the film runs out, the hiders win.

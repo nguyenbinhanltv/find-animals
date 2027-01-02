@@ -255,7 +255,6 @@ export const CUE: Record<CueKind, string> = {
   ring: CHORE.bells,
   flash: s48(p('M26 2L9 27H21L17 46L39 18H27Z', YEL) + p('M5 10l-3-3M42 33l4 2M40 6l3-4', 'none')),
   bike: BIKE,
-  bell: s48(p('M9 35C14 31 12 13 24 13S34 31 39 35Z', YEL) + p('M20 35C20 42 28 42 28 35', ORG) + p('M24 13V7M6 20L3 14M42 20L45 14')),
   morph: MORPH,
   growl: HUNGER,
   call: CALL,

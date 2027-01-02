@@ -1,6 +1,6 @@
 // Practice partners. The bot farmer receives exactly what a real farmer's client receives
 // (a snapshot, audible events, its own HUD state) and nothing else.
-import { CART_EVERY, CART_FIRST, EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
+import { EYE, FOCUS_RANGE, FOCUS_TICKS, GRAIN_RANGE, HUNGER_WARN, T } from './constants.ts';
 import { moveDir, type AnimalInput } from './body.ts';
 import { frosty } from './frost.ts';
 import { dry } from './habits.ts';
@@ -73,9 +73,9 @@ export class HiderMind extends Mind {
     this.nextMorph = T(this.rng.range(50, 120));
   }
 
-  /** Somebody with a list does not run after every cart. */
+  /** Somebody with a list does not run after everything that is thrown. */
   override notice(w: World, a: Animal, what: Stimulus, x: number, z: number, d: number): void {
-    if (w.hunting && (what === 'bell' || what === 'spill' || what === 'grain') && (a.b.work || this.rng.chance(0.65))) return;
+    if (w.hunting && (what === 'bell' || what === 'grain') && (a.b.work || this.rng.chance(0.65))) return;
     super.notice(w, a, what, x, z, d);
   }
 
@@ -212,7 +212,7 @@ function verdict(h: Hap, a: SnapAnimal, t: number): number {
       let d = Infinity; for (let i = 0; i < h.path.length; i += 2) d = Math.min(d, dist(a.x, a.z, h.path[i], h.path[i + 1]));
       return DRY & me ? (d < SPRAY - 0.5 ? 7 : 0) : WET & me && d < 11 ? (d > SPRAY + 1 ? 4 : -4) : 0;
     }
-    case 'heap': return c > T(7) && left > T(3) && a.sp !== CAT && dist(a.x, a.z, h.x, h.z) < 20 ? (dist(a.x, a.z, h.x, h.z) > 5 ? 4 : -4) : 0;
+    case 'heap': return c > T(7) && left > T(3) && a.sp !== CAT && dist(a.x, a.z, h.x, h.z) < 5 ? -4 : 0; // There is not room for everybody: staying away says nothing.
     case 'fox': { const f = foxPose(h, t), d = f ? dist(f.x, f.z, a.x, a.z) : 99; return f && d < 3.5 && (a.sp === CHICKEN || a.sp === DUCK || a.sp === RABBIT) ? (a.speed < 0.4 ? 6 : -4) : 0; }
     case 'dark': return c > T(9) && left > T(2) && a.sp !== CAT && a.sp !== DOG ? (a.speed > 0.3 || isWork(a.act) ? 5 : -3) : 0;
     default: return 0;
@@ -260,7 +260,7 @@ export class BotFarmer {
     this.nerve = this.rng.range(0.85, 1.2);
   }
 
-  think(map: FarmMap, epoch: number, s: Snapshot, evs: readonly WorldEvent[], me: MeMsg): FarmerAct {
+  think(map: FarmMap, s: Snapshot, evs: readonly WorldEvent[], me: MeMsg): FarmerAct {
     const t = s.tick, self = s.selfFarmer;
     const msg: InputMsg = { t: 'i', s: ++this.seq, b: 0, m: 0, y: this.yaw, p: this.pitch, v: t, k: -1 };
     const out: FarmerAct = { msg, card: false, grain: null };
@@ -268,7 +268,7 @@ export class BotFarmer {
     if (this.start < 0) { this.start = t; this.yaw = self.yaw; }
     this.props ??= new Props(map);
     this.listen(map, evs, t, self.x, self.z);
-    const solids = this.props.solids(t, epoch);
+    const solids = this.props.solids(t);
     if (t % 4 === 0) this.observe(map, s, t, self.x, self.z, solids);
     if (this.tracks) { const h = this.hap; if (h?.k === 'snow' && t > h.t + 7 && t < h.until - 10) this.tracks.cover(); this.tracks.step(t, this.walkers(s)); }
 
@@ -501,7 +501,7 @@ export class BotFarmer {
         for (const a of near) this.mem.get(a.id)!.sus += 13 / near.length;
         r.done = true;
       } else if ((r.kind === 'spill' || r.kind === 'grain') && age > T(3.2)) {
-        for (const a of vis) { const d = dist(a.x, a.z, r.x, r.z); if (d < 9 && a.act !== Act.Rest && a.y < 0.1 && a.sp !== 3 && a.sp < 6) this.mem.get(a.id)!.sus += d > 2.4 && a.speed < 0.1 ? 6 : d < 2 ? -4 : 0; }
+        for (const a of vis) { const d = dist(a.x, a.z, r.x, r.z); if (d < 9 && a.act !== Act.Rest && a.y < 0.1 && a.sp !== 3 && a.sp < 6) this.mem.get(a.id)!.sus += d > 2.4 && a.speed < 0.1 ? 2 : d < 2 ? -4 : 0; }
         r.done = true;
       } else if (r.kind === 'quit' && age > T(1.6)) {
         for (const a of vis) if (dist(a.x, a.z, r.x, r.z) < 12) { const off = Math.abs(wrap(yawTo(a.x, a.z, BARN_DOOR.x, BARN_DOOR.z) - a.yaw)); this.mem.get(a.id)!.sus += off > 0.9 ? 11 : -3; }
@@ -531,5 +531,4 @@ export class BotFarmer {
 
   /** Exposed for tests: would this ray hit that animal? */
   static looksAt(a: SnapAnimal, x: number, z: number, yaw: number, pitch: number): boolean { return rayAnimal(a, 0.05, x, EYE, z, aimDir(yaw, pitch)) < Infinity; }
-  static bellDue(t: number, epoch: number): boolean { return (t - epoch - CART_FIRST) % CART_EVERY === 0; }
 }

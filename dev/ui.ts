@@ -56,6 +56,8 @@ const crowd = [who(0, 'Út Rơm', { wins: 3 }), who(1, 'Bảy Cám', { wins: 1 }
 const todo = (k: ChoreKind, o: Partial<ChoreLine> = {}): ChoreLine => ({ k, done: false, left: 1, of: 1, can: true, way: { angle: 0.7, metres: 24 }, ...o });
 /** One that can be done, one begun, one for other feet; the longest names there are. */
 const list = [todo('egg', { way: { angle: -0.9, metres: 18 } }), todo('carrots', { left: 2, of: 3, way: { angle: 1.9, metres: 41 } }), todo('key', { can: false, way: { angle: 3, metres: 63 } })];
+/** As long as it gets, with two done. */
+const long = [...list, todo('mud', { left: 3, of: 4, way: { angle: 2.2, metres: 12 } }), todo('egg', { done: true, left: 0, way: null }), todo('flock', { left: 2, of: 2, can: false }), todo('wagon', { done: true, left: 0, way: null })].map((c, i) => (i === 4 ? { ...c, k: 'guard' as const } : c));
 const hud: HudState = {
   role: 'hider', phase: 'hunt', seconds: 227, left: 4, hiders: 6, need: 3, film: 4, filmMax: 6, practice: false, species: 0, acting: 0, hunger: 0, food: 0, morphCd: 0, chores: list, use: null, work: null, mouth: 0, card: 'echo', cardUsed: false, done: 5, total: 14,
   match: null, hap: null, prank: null, lesson: null, group: 0,
@@ -125,6 +127,12 @@ const states: Record<string, () => void> = {
   'chore-done': () => { H({}); H({ done: 6, chores: [{ ...list[0], done: true, left: 0, way: null }, list[1], list[2]] }); ui.chore('egg', true); },
   'chore-part': () => { H({}); H({ chores: [list[0], { ...list[1], left: 1 }, list[2]] }); ui.chore('carrots', false); },
   'bar-big': () => H({ done: 15, total: 16, chores: [todo('bells'), todo('guard'), todo('rope')] }),
+  'hider-eight': () => H({ done: 29, total: 47, seconds: 57, left: 5, chores: [...long, todo('bells')].slice(0, 8) }),
+  'hider-seven': () => H({ done: 9, total: 30, seconds: 561, chores: long }),
+  'hider-hurry2': () => H({ done: 11, total: 15, seconds: 118, chores: long.slice(0, 5) }),
+  'hider-hurry1': () => hapOf('roll', { done: 14, total: 15, seconds: 58, chores: long.slice(0, 5) }),
+  'hider-hurry0': () => H({ done: 26, total: 30, seconds: 23, chores: long }),
+  'farmer-hurry': () => F({ done: 26, total: 30, seconds: 23 }),
   'hider-hunger1': () => H({ species: 3, hunger: 1, food: 1, seconds: 12 }),
   'hider-hunger2': () => H({ species: 0, hunger: 2, food: 2, acting: 3 }),
   ...Object.fromEntries(HAPS.flatMap((k): [string, () => void][] => [[`hap-${k}`, () => hapOf(k)], [`watch-${k}`, () => watch(k)]])),
@@ -182,7 +190,7 @@ const states: Record<string, () => void> = {
   hold: () => { H({}); ui.hold({ seconds: 21, farmerName: 'Bảy Cám', mine: false }); },
   cues: () => {
     H({}); // needs the sound-cues setting switched on
-    const kinds = ['saucer', 'fox', 'spray', 'crash', 'group', 'bell', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
+    const kinds = ['saucer', 'fox', 'spray', 'crash', 'group', 'morph', 'growl', 'call', 'splash', 'flap', 'hooves', 'steps', 'ring', 'flash', 'bike'] as const;
     kinds.forEach((k, i) => ui.cue(k, (i * Math.PI) / 8 + 0.2, (i % 3) / 2)); ui.cue('sneeze', Math.PI / 2, 0.9);
   },
   paused: () => { H({}); ui.paused(true); },

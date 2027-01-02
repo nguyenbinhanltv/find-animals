@@ -32,7 +32,7 @@ export const RANGE: Record<Sfx | LoopName, Range> = {
   buffalo: r(3.8, 27, 34, 7, 2, 0.02),
   hybrid: r(4.5, 14, 18, 4, 3, 0), growl: r(2.6, 12, 15, 4, 3, 0.03), sneeze: r(3, 16, 22, 4, 2),
   // From one corner of the largest farm to the other it is 122 m.
-  bell: r(22, 125, 170, 2, 3, 0), ring: r(30, 125, 170, 2, 3, 0), whistle: r(8, 45, 70, 2, 3, 0),
+  ring: r(30, 125, 170, 2, 3, 0), whistle: r(8, 45, 70, 2, 3, 0),
   shutter: r(5, 30, 40, 3, 3, 0.02), printOk: r(2, 12, 17, 2, 2, 0), printBad: r(2.4, 14, 19, 2, 2, 0), jam: r(3, 20, 27, 2, 3, 0.02), fixed: r(2.5, 16, 22, 2, 2, 0),
   focusTick: r(1, 3, 5, 2, 1, 0), focusLock: r(1, 4, 6, 1, 1, 0), dry: r(1.5, 8, 12, 2, 1),
   hoof: step(1.5, 9.5), pad: step(1.2, 6.5), boots: step(2.2, 15),
@@ -55,7 +55,7 @@ export const RANGE: Record<Sfx | LoopName, Range> = {
   uiTick: r(2, 9, 12, 3, 1, 0.02), uiOpen: r(2, 9, 12, 2, 1), uiGood: r(2, 9, 12, 2, 1, 0), uiBad: r(2, 9, 12, 2, 1, 0), countdown: r(4, 20, 28, 2, 3, 0), stamp: r(2, 9, 12, 2, 1, 0.02),
   choreStep: r(2, 9, 12, 1, 1, 0), choreDone: r(2, 9, 12, 1, 2, 0), barUp: r(2, 9, 12, 1, 1, 0),
   win: r(20, 90, 120, 1, 3, 0), lose: r(20, 90, 120, 1, 3, 0),
-  cart: r(3, 20, 28, 2, 2, 0), bike: r(7, 28, 36, 1, 3, 0), wagon: r(3.4, 18, 25, 2, 2, 0), jamWhirr: r(2, 12, 17, 2, 2, 0), water: r(4, 12, 17, 3, 0, 0),
+  bike: r(7, 28, 36, 1, 3, 0), wagon: r(3.4, 18, 25, 2, 2, 0), jamWhirr: r(2, 12, 17, 2, 2, 0), water: r(4, 12, 17, 3, 0, 0),
   saucer: sky, spray: r(3.5, 22, 30, 3, 2, 0), trot: r(3, 18, 26, 1, 2, 0), gale: { ...r(99, 99, 99, 1, 2, 0), flat: true },
   wind: r(99, 99, 99, 1, 0, 0), insects: r(99, 99, 99, 1, 0, 0), darkroom: r(99, 99, 99, 1, 0, 0),
   cicadas: r(99, 99, 99, 1, 0, 0), crickets: r(99, 99, 99, 1, 0, 0), chill: r(99, 99, 99, 1, 0, 0), drizzle: r(99, 99, 99, 1, 0, 0), rain: r(99, 99, 99, 1, 0, 0), fire: r(2.5, 14, 20, 1, 0, 0),

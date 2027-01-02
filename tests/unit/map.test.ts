@@ -1,9 +1,9 @@
 // Every place on the farm can be got to by everybody who has business there, in every yard.
 import { describe, expect, it } from 'vitest';
 import { WORK } from '../../src/shared/chores.ts';
-import { cartPose, fits, NO_SOLIDS, perchAhead, resolveMove } from '../../src/shared/collide.ts';
-import { CART_EVERY, CART_FIRST, CART_SPILLS, CART_TRAVEL, LOBBY_NPCS, sizeRule } from '../../src/shared/constants.ts';
-import { BOUNDS, CART, cartPoint, getMap, inWater, LOBBY_SPAWN, onBridge, WAGON, YARDS, type FarmMap, type FoodKind, type Kind, type SpotKind } from '../../src/shared/map.ts';
+import { fits, NO_SOLIDS, perchAhead, resolveMove } from '../../src/shared/collide.ts';
+import { LOBBY_NPCS, sizeRule, T } from '../../src/shared/constants.ts';
+import { BOUNDS, getMap, inWater, LOBBY_SPAWN, onBridge, WAGON, YARDS, type FarmMap, type FoodKind, type Kind, type SpotKind } from '../../src/shared/map.ts';
 import { dist, lerp, yawTo } from '../../src/shared/math.ts';
 import { getNav, NAV_CLASSES, navClass } from '../../src/shared/nav.ts';
 import { Props } from '../../src/shared/props.ts';
@@ -51,7 +51,7 @@ describe.each(YARDS)('yard %i', (yard) => {
     for (const n of [0, 1] as const) {
       p.apply({ k: 'wagon', id: s.id, n, t: -1e6, x: s.x, z: s.z, yaw: 0 }); const w = p.wagon(0)!; expect(w.x).toBeCloseTo(map.wagon[n].x, 6);
       // The walking map knows nothing of it, so the place has to be free of the wagon itself as well.
-      const nav = getNav(map, 'huge'), ok = disc(w, 1, s.r - 0.05).filter((q) => nav.open(q.x, q.z) && fits(map, q.x, q.z, SPEC[BUFFALO].radius, 0, false, false, p.solids(0, -1))); expect(ok.length).toBeGreaterThan(8);
+      const nav = getNav(map, 'huge'), ok = disc(w, 1, s.r - 0.05).filter((q) => nav.open(q.x, q.z) && fits(map, q.x, q.z, SPEC[BUFFALO].radius, 0, false, false, p.solids(0))); expect(ok.length).toBeGreaterThan(8);
     }
   });
   it('lets climbers up where they are sent', () => {
@@ -91,19 +91,18 @@ describe.each(YARDS)('yard %i', (yard) => {
     expect(fits(map, map.bike.x, map.bike.z, FARMER.rideRadius, 0, false, true, NO_SOLIDS)).toBe(true);
     expect(map.traps.length).toBe(2); expect(map.spots.filter((q) => q.kind === 'trap').length).toBe(2);
   });
-  it('lets the carts and the wagon roll over nothing but grass', () => {
+  it('lets the wagon roll over nothing but grass', () => {
     const clear = (p: P, hw: number, hd: number, yaw: number, what: string): void => { for (const [u, v] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1], [0, 1], [0, -1]]) { const lx = hw * u, lz = hd * v, x = p.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z = p.z - lx * Math.sin(yaw) + lz * Math.cos(yaw); expect(fits(map, x, z, 0.02, 0, false, false, NO_SOLIDS) || onBridge(x, z), `${what} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(true); } };
-    for (const r of map.routes) for (let t = 0; t <= 1; t += 0.01) { const p = cartPoint(r, t); clear(p, CART.hw, CART.hd, p.yaw, 'cart'); expect(p.x > map.bounds.x0 && p.x < map.bounds.x1 && p.z > map.bounds.z0 && p.z < map.bounds.z1).toBe(true); }
     if (map.wagon) for (let t = 0; t <= 1; t += 0.05) clear({ x: lerp(map.wagon[0].x, map.wagon[1].x, t), z: lerp(map.wagon[0].z, map.wagon[1].z, t) }, WAGON.hw, WAGON.hd, map.wagon[0].yaw, 'wagon');
   });
-  it('drops feed where the hungry can get at it', () => {
-    for (const r of map.routes) for (const back of [0, 1]) for (const f of CART_SPILLS) for (const side of [1, -1]) {
-      const q = cartPose(r, CART_FIRST + back * CART_EVERY + Math.round(f * CART_TRAVEL)), p = { x: q.x + Math.cos(q.yaw) * 1.35 * side, z: q.z - Math.sin(q.yaw) * 1.35 * side }; expect(inWater(p.x, p.z)).toBe(false);
-      for (const cls of ['small', 'duck', 'big', 'huge'] as const) { const nav = getNav(map, cls), all = disc(p, 0.35, 1.25); expect(all.filter((n) => nav.open(n.x, n.z)).length / all.length, `${cls} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBeGreaterThan(0.4); }
+  it('has room for a tipped cart where the hungry can get at it, and never in the middle of the yard', () => {
+    const at = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const w = new World(map, seed); w.populate(30); w.startHunt(T(200), []); const p = w.show.play('heap')!; expect(inWater(p.x, p.z)).toBe(false); expect(dist(p.x, p.z, 0, 3)).toBeGreaterThanOrEqual(10); at.add(`${Math.round(p.x / 6)},${Math.round(p.z / 6)}`);
+      expect(p.x > map.bounds.x0 + 3 && p.x < map.bounds.x1 - 3 && p.z > map.bounds.z0 + 3 && p.z < map.bounds.z1 - 3).toBe(true); expect(w.piles).toHaveLength(1);
+      for (const cls of ['small', 'duck', 'big', 'huge'] as const) { const nav = getNav(map, cls), ring = disc(p, 0.8, 2.7); expect(ring.filter((n) => nav.open(n.x, n.z)).length / ring.length, `${cls} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBeGreaterThan(cls === 'huge' ? 0.3 : 0.6); }
     }
-  });
-  it('moves carts without jumps, there and back', () => {
-    for (const r of map.routes) { let o = cartPose(r, CART_FIRST); for (let t = CART_FIRST + 1; t < CART_FIRST + CART_EVERY * 2 + 50; t++) { const p = cartPose(r, t); expect(Math.hypot(p.x - o.x, p.z - o.z), `${t}`).toBeLessThan(0.25); o = p; } }
+    expect(at.size).toBeGreaterThan(yard ? 8 : 4);
   });
   it('puts a whole herd on free ground, each where its kind can live', () => {
     const w = new World(map, 77 + yard), n = sizeRule([2, 5, 8][yard]).npcs; w.populate(n); expect(w.animals.length).toBe(n);

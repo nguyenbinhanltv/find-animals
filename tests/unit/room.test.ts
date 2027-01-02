@@ -32,7 +32,7 @@ beforeEach(() => open());
 
 describe('rounds', () => {
   it('runs lobby, loading, prep, hunt, results with the right sizes', () => {
-    const all = [2, 3, 4, 5, 6, 7, 8].map(sizeRule); expect(all.map((q) => q.yard)).toEqual([0, 1, 1, 1, 2, 2, 2]); expect([all[0].npcs, all[6].npcs]).toEqual([50, 120]); expect(all.map((q) => q.huntTicks / T(1))).toEqual([220, 220, 240, 240, 250, 250, 255]); for (let i = 1; i < 7; i++) { expect(all[i].npcs).toBeGreaterThan(all[i - 1].npcs); expect(all[i].huntTicks).toBeGreaterThanOrEqual(all[i - 1].huntTicks); }
+    const all = [2, 3, 4, 5, 6, 7, 8].map(sizeRule); expect(all.map((q) => q.yard)).toEqual([0, 1, 1, 1, 2, 2, 2]); expect([all[0].npcs, all[6].npcs]).toEqual([50, 90]); expect(all.map((q) => q.huntTicks / T(60))).toEqual([6, 7, 7, 8, 9, 9, 10]); expect(all.map((q) => q.chores)).toEqual([5, 7, 7, 7, 8, 8, 8]); for (let i = 1; i < 7; i++) { expect(all[i].npcs).toBeGreaterThan(all[i - 1].npcs); expect(all[i].huntTicks).toBeGreaterThanOrEqual(all[i - 1].huntTicks); }
     const gs = ['An', 'Bình', 'Chi'].map(sit), rule = sizeRule(3); hunt(gs); expect(r.world.animals.length).toBe(rule.npcs + 2); expect(gs[0].now('phase')).toMatchObject({ yard: 1, done: 0, total: r.world.bar().total });
     for (const sp of ALL_SPECIES) expect(r.world.animals.filter((a) => a.b.sp === sp && !a.owner).length, String(sp)).toBeGreaterThanOrEqual(2);
     run(rule.huntTicks - 5); expect(r.phase).toBe('hunt'); run(6); expect(r.phase).toBe('results'); expect(gs[0].now('result')).toMatchObject({ winner: 'farmer', why: 'time' }); expect(gs[0].now('result').free).toHaveLength(2);
@@ -68,7 +68,7 @@ describe('rounds', () => {
 describe('what it takes to win', () => {
   const names = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];
   it('asks for more photos the more people hide, and leaves room for mistakes', () => {
-    expect([2, 3, 4, 5, 6, 7, 8].map((n) => [sizeRule(n).need, sizeRule(n).film])).toEqual([[1, 3], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7], [3, 8]]);
+    expect([2, 3, 4, 5, 6, 7, 8].map((n) => [sizeRule(n).need, sizeRule(n).film])).toEqual([[1, 3], [1, 3], [2, 4], [2, 5], [2, 6], [2, 7], [3, 8]]);
   });
   it('enough photos end the round, whoever is still out there', () => {
     const gs = names.slice(0, 6).map(sit), { f, hs } = hunt(gs); expect(f.now('phase')).toMatchObject({ need: 2, got: 0, film: 6, filmMax: 6 });

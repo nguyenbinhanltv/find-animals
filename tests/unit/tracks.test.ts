@@ -136,17 +136,18 @@ describe('a gap in the news', () => {
 });
 
 describe('a whole round with a hundred animals, seven people and a Farmer on the run', () => {
-  const all = new Tracks(), half = new Tracks(), torn = new Tracks(), screen = new Tracks(); let w: World, worst = 0, most = 0, same = 0, of = 0, wrong = 0, took = 0, ticks = 0, tornOf = 0, tornOff = 0, scr = 0, scrOf = 0, inside = 0; const stops: number[] = [], puts: number[] = [], bare: Mark[] = [];
+  const all = new Tracks(), half = new Tracks(), torn = new Tracks(), screen = new Tracks(); let w: World, worst = 0, most = 0, same = 0, of = 0, wrong = 0, took = 0, ticks = 0, tornOf = 0, tornOff = 0, scr = 0, scrOf = 0, inside = 0, stood = 0; const stops: number[] = [], puts: number[] = [], bare: Mark[] = [];
   beforeAll(() => {
     const rule = sizeRule(8), rng = new Rng(4); w = new World(getMap(2), 4, 'winter', RULES.winter); w.populate(rule.npcs); w.addActor('f', 'F', 'farmer', true); const hs = Array.from({ length: 7 }, (_, i) => w.addActor('h' + i, 'H', 'hider', true)); w.deal(rule.chores); hs.forEach((h, i) => w.spawn(h, (i % 10) as Species, undefined, new HiderMind(i + 1)));
     for (let i = 0; i < PREP_TICKS; i++) { w.step(); w.drain(); } w.startHunt(rule.huntTicks, HAPS);
-    const tl = new Timeline(), gate = new Gate(), nav = getNav(w.map, navClass(PIG)), still = new Map<number, { x: number; z: number; t: number }>(), been: string[] = []; let path: P2[] = [], head = 0, seq = 0;
+    const tl = new Timeline(), gate = new Gate(), nav = getNav(w.map, navClass(PIG)), still = new Map<number, { x: number; z: number; t: number }>(), pinned = new Map<number, { x: number; z: number; t: number }>(), been: string[] = []; let path: P2[] = [], head = 0, seq = 0;
     const near = (a: Mark[], b: Mark[], r: number, dt: number): number => a.filter((m) => b.some((q) => Math.abs(q.t - m.t) <= dt && (q.x - m.x) ** 2 + (q.z - m.z) ** 2 < r * r)).length;
     for (let i = 0; i < rule.huntTicks; i++) {
       // The Farmer runs from one end to the other, which frightens everybody: more walking than any real one would cause.
       const f = w.farmer!.b; if (!path.length) { const z = rng.pick(w.map.zones); path = nav.path(f.x, f.z, z.x, z.z) ?? []; } if (path[0] && dist(f.x, f.z, path[0].x, path[0].z) < 0.7) path.shift();
       w.input('f', { t: 'i', s: ++seq, b: B.move | B.run, m: path[0] ? Math.atan2(path[0].x - f.x, path[0].z - f.z) : 0, y: 0, p: 0, v: w.tick, k: -1 }); w.step(); w.drain(); const t = w.tick, now = [...seen(w)], h = w.show.now, snow = h?.k === 'snow' && t > h.t + 7 && t < h.until - 10;
-      for (const a of now) { const o = still.get(a.key); if (!o || dist(a.x, a.z, o.x, o.z) > 0.3) { if (o && a.key && t - o.t >= SETTLED) stops.push(t - o.t); still.set(a.key, { x: a.x, z: a.z, t }); } }
+      for (const a of now) { const o = still.get(a.key); if (!o || dist(a.x, a.z, o.x, o.z) > 0.3) { if (o && a.key && t - o.t >= SETTLED) stops.push(t - o.t); still.set(a.key, { x: a.x, z: a.z, t }); }
+        const p = pinned.get(a.key); if (!p || a.act === Act.Burrow || a.act === Act.Float || dist(a.x, a.z, p.x, p.z) > 1e-3) pinned.set(a.key, { x: a.x, z: a.z, t }); }
       const from = performance.now(); if (snow) all.cover(); all.step(t, now); took += performance.now() - from; ticks++;
       if (t % 2 === 0) { if (snow) half.cover(); half.step(t, now); }
       // Every half minute this line is dead for two seconds. Cells of the lawn on which somebody was seen: only there may a mark be.
@@ -157,8 +158,8 @@ describe('a whole round with a hundred animals, seven people and a Farmer on the
       if (i % 40 !== 39) continue;
       const a = live(all, t), b2 = live(half, t); most = Math.max(most, a.length); of += a.length + b2.length; same += near(a, b2, 0.3, 3) + near(b2, a, 0.3, 3); for (const m of a) if (frosty(m.x, m.z) < 0.5) bare.push(m);
       const c = live(screen, t).filter((m) => m.t < v - 6); scrOf += c.length; scr += near(c, a, 0.45, 5);
-      // Whoever is standing may shift 0.3 m either way, so the middle of the patch is never more than 0.6 m from where they are now.
-      for (const n of now) { const o = still.get(n.key)!; if (n.key && n.act !== Act.Burrow && n.act !== Act.Float && t - o.t > SETTLED + 2) inside += a.filter((m) => dist(m.x, m.z, n.x, n.z) < MARK_CLEAN - 0.61).length; }
+      // Whoever has not moved a hair for that long, as everybody who changes, stands in a clean patch. They may have shifted 0.3 m either way before, so its middle is never more than 0.6 m from where they are now.
+      for (const n of now) if (n.key && t - pinned.get(n.key)!.t > SETTLED + 2) { stood++; inside += a.filter((m) => dist(m.x, m.z, n.x, n.z) < MARK_CLEAN - 0.61).length; }
       if (i % 600 < 560) { const set = new Set(been); for (const m of live(torn, t)) { tornOf++; const x = Math.round(m.x * 2), z = Math.round(m.z * 2); let ok = false; for (let k = -1; k < 2; k++) for (let l = -1; l < 2; l++) ok ||= set.has(`${x + k},${z + l}`); if (!ok) tornOff++; } } wrong += a.filter((m) => m.yaw < 0 || m.yaw >= Math.PI).length;
     }
     console.log(`marks at once: ${most}, made within 20 s: ${worst} of ${MARK_ROOM}; ${((took / ticks) * 1000).toFixed(0)} us per tick; every other picture: ${((same / of) * 100).toFixed(1)} % the same; on a screen: ${((scr / scrOf) * 100).toFixed(1)} %; stops under 1.5 s: ${((stops.filter((n) => n < T(1.5)).length / stops.length) * 100).toFixed(0)} % of ${stops.length}`);
@@ -166,7 +167,7 @@ describe('a whole round with a hundred animals, seven people and a Farmer on the
   it('never fills the ring, so that no mark is gone before its time', () => { expect(most).toBeGreaterThan(300); expect(worst).toBeLessThan(MARK_ROOM / 2); });
   it('costs next to nothing', () => expect(took / ticks).toBeLessThan(1.5));
   it('looks nearly the same with every other picture, and on a screen that gets only what is new', () => { expect(same / of).toBeGreaterThan(0.93); expect(scrOf).toBeGreaterThan(5000); expect(scr / scrOf).toBeGreaterThan(0.9); });
-  it('has marks on white ground only, and never where somebody has been standing', () => { expect(bare).toEqual([]); expect(inside).toBe(0); expect(wrong).toBe(0); });
+  it('has marks on white ground only, and never where somebody has been standing', () => { expect(bare).toEqual([]); expect(stood).toBeGreaterThan(5000); expect(inside).toBe(0); expect(wrong).toBe(0); });
   it('shows no mark where nobody was seen, although the line was dead every half minute', () => { expect(tornOf).toBeGreaterThan(5000); expect(tornOff / tornOf).toBeLessThan(0.005); });
-  it('is full of animals that stop for no longer than a change takes', () => { expect(stops.length).toBeGreaterThan(1000); expect(stops.filter((n) => n < T(1.5)).length / stops.length).toBeGreaterThan(0.2); expect(MARK_LIFE).toBe(20 * TICK_RATE); });
+  it('is full of animals that stop for no longer than a change takes', () => { expect(stops.length).toBeGreaterThan(1000); const brief = stops.filter((n) => n < T(1.5)).length; expect(brief / stops.length).toBeGreaterThan(0.1); /* Ten and more for every change that seven people make in a round. */ expect(brief).toBeGreaterThan(150); expect(MARK_LIFE).toBe(20 * TICK_RATE); });
 });

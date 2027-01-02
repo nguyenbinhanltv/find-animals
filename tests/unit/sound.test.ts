@@ -46,7 +46,7 @@ describe('the sound of a season', () => {
 });
 
 describe('what is meant for the whole yard', () => {
-  it('gets from one corner to the other, for ears and for arrows', () => { for (const s of ['bell', 'ring', 'saucerIn'] as const) expect(RANGE[s].gone, s).toBeGreaterThan(Math.hypot(FULL.x1 - FULL.x0, FULL.z1 - FULL.z0)); });
+  it('gets from one corner to the other, for ears and for arrows', () => { for (const s of ['ring', 'saucerIn'] as const) expect(RANGE[s].gone, s).toBeGreaterThan(Math.hypot(FULL.x1 - FULL.x0, FULL.z1 - FULL.z0)); });
 });
 
 describe('through the rain', () => {
@@ -61,7 +61,7 @@ describe('through the rain', () => {
       for (let d = 0; d <= dry.carry * RAIN_EARS; d += 0.25) expect(heard(wet, d)).toBe(heard(dry, d));
     }
     for (const n of ['hybrid', 'growl', 'boots'] as const) expect(DROWNS.has(n)).toBe(true);
-    for (const n of ['bell', 'shutter', 'thunder', 'goose', 'speaker', 'countdown'] as const) expect(through(n, 1)).toBe(RANGE[n]);
+    for (const n of ['ring', 'shutter', 'thunder', 'goose', 'speaker', 'countdown'] as const) expect(through(n, 1)).toBe(RANGE[n]);
   });
 });
 

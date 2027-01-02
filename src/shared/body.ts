@@ -51,7 +51,7 @@ export interface Neighbor { id: number; x: number; z: number; r: number; y: numb
 export interface StepEnv {
   map: FarmMap;
   tick: number;
-  /** Carts and the hay wagon, where they are at this tick. */
+  /** The hay wagon, where it is at this tick. */
   solids: readonly Collider[];
   props: Props;
   /** False while the Farmer is still in the darkroom: nobody starts on a job before the hunt does. */

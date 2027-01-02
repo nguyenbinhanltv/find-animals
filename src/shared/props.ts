@@ -1,6 +1,5 @@
 // What has been moved, gnawed, dug up or laid. Server and client keep the same book from the same messages.
-import { CART_SHIFT, WAGON_TICKS } from './constants.ts';
-import { cartCollider, cartPose, newCart } from './collide.ts';
+import { WAGON_TICKS } from './constants.ts';
 import { makeCollider, WAGON, type Burrow, type Collider, type FarmMap, type Post } from './map.ts';
 import { dist, lerp, smooth } from './math.ts';
 
@@ -21,7 +20,7 @@ export class Props {
 
   constructor(readonly map: FarmMap) {
     this.holes = [...map.burrows]; this.askew = map.traps.map(() => false); this.bike = map.bike;
-    this.solid = [...map.routes.map(() => newCart()), ...(map.wagon ? [makeCollider(0, 0, 0, WAGON.hw * 2, WAGON.hd * 2, WAGON.h, { sight: true })] : [])];
+    this.solid = map.wagon ? [makeCollider(0, 0, 0, WAGON.hw * 2, WAGON.hd * 2, WAGON.h, { sight: true })] : [];
   }
 
   /** How often has this happened here? */
@@ -48,16 +47,11 @@ export class Props {
     return { x: lerp(a.x, b.x, e), z: lerp(a.z, b.z, e), yaw: b.yaw, moving: k < 1, k };
   }
   /** Everything big that moves, where it is at this tick. The list belongs to this book and is filled anew by the next call. */
-  solids(tick: number, epoch: number, into: Collider[] = this.solid): readonly Collider[] {
-    const n = this.map.routes.length;
-    for (let i = 0; i < n; i++) cartCollider(this.cart(i, tick, epoch), into[i]);
+  solids(tick: number, into: Collider[] = this.solid): readonly Collider[] {
     const w = this.wagon(tick);
-    if (w) { const c = into[n]; c.x = w.x; c.z = w.z; c.cos = Math.cos(w.yaw); c.sin = Math.sin(w.yaw); }
+    if (w) { const c = into[0]; c.x = w.x; c.z = w.z; c.cos = Math.cos(w.yaw); c.sin = Math.sin(w.yaw); }
     return into;
   }
   /** A second list for somebody who looks at the past while the present is in use. */
   spare(): Collider[] { return this.solid.map((c) => ({ ...c })); }
-  cart(i: number, tick: number, epoch: number): ReturnType<typeof cartPose> { return cartPose(this.map.routes[i], cartTime(i, tick, epoch)); }
 }
-/** The clock of one cart; negative = it has not set out yet. */
-export const cartTime = (i: number, tick: number, epoch: number): number => (Number.isFinite(epoch) && epoch >= 0 ? tick - epoch - i * CART_SHIFT : -1);

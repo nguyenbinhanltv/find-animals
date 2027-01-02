@@ -220,7 +220,7 @@ export interface ResultView {
   duel: DuelState | null;
   meId: string;
 }
-export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'bell' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps' | 'thunder' | 'geese';
+export type CueKind = 'saucer' | 'fox' | 'spray' | 'crash' | 'group' | 'ring' | 'flash' | 'bike' | 'morph' | 'growl' | 'call' | 'splash' | 'flap' | 'hooves' | 'printer' | 'shutter' | 'sneeze' | 'grain' | 'whistle' | 'steps' | 'thunder' | 'geese';
 
 export interface UiApi {
   readonly settings: Settings;
@@ -294,7 +294,7 @@ export interface UiApi {
 export type Sfx =
   | 'chicken' | 'duck' | 'pig' | 'goat' | 'goose' | 'sheep' | 'buffalo' | 'dog' | 'cat' | 'rabbit' // species calls; a rabbit thumps
   | 'hybrid'                                        // morph call; opts.a / opts.b are the two species
-  | 'growl' | 'bell' | 'shutter' | 'printOk' | 'printBad' | 'jam' | 'fixed' | 'focusTick' | 'focusLock' | 'dry'
+  | 'growl' | 'shutter' | 'printOk' | 'printBad' | 'jam' | 'fixed' | 'focusTick' | 'focusLock' | 'dry'
   | 'hoof' | 'pad' | 'boots' | 'flap' | 'splash' | 'swim' | 'squelch' | 'skid'
   | 'peck' | 'root' | 'chew' | 'dip' | 'scratch' | 'preen' | 'roll' | 'thump' | 'startle'
   | 'hiss' | 'shake' | 'cud' | 'gulp' | 'pant' | 'lap' | 'lick' | 'nibble' | 'sniff'            // acts of the newer species
@@ -328,7 +328,7 @@ export interface AudioApi {
   /** Positional when x/z are given, otherwise flat. */
   play(name: Sfx, opts?: SfxOpts): void;
   /** Continuous positional source, created on first call. gain 0 silences it. */
-  loop(key: string, name: 'cart' | 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'wind' | 'pant', x: number, y: number, z: number, gain: number): void;
+  loop(key: string, name: 'jamWhirr' | 'water' | 'bike' | 'wagon' | 'saucer' | 'spray' | 'wind' | 'pant', x: number, y: number, z: number, gain: number): void;
   scene(s: AudioScene): void;
   /** Which birds, which insects, which wind. */
   season(s: Season): void;

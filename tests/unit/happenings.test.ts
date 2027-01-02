@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { sizeRule, T } from '../../src/shared/constants.ts';
-import { BURNT, EASY_HAPS, EXPOSE, foxPose, HAPS, onBar, BAR, UFO_DROP, UFO_LIFT, UFO_OVER, ufoPose, type Hap, type HapKind } from '../../src/shared/happenings.ts';
+import { BURNT, EASY_HAPS, EXPOSE, FIRST_HAP, foxPose, HAPS, onBar, BAR, QUIET, UFO_DROP, UFO_LIFT, UFO_OVER, ufoPose, type Hap, type HapKind } from '../../src/shared/happenings.ts';
 import { dist } from '../../src/shared/math.ts';
 import { B, type WorldEvent } from '../../src/shared/protocol.ts';
 import { Act, CAT, CHICKEN, DUCK, GOAT, PIG, SHEEP } from '../../src/shared/species.ts';
@@ -15,14 +15,14 @@ const ups = (k: HapKind): Extract<WorldEvent, { e: 'upshot' }>[] => s.log.filter
 const begin = (): void => { s.w.startHunt(T(240), []); };
 
 describe('what the day brings', () => {
-  it('comes after about 25 seconds, then every half minute, everything once before anything twice', () => {
-    const w = new World(getMap(1), 5), seen: Hap[] = []; w.populate(20); w.startHunt(T(330), HAPS);
-    for (let i = 0; i < T(320); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') seen.push(structuredClone(e.ev.h)); }
-    expect(seen[0].t - 0).toBeGreaterThan(T(20)); expect(seen[0].t).toBeLessThan(T(31));
-    for (let i = 1; i < seen.length; i++) { const gap = (seen[i].t - seen[i - 1].t) / T(1); expect(gap).toBeGreaterThan(27.5); expect(gap).toBeLessThan(37); expect(seen[i].t).toBeGreaterThan(seen[i - 1].until); }
+  it('comes after about 40 seconds, leaves three quarters of a minute of peace after each, everything once before anything twice', () => {
+    const w = new World(getMap(1), 5), seen: Hap[] = []; w.populate(20); w.startHunt(T(900), HAPS);
+    for (let i = 0; i < T(890); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') seen.push(structuredClone(e.ev.h)); }
+    expect(seen[0].t).toBeGreaterThanOrEqual(T(FIRST_HAP[0]) - 1); expect(seen[0].t).toBeLessThanOrEqual(T(FIRST_HAP[1]) + 1);
+    for (let i = 1; i < seen.length; i++) { const gap = (seen[i].t - seen[i - 1].until) / T(1); expect(gap).toBeGreaterThanOrEqual(QUIET[0] - 0.1); expect(gap).toBeLessThan(QUIET[1] + 6.2); }
     const first = seen.slice(0, 8).map((h) => h.k); expect(new Set(first).size).toBe(first.length);
     // Nothing begins that would not get an end.
-    expect(seen.at(-1)!.t).toBeLessThan(T(330 - 12));
+    expect(seen.at(-1)!.t).toBeLessThan(T(900 - 12));
   });
   it("three o'clock: whoever moves while the plate is exposed is a blur, whoever stands or lies is not", () => {
     begin(); const a = s.hider('a', GOAT, 0, 5), b = s.hider('b', PIG, 4, 5); s.w.show.play('three');
@@ -76,38 +76,38 @@ describe('what the day brings', () => {
 
 describe('pranks', () => {
   it('whoever fills a third of the bar chooses one of two, and it comes when something was due anyway', () => {
-    const w = s.w; for (const p of ['a', 'b']) s.hider(p, GOAT, 0, 5); w.share = 1; w.startHunt(T(240), HAPS);
+    const w = s.w; for (const p of ['a', 'b']) s.hider(p, GOAT, 0, 5); w.share = 1; w.startHunt(T(400), HAPS);
     const job = (p: string): void => { const j = { k: 'rope' as const, at: [] as number[], all: [0], done: true }; w.actors.get(p)!.jobs.push(j); };
     w.actors.get('a')!.jobs = [0, 1].map(() => ({ k: 'rope' as const, at: [1], all: [1], done: false })); w.actors.get('b')!.jobs = [{ k: 'rope' as const, at: [1], all: [1], done: false }]; void job;
     w.actors.get('a')!.jobs[0].done = true; (w as unknown as { earn(a: unknown): void }).earn(w.actors.get('a'));
     const o = w.actors.get('a')!.prank!; expect(o).not.toBeNull(); expect(o.a).not.toBe(o.b); expect(w.actors.get('b')!.prank).toBeNull(); expect(w.meFor('b', 'hider')?.prank ?? null).toBeNull();
     // Something out of turn would tell the Farmer that a job has just been finished.
     const haps = (): Hap[] => s.log.flatMap((e) => (e.e === 'hap' ? [e.h] : []));
-    w.prank('a', 1); expect(w.actors.get('a')!.prank).toBeNull(); s.tick(T(21)); expect(haps()).toHaveLength(0); s.tick(T(9)); expect(haps().map((h) => h.k)).toEqual([o.b]);
-    s.tick(T(27)); expect(haps()).toHaveLength(1); s.tick(T(10)); expect(haps()).toHaveLength(2);
+    w.prank('a', 1); expect(w.actors.get('a')!.prank).toBeNull(); s.tick(T(FIRST_HAP[0] - 1)); expect(haps()).toHaveLength(0); s.tick(T(FIRST_HAP[1] - FIRST_HAP[0] + 2)); expect(haps().map((h) => h.k)).toEqual([o.b]);
+    const end = haps()[0].until - w.tick; s.tick(end + T(QUIET[0] - 1)); expect(haps()).toHaveLength(1); s.tick(T(QUIET[1] - QUIET[0] + 8)); expect(haps()).toHaveLength(2);
   });
   it('says nothing about when it was ordered: the second event keeps its distance from the first', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const w = new World(getMap(1), seed), at: number[] = []; w.populate(12); w.startHunt(T(240), HAPS); let told = false;
-      for (let i = 0; i < T(110); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') at.push(w.tick); if (at.length === 1 && !told && w.tick > at[0] + T(1 + (seed % 20))) { told = true; const two = w.show.offer()!; w.show.wish(two[0], two[1]); } }
-      expect(told).toBe(true); expect(at.length).toBeGreaterThanOrEqual(2); for (let i = 1; i < at.length; i++) { expect((at[i] - at[i - 1]) / T(1)).toBeGreaterThan(27.5); expect((at[i] - at[i - 1]) / T(1)).toBeLessThan(37); }
+      const w = new World(getMap(1), seed), at: number[] = [], end: number[] = []; w.populate(12); w.startHunt(T(400), HAPS); let told = false;
+      for (let i = 0; i < T(190); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') { at.push(w.tick); end.push(e.ev.h.until); } if (at.length === 1 && !told && w.tick > at[0] + T(1 + (seed % 20))) { told = true; const two = w.show.offer()!; w.show.wish(two[0], two[1]); } }
+      expect(told).toBe(true); expect(at.length).toBeGreaterThanOrEqual(2); for (let i = 1; i < at.length; i++) { expect((at[i] - end[i - 1]) / T(1)).toBeGreaterThanOrEqual(QUIET[0] - 0.1); expect((at[i] - end[i - 1]) / T(1)).toBeLessThan(QUIET[1] + 6.2); }
     }
   });
   it('two at once late in the day: what is promised comes', () => {
     let two = 0; const late = (at: number, seed: number): void => {
-      const w = new World(getMap(1), seed), came: HapKind[] = [], asked: HapKind[] = []; w.populate(12); w.startHunt(T(240), HAPS);
-      for (let i = 0; i < T(240); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap' && i > at) came.push(e.ev.h.k); if (i === at || i === at + 5) { const o = w.show.offer(); if (o) { asked.push(o[0]); w.show.wish(o[0], o[1]); } } }
+      const w = new World(getMap(1), seed), came: HapKind[] = [], asked: HapKind[] = []; w.populate(12); w.startHunt(T(480), HAPS);
+      for (let i = 0; i < T(480); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap' && i > at) came.push(e.ev.h.k); if (i === at || i === at + 5) { const o = w.show.offer(); if (o) { asked.push(o[0]); w.show.wish(o[0], o[1]); } } }
       if (asked.length > 1) two++; for (const k of asked) expect(came, `${seed} at ${at / T(1)}`).toContain(k);
     };
-    for (let seed = 1; seed <= 12; seed++) late(T(150 + seed * 5), seed); expect(two).toBeGreaterThan(0);
+    for (let seed = 1; seed <= 12; seed++) late(T(200 + seed * 12), seed); expect(two).toBeGreaterThan(0);
   });
   it('nothing comes twice in a row, whatever is chosen', () => {
-    for (const kinds of [EASY_HAPS, HAPS]) for (let seed = 1; seed <= 12; seed++) { const w = new World(getMap(1), seed), came: HapKind[] = []; w.populate(12); w.startHunt(T(330), kinds); for (let i = 0; i < T(330); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') came.push(e.ev.h.k); if (i % T(50) === T(10)) { const o = w.show.offer(); if (o) w.show.wish(o[seed % 2], o[1 - (seed % 2)]); } } for (let i = 1; i < came.length; i++) expect(came[i], `${seed}: ${came}`).not.toBe(came[i - 1]); }
+    for (const kinds of [EASY_HAPS, HAPS]) for (let seed = 1; seed <= 12; seed++) { const w = new World(getMap(1), seed), came: HapKind[] = []; w.populate(12); w.startHunt(T(600), kinds); for (let i = 0; i < T(600); i++) { w.step(); for (const e of w.drain()) if (e.ev.e === 'hap') came.push(e.ev.h.k); if (i % T(80) === T(10)) { const o = w.show.offer(); if (o) w.show.wish(o[seed % 2], o[1 - (seed % 2)]); } } for (let i = 1; i < came.length; i++) expect(came[i], `${seed}: ${came}`).not.toBe(came[i - 1]); }
   }, 60_000);
   it('is not promised to anybody when there is no time left for it', () => {
-    const w = new World(getMap(1), 9); w.populate(12); w.startHunt(T(240), HAPS); let last = 0, offered = 0;
-    for (let i = 0; i < T(240); i++) { w.step(); w.drain(); if (i % 20) continue; const two = w.show.offer(); if (two) { offered = i; w.show.wish(two[1], two[0]); (w.show as unknown as { wished: HapKind[] }).wished.length = 0; } else if (!last) last = i; }
-    expect(offered).toBeGreaterThan(T(120)); expect(last).toBeGreaterThan(T(120)); expect(offered).toBeLessThan(T(228));
+    const w = new World(getMap(1), 9); w.populate(12); w.startHunt(T(480), HAPS); let last = 0, offered = 0;
+    for (let i = 0; i < T(480); i++) { w.step(); w.drain(); if (i % 20) continue; const two = w.show.offer(); if (two) { offered = i; w.show.wish(two[1], two[0]); (w.show as unknown as { wished: HapKind[] }).wished.length = 0; } else if (!last) last = i; }
+    expect(offered).toBeGreaterThan(T(300)); expect(last).toBeGreaterThan(T(300)); expect(offered).toBeLessThan(T(468));
   });
 });
 

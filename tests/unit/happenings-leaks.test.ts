@@ -76,7 +76,8 @@ describe('a round in which everything happens', () => {
       const [roll] = up('roll'), [n, of] = d.away.get(d.haps.find((h) => h.k === 'roll')!)!; expect(roll).toMatchObject({ ids: [], n, of });
       // Whoever it brushed against has lost a feather, whoever that was. Heard by those nearby, and the Farmer is not always.
       const ruffled = new Map<number, number[]>(); for (const g of d.gs) for (const { k, v } of evs(g)) if (v.e === 'upshot' && v.k === 'fox') { expect(v.ids).toHaveLength(1); expect(v).toMatchObject({ n: 1, of: 0 }); ruffled.set(v.ids[0], [...(ruffled.get(v.ids[0]) ?? []), k]); }
-      for (const q of ruffled.keys()) expect(SMALL & (1 << (d.r.world.byId(q)?.b.sp ?? CHICKEN))).toBeTruthy();
+      // People may have become something else since then.
+      for (const q of ruffled.keys()) if (!own.has(q)) expect(SMALL & (1 << (d.r.world.byId(q)?.b.sp ?? CHICKEN))).toBeTruthy();
       for (const q of d.foxed) expect((ruffled.get(q.id) ?? []).some((k) => k <= q.tick && q.tick - k <= T(3)), `${q.id} at ${q.tick}`).toBe(true);
       for (const q of [...three.ids, ...ufo.ids]) if (own.has(q)) people++; else animals++;
     }
@@ -165,7 +166,7 @@ describe('a prank', () => {
     // Three to do, so one is a third. Everybody has the same on the list, and nothing of it is a matter of walking about.
     w.share = 0.16; for (const h of hs) t.actor(h).jobs = [0, 1, 2].map(() => ({ k: 'egg' as const, at: [1], all: [1], done: false })); expect(w.bar().total).toBe(3);
     const whims = hs.map((_, i) => new Whim(new Rng(300 + i)));
-    t.run(T(60), (i) => { hs.forEach((h, n) => t.press(h, { ...whims[n].next(), ...(i < 400 ? {} : { b: 0 }) })); t.press(f, {}); if (i === 100) { const a = t.actor(hs[author]); (w as unknown as { tick_(a: Actor, j: unknown, id: number): void }).tick_(a, a.jobs[0], 1); } if (i === 160 && pick !== null) t.r.handle(hs[author].p, { t: 'prank', i: pick }); });
+    t.run(T(145), (i) => { hs.forEach((h, n) => t.press(h, { ...whims[n].next(), ...(i < 400 ? {} : { b: 0 }) })); t.press(f, {}); if (i === 100) { const a = t.actor(hs[author]); (w as unknown as { tick_(a: Actor, j: unknown, id: number): void }).tick_(a, a.jobs[0], 1); } if (i === 160 && pick !== null) t.r.handle(hs[author].p, { t: 'prank', i: pick }); });
     return { t, f, hs, late, from };
   };
   const haps = (g: Guest): Hap[] => evs(g).flatMap(({ v }) => (v.e === 'hap' ? [v.h] : []));

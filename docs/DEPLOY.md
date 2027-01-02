@@ -25,7 +25,7 @@ PORT=8787 node dist/server.mjs
 
 `GET /health` returns `{ ok, rooms, players, load, frozenMs, draining }`. `load` is the share of the 50 ms tick in use; keep it below about 0.5. `frozenMs` is how long all rounds together stood still because the machine gave the process no time; rounds last that much longer. `draining` is true while the server finishes its last rounds.
 
-**Stopping.** On `SIGTERM` the server takes no new rooms, sends idle tables to its successor and lets running rounds finish, for up to `DRAIN_MS` (default 300 000). Give the supervisor a little more patience than that. `Ctrl+C` stops at once.
+**Stopping.** On `SIGTERM` the server takes no new rooms, sends idle tables to its successor and lets running rounds finish, for up to `DRAIN_MS` (default 720 000, a little more than the longest round). Give the supervisor a little more patience than that. `Ctrl+C` stops at once.
 
 **Log.** One line of JSON per finished round on standard output, without names, addresses or room codes. Count them to see how balanced the game is for real people.
 
@@ -76,7 +76,7 @@ node deploy/check.mjs https://find-animals.alandev.io.vn   # files, sockets and 
 - **Who may do what:** Argo CD has a project of its own for the game (one repository, one namespace, four kinds). The pod accepts nothing but the ingress and calls nobody. In CI, the job that runs npm packages can only read.
 - **Known gap:** somebody who reaches the ingress without Cloudflare, such as a machine on the same home network, can write any address into `CF-Connecting-IP` and so dodge the per-visitor limits. Nothing else depends on that header.
 - **Going back:** revert the last commit on `deploy`.
-- **One pod only.** Rooms live in its memory. A release waits for running rounds (`terminationGracePeriodSeconds: 320`), and idle tables meet again on the new pod under the same code. For those minutes two pods run, each with its own rooms.
+- **One pod only.** Rooms live in its memory. A release waits for running rounds (`terminationGracePeriodSeconds: 740`), and idle tables meet again on the new pod under the same code. For those minutes two pods run, each with its own rooms.
 - **Voices** use a second WebSocket, `/voice`, on the same port and host. Nothing has to be opened for it. Without https browsers give no microphone, except on `localhost`.
 - **Address:** traffic comes through a Cloudflare Tunnel. The host name has to exist there; the certificate comes from cert-manager over DNS and needs nothing else.
 - **`MAX_ROOMS` is 20 in the cluster.** A full room of eight cost up to 4 % of the tick budget in the load test, and all rooms share one thread. Watch `load` in `/health` before raising it.

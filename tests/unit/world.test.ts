@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
+import { FOCUS_TICKS, GRAIN_COOLDOWN, HUNGER_EVERY, HUNGER_GROWL, HUNGER_WARN, JAM_TICKS, MORPH_COOLDOWN, MORPH_TICKS, SHOT_COOLDOWN, T } from '../../src/shared/constants.ts';
 import { POND } from '../../src/shared/map.ts';
-import { yawTo } from '../../src/shared/math.ts';
+import { dist, yawTo } from '../../src/shared/math.ts';
 import { B, type CardId } from '../../src/shared/protocol.ts';
 import { Act, CHICKEN, DUCK, GOAT, PIG } from '../../src/shared/species.ts';
 import type { Actor } from '../../src/shared/world.ts';
@@ -93,9 +93,9 @@ describe('lying down', () => {
 });
 
 describe('hunger', () => {
-  it('warns at 35 s, growls at 40 s and every 10 s, and is private until it growls', () => {
+  it('warns after a minute, growls ten seconds later and then every 15 s, and is private until it growls', () => {
     s.hider('a', GOAT, 0, 2); s.w.startHunt(); s.tick(HUNGER_WARN + 1); expect(s.w.meFor('a', 'hider').hunger).toBe(1); expect(s.log.some((e) => e.e === 'growl')).toBe(false);
-    s.tick(HUNGER_GROWL - HUNGER_WARN); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(1); s.tick(T(20)); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(3);
+    s.tick(HUNGER_GROWL - HUNGER_WARN); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(1); s.tick(2 * HUNGER_EVERY); expect(s.log.filter((e) => e.e === 'growl')).toHaveLength(3); expect([HUNGER_WARN, HUNGER_GROWL, HUNGER_EVERY]).toEqual([T(60), T(70), T(15)]);
   });
   it('resets only by finishing the right action at a different spot', () => {
     const [p, q] = s.w.map.food.filter((f) => f.kind === 'grass'), a = s.hider('a', GOAT, p.x, p.z); s.w.startHunt(); s.tick(100);
@@ -104,8 +104,8 @@ describe('hunger', () => {
     bite(B.act1); expect(a.spot).toBe(p.id); const first = a.ate; bite(B.act1); expect(a.ate).toBe(first); expect(s.w.meFor('a', 'hider').food).toBe(2);
     Object.assign(a.b, { x: q.x, z: q.z }); bite(B.act1); expect(a.ate).toBeGreaterThan(first); expect(a.spot).toBe(q.id);
   });
-  it('ducks eat with 2, and every cart spill is its own spot', () => {
-    const a = s.hider('a', DUCK, 0, 2); s.w.startHunt(); s.tick(T(8) + T(13) + 5); const spills = s.w.piles; expect(spills.length).toBe(3);
+  it('ducks eat with 2, and every heap is its own spot', () => {
+    const a = s.hider('a', DUCK, 0, 2); s.w.startHunt(T(240), []); s.tick(5); const bare = s.w.map.rests.filter((p) => s.w.map.food.every((f) => dist(f.x, f.z, p.x, p.z) > f.r + 1.6)); expect(bare.length).toBeGreaterThan(1); for (const p of [bare[0], bare.at(-1)!]) s.w.heap(p.x, p.z, T(200)); const spills = s.w.piles; expect(spills.length).toBe(2);
     for (const p of [spills[0], spills[1]]) { Object.assign(a.b, { x: p.x + 0.4, z: p.z }); s.tick(2, () => s.send('a', { b: B.act2 })); s.tick(50, () => s.send('a', {})); expect(a.spot).toBe(p.food.id); }
   });
 });

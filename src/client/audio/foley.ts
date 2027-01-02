@@ -219,18 +219,7 @@ export const burst = one(1.5, (o, r, v) => {
   crackle(o, r, { t: 0.08, dur: 0.9, n: 110, f: [1700, 6500], tau: [0.001, 0.004], g: 0.35, skew: 1.5, env: (u) => 1 - 0.8 * u });
 });
 
-// ---------------------------------------------------------------- bell, whistle
-/** Two warm strikes on a cast cart bell. */
-export const bell = one(3.4, (o, r) => {
-  const f = 523, parts: [number, number, number][] = [
-    [0.5, 1.15, 0.5], [1, 0.95, 1], [1.003, 0.9, 0.35], [1.19, 0.62, 0.5], [1.505, 0.42, 0.3], [2, 0.5, 0.6], [2.006, 0.45, 0.2],
-    [2.52, 0.24, 0.22], [3.01, 0.2, 0.2], [4.17, 0.11, 0.14], [5.43, 0.06, 0.09],
-  ];
-  for (const [t, g] of [[0.002, 1], [0.44, 0.8]] as const) {
-    modal(o, t, parts.map(([k, d, a]) => [f * k, d, a]), g * 0.5, 0.0012);
-    noise(o, r, { t, dur: 0.014, f: 2600, q: 0.8, g: 0.35 * g });
-  }
-});
+// ---------------------------------------------------------------- whistle
 /** Quitting time: toot… TOOOOT. */
 export const whistle = one(2.5, (o, r) => {
   const pipes = [392, 493.9, 587.3];

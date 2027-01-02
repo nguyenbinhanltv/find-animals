@@ -82,7 +82,7 @@ export function createResults(ctx: Ctx): Results {
     const free = v.free.map((c) => h('li', {}, icon(SPECIES_HEAD[c.sp]), h('b', { text: c.name }), h('small', { text: t('claimed', { sp: t(`sp.${c.sp}` as Key).toLowerCase() }) }), ...(on ? [h('i', { class: 'dots' }), ...points(v, c.name)] : [])));
     return h('article', { class: on ? 'sheet counted' : 'sheet', attrs: { tabindex: -1 } },
       h('header', {}, h('p', { text: v.match ? t('round', v.match) : t('farm') }), h('h2', { text: t('report') })),
-      h('div', { class: 'verdict' }, h('strong', { text: w.head }), h('span', { text: [t(`why.${v.why}`, { n: v.got, m: v.need, d: v.done, t: v.total }), mine === null || v.duel ? '' : t(mine ? 'youWon' : 'youLost')].filter(Boolean).join(' ') })),
+      h('div', { class: 'verdict' }, h('strong', { text: w.head }), h('span', { text: [t(`why.${v.why}`, { n: v.got, m: v.need, x: v.total - v.done, t: v.total }), mine === null || v.duel ? '' : t(mine ? 'youWon' : 'youLost')].filter(Boolean).join(' ') })),
       h('span', { class: `stamp ${w.farmerRed ? '' : 'green'}`, text: w.stamp }),
       v.total > 0 && h('div', { class: 'chorebar' }, icon(LIST), h('div', {}, h('span', { text: t('bar') }), h('div', { class: 'notches' }, ...Array.from({ length: v.total }, (_, i) => h('i', { class: i < v.done ? 'in' : '' })))), h('b', { class: 'num', text: `${v.done}/${v.total}` })),
       on && h('p', { class: 'heads', attrs: { 'aria-hidden': 'true' } }, h('span', { text: t('pointsNow') }), h('span', { text: t('pointsAll') })),

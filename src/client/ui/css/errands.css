@@ -1,5 +1,5 @@
 /* the chore bar hangs from the clock: one notch per job, all hiders together */
-.ld .chorebar { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; }
+.ld .chorebar { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; }
 .ld .chorebar > .ic { width: 1.75rem; }
 .ld .chorebar .row { display: flex; align-items: baseline; gap: .6rem; font: 700 .84rem/1.15 var(--txt); white-space: nowrap; }
 .ld .chorebar .row em { font: 400 .98rem/1 var(--hand); color: var(--red2); }
@@ -8,7 +8,13 @@
 .ld .notches { display: flex; gap: .16rem; margin-top: .2rem; }
 .ld .notches i { flex: 1; height: .68rem; border: .11rem solid var(--ink); border-radius: .16rem .24rem .2rem .18rem; background: #D5BC8E; transition: background .3s; }
 .ld .notches .in { background: var(--teal); }
+/* more than eighteen would be all outline and no colour: one box for all, with a stroke after every fifth */
+.ld .notches:has(i:nth-child(19)) { gap: 0; border: .11rem solid var(--ink); border-radius: .2rem .3rem .24rem .22rem; background: #D5BC8E; overflow: hidden; }
+.ld .notches:has(i:nth-child(19)) i { height: .5rem; border: 0; border-radius: 0; }
+.ld .notches:has(i:nth-child(19)) i:nth-child(5n):not(:last-child) { box-shadow: inset -.08rem 0 var(--ink); }
 .ld .top .chorebar { position: absolute; left: 50%; top: calc(100% + .7rem); width: 20rem; margin-left: -10rem; padding: .42rem .9rem .42rem .7rem; rotate: .4deg; transform-origin: 50% -1rem; }
+.ld .chorebar .hurry { grid-column: 1 / -1; margin-top: -.25rem; padding-top: .2rem; border-top: 1px dashed #BFA277; text-align: center; font: 800 1.02rem/1.25 var(--txt); color: #A3291C; animation: ld-beat 1s ease-in-out infinite; }
+.ld .top:has(.chorebar.hurried) .strips { top: calc(100% + 6.05rem); }
 .ld[data-wheel] .chorebar { opacity: 0; }
 .ld .top .chorebar .string { position: absolute; bottom: 100%; left: 42%; width: .16rem; height: 1.1rem; background: #6B4729; }
 .ld .top .chorebar .string + .string { left: 58%; }

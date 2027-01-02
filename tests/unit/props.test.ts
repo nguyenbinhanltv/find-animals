@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buried } from '../../src/shared/body.ts';
 import { fits, groundAt } from '../../src/shared/collide.ts';
-import { MUD_TICKS, T, WAGON_TICKS } from '../../src/shared/constants.ts';
+import { HUNGER_GROWL, MUD_TICKS, T, WAGON_TICKS } from '../../src/shared/constants.ts';
 import { getMap, WAGON, type Burrow } from '../../src/shared/map.ts';
 import { dist } from '../../src/shared/math.ts';
 import { Props, type Trace } from '../../src/shared/props.ts';
@@ -64,23 +64,23 @@ describe('the hay wagon', () => {
 });
 
 describe('the book of traces', () => {
-  const state = (p: Props, tick: number, epoch: number): unknown => ({ holes: p.holes.map((h) => `${h.x},${h.z}>${h.to}`).sort(), askew: p.askew, bike: p.bike, wagonAt: p.wagonAt, wagonT: p.wagonT, solids: p.solids(tick, epoch).map((c) => [c.x, c.z, c.cos, c.sin]), book: [...p.all()].filter((e) => e.k !== 'bubbles' && e.k !== 'bell').map((e) => JSON.stringify([e.k, e.id, e.n, e.t, e.x, e.z])).sort() });
+  const state = (p: Props, tick: number): unknown => ({ holes: p.holes.map((h) => `${h.x},${h.z}>${h.to}`).sort(), askew: p.askew, bike: p.bike, wagonAt: p.wagonAt, wagonT: p.wagonT, solids: p.solids(tick).map((c) => [c.x, c.z, c.cos, c.sin]), book: [...p.all()].filter((e) => e.k !== 'bubbles' && e.k !== 'bell').map((e) => JSON.stringify([e.k, e.id, e.n, e.t, e.x, e.z])).sort() });
   const read = (p: Props, g: Guest): Props => { for (const m of g.get('ev')) for (const e of m.list) if (e.e === 'trace') p.apply(e as Trace); return p; };
   it('reads the same for those who were there, those who came back and those who come late', () => {
     const t = new Table(NAMES.slice(0, 5), 21, { yard: 2, npcs: 60 }), { f, hs } = t.hunt(() => PIG), w = t.r.world, mark = (k: string, id: number, n: number, x: number, z: number, yaw = 0): void => (w as unknown as { mark(...q: unknown[]): void }).mark(k, id, n, x, z, yaw); w.errands.length = 0;
     // A wild evening: real animals at their errands, and the Farmer's things on the move.
     const digs = w.map.spots.filter((q) => q.kind === 'dig'); let n = 0;
     t.run(1600, (i) => { if (i % 15 === 0) w.errands.push((['dig', 'nest', 'bed', 'rope', 'post', 'deep'] as const)[(i / 15) % 6]); if (i % 97 === 0) { const d = digs[(i / 97) % digs.length | 0]; mark('heap', d.id, Math.min(3, w.props.count('heap', d.id) + 1), d.x, d.z, i % 3); } if (i % 211 === 0) mark('wagon', w.map.spots.find((q) => q.kind === 'wagon')!.id, n++ % 2 ? 0 : 1, 0, 0); if (i % 170 === 0) mark('trap', i % 2, (i / 170) % 3 ? 1 : 0, w.map.traps[i % 2].x, w.map.traps[i % 2].z); if (i % 333 === 0) mark('bike', 0, 1, i / 100, 5, 1); if (i === 700) mark('heap', digs[0].id, 3, digs[0].x, digs[0].z, 2); });
-    const truth = state(w.props, w.tick, w.epoch), kinds = new Set([...w.props.all()].map((e) => e.k)); expect(kinds.size).toBeGreaterThan(5); expect(w.props.holes.length).toBeGreaterThan(8);
-    expect(state(read(new Props(w.map), f), w.tick, w.epoch)).toEqual(truth); expect(state(read(new Props(w.map), hs[0]), w.tick, w.epoch)).toEqual(truth);
+    const truth = state(w.props, w.tick), kinds = new Set([...w.props.all()].map((e) => e.k)); expect(kinds.size).toBeGreaterThan(5); expect(w.props.holes.length).toBeGreaterThan(8);
+    expect(state(read(new Props(w.map), f), w.tick)).toEqual(truth); expect(state(read(new Props(w.map), hs[0]), w.tick)).toEqual(truth);
     // The same seat on a new line, with an empty book.
-    for (const g of [hs[1], f]) { const again = new Guest(); t.r.detach(g.p, g); t.r.resume(g.token, again); expect(state(read(new Props(w.map), again), w.tick, w.epoch)).toEqual(truth); }
+    for (const g of [hs[1], f]) { const again = new Guest(); t.r.detach(g.p, g); t.r.resume(g.token, again); expect(state(read(new Props(w.map), again), w.tick)).toEqual(truth); }
   });
   it('starts empty in every round', () => { const a = new Props(getMap(2)); a.apply({ k: 'trap', id: 0, n: 1, t: 3, x: 0, z: 0, yaw: 0 }); const b = new Props(getMap(2)); expect(b.askew).toEqual([false, false]); expect([...b.all()]).toHaveLength(0); expect(b.holes).toHaveLength(8); expect(getMap(2).burrows).toHaveLength(8); });
-  it('has no wagon and no second cart in the small yard', () => { const p = new Props(getMap(0)); expect(p.wagon(100)).toBeNull(); expect(p.solids(500, 0)).toHaveLength(1); expect(new Props(getMap(1)).solids(500, 0)).toHaveLength(3); });
+  it('has no wagon in the small yard, and nothing else that moves about in any', () => { const p = new Props(getMap(0)); expect(p.wagon(100)).toBeNull(); expect(p.solids(500)).toHaveLength(0); for (const y of [1, 2] as const) expect(new Props(getMap(y)).solids(500)).toHaveLength(1); });
 });
 
 describe('mud and stomach', () => {
   it('a buffalo gets muddy like a pig, a chicken does not', () => { const m = { x: 31, z: -13.5 }; for (const [sp, dirty] of [[PIG, true], [BUFFALO, true], [CHICKEN, false]] as const) { s = new Stage(1); const a = s.hider('a', sp, m.x, m.z); s.w.startHunt(); s.tick(2); press2('a', SPEC[sp].act2.peak + 3); expect(a.b.mud > MUD_TICKS - 20, SPECIES_KEYS[sp]).toBe(dirty); } });
-  it('a buffalo stays full half as long again', () => { const growl = (sp: Species): number => { s = new Stage(1); s.hider('a', sp, 0, 2); s.w.startHunt(); for (let i = 1; i < 2000; i++) { s.tick(); if (s.log.some((e) => e.e === 'growl')) return i; } return -1; }; const a = growl(PIG), b = growl(BUFFALO); expect(b / a).toBeCloseTo(1.5, 2); });
+  it('a buffalo stays full half as long again', () => { const growl = (sp: Species): number => { s = new Stage(1); s.hider('a', sp, 0, 2); s.w.startHunt(); for (let i = 1; i < 2 * HUNGER_GROWL; i++) { s.tick(); if (s.log.some((e) => e.e === 'growl')) return i; } return -1; }; const a = growl(PIG), b = growl(BUFFALO); expect(b / a).toBeCloseTo(1.5, 2); });
 });

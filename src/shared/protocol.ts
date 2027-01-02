@@ -7,7 +7,7 @@ import type { Season, SeasonPick } from './season.ts';
 import { clamp, TAU } from './math.ts';
 import type { Species } from './species.ts';
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export type Role = 'hider' | 'farmer' | 'spectator' | 'waiting';
 export type Phase = 'lobby' | 'loading' | 'prep' | 'hunt' | 'results';
 export type CardId = 'echo' | 'entourage' | 'hayfever' | 'quickfix' | 'quitting' | 'bow';
@@ -76,7 +76,7 @@ export interface PhaseMsg {
   yard: 0 | 1 | 2;
   /** What the year is doing. In the lobby: what it will be doing in the next round. */
   season: Season;
-  /** Tick from which the cart clock counts. */
+  /** Tick at which the hunt began: the clock the trap cameras run on. */
   epoch: number;
   hiders: number; left: number;
   /** Photos that win the round, and how many have been taken. */
@@ -125,7 +125,6 @@ export type WorldEvent =
   | { e: 'grain'; id: number; x: number; z: number; fx: number; fz: number; until: number }
   | { e: 'spill'; id: number; x: number; z: number; until: number }
   | { e: 'eaten'; id: number }
-  | { e: 'bell'; i: number }
   | { e: 'quit'; x: number; z: number }
   | { e: 'fixed' }
   /** Something in the yard has changed for good. */
@@ -148,7 +147,7 @@ export type WorldEvent =
 export interface PhotoAnimal { id: number; sp: Species; coat: number; size: number; x: number; y: number; z: number; yaw: number; act: number; actT: number; speed: number; mud: boolean; swim: boolean; mouth: number }
 export interface PhotoRecord {
   kind: 'wrong' | 'caught' | 'survivor' | 'trap' | 'group';
-  cam: CamPose; tick: number; epoch: number;
+  cam: CamPose; tick: number;
   subject: number; animals: PhotoAnimal[];
   /** Released only after the round. */
   labels: { id: number; name: string }[];

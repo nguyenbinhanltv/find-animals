@@ -1,24 +1,21 @@
 // What a day on the farm throws at everybody. The same few numbers go to everyone, and every screen works out the rest.
 // Most real animals know what to do about it. Some never do, so that one mistake stays a hint.
-import { HUNGER_GROWL, T } from './constants.ts';
+import { raycast } from './collide.ts';
+import { EYE, HUNGER_GROWL, T } from './constants.ts';
 import { FLOAT_Y } from './body.ts';
-import { cartPoint, inWater, type FarmMap } from './map.ts';
+import { inWater, type FarmMap } from './map.ts';
 import { clamp, dist, lerp, smooth, yawTo, type Rng } from './math.ts';
 import { getNav } from './nav.ts';
+import { SHOWER, THUNDER } from './season.ts';
 import { Act, ALL_SPECIES, bit, BUFFALO, CAT, CHICKEN, DUCK, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
 import type { World } from './world.ts';
+
+/** From how many of eight sides, 8 m away, a thing on the ground can be seen: not in the corn, in the barn or behind the haystacks. */
+export const inView = (map: FarmMap, x: number, z: number): number => { let n = 0; for (let k = 0; k < 8; k++) { const len = Math.hypot(8, EYE - 0.5); if (raycast(map, [], x, 0.5, z, (Math.sin(k * 0.785) * 8) / len, (EYE - 0.5) / len, (Math.cos(k * 0.785) * 8) / len, len) >= len) n++; } return n; };
 
 export type HapKind = 'three' | 'roll' | 'dark' | 'ufo' | 'fox' | 'radio' | 'gust' | 'sprinkler' | 'burnt' | 'heap' | 'snow';
 /** `snow` stands in for the sprinklers in winter: nobody waters a frozen yard. */
 export const HAPS: readonly HapKind[] = ['three', 'roll', 'dark', 'ufo', 'fox', 'radio', 'gust', 'sprinkler', 'burnt', 'heap'];
-/** Whoever does not hear these loses by it. None of them comes together with the first drops. */
-export const EARS: readonly HapKind[] = ['three', 'roll', 'radio'];
-/** So far apart are the first drops and anything that is meant for the ears. */
-export const HUSH = T(4);
-/** Seconds from the start of the hunt to the first drops, and from one shower to the next: two in most rounds. With one a minute the herd spent so long under a roof that the hiders hardly got through their lists. */
-export const SHOWER_FIRST = [16, 40] as const, SHOWER_GAP = [100, 115] as const;
-/** Autumn: seconds until wild geese pass for the first time, and from one flight to the next. */
-export const GEESE_FIRST = [14, 40] as const, GEESE_GAP = [42, 85] as const;
 /** For people who have never been here: what these ask for is written all over them. */
 export const EASY_HAPS: readonly HapKind[] = ['burnt', 'heap', 'sprinkler', 'ufo', 'gust'];
 
@@ -84,7 +81,16 @@ export function dimness(h: Hap, tick: number): number {
 export const BURNT = T(14);
 
 export const LASTS: Record<HapKind, number> = { three: T(7), roll: T(18), dark: T(20), ufo: T(15), fox: T(16), radio: BAR * BARS, gust: T(12), sprinkler: T(13), burnt: BURNT, heap: T(20), snow: T(12) };
-export const FIRST_HAP = T(25), HAP_GAP = [28, 35] as const;
+/** The first thing of the day, and how long it stays quiet after each one: in seconds. There is a single queue, so no two things ever come together. */
+export const FIRST_HAP = [34, 46] as const, QUIET = [45, 60] as const;
+/** What comes next: something on the farm, or something from the sky. */
+export type Turn = 'hap' | 'rain' | 'geese';
+/** The sky gets one turn in so many. With more rain than that the herd spent so long under a roof that the hiders hardly got through their lists. */
+export const SKY = { rain: 3, geese: 4 } as const;
+/** Wild geese are gone after this, and nothing on the farm takes longer than the other. */
+export const GEESE_LAST = T(7), LONGEST = T(36);
+/** The heap of an overturned cart lies there for a while longer. */
+export const LEFTOVERS = T(6);
 /** No beginning that would not get an end. */
 const LAST_CALL = T(12);
 /** How long somebody may think about a prank. */
@@ -93,42 +99,40 @@ export const PRANK_TICKS = T(12);
 const SMALL = bit(CHICKEN, DUCK, RABBIT, GOOSE, CAT);
 export const WET = bit(DUCK, GOOSE, PIG, BUFFALO), DRY = bit(CAT, CHICKEN, SHEEP, RABBIT);
 
-/** Says when it is time for the next one, and sees to it that it takes its course. */
+/** The one calendar of the farm: says what comes and when, and sees to it that it takes its course. */
 export class Director {
   now: Hap | null = null;
   private kinds: readonly HapKind[] = HAPS;
   private deck: HapKind[] = [];
   private nextAt = Infinity; private end = Infinity; private last: HapKind | null = null;
+  /** Whose turn it is, for the whole round, drawn before anybody has done anything. */
+  private turns: Turn[] = [];
   private wished: HapKind[] = [];
   private readonly blurred = new Set<number>();
   private readonly ruffled = new Map<number, number>();
-  constructor(private readonly w: World, private readonly rng: Rng) {}
+  /** `sky`: dice of their own for whose turn it is and for the pauses. They never look at what anybody does, so neither a shower nor a gap can tell that somebody has wished for something. */
+  constructor(private readonly w: World, private readonly rng: Rng, private readonly sky: Rng) {}
 
   begin(ticks: number, kinds: readonly HapKind[]): void {
     // Nobody waters a yard on which it rains every other minute, either.
     this.kinds = this.w.rules.frost ? kinds.map((k) => (k === 'sprinkler' ? 'snow' : k)) : this.w.rules.showers ? kinds.filter((k) => k !== 'sprinkler') : kinds; this.deck = []; this.now = null; this.wished = [];
-    this.end = this.w.tick + ticks; this.nextAt = kinds.length ? this.w.tick + Math.round(FIRST_HAP * this.rng.range(0.85, 1.15)) : Infinity;
+    const s: Exclude<Turn, 'hap'> | null = this.w.rules.showers ? 'rain' : this.w.season === 'autumn' && this.w.rules.habits ? 'geese' : null;
+    this.turns = []; if (s) for (let i = 0; i < 12; i++) { const k = this.sky.int(SKY[s]), at = k || this.turns.at(-1) !== s ? k : 1; for (let j = 0; j < SKY[s]; j++) this.turns.push(j === at ? s : 'hap'); } // Never twice in a row.
+    this.end = this.w.tick + ticks; this.nextAt = kinds.length || s ? this.w.tick + T(this.sky.range(FIRST_HAP[0], FIRST_HAP[1])) : Infinity;
   }
-  /** Could everybody hear it, if it began now? The rain does not wait, so the radio has to. */
-  private clear(k: HapKind): boolean { const t = this.w.tick; return !EARS.includes(k) || !this.w.breaks(t - HUSH, t + LASTS[k] + HUSH); }
   /** The next one from the deck. Everything comes once before anything comes twice. */
   private draw(but: HapKind | null = null): HapKind {
     if (!this.deck.length) { const out = [this.last, but, ...this.wished], left = this.kinds.filter((k) => !out.includes(k)); this.deck = this.rng.shuffle(left.length ? left : [...this.kinds].filter((k) => k !== but)); }
     return this.deck.pop()!;
   }
-  /** The next one that suits the weather; what does not stays on top for the next turn. So a shower changes what comes, and never when: a gap in the day would tell that somebody has wished for something. */
-  private drawNow(): HapKind | null {
-    const back: HapKind[] = []; let k: HapKind | null = null;
-    for (let i = 0; i < 12 && !k; i++) { const q = this.draw(); if (this.clear(q)) k = q; else if (back.includes(q)) break; else back.push(q); }
-    this.deck.push(...back.reverse()); return k;
-  }
   /** Two cards from the top, for somebody to choose between. */
   offer(): [HapKind, HapKind] | null {
     if (this.kinds.length < 3) return null;
     // No promises for a day that is as good as over. Whoever thinks for long may miss the next turn and gets the one after.
-    const t = this.w.tick + PRANK_TICKS, turn = Math.max(this.nextAt, this.now?.until ?? 0), before = this.wished.length + [...this.w.actors.values()].filter((a) => a.prank).length;
-    // In spring a wish may have to let one turn pass, because of the rain. Never two: showers are farther apart than that.
-    if ((turn > t ? turn : t + T(HAP_GAP[1])) + (before + (this.w.rules.showers ? 1 : 0)) * T(HAP_GAP[1]) > this.end - LAST_CALL) return null;
+    const t = this.w.tick + PRANK_TICKS; let at = this.nextAt, ahead = this.wished.length + [...this.w.actors.values()].filter((a) => a.prank).length;
+    // The sky has turns as well, and no wish gets one of those. As if everything took as long as it can.
+    for (const k of this.turns) { if (k === 'hap' && at > t && !ahead--) break; at += (k === 'hap' ? LONGEST : THUNDER + SHOWER) + T(QUIET[1]); }
+    if (at > this.end - LAST_CALL) return null;
     const a = this.draw(); let b = this.draw(a);
     while (b === a) b = this.draw(a);
     return [a, b];
@@ -140,11 +144,23 @@ export class Director {
     const h = this.now;
     if (h && t > h.until) this.now = null; else if (h) this.run(h, t - h.t);
     if (this.now || t < this.nextAt || this.end - t < LAST_CALL) return;
+    const turn = this.turns.shift() ?? 'hap'; if (turn !== 'hap') this.call(turn); else this.turn(t);
+    this.nextAt = this.nextAt + T(this.sky.range(QUIET[0], QUIET[1]));
+  }
+  /** Something happens on the farm. Without events the day still takes its time, so that it rains no more often for it. */
+  private turn(t: number): void {
+    this.nextAt = t + T(15); if (!this.kinds.length) return;
+    // A wish waits for its turn like everything else: something out of turn would tell the Farmer that somebody has just finished a job.
+    const wish = this.wished.shift(); if (wish) this.deck = this.deck.filter((k) => k !== wish);
     // Not every day is fit for everything (a roll call for two ducks?). Then something else has to do.
-    // And a wish waits for its turn like everything else: something out of turn would tell the Farmer that somebody has just finished a job.
-    const turn = this.wished.findIndex((k) => this.clear(k)), wish = turn < 0 ? undefined : this.wished.splice(turn, 1)[0]; if (wish) this.deck = this.deck.filter((k) => k !== wish);
-    if (!(wish && this.play(wish))) for (let i = 0; i < 4; i++) { const k = this.drawNow(); if (k && this.play(k)) break; }
-    this.nextAt = t + T(this.rng.range(HAP_GAP[0], HAP_GAP[1]));
+    let h = wish ? this.play(wish) : null; for (let i = 0; i < 4 && !h; i++) h = this.play(this.draw());
+    if (h) this.nextAt = h.until + (h.k === 'heap' ? LEFTOVERS : 0);
+  }
+  /** Thunder and then rain, or wild geese. A shower that has begun pours itself out, whatever becomes of the round. */
+  call(k: Exclude<Turn, 'hap'>): void {
+    const w = this.w, t = w.tick;
+    if (k === 'geese') { w.geese = t; w.emit({ e: 'geese' }); this.nextAt = t + GEESE_LAST; return; }
+    const s = (w.rain = { t: t + THUNDER, until: t + THUNDER + SHOWER }); w.emit({ e: 'rain', ...s }); this.nextAt = s.until;
   }
 
   /** The round is over in the middle of it. Nobody is left hanging in the air. */
@@ -186,11 +202,8 @@ export class Director {
       }
       case 'burnt': for (const a of live) { a.ate = t + BURNT - Math.round(HUNGER_GROWL * (SPEC[a.b.sp].full ?? 1)); a.spot = 0; a.growl = 0; } break;
       case 'heap': {
-        // Somewhere along the track where there is room for a crowd.
-        const nav = getNav(map, 'big'), b = map.bounds;
-        h.z = 6;
-        for (let i = 0; i < 40; i++) { const p = cartPoint(r.pick(map.routes), r.range(0.1, 0.9)); if (nav.open(p.x, p.z) && p.x > b.x0 + 4 && p.x < b.x1 - 4 && p.z > b.z0 + 4 && p.z < b.z1 - 4) { h.x = p.x; h.z = p.z; break; } }
-        w.heap(h.x, h.z, h.until + T(6));
+        const p = this.tipOver(map, live); h.x = p.x; h.z = p.z;
+        w.heap(h.x, h.z, h.until + LEFTOVERS);
         break;
       }
     }
@@ -198,6 +211,18 @@ export class Director {
     w.emit({ e: 'hap', h });
     for (const a of live) if (a.mind) a.mind.happen(w, a, h);
     return h;
+  }
+
+  /** Where the cart falls over: on open ground with room for a crowd all round and in plain view, never in the middle of the yard, and of three such places the one where least is going on. */
+  private tipOver(map: FarmMap, live: readonly { b: { x: number; z: number } }[]): { x: number; z: number } {
+    const r = this.rng, nav = getNav(map, 'big'), b = map.bounds, open = [...map.zones, ...map.rests], fit: { x: number; z: number; n: number }[] = [];
+    for (let i = 0; i < 240 && fit.length < 3; i++) {
+      const at = r.pick(open), a = r.range(0, Math.PI * 2), d = r.range(0, 4), x = at.x + Math.sin(a) * d, z = at.z + Math.cos(a) * d;
+      if (dist(x, z, 0, 3) < 10 || x < b.x0 + 4 || x > b.x1 - 4 || z < b.z0 + 4 || z > b.z1 - 4 || inWater(x, z, 2.5)) continue;
+      let free = nav.open(x, z); for (let k = 0; k < 8 && free; k++) free = nav.open(x + Math.sin(k * 0.785) * 2.3, z + Math.cos(k * 0.785) * 2.3);
+      if (free && inView(map, x, z) >= 6) fit.push({ x, z, n: live.filter((o) => dist(o.b.x, o.b.z, x, z) < 9).length });
+    }
+    return fit.length ? fit.reduce((p, q) => (q.n < p.n ? q : p)) : { x: 0, z: 6 };
   }
 
   /** In at one side, past as many small ones as there is time for, out at the other. */
