@@ -1,6 +1,7 @@
 // What a day on the farm throws at everybody. The same few numbers go to everyone, and every screen works out the rest.
 // Most real animals know what to do about it. Some never do, so that one mistake stays a hint.
-import { HUNGER_GROWL, T } from './constants.ts';
+import { raycast } from './collide.ts';
+import { EYE, HUNGER_GROWL, T } from './constants.ts';
 import { FLOAT_Y } from './body.ts';
 import { inWater, type FarmMap } from './map.ts';
 import { clamp, dist, lerp, smooth, yawTo, type Rng } from './math.ts';
@@ -8,6 +9,9 @@ import { getNav } from './nav.ts';
 import { SHOWER, THUNDER } from './season.ts';
 import { Act, ALL_SPECIES, bit, BUFFALO, CAT, CHICKEN, DUCK, GOOSE, PIG, RABBIT, SHEEP, SPEC } from './species.ts';
 import type { World } from './world.ts';
+
+/** From how many of eight sides, 8 m away, a thing on the ground can be seen: not in the corn, in the barn or behind the haystacks. */
+export const inView = (map: FarmMap, x: number, z: number): number => { let n = 0; for (let k = 0; k < 8; k++) { const len = Math.hypot(8, EYE - 0.5); if (raycast(map, [], x, 0.5, z, (Math.sin(k * 0.785) * 8) / len, (EYE - 0.5) / len, (Math.cos(k * 0.785) * 8) / len, len) >= len) n++; } return n; };
 
 export type HapKind = 'three' | 'roll' | 'dark' | 'ufo' | 'fox' | 'radio' | 'gust' | 'sprinkler' | 'burnt' | 'heap' | 'snow';
 /** `snow` stands in for the sprinklers in winter: nobody waters a frozen yard. */
@@ -209,14 +213,14 @@ export class Director {
     return h;
   }
 
-  /** Where the cart falls over: on open ground with room for a crowd all round, never in the middle of the yard, and of three such places the one where least is going on. */
+  /** Where the cart falls over: on open ground with room for a crowd all round and in plain view, never in the middle of the yard, and of three such places the one where least is going on. */
   private tipOver(map: FarmMap, live: readonly { b: { x: number; z: number } }[]): { x: number; z: number } {
     const r = this.rng, nav = getNav(map, 'big'), b = map.bounds, open = [...map.zones, ...map.rests], fit: { x: number; z: number; n: number }[] = [];
     for (let i = 0; i < 240 && fit.length < 3; i++) {
       const at = r.pick(open), a = r.range(0, Math.PI * 2), d = r.range(0, 4), x = at.x + Math.sin(a) * d, z = at.z + Math.cos(a) * d;
       if (dist(x, z, 0, 3) < 10 || x < b.x0 + 4 || x > b.x1 - 4 || z < b.z0 + 4 || z > b.z1 - 4 || inWater(x, z, 2.5)) continue;
       let free = nav.open(x, z); for (let k = 0; k < 8 && free; k++) free = nav.open(x + Math.sin(k * 0.785) * 2.3, z + Math.cos(k * 0.785) * 2.3);
-      if (free) fit.push({ x, z, n: live.filter((o) => dist(o.b.x, o.b.z, x, z) < 9).length });
+      if (free && inView(map, x, z) >= 6) fit.push({ x, z, n: live.filter((o) => dist(o.b.x, o.b.z, x, z) < 9).length });
     }
     return fit.length ? fit.reduce((p, q) => (q.n < p.n ? q : p)) : { x: 0, z: 6 };
   }

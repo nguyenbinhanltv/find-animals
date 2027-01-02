@@ -241,7 +241,7 @@ Everything that happens to the whole farm stands in one queue: events, showers a
 | **Gust** | 12 s | The pinwheels turn 3 s before it blows | Turn your back to the wind |
 | **Sprinklers** | 13 s | Three places, 4.2 m around each | Duck, goose, pig and cow go in. Cat, chicken, sheep and rabbit get out |
 | **Burnt rice** | 14 s | Everybody is hungry at once. Stomachs growl at the end | Eat |
-| **Overturned cart** | 20 s | A cart tips over somewhere quiet, at least 10 m from the middle of the yard. Its heap of grain is food for everybody but cats. It lies there for 6 s longer | Go there, or use the crowd for a chore |
+| **Overturned cart** | 20 s | A cart tips over somewhere quiet and in plain view, never in the corn or under a roof, at least 10 m from the middle of the yard. Its heap of grain is food for everybody but cats. It lies there for 6 s longer | Go there, or use the crowd for a chore |
 
 **Pranks.** When the bar reaches one third and two thirds, whoever finished that chore is offered two events for 12 s, ghosts included. Without a choice the farm takes one of the two. It comes when the next event is due, not at once: an event out of turn would tell the Farmer that somebody has just finished a chore. Nobody is told who it was. Shortly before the end there is no offer any more.
 

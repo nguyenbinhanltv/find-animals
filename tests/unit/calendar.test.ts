@@ -1,7 +1,7 @@
 // One calendar for everything that happens on the farm: one thing at a time, and peace in between.
 import { describe, expect, it } from 'vitest';
 import { SEATS, T } from '../../src/shared/constants.ts';
-import { EASY_HAPS, FIRST_HAP, GEESE_LAST, HAPS, LEFTOVERS, QUIET, type HapKind } from '../../src/shared/happenings.ts';
+import { EASY_HAPS, FIRST_HAP, GEESE_LAST, HAPS, inView, LEFTOVERS, QUIET, type HapKind } from '../../src/shared/happenings.ts';
 import { getMap } from '../../src/shared/map.ts';
 import { dist } from '../../src/shared/math.ts';
 import { Mind } from '../../src/shared/npc.ts';
@@ -48,6 +48,10 @@ describe('the calendar', () => {
 });
 
 describe('a heap of food', () => {
+  it('falls off the cart where everybody can see it, not in the corn and not under a roof, and not always in the same place', () => {
+    expect(inView(getMap(1), 1, 27), 'the middle of the corn').toBeLessThan(6);
+    for (const yard of [0, 1, 2] as const) { const at = new Set<string>(); for (let seed = 1; seed <= 25; seed++) { const w = new World(getMap(yard), seed); w.populate(12); w.startHunt(T(240), []); const h = w.show.play('heap')!; expect(inView(w.map, h.x, h.z), `yard ${yard}, seed ${seed}: ${h.x}, ${h.z}`).toBeGreaterThanOrEqual(6); at.add(`${Math.round(h.x / 4)},${Math.round(h.z / 4)}`); } expect(at.size, `yard ${yard}`).toBeGreaterThan(5); }
+  });
   it('has room for eight at the most, and not always for the same number', () => {
     const rooms = new Set<number>();
     for (let seed = 1; seed <= 12; seed++) { const w = new World(getMap(1), seed); w.populate(70); w.startHunt(T(240), []); for (let i = 0; i < T(3); i++) { w.step(); w.drain(); } w.heap(0, 5, w.tick + T(30)); rooms.add(w.piles[0].seats); expect(w.piles[0].seats).toBeLessThanOrEqual(SEATS[1]); let n = 0; while (w.seat(0, 5)) n++; expect(n).toBeGreaterThanOrEqual(SEATS[0]); expect(n).toBeLessThanOrEqual(SEATS[1]); expect(w.seat(3, 3)).toBe(true); }
