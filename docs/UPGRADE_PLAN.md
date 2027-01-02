@@ -669,7 +669,7 @@ No fainting goats and no dogs playing dead: those belong to another game.
 
 ### I8. Steps
 
-Steps 1 to 4 mend the version that is live. Each is released as soon as it is done, without waiting for the rest.
+Steps 1 to 4 mend the version that is live. Each is released as soon as it is done, without waiting for the rest. One exception, decided by the owner on 2 January 2027: step 1 waits and is released together with step 3. Step 3 sets time, chores and targets anew, so the targets of step 1 are not tuned any further.
 
 | # | Work | Size | Done when |
 |---|---|---|---|
