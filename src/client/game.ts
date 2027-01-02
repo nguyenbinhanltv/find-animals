@@ -667,8 +667,8 @@ export class Game {
     const pour = s ? clamp((view - s.t) / TICK_RATE, 0, 1) * clamp((s.until - view) / TICK_RATE, 0, 1) : 0, snow = h?.k === 'snow' ? clamp((view - h.t) / TICK_RATE, 0, 1) * clamp((h.until - view) / (TICK_RATE * 1.5), 0, 1) : 0;
     this.pour = pour; audio.rain(pour);
     const frost = this.season === 'winter' && RULES.winter.frost, t = Math.floor(view);
-    // One step per tick of news, however many frames that takes.
-    if (frost && t !== this.trod && this.ph && this.ph.phase !== 'results') {
+    // One step per tick of news, however many frames that takes. Without news everybody on the screen stands still, and that is not true.
+    if (frost && t !== this.trod && t <= (this.tl.latest?.tick ?? 0) + 5 && this.ph && this.ph.phase !== 'results') {
       if (snow > 0.35) this.tracks.cover();
       this.tracks.step((this.trod = t), this.walkers(farmer));
     }
