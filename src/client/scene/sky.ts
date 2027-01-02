@@ -1,11 +1,14 @@
-// Honey-coloured afternoon: the look constants, a painted dome, and three ranges of hills with a farmhouse.
+// Honey-coloured afternoon: the look constants, a painted dome, and four ranges of hills with a farmhouse.
 import * as THREE from 'three';
+import { FULL } from '../../shared/map.ts';
 import { clamp, lerp, Rng, smooth, TAU } from '../../shared/math.ts';
 import type { Kit } from './farm-kit.ts';
 import { groundY, noise2 } from './ground.ts';
 import { PAINT } from './paint.ts';
 import { YEAR, type Look } from './seasons.ts';
 
+/** How far off the mountains stand (m), and a good twelfth more behind the crest. From the far corner of the yard one still has to see them whole. */
+const RIM = 352;
 /** Renderer and fog settings the whole set was painted for: a day in autumn. What the other seasons make of it is in seasons.ts. `far` is the camera far plane it needs. */
 export const LOOK = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
@@ -14,7 +17,7 @@ export const LOOK = {
   fogNear: 32,
   fogFar: 330,
   clear: '#ecd8b2',
-  far: 400,
+  far: Math.ceil(RIM * 1.09 + Math.hypot(Math.max(-FULL.x0, FULL.x1), Math.max(-FULL.z0, FULL.z1))),
 } as const;
 
 /** The same farm without electricity. Who sees what in it is up to FarmView. */
@@ -187,7 +190,7 @@ const RANGES: readonly Range[] = [
   { r: 186, h: 24, rough: 16, seed: 17, color: '#8fa072', crest: '#82966c' },
   { r: 262, h: 40, rough: 26, seed: 29, color: '#8aa092', crest: '#8ba398' },
   // Mountains, as far as the eye of the camera goes. Somebody else's.
-  { r: 352, h: 70, rough: 58, seed: 41, color: '#6f8ea0', crest: '#7d9db0' },
+  { r: RIM, h: 70, rough: 58, seed: 41, color: '#6f8ea0', crest: '#7d9db0' },
 ];
 /** Crest height of a range at an angle. */
 const crest = (g: Range, a: number): number => {
@@ -195,7 +198,7 @@ const crest = (g: Range, a: number): number => {
   return g.h + (noise2(x * 1.4, y * 1.4) - 0.5) * 2 * g.rough * 0.7 + (noise2(x * 4.2, y * 4.2) - 0.5) * g.rough * 0.45;
 };
 
-function hills(): THREE.BufferGeometry {
+export function hills(): THREE.BufferGeometry {
   const SEG = 112, rows = [[-22, -0.35], [-13, 0.3], [-5, 0.8], [0, 1], [9, 0.9]] as const;
   const pos: number[] = [], col: number[] = [], idx: number[] = [], a = new THREE.Color(), b = new THREE.Color(), c = new THREE.Color();
   for (const g of RANGES) {

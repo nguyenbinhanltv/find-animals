@@ -17,7 +17,7 @@ import { aimDir, type Target } from '../shared/sight.ts';
 import { Act, ALL_SPECIES, SPEC, type Species } from '../shared/species.ts';
 import { AnimalKits, AnimalSet, type Stage } from './animals.ts';
 import { loadSeason, type Assets } from './assets.ts';
-import { DROWNED_CUES } from './audio/ranges.ts';
+import { DROWNED_CUES, RANGE } from './audio/ranges.ts';
 import type { AudioApi, CueKind, HapLine, HudState, Print, Quality, Settings, TitleError, UiActions, UiApi } from './contracts.ts';
 import { FarmerView, ViewModel } from './farmer.ts';
 import { bodyWork, choreLines, choreMarks, ghostWork, helpers } from './guide.ts';
@@ -529,7 +529,7 @@ export class Game {
       case 'bubbles': audio.play('bubbles', { ...at, y: 0 }); fx.bubbles(e.x, e.z); break;
       case 'heap': audio.play('heap', at); fx.puff(e.x, 0.2, e.z, 'earth', 12); break;
       case 'wagon': audio.play('groan', at); break;
-      case 'bell': audio.play('ring', { ...at, y: 1.7 }); this.cue('ring', e.x, e.z, 110); break;
+      case 'bell': audio.play('ring', { ...at, y: 1.7 }); this.cue('ring', e.x, e.z, RANGE.ring.gone); break;
       case 'trap': audio.play(e.n ? 'knock' : 'mend', { ...at, y: 1.1 }); break;
       case 'bike': break;
     }
@@ -664,7 +664,7 @@ export class Game {
       if (h.k === 'sprinkler') { spray = Math.min(1, t / 16, Math.max(0, h.until - view) / 12); if (due(2) || due(h.until - h.t - 6)) for (let i = 0; i < h.path.length; i += 2) { audio.play(t < 40 ? 'hissOn' : 'hissOff', { x: h.path[i], y: 0.4, z: h.path[i + 1] }); if (t < 40) this.cue('spray', h.path[i], h.path[i + 1], 30); } }
       if (h.k === 'ufo') {
         const p = ufoPose(h, view); sx = p.x; sy = p.y; sz = p.z; saucer = view < h.until ? 1 : 0;
-        if (due(10)) { audio.play('saucerIn', p); this.cue('saucer', h.x, h.z, 120); }
+        if (due(10)) { audio.play('saucerIn', p); this.cue('saucer', h.x, h.z, RANGE.saucerIn.gone); }
         if (due(UFO_OVER)) audio.play('saucerLift', p); if (due(UFO_DROP)) audio.play('saucerDrop', p); if (due(UFO_DROP + 14)) audio.play('saucerOut', p);
       }
       const f = h.k === 'fox' ? foxPose(h, view) : null;

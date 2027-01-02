@@ -18,6 +18,7 @@ async function practice(role: 'hider' | 'farmer', season: string, yard = 2): Pro
 // ------------------------------------------------------------------ leaves, through the lens of the Farmer
 const leaves = async (): Promise<void> => {
   const s = await practice('farmer', 'autumn');
+  const heaps = await js<{ drawn: number; rules: number }>(s, `let m; g.p.scene.traverse((o) => { if (o.name === 'leaf heaps') m = o; }); return { drawn: m?.visible ? m.count : 0, rules: w.map.leaves.length };`); ok(heaps.rules > 0 && heaps.drawn === heaps.rules, `leaves: every heap that hides somebody can be seen (${heaps.drawn} of ${heaps.rules})`);
   // A hen in the middle of a heap, from every side that is open; she stands still, and so does everybody else.
   const lock = async (sp: number, d: number): Promise<{ id: number; sides: number; seen: number }> => {
     const plan = await js<{ id: number; x: number; z: number; at: [number, number][] }>(s, `

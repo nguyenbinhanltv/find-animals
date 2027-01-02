@@ -2,7 +2,7 @@
 // The rules know a heap as a drum (LEAF) of which one can look through so many metres. So every leaf is drawn with the depth of the
 // point that far into the drum: what is nearer shows, what is deeper does not. Picture and camera cannot disagree about a tail.
 import * as THREE from 'three';
-import { LEAF, type Collider } from '../../shared/map.ts';
+import { LEAF, LEAVES as PLACES, type Collider } from '../../shared/map.ts';
 import { Rng, smooth, TAU } from '../../shared/math.ts';
 import { CLEAR } from './farm-static.ts';
 import { lin } from './fx.ts';
@@ -16,7 +16,8 @@ export const heapY = (r: number): number => TOP * Math.sqrt(Math.max(0, 1 - (Mat
 export const THIN = 0.3;
 /** Nobody has to do anything for a heap to breathe: so much (m), so fast (rad/s). Every heap does, every day. */
 const BREATH = 0.016, PACE = 1.9;
-const HEAPS = 14, LEAVES = 620, STRAY = 80;
+/** As many heaps as the farm can have. A heap that hides somebody and is not drawn would be a hole in the world. */
+const HEAPS = PLACES.length, LEAVES = 620, STRAY = 80;
 const LEAFY = ['#c9772a', '#b4531f', '#dba63c', '#9a5a2b', '#cc8a34', '#a8471d', '#8c6a35', '#e0b652'].map(lin);
 
 /** Somebody on the move: where, and how fast. Nothing else is known here, and nothing else is asked. */
@@ -161,7 +162,7 @@ export class LeafPiles {
   /** Nothing in the list: another season. */
   set(heaps: readonly Collider[]): void {
     const { mesh } = this, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-    this.heaps = heaps.slice(0, HEAPS); this.stir.array.fill(0); this.stir.needsUpdate = true;
+    this.heaps = heaps; this.stir.array.fill(0); this.stir.needsUpdate = true;
     // The same heap everywhere, each facing its own way.
     this.heaps.forEach((h, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(h.x, 0, h.z), q.setFromAxisAngle(up, i * 2.4), one)));
     mesh.instanceMatrix.needsUpdate = true; mesh.count = this.heaps.length; mesh.visible = mesh.count > 0;

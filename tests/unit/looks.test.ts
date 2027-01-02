@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { landTexture, LOOKS, ROOFS, turn, VALUE, YEAR, type Dye, type Look } from '../../src/client/scene/seasons.ts';
-import { SUN_DIR } from '../../src/client/scene/sky.ts';
+import { hills, LOOK, SUN_DIR } from '../../src/client/scene/sky.ts';
 import { smooth } from '../../src/shared/math.ts';
 import { FROST_RES, FROST_W, frosty } from '../../src/shared/frost.ts';
-import { getMap } from '../../src/shared/map.ts';
+import { FULL, getMap } from '../../src/shared/map.ts';
 import { SEASONS } from '../../src/shared/season.ts';
 import { PAINTED } from '../../src/shared/soil.ts';
 import { COATS, SPECIES_KEYS } from '../../src/shared/species.ts';
@@ -91,6 +91,11 @@ describe('the looks of the year', () => {
   it('has one light per season, and today\'s belongs to autumn', () => {
     const { sun, fill, fog } = LOOKS.autumn; expect([sun.color.getHexString(), sun.power, fill.sky.getHexString(), fill.ground.getHexString(), fill.power, fog.color.getHexString(), fog.near, fog.far]).toEqual(['ffe5b8', 3.4, 'c3d3ec', 'ecd2ac', 1.65, 'ecd8b2', 32, 330]);
     for (const a of SEASONS) for (const b of SEASONS) if (a < b) expect(apart(lab(shown(LOOKS[a], grounds(LOOKS[a]).frost, UP, from(10), 10)), lab(shown(LOOKS[b], grounds(LOOKS[b]).frost, UP, from(10), 10))), `${a} and ${b}`).toBeGreaterThan(0.04);
+  });
+  it('shows the mountains whole from every corner of the yard', () => {
+    const p = hills().getAttribute('position'); let most = 0;
+    for (const x of [FULL.x0, FULL.x1]) for (const z of [FULL.z0, FULL.z1]) for (let i = 0; i < p.count; i++) most = Math.max(most, Math.hypot(p.getX(i) - x, p.getZ(i) - z));
+    expect(p.count).toBeGreaterThan(400); expect(most).toBeGreaterThan(400); expect(LOOK.far).toBeGreaterThan(most);
   });
   it('never lets the haze into the yard', () => { for (const s of SEASONS) { const { near, far } = LOOKS[s].fog; expect(smoothstep(near, far, 30)).toBeLessThan(0.01); expect(smoothstep(near, far, 60)).toBeLessThan(0.08); } });
   it('has a white that stays below #C9D6E4', () => {

@@ -460,12 +460,14 @@ function buildObjects(yard: Yard): MapObject[] {
     const b = BOUNDS[yard], m = 0.3, x0 = b.x0 - m, x1 = b.x1 + m, z0 = b.z0 - m, z1 = b.z1 + m;
     fence(x0, z0, x1, z0); fence(x1, z0, x1, z1);
     if (yard === 1) { fence(x0, z1, x1, z1); fence(x0, z0, x0, z1); } else { fence(x0, z1, -3.5, z1); fence(3.5, z1, x1, z1); fence(-3.5, z1, 3.5, z1); fence(x0, z0, x0, z1); }
-    // What stood in the way of the hurdles was put aside.
-    return out.filter((o) => KEEP.has(o.kind) || !(Math.abs(o.x - x0) < 1.2 || Math.abs(o.x - x1) < 1.2 || Math.abs(o.z - z0) < 1.2 || Math.abs(o.z - z1) < 1.2) || o.x < x0 - 1.2 || o.x > x1 + 1.2 || o.z < z0 - 1.2 || o.z > z1 + 1.2);
+    // What stood in the way of the hurdles was put aside, unless somebody in this yard has to do something with it.
+    return out.filter((o) => KEEP.has(o.kind) || (USED.has(o.kind) && inside(b, o.x, o.z)) || !(Math.abs(o.x - x0) < 1.2 || Math.abs(o.x - x1) < 1.2 || Math.abs(o.z - z0) < 1.2 || Math.abs(o.z - z1) < 1.2) || o.x < x0 - 1.2 || o.x > x1 + 1.2 || o.z < z0 - 1.2 || o.z > z1 + 1.2);
   }
   return out;
 }
 const KEEP = new Set<Kind>(['fence', 'barn', 'gate']);
+/** Somebody is sent to them: by a spot, by hunger, by a habit, or through a hole. All that is there whether the thing is or not. */
+const USED = new Set<Kind>(['nest', 'carrotBed', 'loosePost', 'sideGate', 'shed', 'bellPost', 'meetSign', 'burrow', 'trapcam', 'trough', 'coopTray', 'bowl', 'bucket', 'cushion']);
 
 const FOOD: FoodSpot[] = (() => {
   let id = 0;
