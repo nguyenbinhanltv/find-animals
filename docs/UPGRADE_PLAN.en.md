@@ -16,6 +16,7 @@ Started 1 January 2027. This is the working document for version 2: what is bein
 | **F** | Photo strip, match scoring, new cards, tutorial | M | Done, together with E |
 | **G** | Four seasons | L | Done, both releases in one. What came out differently is at the end of section 8 |
 | **H** | A wider, more beautiful map that stays a Western farm | L | Done. The owner approved it both times |
+| **I** | Fixes from the playtest, two Farmers, bare-handed rounds, cutscenes for a catch, roles and species from the hat | L | Planned, waiting for approval. See section 10 |
 
 Each wave ends with tests, a play-through in a real browser, a pull request and a merge into `main`, which deploys it.
 
@@ -473,16 +474,235 @@ The seasonal props become Western as well; that is done in wave G. Three tropica
 
 The water buffalo becomes a dairy cow: another shape, name, icon and voice, the same rules, sizes and speeds. In the source and in file names it is still `buffalo`, where no player ever sees it.
 
-## 10. Not included
+## 10. Wave I: two Farmers, bare-handed rounds, roles and species from the hat
+
+Asked for by the owner on 2 January 2027. **Nothing is built yet, this plan waits for approval.** Grabbing used to be on the list of things not to do, because it would replace the photograph. It is done now because rounds with the camera stay as they are beside it.
+
+Added on the same day: up to two Farmers, a female Farmer, and chance decides who farms and who is an animal. Then came what the owner and the team found when they played, see I5. Those fixes go first, because they mend the version that is live.
+
+### I1. The owner's choices
+
+| Question | Decision |
+|---|---|
+| Picking a species | Random at the start of a round only. During the round `Q` still changes into any species |
+| Can somebody who has been grabbed get away? | No. Grabbed is caught |
+| Grabbing a real animal | Costs some strength. With none left the Farmer has lost |
+| Cutscene | The whole room watches, the round stands still |
+| When are there two Farmers? | From 6 players. Tables of 2 to 5 keep one |
+| The female Farmer | Two Farmers are always a man and a woman. A single one is drawn at random. Equally strong, only looks and sounds differ |
+| How two Farmers talk | By radio, and hiders close by overhear it. The megaphone for the whole farm has a key of its own |
+| Who farms | Entirely random, drawn afresh every round |
+| Practice alone | The role can still be chosen. Species and kind of round are random |
+| Size of the yard | About a third smaller, back to what it was before it was widened |
+| Time is up | The rule stays: if the shared bar is not full, the hiders have lost. It is announced more clearly |
+| Length of a round | 6 to 10 minutes, by number of players |
+| Length of a match | 4 rounds, the host can change it |
+
+### I2. A bare-handed round
+
+Every round draws one of two kinds: **Camera**, as today, or **Bare Hands**. Everybody knows which as soon as preparation begins.
+
+1. **Sneak.** Hold the right button: both hands up, half the speed, and the boots carry 5 m instead of 14.
+2. **Lunge.** Left button: 1.6 m forward, then a grab at whatever is nearest the centre within 1.2 m of reach. A miss costs 0.9 s of stumbling and no strength.
+3. **Struggle.** Whatever is held thrashes about for exactly 1.5 s. Real animals and people do it in the same way, so nobody knows yet.
+4. **The truth.**
+   - *A real animal* hits back. The Farmer lands on the seat of his trousers, is dazed for 6 s and loses some strength. Everybody sees it on the spot, the round goes on.
+   - *A player:* the cutscene, and then that player is a ghost as today.
+
+| Rule | Camera | Bare Hands |
+|---|---|---|
+| Reach | 10 m, 0.45 s of focus | about 2.8 m with the lunge |
+| Mistakes allowed | 3 to 8 frames | 3 to 8 parts of strength |
+| A mistake | film jams for 6 s | dazed for 6 s |
+| Catches needed, chores, clock, points | the same | the same |
+| Group portrait (`G`) | yes | no, there is no camera |
+| Grain, bicycle, watchtower, two trap cameras | yes | yes. No lunging from the saddle or the tower |
+| Quick Fix | ends a jam | ends the daze |
+| Hay Fever | dust blocks the picture | dust blocks the lunge, and the Farmer sneezes |
+| Red Bow, Quitting Time, Echo, Entourage | as today | as today |
+
+The highest place to climb is a crate of 1.5 m, so he can reach all of them. Only somebody inside a burrow, or in the saucer's beam, is out of reach.
+
+**The draw.** Half and half, and never more than two of a kind in a row. Both legs of a duel are the same kind, and a round that was called off is played again in kind. The host can pin one on the board, as with the seasons.
+
+### I3. Roles and species from the hat
+
+For both kinds of round. Everybody turns over two cards at the start: the first says **Farmer** or **animal**, the second which animal.
+
+**Roles.** Drawn afresh every round, with the same chance for everybody and no memory of the round before. Today only those who have farmed least are in the draw. Four things follow:
+
+- **Length of a match.** "Once around the farm" ends when everybody has farmed once. That no longer works. Instead there is a fixed number of rounds: 4, one for each season. The host can choose 2, 4, 6 or 8 on the board. Its new name is "A day at the farm".
+- **Points.** Not everybody farms equally often any more, so both roles must be worth the same on average. Bots measure it, then the points are set.
+- **Duels for two.** The first leg is random, the second swaps, as today. A duel asks who is the faster catcher, so each has to farm exactly once.
+- **Tables with bots.** The first Farmer is always a person, the second is drawn from everybody, bots included. If only people were drawn, two people with four bots would be the two Farmers forever. Somebody alone with bots gets either role half of the time.
+
+**Species.** The rack of ten at the start goes away. Ten cards are shuffled instead and stop at yours, in about 2 s.
+
+- **Nobody is stuck.** Drawn blindly, 25 to 43 % of all draws would be a species that can do none of its owner's chores. So only those are in the hat that can do at least one.
+- **No repeats.** Not the species of the round before.
+- **`Q` is locked until the hunt begins.** Otherwise everybody would change during the 15 s of preparation, and the draw would mean nothing. Changing in the hunt is heard and seen, as today.
+- In the lobby species stay free.
+
+### I4. Two Farmers
+
+| Players | Farmers | Hiders | Catches needed | Film or strength of the side |
+|---:|---:|---:|---:|---:|
+| 2 to 5 | 1 | 1 to 4 | as today | as today |
+| 6 | 2 | 4 | 2 | 6 |
+| 7 | 2 | 5 | 3 | 7 |
+| 8 | 2 | 6 | 3 | 8 |
+
+These are first numbers, taken over from today by table size. Step 11 sets them with bots.
+
+- **Shared:** film or strength, catches needed, winning and losing. What one wastes, both pay for. It is shared so that nobody runs out and then sits idle.
+- **Their own:** card, grain, and the time of a jam or a daze. While one is dazed the other goes on.
+- **Both lunge at the same animal:** the first one gets it, the other misses.
+- **Lunging at one's partner:** both fall over, no strength is lost.
+- **Seeing each other:** name and direction of the partner at the edge of the screen.
+- **Lost connection:** if one drops out the other plays on and the yard does not stop. It stops, as today, only when both are gone.
+
+**Talking, in rounds with two Farmers**
+
+| Key | Who hears it |
+|---|---|
+| Hold `V`: radio | The partner, the ghosts, and every hider within 8 m of the speaker |
+| Hold `B`: megaphone | The whole farm |
+
+The server decides who may hear, so the browser of somebody far away receives nothing. With a single Farmer nothing changes: `V` is the megaphone.
+
+**The female Farmer.** The same eye height, speed, reach and collision as the man. Western farm style: a bandana round her head, a braid, a checked shirt with the sleeves rolled up, dungarees, rubber boots. Shape and colours have to differ enough to tell the two apart from afar. They share one skeleton, so every movement and cutscene is made once and works for both.
+
+### I5. Fixes from the playtest
+
+The numbers under "today" were measured on 2 January 2027 in simulated rounds, at tables of 5 and of 8.
+
+| What was said | Today | Will be |
+|---|---|---|
+| The farm is too wide | 120 × 92 m for 6 to 8 players, 85 × 69 m for 3 to 5 | 96 × 76 m and 76 × 60 m. The yard for two stays |
+| Animals crowd in the middle and rush at food | The thickest crowd is 23 to 26 animals within 5 m. Nearly always there is one of 15 or more | No grain carts. Without them it is 9 to 11 already |
+| The grain cart butts in at night | A bell every 15 s. A cart drives through every single event | No cart drives any more |
+| Unfinished chores should lose | Already the rule, but hard to notice | The rule stays and is announced |
+| Two Farmers for 6 to 8 players | Not there yet | See I4 |
+| Rounds of 6 to 10 minutes | About 4 minutes | 6 to 10 minutes |
+| Events come too close together | 16 s of quiet between two | 45 to 60 s of quiet |
+| Events run over each other | The cart runs over all of them. Showers in spring meet some as well | One calendar, one thing at a time |
+
+**No more grain carts.** Both carts, their bells and the grain along the road go. The event **Overturned Cart** stays, because it comes once a round at most, but it moves: somewhere on the farm, not on the road through the middle.
+
+**Spreading the herd**
+
+- **A heap of food calls 8 animals at most.** Others see the crowd and pass. This goes for the Farmer's grain and for the Overturned Cart, too.
+- **Homes by area.** Even without carts the middle holds 1.8 times its share of the ground. From now on no area may hold more than 1.5 times.
+- **Slower hunger.** Stomachs growl after 70 s instead of 40, then every 15 s instead of 10. Left as it is, a round of 10 minutes would take 15 meals.
+- **Fewer animals on less ground.** First numbers: 60, 66 and 72 for 3, 4 and 5 players, 80, 85 and 90 for 6, 7 and 8. Today it is 70 to 84 and 100 to 120.
+
+**One calendar for everything**
+
+- The ten events, showers, wild geese and pranks stand in one queue. One ends, 45 to 60 s are quiet, then comes the next.
+- The first comes after about 40 s instead of 25.
+- A round of 6 minutes has about 5 of them, one of 10 minutes about 9. There are ten events in the deck, so none comes twice in a round.
+- While a cutscene plays or the yard stands still, so does the calendar.
+- Tools and cards are not in it, because players choose when to use them.
+
+**Time and chores**
+
+| Players | Hunt | Chores each | Enough, of all |
+|---:|---:|---:|---:|
+| 2 | 6 min | 4 | 4 of 4 |
+| 3 | 7 min | 5 | 7 of 10 |
+| 4 | 7 min | 5 | 10 of 15 |
+| 5 | 8 min | 5 | 15 of 20 |
+| 6 | 9 min | 6 | 18 of 24 |
+| 7 | 9 min | 6 | 22 of 30 |
+| 8 | 10 min | 7 | 30 of 42 |
+
+From 6 players on this counts two Farmers. Until the second one exists the share stays the same. No list has the same kind of chore twice.
+
+**Time running out.** With 2 minutes and with 1 minute left the hiders read: "1 minute left, 4 chores missing". For the last 30 s the clock changes colour and ticks. The results say it plainly: "Time is up, 4 chores were missing. The hiders have lost." The Farmer sees only the clock, and a bar that is 10 s late, as today.
+
+**A smaller yard.** Farmhouse, duck pond and one wheat field move inside the fence, because they matter to play. Spruce wood, sunflowers, lavender and the maple grove become scenery beyond it: in sight, out of reach. The smaller yard has only 7 carrot beds and 4 places to dive left, enough for two people and for one, so both need more.
+
+### I6. Cutscenes
+
+About 5 s, played in the real scene at the place of the catch. When everybody presses `Space` it is skipped. All of them share one joke, which is the name of the game: **the false tail comes off in the Farmer's hand.**
+
+| Second | What happens |
+|---|---|
+| 0 to 0.8 | Freeze. They look at each other |
+| 0.8 to 3.2 | The species' own number, see below |
+| 3.2 to 4.2 | The tail comes off. Both look at it, then at each other |
+| 4.2 to 5 | A wooden sign drops: "**Tess**, claimed to be a pig". The ghost rises |
+
+| Species | Its number |
+|---|---|
+| Chicken | Bursts like a pillow. What is left is a bald chicken in dotted shorts, covering its chest |
+| Duck | Squeaks like a rubber duck when squeezed. The Farmer squeezes twice more, to be sure |
+| Pig | Slippery as soap. Shoots up three times, and lands in his arms the last time |
+| Goat | Calmly eats the straw hat, then a sleeve, then the bib of his overalls |
+| Goose | The neck grows, goes round him twice and ties itself in a bow |
+| Sheep | The fleece comes off like a jumper. A bald sheep shivers |
+| Cow | He cannot lift it. It gets bored and picks him up instead |
+| Dog | Licks his face until he drips, then hands him the leash |
+| Cat | There is always more of it, like dough |
+| Rabbit | Out of the straw hat like a conjuring trick. He bows, nobody claps |
+
+Four endings take turns: a ghost with wings, a wheelbarrow, a stamp on the forehead, a mugshot beside a ruler. Ten species by four endings make 40 combinations, seen three times a round at most. Whichever Farmer made the catch is the one on screen.
+
+**A wrong grab** has its own short number on the spot: chicken, duck and goose slap with their wings; goat, sheep and cow kick backwards; the pig sits him down; the dog licks; the cat takes his hat; the rabbit kicks off from his belly.
+
+No fainting goats and no dogs playing dead: those belong to another game.
+
+### I7. How it is built
+
+- **The server** draws the kind of round and decides who was grabbed. The browser only acts it out. The rewinding behind the camera is used again, so that on a slow line the lunge still gets what its owner saw.
+- **Secrets:** during the 1.5 s of struggle no message may say that it is a person. This gets its own test.
+- **Standing still** uses what exists for a Farmer who has lost the connection: clock, hunger, rain and events all wait. A chore in progress loses nothing. After the cutscene there are 1.5 s to find one's hands again.
+- **Two catches at once** play one after the other. A struggle that is still going on is frozen meanwhile.
+- **Two Farmers in the code:** rules, screens, bots, movement prediction and voice are all written for exactly one Farmer, in about 20 files. This is the heaviest part of the wave, and so it comes before the bare-handed rules.
+- **The camera** tries many places around the catch and takes one that no wall or tree blocks. If there is none, a canvas backdrop comes down.
+- **New movements** are made in Blender as before: the Farmer sneaks, lunges, holds, falls and gets up; every species gets one struggle and one number. The files for cutscenes load after the title page.
+- **The photo of the round** stays: the wildest moment of the struggle is taken from outside and goes into the strip.
+- **Bots** have to learn to lunge, to avoid it, and to share the yard with a partner. Without that nothing can be balanced, and practice alone would be broken.
+- **Words:** about 50 lines in each language speak of pictures, film or the camera. Each needs a second version.
+
+### I8. Steps
+
+Steps 1 to 4 mend the version that is live. Each is released as soon as it is done, without waiting for the rest.
+
+| # | Work | Size | Done when |
+|---|---|---|---|
+| 1 | **No grain carts, one calendar**, a limit for every heap of food | M | In 1,000 simulated rounds no two things overlap or come within 45 s of each other. The thickest crowd is 10 animals or fewer on average |
+| 2 | **Smaller yard, herd spread out** | L | No area holds more than 1.5 times its share of the ground. **The owner sees the new yard from above before it is released** |
+| 3 | **Rounds of 6 to 10 minutes:** chores, hunger, time running out | M | Bots play to the end at every table size. Whoever loses on time can read why |
+| 4 | **Roles and species from the hat**, 4 rounds a match, points set anew | M | Everybody has the same chance. Nobody gets a useless species. The two roles are at most 1 point apart per round on average |
+| 5 | **A new baseline.** Balance of camera rounds, 400 rounds per cell. It replaces the one still owed from wave H, because yard, time and herd have all changed | S | The Farmer wins 35–65 %. Two seasons are at most 10 points apart |
+| 6 | **Two Farmers:** rules, radio, bots. For now the man twice, in two colours | L | Tables of 6 to 8 can play a whole round. Somebody far away receives no packet of the radio |
+| 7 | **Rules for Bare Hands** and the bots, without the looks | L | A whole round can be played, and no secret leaks |
+| 8 | **Movements:** sneak, lunge, struggle, fall, and one cutscene as a sample, the pig | L | **The owner sees clips, sketches of the female Farmer and of the other nine cutscenes, and approves, first time** |
+| 9 | **The female Farmer, the other nine cutscenes**, four endings, sounds | L | Table I6 is complete with either Farmer. The camera has a free view everywhere on the map |
+| 10 | **Words and screens:** strength, partner, radio, help, results, the board, both languages | M | Nothing says "photo" any more in a bare-handed round, or speaks of a single Farmer when there are two |
+| 11 | **Balance** of both kinds, four seasons, every table size | M | The Farmer wins 35–65 %. The two kinds are at most 10 points apart at the same table size |
+| 12 | **Checks**, then **the owner plays it and approves, second time** | M | At least 110 FPS on the machine above, first download at most 3.2 MB (now 2.70). Merged only after the owner agrees |
+
+### I9. Not known yet
+
+1. **Is the Farmer too weak?** He has to come close instead of standing 10 m away, and cats, dogs and rabbits are faster than he is. But running away is a confession. The bots will tell in step 11. The first numbers to turn are the lunge and the strength, not the chores.
+2. **Too many interruptions?** Three times 5 s at most, at tables of 7 and 8. If that feels long, every cutscene after the first is cut to 3 s.
+3. **How long is it funny?** Forty combinations wear out, too. More endings are cheap, more numbers are not.
+4. **Will somebody never get to farm?** With an entirely random draw, yes. Over a match of 4 rounds the chance of never being the Farmer is 20, 32 and 41 % at tables of 3, 4 and 5, then 20, 26 and 32 % at tables of 6, 7 and 8. If a group minds, random but shared out evenly is a small change.
+5. **Are two Farmers too strong?** Not known. There is one more to catch, but one hider fewer, and the two share their film or strength. Bots tried it on 2 January 2027, but only for a few rounds per table size, far too few to conclude anything. Step 11 measures it properly.
+6. **Are long rounds still tense?** A smaller yard, more time and fewer animals all help the Farmer. So do more chores. Step 5 measures it. If it tips over, the number of chores that is enough changes first, and only then the herd.
+7. **What do hiders lose with the carts?** A crowd to blend into, and cover that moves. If they get much weaker there will be more places to hide, not a cart again.
+
+## 11. Not included
 
 | What | Why |
 |---|---|
 | Meetings and votes as in Among Us | There is one hunter, so nobody to argue about |
 | Voice that gets quieter with distance | It would point at the animal that is a person |
-| Grabbing and struggling | It would replace the photograph, which is what this game is about |
 | A round-up of all species at once, fainting goats, dogs playing dead, backfiring tractors | Signature features of the other game |
 
-## 11. Technical design
+## 12. Technical design
 
 **Kept from version 1**
 - One deterministic simulation in `src/shared` runs on the server, in practice mode in the browser, and ahead of the server for your own animal.
@@ -501,7 +721,7 @@ The water buffalo becomes a dairy cow: another shape, name, icon and voice, the 
 | Rendering | Shared simplified meshes for distant animals, no animation outside the picture |
 | Server | `/voice` beside `/ws`. When told to stop it finishes running rounds first |
 
-## 12. Risks
+## 13. Risks
 
 1. **Weak computers.** 107 animals are almost three times as many as today. The load test in wave A answers this before the new species go in.
 2. **Too much to remember.** Ten species, twelve chores and ten events are a lot for newcomers. The first round of every group has only the five easiest events: what they ask for can be seen in the yard.
@@ -509,7 +729,7 @@ The water buffalo becomes a dairy cow: another shape, name, icon and voice, the 
 4. **Secrets.** Chores, voice, ghosts and ping could each give a player away.
 5. **Voice over TCP.** It is the simplest way to host it ourselves and may stutter on bad Wi-Fi. If a real group finds it poor, the fallback is Cloudflare's relay.
 
-## 13. Release targets
+## 14. Release targets
 
 - Each side wins 35–65 % of rounds at every group size, measured over at least 150 bot rounds per size.
 - A Farmer who observes clearly beats one who photographs at random.

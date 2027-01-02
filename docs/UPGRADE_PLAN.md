@@ -15,7 +15,7 @@ Các phần này cần nhau:
 
 ## 2. Thứ tự làm
 
-**Tiến độ ngày 2/1/2027:** cả tám đợt A, B, C, D, E, F, G, H đã xong. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
+**Tiến độ ngày 2/1/2027:** tám đợt A, B, C, D, E, F, G, H đã xong. Đợt I mới có plan. Những chỗ đợt G làm khác kế hoạch nằm ở cuối phần 9.
 
 | Đợt | Nội dung | Cỡ | Vì sao ở vị trí này |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Các phần này cần nhau:
 | **F** | Dải ảnh, tính điểm cả buổi, thẻ mới, hướng dẫn | M | Hoàn thiện, làm sau khi có nhóm thật chơi |
 | **G** | Bốn mùa: xuân, hạ, thu, đông | L | Cần đủ loài, việc vặt và sự kiện thì mùa mới có gì để thay đổi |
 | **H** | Bản đồ rộng hơn, đẹp hơn, vẫn là nông trại phương Tây | L | Cần đủ loài, việc vặt và sự kiện để lấp đầy chỗ mới. Xong, chủ dự án đã duyệt cả hai lần |
+| **I** | Sửa theo buổi chơi thử, hai Nông Dân, ván Tay Không, cutscene khi bắt trúng, bốc vai và bốc loài | L | Cần đủ loài và bản đồ cuối cùng để làm cử động và góc máy. **Chờ duyệt plan**, xem phần 11 |
 
 ## 3. Đợt A: nền móng
 
@@ -445,16 +446,235 @@ Vị trí, kích thước va chạm và đường đi giữ gần như cũ, nên
 
 Loài trâu nước thành bò sữa: đổi hình, tên, biểu tượng và tiếng kêu, giữ nguyên luật, kích thước và tốc độ. Trong mã nguồn và tên file nó vẫn là `buffalo`, người chơi không thấy chỗ nào.
 
-## 11. Những thứ vẫn không lấy
+## 11. Đợt I: hai Nông Dân, ván Tay Không, bốc vai và bốc loài
+
+Chủ dự án yêu cầu ngày 2/1/2027. **Chưa làm gì, chờ duyệt plan này.** Trước đây "tóm tận tay" nằm trong danh sách không làm vì sợ mất tấm ảnh. Nay làm, và ván Máy Ảnh giữ nguyên bên cạnh nên tấm ảnh vẫn còn.
+
+Bổ sung cùng ngày: tối đa hai Nông Dân, thêm Nông Dân nữ, và ai làm Nông Dân hay súc vật đều do bốc thăm. Sau đó là góp ý của bạn và team sau khi chơi thử, xem I5. Phần góp ý làm trước, vì nó sửa bản đang chạy.
+
+### I1. Bạn đã chọn
+
+| Câu hỏi | Quyết định |
+|---|---|
+| Chọn loài | Chỉ đầu ván là ngẫu nhiên. Trong ván vẫn giữ `Q` để đổi sang loài tùy ý |
+| Bị ôm trúng rồi có thoát được không? | Không. Trúng là bị bắt |
+| Ôm nhầm thú thật | Mất một phần sức, hết sức là Nông Dân thua |
+| Cutscene | Cả phòng cùng xem, ván tạm dừng |
+| Khi nào có hai Nông Dân? | Từ 6 người. Bàn 2 tới 5 người vẫn một |
+| Nông Dân nữ | Ván hai người luôn một nam một nữ. Ván một người thì bốc ngẫu nhiên. Mạnh như nhau, chỉ khác hình và tiếng |
+| Hai Nông Dân nói chuyện | Bộ đàm, Kẻ Trốn đứng gần nghe lỏm được. Loa cho cả trại là phím riêng |
+| Ai làm Nông Dân | Ngẫu nhiên hoàn toàn, mỗi ván bốc lại từ đầu |
+| Tập một mình | Vẫn chọn được vai. Con thú và kiểu ván thì ngẫu nhiên |
+| Cỡ sân | Giảm khoảng một phần ba, về đúng cỡ trước khi mở rộng |
+| Hết giờ | Giữ luật: thanh chung chưa đầy thì phe trốn thua. Báo rõ hơn |
+| Giờ chơi | 6 tới 10 phút theo số người |
+| Một buổi | 4 ván, chủ sân đổi được |
+
+### I2. Một ván Tay Không
+
+Mỗi ván rút một trong hai kiểu: **Máy Ảnh** (như hiện tại) hoặc **Tay Không**. Cả phòng biết kiểu nào ngay khi vào chuẩn bị.
+
+1. **Rình.** Giữ chuột phải: Nông Dân giơ hai tay, đi chậm còn một nửa, tiếng ủng chỉ nghe tới 5 m thay vì 14 m.
+2. **Vồ.** Bấm chuột trái: lao tới 1,6 m rồi chụp lấy con gần tâm nhất trong tầm tay 1,2 m. Hụt thì loạng choạng 0,9 giây, không mất sức.
+3. **Giãy.** Con nào bị ôm cũng giãy đành đạch đúng 1,5 giây. Thú thật và người chơi giãy y hệt nhau, nên chưa ai biết kết quả.
+4. **Lộ ra.**
+   - *Thú thật:* nó đánh trả, Nông Dân ngã ngồi, choáng 6 giây, mất một phần sức. Cả phòng thấy tại chỗ, ván không dừng.
+   - *Người chơi:* cutscene, rồi người đó thành hồn ma như hiện tại.
+
+| Luật | Ván Máy Ảnh | Ván Tay Không |
+|---|---|---|
+| Tầm bắt | 10 m, ngắm 0,45 giây | khoảng 2,8 m tính cả cú lao |
+| Số lần được nhầm | 3 tới 8 kiểu phim | 3 tới 8 phần sức |
+| Nhầm | kẹt phim 6 giây | choáng 6 giây |
+| Số người phải bắt, việc nhà nông, giờ, điểm | như nhau | như nhau |
+| Ảnh cả nhà (`G`) | có | không có, vì không có máy ảnh |
+| Thóc, xe đạp, chòi canh, hai máy bẫy | có | có, không vồ được khi đang ở trên xe hay chòi |
+| Thẻ Vả Một Phát | hết kẹt phim | hết choáng |
+| Thẻ Dị Ứng Rơm | bụi chắn ảnh | bụi chặn cú vồ, Nông Dân hắt xì |
+| Nơ Đỏ, Còi Tan Ca, Vọng Tiếng, Kéo Bầy | như cũ | như cũ |
+
+Chỗ leo cao nhất hiện nay là thùng gỗ 1,5 m, nên tay với tới hết. Chỉ lúc ở trong hang hoặc đang bị đĩa bay hút mới không bắt được.
+
+**Rút kiểu ván:** mỗi kiểu một nửa, không quá hai ván liền cùng kiểu. Hai lượt đấu đôi luôn cùng kiểu, và ván bị hủy được chơi lại đúng kiểu cũ. Chủ sân ghim được một kiểu trên bảng nội quy, như ghim mùa.
+
+### I3. Bốc vai và bốc loài
+
+Áp dụng cho cả hai kiểu ván. Đầu ván mỗi người lật hai lá: lá đầu là **Nông Dân** hay **súc vật**, lá sau là con gì.
+
+**Bốc vai.** Mỗi ván bốc lại từ đầu, ai cũng có cơ hội như nhau, không nhớ ván trước. Hiện tại game chỉ bốc trong những người ít làm Nông Dân nhất. Đổi luật này kéo theo bốn chỗ:
+
+- **Độ dài một buổi.** "Đi hết một vòng trại" hiện kết thúc khi ai cũng đã làm Nông Dân một lần. Luật đó không dùng được nữa. Thay bằng số ván cố định: 4 ván, đủ bốn mùa. Chủ sân chọn được 2, 4, 6 hay 8 ván trên bảng nội quy. Đổi tên thành "Một ngày ở trại".
+- **Điểm.** Số lần làm Nông Dân không còn đều nhau, nên điểm trung bình mỗi ván của hai vai phải bằng nhau. Bot sẽ đo rồi chỉnh.
+- **Hai người đấu đôi.** Lượt đầu bốc ngẫu nhiên, lượt sau đổi vai như hiện tại. Đấu đôi so ai bắt nhanh hơn, nên mỗi người phải làm Nông Dân đúng một lần.
+- **Bàn có bot.** Nông Dân đầu tiên luôn là người thật, Nông Dân thứ hai bốc trong tất cả, kể cả bot. Nếu chỉ bốc trong người thật thì hai người chơi với bốn bot sẽ mãi mãi là hai Nông Dân. Một người chơi với bot thì nửa này nửa kia.
+
+**Bốc loài.** Bỏ bảng mười con ở đầu ván. Thay vào đó mười tấm thẻ xáo lên rồi dừng ở con của bạn, khoảng 2 giây.
+
+- **Không ai bị kẹt.** Nếu bốc hoàn toàn ngẫu nhiên thì 25 tới 43 % số lần sẽ ra con không làm được việc nào trong danh sách. Vì vậy chỉ bốc trong những con làm được ít nhất một việc của bạn.
+- **Không lặp.** Không ra lại con của ván trước.
+- **`Q` khóa tới lúc bắt đầu săn.** Nếu không, ai cũng đổi ngay trong 15 giây chuẩn bị và việc bốc thành vô nghĩa. Đổi lúc đang săn thì có tiếng và bụi vàng như hiện tại.
+- Ở sảnh vẫn đổi loài tự do.
+
+### I4. Hai Nông Dân
+
+| Người | Nông Dân | Kẻ Trốn | Cần bắt | Phim hoặc sức của cả phe |
+|---:|---:|---:|---:|---:|
+| 2 tới 5 | 1 | 1 tới 4 | như nay | như nay |
+| 6 | 2 | 4 | 2 | 6 |
+| 7 | 2 | 5 | 3 | 7 |
+| 8 | 2 | 6 | 3 | 8 |
+
+Đây là con số khởi đầu, giữ theo số người ở bàn như hiện tại. Bước 11 sẽ chỉnh bằng bot.
+
+- **Chung:** phim hoặc sức, số người cần bắt, thắng thua. Một người phí thì cả hai chịu. Làm chung để không ai hết phần mình rồi ngồi chơi không.
+- **Riêng:** thẻ, thóc, lúc kẹt phim hay choáng. Một người đang choáng thì người kia vẫn đi bắt.
+- **Cùng vồ một con:** ai tới trước thì được, người kia hụt.
+- **Vồ trúng đồng đội:** hai người cùng ngã, không mất sức.
+- **Thấy nhau:** tên và hướng của đồng đội hiện ở mép màn hình.
+- **Rớt mạng:** một người rớt thì người kia chơi tiếp, sân không dừng. Cả hai cùng rớt thì sân mới đứng lại như hiện tại.
+
+**Nói chuyện ở ván hai Nông Dân**
+
+| Phím | Ai nghe |
+|---|---|
+| Giữ `V`: bộ đàm | Đồng đội, hồn ma, và Kẻ Trốn nào đang ở trong 8 m quanh người nói |
+| Giữ `B`: loa | Cả trại |
+
+Máy chủ quyết định ai nghe được, nên trình duyệt của người đứng xa không nhận gì. Ván một Nông Dân giữ nguyên: `V` là loa.
+
+**Nông Dân nữ.** Cùng chiều cao tầm mắt, tốc độ, tầm với và chỗ va chạm với người nam. Kiểu nông trại phương Tây: khăn rằn buộc đầu, tóc bím, áo ca rô xắn tay, quần yếm, ủng cao su. Dáng và màu phải khác hẳn người nam để nhìn từ xa là biết ai. Hai người dùng chung bộ xương, nên mọi cử động và cutscene làm một lần là chạy cho cả hai.
+
+### I5. Sửa theo buổi chơi thử
+
+Các con số "nay" đo ngày 2/1/2027 bằng ván mô phỏng, ở bàn 5 và bàn 8 người.
+
+| Góp ý | Nay | Sẽ thành |
+|---|---|---|
+| Nông trại quá rộng | 120 × 92 m ở bàn 6 tới 8 người, 85 × 69 m ở bàn 3 tới 5 người | 96 × 76 m và 76 × 60 m. Sân hai người giữ nguyên |
+| Thú dồn vào giữa, có thức ăn là lao tới | Chỗ đông nhất có 23 tới 26 con trong vòng 5 m. Gần như lúc nào cũng có một đám từ 15 con | Bỏ xe thóc. Chỉ bỏ xe thôi đã còn 9 tới 11 con |
+| Xe thóc chen vào lúc ban đêm | Cứ 15 giây một hồi chuông. Sự kiện nào cũng bị xe chạy ngang, không trừ cái nào | Không còn xe chạy |
+| Không xong việc thì thua | Đã là luật, nhưng khó nhận ra | Giữ luật, báo rõ |
+| Hai Nông Dân khi 6 tới 8 người | Chưa có | Xem I4 |
+| Ván 6 tới 10 phút | Khoảng 4 phút | 6 tới 10 phút |
+| Sự kiện quá gần nhau | Yên được 16 giây giữa hai sự kiện | Yên 45 tới 60 giây |
+| Sự kiện đè lên nhau | Xe thóc đè lên tất cả. Mưa rào mùa xuân cũng trùng với một phần sự kiện | Một lịch chung, mỗi lúc một chuyện |
+
+**Bỏ xe thóc.** Hai chiếc xe, chuông và thóc rơi dọc đường bỏ hẳn. Sự kiện **Lật Xe Thóc** vẫn còn, vì mỗi ván nhiều nhất một lần, nhưng đổi chỗ: lật ở một góc bất kỳ của trại chứ không ở đường giữa sân.
+
+**Giãn đàn thú**
+
+- **Mỗi đống thức ăn chỉ gọi tối đa 8 con.** Con khác thấy đông thì bỏ qua. Áp dụng cho cả thóc Nông Dân rải và Lật Xe Thóc.
+- **Chia nhà theo khu.** Kể cả khi không có xe, khu giữa vẫn đông gấp 1,8 lần phần diện tích của nó. Mức mới là không khu nào quá 1,5 lần.
+- **Đói chậm hơn.** Bụng réo sau 70 giây thay vì 40, rồi cứ 15 giây một lần thay vì 10. Nếu giữ như cũ thì ván 10 phút phải ăn 15 bữa.
+- **Bớt thú theo sân.** Khởi điểm: 60, 66, 72 con ở bàn 3, 4, 5 người và 80, 85, 90 con ở bàn 6, 7, 8 người. Nay là 70 tới 84 và 100 tới 120.
+
+**Một lịch chung cho mọi chuyện**
+
+- Mười sự kiện, mưa rào, ngỗng trời và trò quậy xếp chung một hàng. Chuyện này xong và yên 45 tới 60 giây rồi mới tới chuyện kế.
+- Chuyện đầu tiên tới sau khoảng 40 giây thay vì 25.
+- Ván 6 phút có khoảng 5 chuyện, ván 10 phút khoảng 9. Bộ bài có mười sự kiện nên không cái nào lặp lại trong một ván.
+- Đang chiếu cutscene hay sân đang dừng thì lịch cũng dừng.
+- Đồ nghề và thẻ của người chơi không nằm trong lịch, vì người chơi tự chọn lúc dùng.
+
+**Giờ chơi và số việc**
+
+| Người | Giờ săn | Việc mỗi người | Đủ, trên tổng |
+|---:|---:|---:|---:|
+| 2 | 6 phút | 4 | 4 trên 4 |
+| 3 | 7 phút | 5 | 7 trên 10 |
+| 4 | 7 phút | 5 | 10 trên 15 |
+| 5 | 8 phút | 5 | 15 trên 20 |
+| 6 | 9 phút | 6 | 18 trên 24 |
+| 7 | 9 phút | 6 | 22 trên 30 |
+| 8 | 10 phút | 7 | 30 trên 42 |
+
+Từ 6 người đã tính hai Nông Dân. Tới khi có Nông Dân thứ hai thì giữ cùng tỉ lệ. Không danh sách nào có hai việc cùng loại.
+
+**Báo hết giờ.** Còn 2 phút và còn 1 phút thì dải chữ của phe trốn ghi: "Còn 1 phút, thiếu 4 việc". 30 giây cuối đồng hồ đổi màu và có tiếng tích tắc. Màn kết quả ghi rõ: "Hết giờ, còn thiếu 4 việc. Phe trốn thua." Nông Dân chỉ thấy đồng hồ, thanh việc của họ vẫn trễ 10 giây như nay.
+
+**Thu nhỏ sân.** Nhà chính, ao vịt và một ruộng lúa mì dời vào trong rào, vì chúng có tác dụng trong lúc chơi. Rừng vân sam, hoa hướng dương, oải hương và vườn phong thành cảnh ngoài rào: vẫn thấy, không tới được. Sân nhỏ lại chỉ còn 7 luống cà rốt và 4 chỗ lặn, đủ cho hai người và một người, nên phải thêm chỗ cho hai việc này.
+
+### I6. Cutscene
+
+Dài khoảng 5 giây, dựng bằng cảnh 3D thật ngay tại chỗ bị bắt. Cả phòng bấm `Space` thì bỏ qua. Mọi cutscene có cùng một trò chung, lấy từ tên game: **cái đuôi giả tuột ra trong tay Nông Dân**.
+
+| Giây | Cảnh |
+|---|---|
+| 0 tới 0,8 | Đứng hình. Hai bên nhìn nhau |
+| 0,8 tới 3,2 | Trò riêng của loài, bảng dưới |
+| 3,2 tới 4,2 | Đuôi tuột ra. Cả hai nhìn cái đuôi, rồi nhìn nhau |
+| 4,2 tới 5 | Bảng gỗ rơi xuống: "**Tí**, khai là con heo". Hồn ma bay lên |
+
+| Loài | Trò riêng |
+|---|---|
+| Gà | Lông nổ tung như gối vỡ. Còn lại con gà trụi mặc quần đùi chấm bi, đứng che ngực |
+| Vịt | Bị bóp thì kêu chút chít như vịt cao su. Nông Dân bóp thêm hai cái cho chắc |
+| Heo | Trơn như xà phòng. Tuột lên trời ba lần, lần cuối rơi gọn vào lòng |
+| Dê | Bình thản nhai mũ rơm, rồi tay áo, rồi cái yếm của Nông Dân |
+| Ngỗng | Cổ dài ra, quấn quanh Nông Dân hai vòng rồi tự thắt nơ |
+| Cừu | Bộ lông tuột ra như áo len. Cừu trụi run cầm cập |
+| Bò | Nông Dân nhấc mãi không nổi. Bò chán quá, bế luôn Nông Dân lên |
+| Chó | Liếm mặt Nông Dân tới ướt sũng, rồi tự ngậm dây dắt đưa cho |
+| Mèo | Kéo mãi không hết, dài ra như bột nhão |
+| Thỏ | Bị lôi ra từ mũ rơm như ảo thuật. Nông Dân cúi chào, không ai vỗ tay |
+
+Bốn cảnh kết thay nhau: hồn ma có cánh, xe cút kít chở đi, đóng dấu lên trán, chụp ảnh căn cước cạnh thước đo. Mười loài nhân bốn cảnh kết là 40 tổ hợp, mỗi ván nhiều nhất ba lần. Nông Dân nào bắt được thì người đó lên hình.
+
+**Ôm nhầm** cũng có trò ngắn tại chỗ: gà, vịt, ngỗng tát cánh; dê, cừu, bò đá hậu; heo húc ngã ngồi; chó liếm; mèo giật mũ; thỏ đạp bụng rồi vọt đi.
+
+Không dùng dê ngất và chó giả chết, vì đó là nét riêng của game khác.
+
+### I7. Làm thế nào
+
+- **Máy chủ** rút kiểu ván và quyết định trúng hay nhầm, trình duyệt chỉ diễn lại. Dùng lại phần tua ngược thời gian của máy ảnh để mạng chậm vẫn vồ trúng thứ mình thấy.
+- **Giữ bí mật:** trong 1,5 giây giãy, không gói tin nào được nói đó là người. Có kiểm thử riêng cho việc này.
+- **Tạm dừng** dùng lại cơ chế có sẵn khi Nông Dân rớt mạng: đồng hồ, bụng đói, mưa và sự kiện đều đứng lại. Việc đang làm dở không mất tiến độ. Hết cutscene có 1,5 giây để trở lại.
+- **Hai người bắt trúng cùng lúc** thì hai cutscene chiếu nối nhau. Người đang giãy dở được giữ nguyên trong lúc chiếu.
+- **Hai Nông Dân trong code:** luật chơi, màn hình, bot, phần đoán trước chuyển động và tiếng nói hiện đều viết cho đúng một Nông Dân, ở khoảng 20 file. Đây là phần việc nặng nhất của đợt này, nên làm trước ván Tay Không.
+- **Góc máy:** thử nhiều góc quanh chỗ bắt và chọn góc không bị tường hay cây che. Không có góc nào thì hạ một tấm màn bố làm phông.
+- **Cử động mới** dựng bằng Blender như các đợt trước: Nông Dân rình, vồ, ôm, ngã, đứng dậy; mười loài mỗi loài một kiểu giãy và một trò. File cutscene tải sau màn hình đầu, không làm chậm lúc mở game.
+- **Ảnh cuối ván** vẫn có: lúc giãy mạnh nhất được chụp lại từ bên ngoài, vào dải ảnh như cũ.
+- **Bot** phải học vồ, học tránh vồ, và học chia sân với đồng đội, nếu không thì không cân bằng được và chế độ tập một mình cũng hỏng.
+- **Lời văn:** khoảng 50 câu mỗi ngôn ngữ đang nói về ảnh, phim, máy. Mỗi câu cần thêm một bản cho ván Tay Không.
+
+### I8. Các bước
+
+Bước 1 tới 4 sửa bản đang chạy và được phát hành ngay khi xong, không chờ phần còn lại.
+
+| # | Việc | Cỡ | Xong khi |
+|---|---|---|---|
+| 1 | **Bỏ xe thóc, một lịch chung**, giới hạn số con mỗi đống thức ăn | M | 1.000 ván mô phỏng không có hai chuyện nào trùng nhau hay cách nhau dưới 45 giây. Đám đông nhất trung bình không quá 10 con |
+| 2 | **Thu nhỏ sân, giãn đàn** | L | Không khu nào đông quá 1,5 lần phần diện tích của nó. **Bạn xem ảnh sân mới từ trên cao rồi mới phát hành** |
+| 3 | **Ván 6 tới 10 phút:** số việc, cơn đói, báo hết giờ | M | Bot chơi hết giờ ở mọi cỡ bàn. Ai thua vì hết giờ cũng đọc được vì sao |
+| 4 | **Bốc vai và bốc loài**, 4 ván một buổi, chỉnh điểm | M | Ai cũng có cơ hội như nhau. Không ai nhận con vô dụng. Điểm trung bình hai vai lệch không quá 1 mỗi ván |
+| 5 | **Đo mốc mới.** Cân bằng của ván Máy Ảnh, 400 ván mỗi ô. Thay cho lần đo còn nợ từ đợt H, vì sân, giờ và đàn đều đã đổi | S | Nông Dân thắng 35–65 %. Hai mùa lệch nhau không quá 10 điểm |
+| 6 | **Hai Nông Dân:** luật, bộ đàm, bot. Tạm dùng người nam, hai màu áo | L | Bàn 6 tới 8 người chơi được trọn ván. Người đứng xa không nhận gói tiếng nào của bộ đàm |
+| 7 | **Luật Tay Không** và bot, chưa có hình đẹp | L | Chơi được trọn ván, không lộ bí mật |
+| 8 | **Cử động:** rình, vồ, giãy, ngã, và một cutscene mẫu là con heo | L | **Bạn xem clip, phác thảo Nông Dân nữ và phác thảo chín loài còn lại, duyệt lần 1** |
+| 9 | **Nông Dân nữ, chín cutscene còn lại**, bốn cảnh kết, tiếng động | L | Đủ bảng I6 với cả hai Nông Dân. Máy quay không bị che ở mọi chỗ trên bản đồ |
+| 10 | **Chữ và màn hình:** thanh sức, đồng đội, bộ đàm, hướng dẫn, kết quả, bảng nội quy, hai ngôn ngữ | M | Không chỗ nào còn nói "ảnh" trong ván Tay Không, hay nói như chỉ có một Nông Dân trong ván hai người |
+| 11 | **Cân bằng** hai kiểu ván, bốn mùa, mọi cỡ bàn | M | Nông Dân thắng 35–65 %. Hai kiểu lệch nhau không quá 10 điểm ở cùng cỡ bàn |
+| 12 | **Kiểm tra** rồi **bạn chơi thử và duyệt lần 2** | M | Từ 110 FPS ở máy trên, tải lần đầu không quá 3,2 MB (nay 2,70). Bạn đồng ý rồi mới merge |
+
+### I9. Điều còn chưa biết
+
+1. **Nông Dân có yếu đi không?** Phải tới gần thay vì đứng cách 10 m, và mèo, chó, thỏ chạy nhanh hơn Nông Dân. Nhưng chạy trốn cũng là tự lộ. Bot sẽ trả lời ở bước 11. Chỗ chỉnh đầu tiên là cú lao và số sức, không phải số việc.
+2. **Ván có bị ngắt quá nhiều không?** Nhiều nhất ba lần 5 giây ở bàn 7 và 8 người. Nếu thấy dài thì từ lần thứ hai trong ván rút còn 3 giây.
+3. **Cười được bao lâu?** 40 tổ hợp vẫn sẽ quen. Cảnh kết thêm sau thì rẻ, trò của loài thì đắt.
+4. **Có người không bao giờ được làm Nông Dân?** Bốc hoàn toàn ngẫu nhiên thì có. Trong một buổi 4 ván, khả năng một người không được lần nào là 20, 32 và 41 % ở bàn 3, 4 và 5 người, rồi 20, 26 và 32 % ở bàn 6, 7 và 8 người. Nếu nhóm bạn thấy chán thì đổi sang ngẫu nhiên nhưng chia đều là một sửa đổi nhỏ.
+5. **Hai Nông Dân có quá mạnh không?** Chưa biết. Có thêm một người đi bắt, nhưng bớt một Kẻ Trốn và hai người xài chung phim hoặc sức. Đã thử bot ngày 2/1/2027 nhưng mỗi cỡ bàn chỉ được vài ván, quá ít để kết luận. Bước 11 đo lại đàng hoàng.
+6. **Ván dài có còn căng không?** Sân nhỏ hơn, giờ dài hơn và ít thú hơn đều có lợi cho Nông Dân. Nhiều việc hơn cũng vậy. Bước 5 đo, và nếu lệch thì chỉnh số việc cần đủ trước, rồi mới tới số thú.
+7. **Bỏ xe thóc thì Kẻ Trốn mất gì?** Mất đám đông để lẫn vào và mất vật chắn biết chạy. Nếu phe trốn yếu hẳn đi thì thêm chỗ núp, không đưa xe trở lại.
+
+## 12. Những thứ vẫn không lấy
 
 | Thứ | Lý do |
 |---|---|
 | Họp và bỏ phiếu kiểu Among Us | Chỉ có một người đi bắt, không có ai để tranh cãi |
 | Voice to nhỏ theo khoảng cách | Chỉ đích danh con nào là người |
-| Tóm tận tay, vật lộn | Thay mất tấm ảnh, bản sắc của game |
 | Gom mọi loài về các điểm hẹn cùng lúc, dê ngất, chó giả chết, máy cày nổ | Là nét riêng của game kia |
 
-## 12. Rủi ro lớn nhất
+## 13. Rủi ro lớn nhất
 
 1. **Máy yếu.** 107 con thú gần gấp ba hiện tại. Thử tải ở A6 cho câu trả lời trước khi tốn công vẽ loài mới.
 2. **Quá nhiều thứ phải nhớ.** 10 loài, 12 việc và 10 sự kiện là nhiều với người mới. Ván đầu của mỗi nhóm chỉ có năm sự kiện dễ nhất, nhìn sân là biết phải làm gì.
@@ -463,7 +683,7 @@ Loài trâu nước thành bò sữa: đổi hình, tên, biểu tượng và ti
 
 **Mức đạt khi phát hành:** mỗi phe thắng 35–65 % ở mọi số người, đo ít nhất 150 ván bot mỗi hàng; quan sát kỹ thắng hơn hẳn chụp bừa; trốn im một chỗ gần như không thắng; các kiểm thử hiện có vẫn đạt.
 
-## 13. Đã quyết
+## 14. Đã quyết
 
 | Câu hỏi | Quyết định |
 |---|---|
@@ -472,7 +692,7 @@ Loài trâu nước thành bò sữa: đổi hình, tên, biểu tượng và ti
 | "Nói là phải kêu" | Bật sẵn, chủ phòng tắt được |
 | Sáu loài mới | Ngỗng, cừu, trâu, chó, mèo, thỏ |
 
-## 14. Bạn bổ sung ở đây
+## 15. Bạn bổ sung ở đây
 
 | Ý của bạn | Vì sao | Muốn có ở đợt nào |
 |---|---|---|
